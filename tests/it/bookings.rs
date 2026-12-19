@@ -575,6 +575,7 @@ async fn spent(pen: &User, on: laravel::time::civil::Date, description: &str) ->
             subkostenplaats: None,
             btw_code: None,
             rgs_mutatie: None,
+            relatie: None,
         })
     };
     let lines = vec![line("4010", Side::Debit).await?, line("1100", Side::Credit).await?];

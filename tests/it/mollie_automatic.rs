@@ -23,7 +23,7 @@ use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 
 const AUTOMATIC: &str = "/integrations/mollie/automatic";
-const KOPPELINGEN: &str = "/settings/koppelingen";
+const KOPPELINGEN: &str = "/settings/koppelingen/mollie";
 
 async fn turn(app: &Application, vereniging: VerenigingId, user: &User, on: bool) -> TestResponse {
     as_user(app.post(AUTOMATIC).json(json!({ "on": on })), vereniging, user).await
@@ -104,7 +104,7 @@ async fn the_setting_starts_off_and_only_the_penningmeester_switches_it(app: App
     assert_eq!(connection(a).await?.automatic_by, None);
     let page = as_user(app.get(KOPPELINGEN), a, &cast.pen).await;
     assert_eq!(
-        page.assert_inertia().prop("mollie").map(|mollie| &mollie["automatic"]),
+        page.assert_inertia().prop("details").map(|mollie| &mollie["automatic"]),
         Some(&Value::Null)
     );
 
@@ -121,7 +121,7 @@ async fn the_setting_starts_off_and_only_the_penningmeester_switches_it(app: App
     turn(&app, a, &cast.pen, true).await.assert_redirect();
     assert_eq!(switched(a).await?, 1, "turning it on again changes nothing");
     let page = as_user(app.get(KOPPELINGEN), a, &cast.bestuurslid).await;
-    let shown = page.assert_inertia().prop("mollie").cloned().unwrap_or_default();
+    let shown = page.assert_inertia().prop("details").cloned().unwrap_or_default();
     assert_eq!(shown["automatic"]["by"], json!("Pen"));
 
     for user in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
@@ -337,7 +337,11 @@ async fn the_setting_stands_still_when_its_penningmeester_steps_down(app: Applic
 
     assert!(entry_of(a, waiting).await?.is_none());
     let koppelingen = as_user(app.get(KOPPELINGEN), a, &cast.aspirant).await;
-    let shown = koppelingen.assert_inertia().prop("mollie").cloned().unwrap_or_default();
+    let shown = koppelingen
+        .assert_inertia()
+        .prop("details")
+        .cloned()
+        .unwrap_or_default();
     assert_eq!(shown["automatic"]["standsStill"], json!(true));
     assert_eq!(shown["automatic"]["by"], json!("Pen"));
     let te_verwerken = as_user(app.get(TE_VERWERKEN), a, &cast.aspirant).await;

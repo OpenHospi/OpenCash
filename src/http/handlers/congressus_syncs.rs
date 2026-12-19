@@ -8,6 +8,7 @@ use laravel::inertia::Inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::integrations;
+use crate::integrations::Integration;
 use crate::models::{CongressusKey, CongressusSync, IntegrationPolicy, User};
 
 /// Queues a sync of the vereniging's sale invoices; the daily run does the same.
@@ -22,5 +23,5 @@ pub async fn store(Authenticated(user): Authenticated<User>, inertia: Inertia) -
 
     inertia.flash("congressus", "queued");
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Congressus.slug()))
 }

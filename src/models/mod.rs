@@ -51,6 +51,7 @@ mod ponto_connection;
 mod ponto_read;
 mod recurring_booking;
 mod redaction;
+pub mod relatie;
 pub mod report;
 mod reserve;
 pub mod retention;
@@ -82,7 +83,8 @@ pub use asset::{
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, BankStatements,
-    Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing, Proposal, Registration, UPLOAD, typed_iban,
+    COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing, Proposal, Registration,
+    UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
 pub use bestuurswissel::Bestuurswissel;
@@ -159,6 +161,7 @@ pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, 
 pub use ponto_read::PontoRead;
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
+pub use relatie::{Open, Relatie, RelatieForm, RelatieId, RelatieKind};
 pub use reserve::{
     Bestemming, BestemmingError, BestemmingLine, BestemmingProposal, DecidedBy, EquityRow, Movement, NamedReserve,
     Reserve, ReserveAccount, ReserveDetails, ReserveTransfer, Resultaatbestemming, Target, Transfer, TransferError,
@@ -173,7 +176,7 @@ pub use signup::{
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
-pub use user::{ONE_FACTOR, Person, SESSION_LIFETIME, User, UserId, Users};
+pub use user::{CONGRESSUS_MEMBER_INDEX, ONE_FACTOR, Person, SESSION_LIFETIME, User, UserId, Users};
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,

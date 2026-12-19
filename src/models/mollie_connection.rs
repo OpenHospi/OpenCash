@@ -684,6 +684,7 @@ impl MollieConnection {
             subkostenplaats: None,
             btw_code: None,
             rgs_mutatie: None,
+            relatie: None,
         };
         let lines = vec![line(mollie_account, side), line(form.account, side.opposite())];
         let entry = JournalEntry::post(actor, source, NewEntry::new(opening.on, description, lines)?).await?;

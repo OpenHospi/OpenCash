@@ -138,7 +138,7 @@ async fn start(user: &User) -> laravel::Result<Option<Value>> {
             let href = match step.item {
                 StartItem::Beginbalans => "/beginbalans",
                 StartItem::Congressus => "/settings/sign-in",
-                StartItem::Mollie => "/settings/koppelingen",
+                StartItem::Mollie => "/settings/koppelingen/mollie",
                 StartItem::Bank => "/te-verwerken",
                 StartItem::Bestuur => "/settings/users",
             };
@@ -379,6 +379,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         }
         items.push(documenten);
         items.push(json!({ "href": "/vaste-activa", "page": "vasteActiva" }));
+        items.push(json!({ "href": "/relaties", "page": "relaties" }));
     }
     // Every member hands in declaraties; whoever reads them all sees the queue as well.
     let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });

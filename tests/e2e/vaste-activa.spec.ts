@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { euroCents, euroInput } from './money';
 import { screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester makes an asset of the beginbalans and sees its depreciation', async ({ page }, testInfo) => {
@@ -67,20 +68,8 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     const loss = euroCents((await disposal.getByRole('status').textContent()) ?? '');
     expect(loss).toBeGreaterThan(0);
     expect(loss).toBeLessThanOrEqual(150_000);
-    await disposal.getByLabel('Opbrengst').fill(euroText(loss + 10_000));
+    await disposal.getByLabel('Opbrengst').fill(euroInput(loss + 10_000));
     await disposal.getByRole('button', { name: 'Verschil berekenen' }).click();
     await expect(disposal.getByRole('status')).toHaveText('Boekwinst € 100,00');
     await expectNoAxeViolations(page);
 });
-
-/** Reads the cents of the Dutch euro amount that ends a text, such as "Boekverlies € 1.080,00". */
-function euroCents(text: string): number {
-    const match = /€\s([\d.]+),(\d{2})$/.exec(text);
-    if (!match) throw new Error(`no euro amount in "${text}"`);
-    return Number(match[1].replaceAll('.', '')) * 100 + Number(match[2]);
-}
-
-/** Writes cents as a Dutch amount for an input, such as "1180,00". */
-function euroText(cents: number): string {
-    return `${Math.trunc(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
-}

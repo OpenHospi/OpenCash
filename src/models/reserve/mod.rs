@@ -263,6 +263,7 @@ impl Reserve {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: mutatie(&from.rgs_code, Flow::Out, Via::Transfer),
+                relatie: None,
             },
             NewLine {
                 account: to.id,
@@ -271,6 +272,7 @@ impl Reserve {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: mutatie(&to.rgs_code, Flow::In, Via::Transfer),
+                relatie: None,
             },
         ];
         let reason = transfer.reason.trim();

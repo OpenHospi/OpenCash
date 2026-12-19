@@ -377,6 +377,9 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
             btw => query.btw != "nee",
             tarieven => json!({ "hoog": 21, "laag": 9 }),
             budgets => json!({}),
+            relaties => [("1", "Drukkerij De Letter"), ("2", "Sponsor Fietsenmaker")]
+                .map(|(value, name)| json!({ "value": value, "number": "", "name": name })),
+            lastRelaties => json!({}),
             today => "2026-10-05",
             concept,
             correction,

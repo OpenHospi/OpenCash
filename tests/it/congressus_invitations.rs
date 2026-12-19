@@ -65,7 +65,7 @@ async fn connect(app: &Application, vereniging: VerenigingId, pen: &User) {
         pen,
     )
     .await
-    .assert_redirect_to("/settings/koppelingen");
+    .assert_redirect_to("/settings/koppelingen/congressus");
 }
 
 async fn invite(app: &Application, vereniging: VerenigingId, actor: &User, members: &[i64]) -> TestResponse {

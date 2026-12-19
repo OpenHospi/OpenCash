@@ -27,8 +27,8 @@ pub use kostenplaatsen::{KostenplaatsLine, KostenplaatsSaldo, Lines, kostenplaat
 pub use saldi::{AccountSaldo, OpeningSaldo, beginbalans, earlier_result, opening_saldi, result_account, saldi};
 pub(crate) use saldi::{SaldoRow, decrypted};
 pub use statements::{
-    BALANS_CATEGORIES, Bestemming, CATEGORIES, Contributie, EntrySummary, Resultaat, Sides, category, contributie,
-    entry_summaries, money, receivable, result, resultaatbestemming, saldibalans_totals,
+    BALANS_CATEGORIES, Bestemming, CATEGORIES, Contributie, EntrySummary, RECEIVABLE, Resultaat, Sides, category,
+    contributie, entry_summaries, money, receivable, result, resultaatbestemming, saldibalans_totals,
 };
 
 /// The entry a listed line belongs to.

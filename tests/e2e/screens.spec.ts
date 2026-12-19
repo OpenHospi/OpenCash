@@ -387,32 +387,31 @@ test('the fixed asset register meets the balance and the server computes a dispo
     await expect(page.getByRole('button', { name: /^Acties voor/ })).toHaveCount(0);
 });
 
-test('the year end proposes the depreciation and the resultaatbestemming and prints the equity movement', async ({
-    page,
-}) => {
+// The movement of the vaste activa (BW 2:368) and of the eigen vermogen are in the jaarstukken this
+// page downloads; tests/it/assets.rs and tests/it/jaarstukken.rs check their figures.
+test('the year end proposes the resultaatbestemming beside the download of the jaarstukken', async ({ page }) => {
     await page.goto('/_fixtures/jaarafsluiting');
-    await expect(page.getByRole('table', { name: 'Afschrijvingen' })).toContainText('€ 576,67');
-    const bestemming = page.getByRole('table', { name: 'Resultaatbestemming' });
-    await expect(bestemming.getByRole('row', { name: /Onttrekking aan Bestemmingsreserve lustrum/ })).toContainText(
-        '+€ 1.840,00',
-    );
-    await expect(bestemming.getByRole('row', { name: /Rest naar Algemene reserve/ })).toContainText('+€ 1.290,00');
+    await expect(page.getByRole('heading', { name: 'Jaarstukken' })).toBeVisible();
+    await expect(page.getByLabel('Toevoeging aan 0510 Bestemmingsreserve lustrum')).toHaveValue('1.500,00');
+    await expect(page.getByLabel('Onttrekking aan 0510 Bestemmingsreserve lustrum')).toHaveValue('1.840,00');
+    await expect(page.getByText('Rest naar 0500 Algemene reserve')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Resultaatbestemming boeken' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Verloop eigen vermogen' })).toBeVisible();
-    await expect(page.getByRole('row', { name: /^Algemene reserve/ })).toContainText('€ 6.290,00');
-    await expect(page.getByRole('row', { name: /^Bestemmingsreserve lustrum/ })).toContainText('+€ 2.500,00');
     await page.goto('/_fixtures/jaarafsluiting?role=kascommissie');
+    await expect(
+        page.getByRole('listitem').filter({ hasText: 'Onttrekking aan 0510 Bestemmingsreserve lustrum' }),
+    ).toContainText('€ 1.840,00');
     await expect(page.getByRole('button', { name: /boeken$/ })).toHaveCount(0);
 });
 
 test('the reserves show their ALV decision, their movement and a herbestemming', async ({ page }) => {
     await page.goto('/_fixtures/rapporten/reserves');
-    const tap = page.getByRole('row', { name: /0520 Reserve nieuwe tap/ });
-    await expect(tap).toContainText('2025-2026');
+    await page.getByRole('button', { name: 'Verloop Reserve nieuwe tap' }).click();
+    const tap = page.getByRole('table', { name: 'Verloop Reserve nieuwe tap' });
+    await expect(tap.getByRole('row', { name: /2025-2026/ })).toContainText('-€ 2.500,00');
     await expect(page.getByText('Niet gebruikt sinds 2021')).toBeVisible();
     await expect(page.getByText('Onder de ondergrens van € 6.000,00')).toBeVisible();
     await expect(page.getByText(/Besloten door ALV op 12 mrt 2024/)).toBeVisible();
-    const moves = page.getByRole('table', { name: /^Herbestemmingen/ });
+    const moves = page.getByRole('table', { name: 'Vrijval en herbestemmingen' });
     await expect(moves.getByRole('row', { name: /Reserve nieuwe tap/ })).toContainText('Bestemmingsreserve lustrum');
     await expect(moves.getByRole('row', { name: /Reserve nieuwe tap/ })).toContainText('€ 2.500,00');
     await page.getByRole('button', { name: 'Verloop Bestemmingsreserve lustrum' }).click();
@@ -772,14 +771,14 @@ for (const width of [320, 390]) {
 }
 
 for (const width of [320, 390]) {
-    test(`the Congressus buttons stay inside their card at ${width} px`, async ({ page }) => {
+    test(`the Congressus buttons stay inside their page at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
-        await page.goto('/_fixtures/instellingen/mollie?state=geboekt');
-        const card = page.locator('[data-slot=card]').filter({ has: page.getByLabel('API-sleutel') });
-        const outer = await card.boundingBox();
+        await page.goto('/_fixtures/instellingen/congressus');
+        const main = page.getByRole('main');
+        const outer = await main.boundingBox();
         expect(outer).not.toBeNull();
-        for (const name of ['Vervangen', 'Nu ophalen', 'Sleutel verwijderen']) {
-            const box = await card.getByRole('button', { name }).boundingBox();
+        for (const name of ['Nu ophalen', 'Vervangen', 'Ontkoppelen']) {
+            const box = await main.getByRole('button', { name, exact: true }).boundingBox();
             expect(box).not.toBeNull();
             if (box && outer) {
                 expect(box.x).toBeGreaterThanOrEqual(outer.x);

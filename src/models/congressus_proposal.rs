@@ -622,6 +622,7 @@ pub(super) fn line(
         btw_cents: None,
         rubriek: rubriek.map(str::to_owned),
         rgs_mutatie: None,
+        relatie: None,
     }
 }
 
