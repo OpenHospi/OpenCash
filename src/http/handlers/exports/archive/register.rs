@@ -3,7 +3,7 @@
 
 //! The register "Betalingen aan personen": the people the vereniging pays and what it paid them.
 
-use opencash_money::decimal;
+use opencash_money::Cents;
 
 use super::Archive;
 use crate::models::{Betaling, Boekjaar, Ontvanger, OntvangerJaar, RegelingJaar};
@@ -80,7 +80,7 @@ pub(super) async fn register(archive: &mut Archive, boekjaar: &Boekjaar) -> lara
             betaling.id.to_string(),
             betaling.ontvanger_id.to_string(),
             betaling.paid_on.to_string(),
-            decimal(betaling.cents),
+            Cents::new(betaling.cents)?.decimal(),
             month(betaling.first_month),
             month(betaling.last_month),
             wire(betaling.kind)?,

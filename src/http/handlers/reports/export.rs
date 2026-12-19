@@ -16,7 +16,7 @@ use serde_json::Value;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-use opencash_money::decimal;
+use opencash_money::Cents;
 
 use crate::models::Locale;
 
@@ -33,7 +33,7 @@ pub enum Format {
 #[derive(Debug)]
 pub enum Cell {
     Text(String),
-    Cents(i64),
+    Cents(Cents),
     Empty,
 }
 
@@ -171,7 +171,7 @@ impl Table {
                     row.iter()
                         .map(|cell| match cell {
                             Cell::Text(text) => neutralised(text).into_owned(),
-                            Cell::Cents(cents) => decimal(*cents),
+                            Cell::Cents(cents) => cents.decimal(),
                             Cell::Empty => String::new(),
                         })
                         .collect(),
@@ -386,7 +386,7 @@ fn write_sheet(sheet: &mut Worksheet, heading: &str, columns: &[String], rows: &
                 // NOTE: ECMA-376 Part 1, 18.3.1.96: a cell value is an IEEE 754 double. Every
                 // amount below 2^53 cents reads back as the same two decimals.
                 Cell::Cents(cents) => {
-                    sheet.write_number_with_format(row, column, euros(*cents), &money)?;
+                    sheet.write_number_with_format(row, column, euros(cents.get()), &money)?;
                 }
                 Cell::Empty => {}
             }

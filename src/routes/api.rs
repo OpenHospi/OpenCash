@@ -6,7 +6,7 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::{congressus_webhooks, csp_reports, mollie_webhooks};
+use crate::http::handlers::{congressus_webhooks, csp_reports, mollie_webhooks, ponto_webhooks};
 
 pub fn routes(route: &mut Router) {
     // The deploy workflow requires this exact body from the public URL, so it holds the version and nothing else.
@@ -25,4 +25,7 @@ pub fn routes(route: &mut Router) {
     route
         .post("/webhooks/congressus/{token}", congressus_webhooks::store)
         .middleware(Throttle::per_minute(120).bucket("congressus-webhook"));
+    route
+        .post("/webhooks/ponto", ponto_webhooks::store)
+        .middleware(Throttle::per_minute(120).bucket("ponto-webhook"));
 }

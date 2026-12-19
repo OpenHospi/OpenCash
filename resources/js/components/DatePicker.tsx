@@ -48,6 +48,7 @@ export function DatePicker({ name, label, error, defaultValue, onValue }: Props)
                             variant="outline"
                             data-empty={!date}
                             aria-invalid={error ? true : undefined}
+                            aria-describedby={error ? `${id}-error` : undefined}
                             className="justify-start border-input bg-transparent text-left font-normal data-[empty=true]:text-muted-foreground dark:bg-input/30"
                         />
                     }
@@ -70,7 +71,7 @@ export function DatePicker({ name, label, error, defaultValue, onValue }: Props)
                 </PopoverContent>
             </Popover>
             <input type="hidden" name={name} value={date ? format(date, 'yyyy-MM-dd') : ''} />
-            <FieldError>{error}</FieldError>
+            <FieldError id={`${id}-error`}>{error}</FieldError>
         </Field>
     );
 }
