@@ -13,7 +13,6 @@ use serde_json::{Value, json};
 
 use super::account_name;
 use super::export::{Cell, Format, Table};
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, BtwFigure};
 use crate::models::{Boekjaren, BtwStatus, LedgerPolicy, User, Vereniging, VerenigingId, today};
@@ -122,7 +121,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Btw",
         props! {
-            shell => home::shell(&user).await?,
             tijdvak => json!({ "from": from, "to": to }),
             tijdvakken,
             sections,

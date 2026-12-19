@@ -14,8 +14,8 @@ use webauthn_rs::prelude::{
     PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, Webauthn,
 };
 
+use crate::http::handlers::issuer_sign_in;
 use crate::http::handlers::passkey_sign_in::answer;
-use crate::http::handlers::{home, issuer_sign_in};
 use crate::http::middleware::{ONE_FACTOR, SignedIn};
 use crate::models::{Issuer, Passkey, PasskeyError, SecondFactor, User, UserId, backed_up, device_bound};
 
@@ -158,7 +158,6 @@ pub async fn index(
     Ok(inertia::render(
         "Account/Passkeys",
         props! {
-            shell => home::shell(&user).await?,
             passkeys => passkeys,
             confirm => confirm,
             issuer => issuer,

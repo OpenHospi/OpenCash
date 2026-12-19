@@ -69,7 +69,6 @@ pub async fn show(
     Ok(inertia::render(
         "Home",
         props! {
-            shell => shell(&user).await?,
             aanDeSlag => start(&user).await?,
             kvkUittreksel => kvk_extract(&user).await?,
             overname => takeover(&user).await?,

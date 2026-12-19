@@ -12,7 +12,6 @@ use serde_json::json;
 
 use super::export::{Cell, Table, money};
 use super::{ReportQuery, account_name};
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{AccountId, Boekjaar, Boekjaren};
@@ -57,7 +56,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Saldibalans",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             rows,
             total => json!({ "debit": totals.debit, "credit": totals.credit }),

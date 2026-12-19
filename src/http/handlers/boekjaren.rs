@@ -12,7 +12,6 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::http::handlers::home;
 use crate::models::{Account, Boekjaar, BoekjaarPolicy, Length, RgsMove, RolePolicy, User};
 
 /// The next boekjaar: twelve months, or a transition year to `ends_on` after the statuten change
@@ -62,7 +61,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render(
         "Settings/Boekjaren",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren,
             next,
             rgs,

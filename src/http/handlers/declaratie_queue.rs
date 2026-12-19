@@ -8,7 +8,7 @@ use laravel::inertia::{self, Page, props};
 use serde_json::json;
 
 use super::declaraties::DECLARATIES;
-use crate::http::handlers::{home, te_verwerken};
+use crate::http::handlers::te_verwerken;
 use crate::models::{Declaratie, LedgerPolicy, User};
 
 /// Lists the waiting declaraties, the oldest first, with each one's receipt and IBAN.
@@ -39,7 +39,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render(
         "Declaraties/Beoordelen",
         props! {
-            shell => home::shell(&user).await?,
             canBook => user.can(LedgerPolicy::configure, ()).await?,
             queue,
         },

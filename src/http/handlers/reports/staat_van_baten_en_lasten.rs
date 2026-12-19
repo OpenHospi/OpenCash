@@ -12,7 +12,6 @@ use serde_json::json;
 
 use super::export::{Cell, Table};
 use super::{Prior, ReportQuery, account_name, bestuurders, groups, prior_boekjaar};
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::Boekjaren;
 use crate::models::report::{self, AccountSaldo, Resultaat};
@@ -68,7 +67,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/StaatVanBatenEnLasten",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             baten,
             lasten,

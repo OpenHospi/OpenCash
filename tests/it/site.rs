@@ -36,7 +36,11 @@ fn app_with_a_publisher() -> Application {
 #[laravel::test]
 async fn a_guest_gets_the_home_page_with_its_title_and_description(app: Application) {
     let page = app.get("/").await;
-    page.assert_ok().assert_inertia().component("Site/Home");
+    // A guest's page carries no frame of the app.
+    page.assert_ok()
+        .assert_inertia()
+        .component("Site/Home")
+        .missing("shell");
     page.assert_head()
         .title("OpenCash: gratis boekhouding voor verenigingen")
         .meta(
@@ -50,7 +54,11 @@ async fn a_guest_gets_the_home_page_with_its_title_and_description(app: Applicat
 async fn every_public_page_has_its_own_title_description_and_canonical_link(app: Application) {
     for (path, component, title) in PAGES {
         let page = app.get(path).await;
-        page.assert_ok().assert_inertia().component(component).has("publisher");
+        page.assert_ok()
+            .assert_inertia()
+            .component(component)
+            .has("publisher")
+            .missing("shell");
         page.assert_head()
             .title(&format!("{title} - {}", laravel::config().app.name))
             .has("description")

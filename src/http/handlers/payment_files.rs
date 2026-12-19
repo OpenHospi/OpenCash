@@ -16,7 +16,7 @@ use serde_json::json;
 
 use super::declaraties::DECLARATIES;
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{home, te_verwerken};
+use crate::http::handlers::te_verwerken;
 use crate::models::{
     Account, BankAccount, Declaratie, DeclaratieStatus, LedgerPolicy, PaymentFile, PaymentFileId, PaymentOrder, User,
 };
@@ -87,7 +87,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     Ok(inertia::render(
         "Declaraties/Uitbetalen",
         props! {
-            shell => home::shell(&user).await?,
             canPay => user.can(LedgerPolicy::configure, ()).await?,
             banks,
             declaraties,
