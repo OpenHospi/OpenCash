@@ -15,12 +15,11 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import type { Shell } from '@/components/app-sidebar';
+import { HintBadge } from '@/components/hint';
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages } from '@/lang';
 
 /** Names a step above the page in the breadcrumb; a group without a page of its own has no `href`. */
@@ -107,13 +106,7 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                     line={line}
                     badge={
                         readOnly && (
-                            <Tooltip>
-                                <TooltipTrigger render={<Badge variant="outline" tabIndex={0} />}>
-                                    <EyeIcon />
-                                    {t.common.readOnly}
-                                </TooltipTrigger>
-                                <TooltipContent>{t.common.readOnlyWhy[readOnly]}</TooltipContent>
-                            </Tooltip>
+                            <HintBadge icon={EyeIcon} label={t.common.readOnly} text={t.common.readOnlyWhy[readOnly]} />
                         )
                     }
                     actions={action}

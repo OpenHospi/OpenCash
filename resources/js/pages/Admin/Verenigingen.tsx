@@ -41,11 +41,12 @@ export interface AdminVereniging {
 interface Props {
     base: string;
     admin: AdminPerson;
+    pendingCount: number;
     verenigingen: AdminVereniging[];
 }
 
 /** Every vereniging past its signup, with its metadata only. */
-export default function Verenigingen({ base, admin, verenigingen }: Props) {
+export default function Verenigingen({ base, admin, pendingCount, verenigingen }: Props) {
     const t = useMessages();
     const a = t.admin;
     const sent = usePage().flash.noticeSent === true;
@@ -55,6 +56,7 @@ export default function Verenigingen({ base, admin, verenigingen }: Props) {
             title={a.verenigingen}
             base={base}
             admin={admin}
+            pendingCount={pendingCount}
             section="verenigingen"
             action={admin.role === 'bestuur' && <AdminNotice base={base} />}
         >

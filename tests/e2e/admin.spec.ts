@@ -193,12 +193,33 @@ for (const { path, h1, current } of shellPages) {
 
 test('the metadata badge tells in full what the dashboard reads', async ({ page }) => {
     await page.goto('/_fixtures/beheer');
+    const badge = page.getByText('Alleen metadata', { exact: true });
+    await expect(badge).toHaveAccessibleDescription('Alleen metadata. Geen boekhouding, geen documenten.');
     // The badge follows the sidebar's toggle in the top bar and opens its tooltip on keyboard focus.
     await page.getByRole('main').getByRole('button', { name: 'Menu in- of uitklappen' }).focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByText('Alleen metadata', { exact: true })).toBeFocused();
-    await expect(page.getByText('Alleen metadata. Geen boekhouding, geen documenten.')).toBeVisible();
+    await expect(badge).toBeFocused();
+    await expect(page.locator('[data-slot=tooltip-content]')).toHaveText(
+        'Alleen metadata. Geen boekhouding, geen documenten.',
+    );
     await expectNoAxeViolations(page);
+});
+
+test('the Aanmeldingen item counts the signups waiting, for support and the bestuur', async ({ page }) => {
+    for (const role of ['support', 'bestuur']) {
+        await page.goto(`/_fixtures/beheer?role=${role}`);
+        const item = page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: /^Aanmeldingen/ });
+        await expect(item).toHaveAccessibleName('Aanmeldingen, 2 open');
+        await expect(page.locator('[data-sidebar=menu-badge]')).toHaveText('2');
+        await expectNoAxeViolations(page);
+    }
+});
+
+test('no count shows when no signup waits', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/aanmeldingen?state=empty');
+    const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
+    await expect(nav.getByRole('link', { name: 'Aanmeldingen', exact: true })).toBeVisible();
+    await expect(page.locator('[data-sidebar=menu-badge]')).toHaveCount(0);
 });
 
 test('the admin menu names the admin and role and signs out', async ({ page }) => {
