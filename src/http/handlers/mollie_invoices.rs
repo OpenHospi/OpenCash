@@ -7,7 +7,7 @@ use laravel::auth::Authenticated;
 use laravel::http::RequestId;
 use laravel::prelude::*;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{MollieInvoice, MollieInvoiceId, MollieSettlementBooking, User};
 
 /// Moves the btw of a Mollie invoice from the cost account the penningmeester chose to the

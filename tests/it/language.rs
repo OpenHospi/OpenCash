@@ -57,14 +57,14 @@ async fn a_signed_in_user_keeps_the_chosen_language_for_e_mail(app: Application)
         .scope(async || app::models::User::query().first_or_fail().await)
         .await?;
     let locale = vereniging.scope(async || user.language().await).await?;
-    assert!(matches!(locale, app::http::handlers::language::Locale::En));
+    assert!(matches!(locale, app::models::Locale::En));
 
     Ok(())
 }
 
 #[test]
 fn money_reads_as_the_language_writes_it() {
-    use app::http::handlers::language::Locale;
+    use app::models::Locale;
 
     assert_eq!(Locale::Nl.money(123_456_789), "€ 1.234.567,89");
     assert_eq!(Locale::Nl.money(-5), "-€ 0,05");

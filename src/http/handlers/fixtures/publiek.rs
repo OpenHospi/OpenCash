@@ -11,8 +11,8 @@ use laravel::time::civil::date;
 use laravel::url;
 use serde_json::json;
 
-use crate::http::handlers::language::Locale;
 use crate::kvk::KvkCheck;
+use crate::models::Locale;
 use crate::models::{
     InvitationMail, Reopened, ReopenedMail, SignupCodeMail, TeamKvkExtractMail, TeamSignupMail, VerenigingKind,
 };

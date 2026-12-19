@@ -13,7 +13,7 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     Account, AccountId, Asset, AssetError, AssetId, AssetKind, Boekjaar, BoekjaarId, BoekjaarState, Boekjaren,
     JournalEntry, Kostenplaats, KostenplaatsId, LedgerPolicy, NewAsset, Opening, User, today,

@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use laravel::prelude::*;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report::{self, AccountSaldo};
 use crate::models::{AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, VerenigingId};
 

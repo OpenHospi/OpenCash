@@ -13,7 +13,7 @@ use opencash_bank::MaskedIban;
 use serde_json::{Value, json};
 
 use crate::config::mollie::Mollie;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     Account, Bookable, CongressusInvoice, CongressusKey, IntegrationPolicy, MollieConnection, MollieConnectionError,
     PontoAccount, PontoConnection, RolePolicy, User, today,

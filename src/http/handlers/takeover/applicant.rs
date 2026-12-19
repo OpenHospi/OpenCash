@@ -12,9 +12,9 @@ use serde_json::json;
 
 use super::{Page, TAKEOVER, Taking, redirect_to};
 use crate::config::signup::SignupLimits;
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::signup::send_code;
 use crate::kvk::KvkNumber;
+use crate::models::Locale;
 use crate::models::{BoardRole, Person, TakeoverRequest};
 
 /// The vereniging and the applicant.

@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use super::{Erased, RetentionNotice, deleted_from, mail_recipients, notice_due_on, queue_files};
 use crate::http::handlers::exports;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     Asset, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, JournalEntry, JournalEntryId, MailKind,
     Vereniging, VerenigingId,

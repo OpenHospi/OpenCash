@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::export::{Cell, Table};
 use super::{Group, Line, Prior, ReportQuery, bestuurders, groups, prior_boekjaar, total};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report;
 use crate::models::{AccountKind, Boekjaren, LedgerPolicy, User, Vereniging};
 

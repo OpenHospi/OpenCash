@@ -15,7 +15,7 @@ use webauthn_rs::prelude::{PasskeyRegistration, RegisterPublicKeyCredential, Web
 
 use super::notice::PasskeyChange;
 use super::{Passkey, PasskeyError, lock};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{AuditAction, AuditRecord, MailKind, User, UserId, Vereniging, VerenigingId};
 
 /// How long the e-mailed code works, and the new passkey may be made after it.

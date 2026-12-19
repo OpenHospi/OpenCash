@@ -16,7 +16,7 @@ use lettre::transport::smtp::extension::ClientId;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 
 /// Returns the e-mail strings of `locale` (`lang/<locale>/mail.json`) with the subject of `mail`.
 ///

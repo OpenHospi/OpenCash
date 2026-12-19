@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::config::admin::AdminDashboard;
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::sign_in;
+use crate::models::Locale;
 use crate::models::{LedgerPolicy, MailKind, RoleKind, User, Vereniging, VerenigingId, today};
 
 /// Why a suspended vereniging refuses a change.

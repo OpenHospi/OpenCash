@@ -13,7 +13,7 @@ use laravel::prelude::*;
 use laravel::task;
 use tokio::sync::oneshot;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     AuditAction, AuditRecord, BoekjaarId, Boekjaren, LeavePolicy, LedgerPolicy, RolePolicy, User, Vereniging, today,
 };

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
-use app::http::handlers::language::Locale;
+use app::models::Locale;
 use app::models::{
     AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, RecurringBooking, User,
     Vereniging, VerenigingId,
