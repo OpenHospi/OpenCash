@@ -76,7 +76,6 @@ struct Text {
     markdown: &'static str,
     lang: Locale,
     folder: &'static str,
-    draft: bool,
 }
 
 impl LegalDocument {
@@ -137,15 +136,7 @@ impl LegalDocument {
             (Self::Toegankelijkheid, _) => (include_str!("../../../ACCESSIBILITY.md"), Locale::En, ""),
             (Self::KwetsbaarheidMelden, _) => (include_str!("../../../SECURITY.md"), Locale::En, ""),
         };
-        // NOTE: a text the owner has not adopted opens with this line; adopting it removes the line,
-        // and with it the page's Concept mark.
-        let draft = markdown.contains("**Concept, nog niet vastgesteld");
-        Text {
-            markdown,
-            lang,
-            folder,
-            draft,
-        }
+        Text { markdown, lang, folder }
     }
 }
 

@@ -566,6 +566,15 @@ function AccountStep({
                                 </>
                             )}
                         </p>
+                        <p className="text-sm text-muted-foreground">
+                            {s.objection}{' '}
+                            <a
+                                href="mailto:privacy@opencash.nl"
+                                className="text-foreground underline underline-offset-4"
+                            >
+                                privacy@opencash.nl
+                            </a>
+                        </p>
                     </CardContent>
                     <Footer back="/aanmelden/vereniging" processing={processing} />
                 </>

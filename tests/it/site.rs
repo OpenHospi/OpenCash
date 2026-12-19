@@ -100,13 +100,12 @@ async fn the_footer_names_the_set_publisher_details_and_leaves_out_an_empty_one(
 }
 
 #[laravel::test]
-async fn a_legal_page_renders_the_repository_text_with_its_language_and_draft_mark(app: Application) {
+async fn a_legal_page_renders_the_repository_text_with_its_language(app: Application) {
     app.get("/juridisch/privacyverklaring")
         .await
         .assert_inertia()
         .equals("text.lang", "nl")
         .equals("text.folder", "docs/legal/")
-        .equals("text.draft", true)
         .satisfies("text.markdown", |markdown: String| {
             markdown == include_str!("../../docs/legal/privacyverklaring.md")
         });
@@ -125,15 +124,13 @@ async fn a_legal_page_renders_the_repository_text_with_its_language_and_draft_ma
         .with_cookies_from(&chosen)
         .await
         .assert_inertia()
-        .equals("text.lang", "nl")
-        .equals("text.draft", false);
+        .equals("text.lang", "nl");
 
     app.get("/juridisch/kwetsbaarheid-melden")
         .await
         .assert_inertia()
         .equals("text.lang", "en")
         .equals("text.folder", "")
-        .equals("text.draft", false)
         .satisfies("text.markdown", |markdown: String| {
             markdown == include_str!("../../SECURITY.md")
         });

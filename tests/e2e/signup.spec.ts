@@ -84,6 +84,12 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await page.goForward();
     await fresh;
     await expect(page.getByRole('heading', { level: 1, name: 'Jouw account' })).toBeVisible();
+    // AVG art. 21 lid 4: the right to object stands apart from the rest.
+    await expect(page.getByText('Je mag bezwaar maken tegen dit gebruik van je gegevens: mail')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'privacy@opencash.nl' })).toHaveAttribute(
+        'href',
+        'mailto:privacy@opencash.nl',
+    );
     await page.getByLabel('Naam', { exact: true }).fill('Pen Proef');
     await page.getByLabel('E-mailadres').fill(email);
     await page.getByRole('combobox', { name: 'Jouw rol in het bestuur' }).click();

@@ -6,13 +6,12 @@ import Markdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { SiteLayout, repository, type Publisher } from '@/components/site';
-import { Badge } from '@/components/ui/badge';
 import { type Locale, useMessages } from '@/lang';
 
 interface Props {
     publisher: Publisher;
     /** A legal text of the repository, read by the server from its own file. */
-    text: { markdown: string; lang: Locale; folder: string; draft: boolean };
+    text: { markdown: string; lang: Locale; folder: string };
 }
 
 /**
@@ -24,7 +23,7 @@ function repositoryLinks(folder: string) {
         /^[a-z][a-z0-9+.-]*:|^#|^\//i.test(url) ? defaultUrlTransform(url) : `${repository}/blob/main/${folder}${url}`;
 }
 
-/** Shows a legal text as its Markdown file in the repository reads, marked Concept while a draft. */
+/** Shows a legal text as its Markdown file in the repository reads. */
 export default function Legal({ publisher, text }: Props) {
     const t = useMessages().site;
     const { locale } = usePage().props;
@@ -34,12 +33,6 @@ export default function Legal({ publisher, text }: Props) {
                 <h1 className="w-full text-3xl font-extrabold tracking-[-0.035em] hyphens-auto sm:text-5xl">
                     {children}
                 </h1>
-                {text.draft && (
-                    <p className="flex flex-wrap items-center gap-2 text-muted-foreground" lang={locale}>
-                        <Badge>{t.legal.draft}</Badge>
-                        {t.legal.draftNote}
-                    </p>
-                )}
                 {text.lang !== locale && (
                     <p className="text-muted-foreground" lang={locale}>
                         {t.legal.onlyIn[text.lang]}
