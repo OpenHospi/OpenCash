@@ -10,7 +10,7 @@ use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::{Account, Boekjaar, Invitation, Length, Offer, Person, Role, RoleKind, StartItem, User, UserId};
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::http::handlers::language::Locale;
 
 super::id! {
@@ -307,7 +307,7 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's refusal of
+    /// Returns a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped, and the database's refusal of
     /// a number that is taken or not three digits.
     pub async fn seed(vereniging: VerenigingId, number: i32, name: &str) -> laravel::Result<Self> {
         let id = next_id().await?;
@@ -315,7 +315,12 @@ impl Kostenplaats {
             id,
             vereniging_id: vereniging,
             number,
-            name: encryption::encrypt(vereniging, &Self::name_record(id), name.as_bytes()).await?,
+            name: encryption::encrypt(
+                vereniging,
+                &encryption::record("kostenplaatsen", id, "name"),
+                name.as_bytes()
+            )
+            .await?,
         })
         .await
     }
@@ -332,7 +337,12 @@ impl Kostenplaats {
             id,
             vereniging_id: vereniging,
             number: 100,
-            name: encryption::encrypt(vereniging, &Self::name_record(id), b"Algemeen").await?,
+            name: encryption::encrypt(
+                vereniging,
+                &encryption::record("kostenplaatsen", id, "name"),
+                b"Algemeen"
+            )
+            .await?,
             standard: true,
         })
         .await
@@ -342,16 +352,14 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the name does not decrypt for this kostenplaats.
+    /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt for this kostenplaats.
     pub async fn decrypt_name(&self) -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &Self::name_record(self.id), &self.name).await?;
-
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
-    }
-
-    /// Returns the record that binds the ciphertext of a name to its row.
-    pub(crate) fn name_record(id: KostenplaatsId) -> String {
-        format!("kostenplaatsen/{id}/name")
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("kostenplaatsen", self.id, "name"),
+            &self.name,
+        )
+        .await
     }
 }
 

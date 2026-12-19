@@ -13,7 +13,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::http::handlers::language::Locale;
 use crate::http::middleware::ONE_FACTOR;
 use crate::models::{AuditAction, AuditRecord, PasskeyError, Role, VerenigingId};
@@ -112,7 +112,7 @@ impl User {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and a unique violation (or a
+    /// Returns a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped, and a unique violation (or a
     /// `409` while a data key replacement runs) when the e-mail address is taken in the vereniging.
     pub async fn register(vereniging: VerenigingId, name: &str, email: &str) -> laravel::Result<Self> {
         Self::register_as(Self::next_id().await?, vereniging, name, email).await
@@ -151,8 +151,8 @@ impl User {
         create!(User {
             id,
             vereniging_id: vereniging,
-            name: encryption::encrypt(vereniging, &format!("users/{id}/name"), name.as_bytes()).await?,
-            email: encryption::encrypt(vereniging, &format!("users/{id}/email"), email.as_bytes()).await?,
+            name: encryption::encrypt(vereniging, &encryption::record("users", id, "name"), name.as_bytes()).await?,
+            email: encryption::encrypt(vereniging, &encryption::record("users", id, "email"), email.as_bytes()).await?,
             email_index: encryption::blind_index(vereniging, "users.email", lower.as_bytes()).await?,
             sign_in_index: Some(encryption::sign_in_index(&lower).await?),
         })
@@ -164,7 +164,7 @@ impl User {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when OpenBao fails, and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) when OpenBao fails, and the database's error.
     pub async fn signing_in(email: &str) -> laravel::Result<Vec<Self>> {
         let index = encryption::sign_in_index(email).await?;
         let named = STANDARD.encode(&index);
@@ -186,7 +186,7 @@ impl User {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped.
+    /// Returns a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped.
     pub async fn index_of_email(vereniging: VerenigingId, email: &str) -> laravel::Result<Vec<u8>> {
         encryption::blind_index(vereniging, "users.email", email.to_lowercase().as_bytes()).await
     }
@@ -195,13 +195,11 @@ impl User {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when a field does not decrypt for this user.
+    /// Returns a [`KeyError`](encryption::KeyError) when a field does not decrypt for this user.
     pub async fn person(&self) -> laravel::Result<Person> {
         let open = async |column: &str, value: &[u8]| -> laravel::Result<String> {
-            let record = format!("users/{}/{column}", self.id);
-            let plaintext = encryption::decrypt(self.vereniging_id, &record, value).await?;
-
-            String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+            let record = encryption::record("users", self.id, column);
+            encryption::decrypt_text(self.vereniging_id, &record, value).await
         };
 
         Ok(Person {
@@ -214,29 +212,32 @@ impl User {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when it does not decrypt for this user.
+    /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt for this user.
     pub async fn decrypt_issuer_iban(&self) -> laravel::Result<Option<String>> {
         let Some(sealed) = &self.issuer_iban else {
             return Ok(None);
         };
-        let record = format!("users/{}/issuer_iban", self.id);
-        let plaintext = encryption::decrypt(self.vereniging_id, &record, sealed).await?;
-
-        String::from_utf8(plaintext)
+        let record = encryption::record("users", self.id, "issuer_iban");
+        encryption::decrypt_text(self.vereniging_id, &record, sealed)
+            .await
             .map(Some)
-            .map_err(|_| KeyError::Undecryptable.into())
     }
 
     /// Returns the language of the user's e-mail: the last one the user chose, or Dutch.
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the language does not decrypt for this user.
+    /// Returns a [`KeyError`](encryption::KeyError) when the language does not decrypt for this user.
     pub async fn language(&self) -> laravel::Result<Locale> {
         let Some(sealed) = &self.locale else {
             return Ok(Locale::default());
         };
-        let opened = encryption::decrypt(self.vereniging_id, &format!("users/{}/locale", self.id), sealed).await?;
+        let opened = encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("users", self.id, "locale"),
+            sealed,
+        )
+        .await?;
 
         Ok(serde_json::from_slice(&opened)?)
     }
@@ -245,9 +246,9 @@ impl User {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped, and the database's error.
     pub async fn choose_language(mut self, chosen: Locale) -> laravel::Result<()> {
-        let record = format!("users/{}/locale", self.id);
+        let record = encryption::record("users", self.id, "locale");
         let locale = Some(encryption::encrypt(self.vereniging_id, &record, &serde_json::to_vec(&chosen)?).await?);
 
         update!(self { locale }).await.map(drop)

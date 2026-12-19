@@ -11,7 +11,7 @@ use webauthn_rs::prelude::{
 };
 
 use super::notice::{PasskeyChange, PasskeyNotice};
-use super::{Passkey, PasskeyError, lock, record, registration};
+use super::{Passkey, PasskeyError, lock, registration};
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User};
 
@@ -29,7 +29,12 @@ impl Passkey {
             .await?;
         let mut passkeys = Vec::with_capacity(rows.len());
         for row in rows {
-            let opened = encryption::decrypt(user.vereniging_id, &record(row.id, "passkey"), &row.passkey).await?;
+            let opened = encryption::decrypt(
+                user.vereniging_id,
+                &encryption::record("passkeys", row.id, "passkey"),
+                &row.passkey,
+            )
+            .await?;
             let credential = serde_json::from_slice(&opened)?;
             passkeys.push((row, credential));
         }
@@ -44,9 +49,12 @@ impl Passkey {
     /// Returns a [`KeyError`](crate::encryption::KeyError) when the name does not decrypt for this
     /// passkey.
     pub async fn label(&self) -> laravel::Result<String> {
-        let opened = encryption::decrypt(self.vereniging_id, &record(self.id, "name"), &self.name).await?;
-
-        String::from_utf8(opened).map_err(|_| crate::encryption::KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("passkeys", self.id, "name"),
+            &self.name,
+        )
+        .await
     }
 
     /// Gives a passkey of a signed-in user another name.
@@ -61,7 +69,12 @@ impl Passkey {
             .filter(Self::id.eq(id))
             .first_or_fail()
             .await?;
-        let name = encryption::encrypt(user.vereniging_id, &record(row.id, "name"), name.as_bytes()).await?;
+        let name = encryption::encrypt(
+            user.vereniging_id,
+            &encryption::record("passkeys", row.id, "name"),
+            name.as_bytes(),
+        )
+        .await?;
 
         update!(row { name }).await.map(drop)
     }
