@@ -314,6 +314,7 @@ const nl = {
         language: 'Kies Nederlands of English.',
         email: 'Vul je e-mailadres in, zoals naam@voorbeeld.nl.',
         passkey: 'Deze passkey werd niet geaccepteerd. Probeer het opnieuw.',
+        issuerAgain: 'Log binnen 5 minuten opnieuw in via je vereniging en probeer het dan nog eens.',
         congressusKey: 'Plak de API-sleutel uit Congressus Manager, zonder spaties.',
         congressusExpired: 'De Congressus-sleutel is verlopen; verleng hem in Congressus Manager.',
         congressusRefused:

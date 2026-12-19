@@ -308,6 +308,7 @@ const en: Messages = {
         language: 'Choose Nederlands or English.',
         email: 'Enter your e-mail address, such as name@example.org.',
         passkey: 'This passkey was not accepted. Try again.',
+        issuerAgain: 'Sign in again through your association within 5 minutes, then try once more.',
         congressusKey: 'Paste the API key from Congressus Manager, without spaces.',
         congressusExpired: 'The Congressus key has expired; extend it in Congressus Manager.',
         congressusRefused:
