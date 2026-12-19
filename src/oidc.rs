@@ -314,8 +314,10 @@ pub enum Standing {
 ///
 /// # Errors
 ///
-/// Returns [`OidcError::Refused`] when the issuer refuses the code, and [`OidcError::Unreachable`]
-/// when it does not answer.
+/// Returns [`OidcError::Refused`] when the issuer refuses the code or answers no tokens, and
+/// [`OidcError::Unreachable`] when it does not answer.
+// NOTE: RFC 6749 section 5.2: a refusal carries an `error` code; the log keeps it with the status, and
+// never the `error_description`, which an issuer may fill with the request's values.
 pub async fn exchange(
     token_endpoint: &str,
     client: &Client<'_>,
@@ -330,10 +332,18 @@ pub async fn exchange(
         ("code_verifier", verifier),
     ]);
 
-    fetch::json(request).await.map_err(|error| match error {
-        OidcError::Unreachable => OidcError::Refused,
-        other => other,
-    })
+    let (status, body) = fetch::answer(request).await?;
+    if !(200..300).contains(&status) {
+        let answer = serde_json::from_slice::<Value>(&body).unwrap_or_default();
+        let error = answer["error"]
+            .as_str()
+            .filter(|code| code.len() <= 64 && code.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+            .unwrap_or("none");
+        tracing::info!(status, error = %error, "an issuer refused the code");
+        return Err(OidcError::Refused);
+    }
+
+    serde_json::from_slice(&body).map_err(|_| OidcError::Refused)
 }
 
 /// Asks the issuer for a new access token with a refresh token, to learn whether it still admits
@@ -382,6 +392,11 @@ pub struct IdToken {
     /// The `amr` values (RFC 8176), empty when the issuer sends none.
     pub amr: Vec<String>,
     pub name: Option<String>,
+    /// The `email` claim, which proves nothing unless `email_verified` (OIDC Core 1.0 section 5.1).
+    pub email: Option<String>,
+    pub email_verified: bool,
+    /// Google's `hd` claim: the Workspace domain of the account, absent for a personal account.
+    pub hosted_domain: Option<String>,
 }
 
 /// What the ID token must have been issued for.
@@ -467,6 +482,9 @@ fn claims_of(claims: &Value, expected: &Expected<'_>) -> Result<IdToken, OidcErr
             .map(|amr| amr.iter().filter_map(Value::as_str).map(str::to_owned).collect())
             .unwrap_or_default(),
         name: claims["name"].as_str().map(str::to_owned),
+        email: claims["email"].as_str().map(str::to_owned),
+        email_verified: claims["email_verified"] == true,
+        hosted_domain: claims["hd"].as_str().map(str::to_owned),
     })
 }
 

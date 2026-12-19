@@ -209,7 +209,7 @@ async fn every_refused_account_gets_the_same_message(app: Application) -> larave
         };
         type Edit = fn(&mut Value);
         let untouched: Edit = |_| ();
-        let cases: [(&str, &Person, Edit); 10] = [
+        let cases: [(&str, &Person, Edit); 13] = [
             ("another Workspace", &outsider, untouched),
             ("a personal account", &personal, untouched),
             ("an unverified address", &unverified, untouched),
@@ -229,6 +229,18 @@ async fn every_refused_account_gets_the_same_message(app: Application) -> larave
             }),
             ("no nonce", &SUPPORTER, |claims| {
                 claims.as_object_mut().expect("claims").remove("nonce");
+            }),
+            // NOTE: OIDC Core 1.0 section 3.1.3.7: an `azp` that is present names this client, also
+            // with one audience.
+            ("another authorized party", &SUPPORTER, |claims| {
+                claims["azp"] = json!("another-client");
+            }),
+            ("a token issued long ago", &SUPPORTER, |claims| {
+                claims["iat"] = json!(laravel::now().timestamp().as_second() - 3600);
+            }),
+            // OIDC Core 1.0 section 3.1.3.7 item 2: the issuer matches exactly.
+            ("the issuer without its scheme", &SUPPORTER, |claims| {
+                claims["iss"] = json!("accounts.google.com");
             }),
         ];
         for (case, person, edit) in cases {
@@ -351,11 +363,78 @@ async fn a_refused_token_request_logs_googles_status_and_reason(app: Application
             .await
             .assert_inertia()
             .flash("signIn", "refused");
+        // NOTE: RFC 6749 section 5.2: the status and the `error` code are logged, never the
+        // `error_description`.
         assert!(
-            lines.contains("Google refused the token request: status 400, reason invalid_grant, message Bad Request"),
+            lines.contains("an issuer refused the code status=400 error=invalid_grant"),
             "{lines}"
         );
-        assert!(!lines.contains("synthetic-code"), "{lines}");
+        for kept_out in ["synthetic-code", "Bad Request"] {
+            assert!(!lines.contains(kept_out), "{lines}");
+        }
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: OWASP ASVS 5.0 15.2.2: an answer of Google is read within a size cap, the token answer, the
+// JWKS and Cloud Identity's alike; a longer one signs no one in.
+#[laravel::test]
+async fn an_oversized_answer_of_google_is_refused(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_oversized", 2, &SIGN_IN, async |app| {
+        let google = Google::new();
+        let padding = " ".repeat(9 * 1024 * 1024);
+        for (endpoint, flash) in [
+            ("oauth2.googleapis.com/token", "unavailable"),
+            ("www.googleapis.com/oauth2/v3/certs", "unavailable"),
+            ("cloudidentity.googleapis.com/*", "groups"),
+        ] {
+            let started = app.get("/admin/auth/google/redirect").await;
+            let params = sent_to_google(&started);
+            let id_token = google.sign(&Google::claims(&BOARD_MEMBER, param(&params, "nonce")));
+            let answers = [
+                (
+                    "oauth2.googleapis.com/token",
+                    client::response().json(json!({
+                        "access_token": "synthetic-access",
+                        "id_token": id_token,
+                        "token_type": "Bearer",
+                    })),
+                ),
+                (
+                    "www.googleapis.com/oauth2/v3/certs",
+                    client::response().json(google.jwks()),
+                ),
+                (
+                    "cloudidentity.googleapis.com/*",
+                    client::response().json(json!({ "name": "groups/bestuur" })),
+                ),
+            ];
+            let mut fake = client::fake();
+            for (pattern, answer) in answers {
+                fake = if pattern == endpoint {
+                    fake.with(pattern, client::response().body(format!("{padding}{{}}")))
+                } else {
+                    fake.with(pattern, answer)
+                };
+            }
+            let _google = fake.prevent_stray_requests();
+            let response = app
+                .get(format!(
+                    "/auth/google/callback?state={}&code=synthetic-code",
+                    param(&params, "state")
+                ))
+                .with_cookies_from(&started)
+                .await;
+            response.assert_redirect_to("/admin/sign-in");
+            app.get("/admin/sign-in")
+                .with_cookies_from(&response)
+                .await
+                .assert_inertia()
+                .flash("signIn", flash);
+        }
+        assert!(audited(AdminAction::SignedIn).await?.is_empty());
 
         Ok(())
     })
