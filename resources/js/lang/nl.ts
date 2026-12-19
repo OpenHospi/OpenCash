@@ -498,6 +498,8 @@ const nl = {
         boekjaarLinesWaiting: 'Er staan nog bankregels van dit boekjaar in Te verwerken. Verwerk die eerst.',
         reopenReason: 'Geef een reden om het boekjaar te heropenen.',
         alvOn: 'Kies de datum van de ALV, na het einde van het boekjaar.',
+        jaarstukkenMonths: 'Kies 1 tot en met 6 maanden. De statuten mogen de wettelijke termijn alleen korter maken.',
+        extensionNotLater: (date: string) => `Een verlenging loopt tot na ${date}.`,
         name: 'Vul een naam in van hoogstens 200 tekens.',
         kvk: 'Vul een KvK-nummer van 8 cijfers in.',
         about: 'Beschrijf de vereniging in hoogstens 500 tekens.',
@@ -776,6 +778,23 @@ const nl = {
         rest: (reserve: string) => `Rest naar ${reserve}`,
         bestemmingSubmit: 'Resultaatbestemming boeken',
         amount: 'Bedrag',
+        due: (date: string) => `Jaarstukken uiterlijk ${date} op de ALV`,
+        dueWhy: (months: number) =>
+            months === 6
+                ? 'Zes maanden na het boekjaar (BW 2:48 lid 1), tenzij de ALV verlengt.'
+                : `${months} ${months === 1 ? 'maand' : 'maanden'} na het boekjaar volgens de statuten, tenzij de ALV verlengt.`,
+        extended: (alv: string) => `Verlengd door de ALV van ${alv}`,
+        term: 'Termijn',
+        termTitle: 'Termijn van de jaarstukken',
+        months: 'Maanden na het boekjaar volgens de statuten',
+        extend: 'Verlenging vastleggen',
+        extendTitle: 'Verlenging door de ALV',
+        until: 'Verlengd tot',
+        alvOn: 'Datum van de ALV',
+        teVerwerken: (n: number) => `${n} in Te verwerken`,
+        debiteuren: (amount: string) => `Saldo ${amount}`,
+        closed: 'Dit boekjaar is afgesloten.',
+        tick: (item: string) => `${item} afvinken`,
     },
     reserves: {
         decided: (date: string) => `Besloten door ALV op ${date}`,

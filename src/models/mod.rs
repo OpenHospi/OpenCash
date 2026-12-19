@@ -55,6 +55,7 @@ mod subkostenplaats;
 mod takeover;
 mod user;
 mod vereniging;
+mod year_end;
 pub mod xaf_switch;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
@@ -160,6 +161,9 @@ pub use user::{Person, User, UserId, Users};
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,
+};
+pub use year_end::{
+    CheckItem, Checklist, ChecklistItem, Extension, ExtensionError, JaarstukkenExtension, JaarstukkenTerm, YearEndCheck,
 };
 pub use xaf_switch::{
     XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,
