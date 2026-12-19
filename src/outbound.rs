@@ -6,15 +6,30 @@
 
 use std::borrow::Cow;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::http::client::reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use laravel::http::client::reqwest::header::HeaderMap;
-use laravel::http::client::{self, PendingRequest};
+use laravel::http::client::{self, Client, PendingRequest, reqwest};
 use laravel::prelude::*;
 use laravel::stream::StreamExt;
 use laravel::task;
 use serde::de::DeserializeOwned;
+
+/// Returns a client for an address a customer or an upload chose: it reaches only a public
+/// address, follows no redirect, retries nothing and uses no proxy from the environment. The
+/// caller sets its timeouts and keeps the client for the life of the process.
+// NOTE: OWASP ASVS 5.0 1.3.6 and the OWASP SSRF Prevention Cheat Sheet, "Case 2".
+pub fn public_client() -> Client {
+    Client::new().user_agent("OpenCash").configure_transport(|transport| {
+        transport
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .dns_resolver(Arc::new(PublicOnly))
+    })
+}
 
 /// An answer read whole, within the cap [`read`] was given.
 pub struct Answer {

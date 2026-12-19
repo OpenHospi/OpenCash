@@ -97,12 +97,6 @@ impl MailKind {
         }
     }
 
-    /// Tells whether a vereniging sends this mail while it waits for its review.
-    #[must_use]
-    pub const fn while_pending(self) -> bool {
-        self.held_for().is_none()
-    }
-
     /// Starts this mail to `recipients`, or returns `None` while its vereniging may not send it.
     ///
     /// Every mail of OpenCash starts here.
@@ -441,3 +435,6 @@ impl IntegrationPolicy {
         Ok(vereniging.status == VerenigingStatus::Active)
     }
 }
+
+#[cfg(test)]
+mod tests;
