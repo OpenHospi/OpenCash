@@ -604,6 +604,13 @@ const nl = {
         audit: 'Vastgelegd',
         when: 'Wanneer',
         who: 'Wie',
+        automatic: 'OpenCash automatisch',
+        rules: {
+            mollie_day: 'Mollie-dagvoorstel',
+            mollie_settlement: 'Mollie-kosten per uitbetaling',
+            mollie_invoice: 'Btw op de Mollie-factuur',
+        },
+        rule: (rule: string, name: string) => `${rule}, aangezet door ${name}`,
         document: 'Document',
         debitWhy:
             'Debet en credit zijn de twee kanten van elke boeking: wat op de ene rekening bij komt, gaat op de andere af.',
@@ -2028,6 +2035,11 @@ const nl = {
         congressusProfile: 'Websiteprofiel van Congressus',
         noCongressusProfile: 'Geen',
         congressusProfileSave: 'Profiel opslaan',
+        automatic: 'Automatisch boeken',
+        automaticWhy:
+            'OpenCash boekt elke afgelopen dag, uitbetaling en factuur van Mollie zelf zodra elke regel een rekening heeft. Wat niet compleet is, blijft in Te verwerken.',
+        automaticOn: (name: string, when: string) => `Aangezet door ${name} op ${when}`,
+        automaticStill: (name: string) => `Automatisch boeken staat stil: ${name} is geen penningmeester meer.`,
         profilesUnreachable: 'Mollie is niet bereikbaar, dus de websiteprofielen zijn nu niet te tonen.',
         startHint: 'OpenCash leest het Mollie-saldo vanaf deze dag.',
         startLater: 'Betalingen vóór deze dag tellen buiten OpenCash, of dubbel als ze al met de hand geboekt zijn.',

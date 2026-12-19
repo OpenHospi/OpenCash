@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';
 
 import { Gallery } from './gallery';
@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FieldGroup } from '@/components/ui/field';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { Form } from '@/lib/form';
 
 // Every shared component once, for the browser journeys (tests/e2e/components.spec.ts), then every
 // shadcn/ui component in its variants and states. The page is test data: it exists only in a

@@ -9,6 +9,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use opencash_money::{Balance, Cents, Overflow, Side, Signed};
+use serde::{Deserialize, Serialize};
 
 use crate::encryption;
 use crate::models::btw_aangifte::is_aangegeven;
@@ -80,6 +81,23 @@ pub struct NewEntry {
     reason: Option<String>,
     /// The beginbalans of the first boekjaar.
     opening: bool,
+    /// The rule that posts the entry without a click.
+    automatic: Option<Automatic>,
+}
+
+/// The rule that posted an entry without a click, under the setting the penningmeester turned on;
+/// the entry's poster is who turned it on.
+// NOTE: AWR art. 52 lid 6: the administratie gives the inspecteur insight into how it works, so an
+// automatic entry records "OpenCash automatisch", the rule and who enabled it (docs/ARCHITECTURE.md 4.12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Automatic {
+    /// A day's proposal of Mollie payments, refunds and chargebacks.
+    MollieDay,
+    /// The costs Mollie withheld from a settlement.
+    MollieSettlement,
+    /// The btw on Mollie's invoice.
+    MollieInvoice,
 }
 
 impl NewEntry {
@@ -111,6 +129,7 @@ impl NewEntry {
             line_count,
             reason: None,
             opening: false,
+            automatic: None,
         })
     }
 
@@ -158,6 +177,15 @@ impl NewEntry {
         Self { opening: true, ..self }
     }
 
+    /// Marks the entry as posted by `rule` without a click.
+    #[must_use]
+    pub fn automatic(self, rule: Option<Automatic>) -> Self {
+        Self {
+            automatic: rule,
+            ..self
+        }
+    }
+
     /// Keeps the reason the booker gave for overriding a warning, such as a btw amount that
     /// differs from its tariff.
     #[must_use]
@@ -198,6 +226,9 @@ pub struct JournalEntry {
     /// The beginbalans of the vereniging's first boekjaar; a boekjaar holds at most one.
     #[default]
     pub opening: bool,
+    /// The rule that posted the entry without a click; `posted_by` turned it on.
+    #[default]
+    pub automatic: Option<Automatic>,
 }
 
 /// What a new entry answers to.
@@ -443,6 +474,7 @@ impl JournalEntry {
             reason,
             line_count: entry.line_count,
             opening: entry.opening,
+            automatic: entry.automatic,
         })
         .await
         .map_err(|error| {

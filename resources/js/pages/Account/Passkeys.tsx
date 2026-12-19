@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { KeyRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 import { useMessages, validationMessage } from '@/lang';
 import { type CreationOptions, createPasskey, getPasskey, type PasskeyAnswer, passkeysSupported } from '@/passkey';
+import { useForm } from '@/lib/form';
 
 interface Props {
     passkeys: Passkey[];
