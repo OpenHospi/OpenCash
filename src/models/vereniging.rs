@@ -97,7 +97,7 @@ impl MailKind {
             | Self::DeletionConfirmed => None,
             Self::DeclaratieSubmitted(vereniging)
             | Self::BoekjaarReopened(vereniging)
-            | Self::CongressusRoleEnded(vereniging) => Some(vereniging),
+            | Self::CongressusRoleEnded(vereniging)
             | Self::PontoConsent(vereniging) => Some(vereniging),
         }
     }
