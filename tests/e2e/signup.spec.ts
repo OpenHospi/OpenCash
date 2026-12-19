@@ -134,14 +134,11 @@ test('a KvK number that is no number stays on step 1', async ({ page }) => {
     await expectNoAxeViolations(page);
 });
 
-test('the in-use page points to the penningmeester and sign-in', async ({ page }, testInfo) => {
+test('the in-use page points to the penningmeester, sign-in and a takeover request', async ({ page }, testInfo) => {
     await page.goto('/aanmelden/in-gebruik');
     await expect(page.getByRole('heading', { level: 1, name: 'Jullie vereniging gebruikt OpenCash al' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Inloggen' })).toHaveAttribute('href', '/sign-in');
-    await expect(page.getByRole('link', { name: 'support@opencash.nl' })).toHaveAttribute(
-        'href',
-        'mailto:support@opencash.nl',
-    );
+    await expect(page.getByRole('link', { name: 'Overname aanvragen' })).toHaveAttribute('href', '/overname');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-in-gebruik');
 });

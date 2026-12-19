@@ -1,0 +1,17 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+
+    The notice to the OpenCash team of a takeover request: admin metadata only.
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.team_takeover -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":vereniging", vereniging) }}</p>
+{{ mail.button(m.button, link) }}
+{% endblock %}
+
+{% block footer %}{% call mail.footer() %}{{ why }}{% endcall %}{% endblock %}

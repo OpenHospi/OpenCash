@@ -1,0 +1,1 @@
+- A new bestuur that reaches no role holder can request the administration with a signed KvK extract naming them. Every role holder gets an e-mail and can object in OpenCash for 14 days; after that the OpenCash team approves or refuses, and an approval sends the normal invitation as penningmeester.

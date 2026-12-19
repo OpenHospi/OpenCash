@@ -467,6 +467,18 @@ async fn the_description_goes_from_the_declaratie_that_made_the_entry(app: Appli
         refused.contains("decided once"),
         "a decided declaratie keeps its text: {refused}"
     );
+    let (entry, user) = (posted.id, cast.pen.id);
+    let other_text = format!(
+        "INSERT INTO redactions (journal_entry_id, part, ground, redacted_by)
+             VALUES ({entry}, 'description', 'niet_nodig', {user});
+         UPDATE declaraties SET description = description || '\\x00'::bytea WHERE id = {}",
+        approved.id
+    );
+    let refused = refusal(a, &other_text).await.unwrap_or_default();
+    assert!(
+        refused.contains("decided once"),
+        "a redaction admits only a sealed [verwijderd]: {refused}"
+    );
     redact(
         &app,
         a,
@@ -577,8 +589,9 @@ async fn the_bank_line_stays_as_the_bank_sent_it(app: Application) -> laravel::R
     Ok(())
 }
 
-// NOTE: ISO 32000-1 12.7.3.1, 14.9.3, 14.9.4, 12.3.3 and 14.3: a field value, the replacement text
-// of the structure tree, the outline and the metadata repeat a page outside its content stream.
+// NOTE: ISO 32000-1 12.7.3.1, 14.9.3, 14.9.4, 12.3.3, 7.7.4 and 14.3: a field value, the replacement
+// text of the structure tree, the outline, the name tree and the metadata repeat a page outside its
+// content stream.
 #[laravel::test]
 async fn a_blank_page_leaves_no_text_in_the_form_tags_outline_or_metadata(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
@@ -594,6 +607,8 @@ async fn a_blank_page_leaves_no_text_in_the_form_tags_outline_or_metadata(app: A
         "Xmp synthetisch",
         "Auteur synthetisch",
         "Titel synthetisch",
+        "Bijlage synthetisch",
+        "Script synthetisch",
     ];
     let (original, _) = a.scope(async || document.original().await).await?;
     let text = String::from_utf8_lossy(&original);

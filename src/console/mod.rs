@@ -16,7 +16,8 @@ use laravel::schedule::{self, Schedule};
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
-    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, decision, dormancy, notice, retention,
+    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, TakeoverRequest, decision, dormancy,
+    notice, retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
@@ -45,6 +46,13 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(notice::send_due)
         .name("admin-notices")
+        .every_minute()
+        .without_overlapping_for(10.minutes());
+    // An approved takeover request gets its invitation within a minute of the decision; our own
+    // interval (#557).
+    schedule
+        .call(TakeoverRequest::invite_approved)
+        .name("takeover-invitations")
         .every_minute()
         .without_overlapping_for(10.minutes());
     // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): the notices and the dormancy follow the days.

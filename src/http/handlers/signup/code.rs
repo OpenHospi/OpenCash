@@ -102,7 +102,9 @@ pub async fn update(session: Session, limits: Section<SignupLimits>) -> laravel:
     Ok(redirect_to(Page::Code))
 }
 
-fn props_of(code: &SignupCode) -> serde_json::Value {
+/// Returns what the code page shows of `code`: the attempts left, whether it expired and the wait
+/// before a new one.
+pub(crate) fn props_of(code: &SignupCode) -> serde_json::Value {
     serde_json::json!({
         "attemptsLeft": CODE_ATTEMPTS.saturating_sub(code.attempts),
         "expired": matches!(code.over(), Some(CodeCheck::Expired)),

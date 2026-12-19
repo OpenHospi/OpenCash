@@ -79,6 +79,12 @@ pub enum AdminAction {
     /// The scheduled exit deletion destroyed the key of a vereniging that left; its rows follow in
     /// the same run (`docs/ARCHITECTURE.md` 4.11).
     KeyDeleted,
+    /// The bestuur approved the open takeover request of a vereniging after its 14 days to object;
+    /// the database marks it in the same transaction and the app sends the invitation.
+    TakeoverApproved,
+    /// The bestuur refused the open takeover request of a vereniging; the database marks it and
+    /// clears the applicant in the same transaction.
+    TakeoverRefused,
     /// The team approved a pending vereniging; the database makes it active.
     VerenigingApproved,
     /// The team asked a pending vereniging a question, which the penningmeester answers in the app.
@@ -276,6 +282,38 @@ impl AdminVereniging {
         Self::query()
             .filter(Self::status.eq(VerenigingStatus::Pending))
             .count()
+            .await
+    }
+}
+
+/// A takeover request as the admin dashboard reads it: when, the claimed place in the bestuur, the
+/// seal of the extract and where it stands, without the applicant's name or address.
+#[model(table = "admin_takeover_requests")]
+pub struct AdminTakeoverRequest {
+    pub id: i64,
+    pub vereniging_id: VerenigingId,
+    pub board_role: BoardRole,
+    pub extract_signed_at: Timestamp,
+    pub requested_at: Timestamp,
+    /// The end of the 14 days to object; the database refuses an approval before it.
+    pub objections_end: Timestamp,
+    pub objected_at: Option<Timestamp>,
+    pub approved_at: Option<Timestamp>,
+    pub refused_at: Option<Timestamp>,
+    pub invited_at: Option<Timestamp>,
+}
+
+impl AdminTakeoverRequest {
+    /// Returns the last takeover request of `vereniging`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn last(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .order_by(Self::id.desc())
+            .first()
             .await
     }
 }
