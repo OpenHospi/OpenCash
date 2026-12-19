@@ -213,3 +213,17 @@ pub struct AdminVereniging {
     /// What the check of its uploaded KvK extract found, if one was uploaded.
     pub kvk_extract: Option<Outcome>,
 }
+
+impl AdminVereniging {
+    /// Counts the signups waiting for review, which the dashboard's sidebar shows on every page.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn pending_count() -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::status.eq(VerenigingStatus::Pending))
+            .count()
+            .await
+    }
+}

@@ -378,3 +378,28 @@ async fn only_the_bestuur_records_and_lifts_a_hold_which_blocks_a_deletion(app: 
     })
     .await
 }
+
+#[laravel::test]
+async fn every_admin_page_counts_the_signups_waiting_for_each_role(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_pending_count", 4, &SIGN_IN, async |app| {
+        let google = Google::new();
+        for person in [&SUPPORTER, &BOARD_MEMBER] {
+            let session = signed_in(app, &google, person).await;
+            let queue = app.get("/admin/aanmeldingen").with_cookies_from(&session).await;
+            let queue = queue.assert_ok().assert_inertia();
+            let waiting = queue.prop("pending").and_then(Value::as_array).expect("a queue").len();
+            assert!(waiting > 0, "the seeded queue is not empty");
+            queue.equals("pendingCount", waiting);
+            for page in ["/admin", "/admin/verenigingen/1"] {
+                app.get(page)
+                    .with_cookies_from(&session)
+                    .await
+                    .assert_ok()
+                    .assert_inertia()
+                    .equals("pendingCount", waiting);
+            }
+        }
+        Ok(())
+    })
+    .await
+}

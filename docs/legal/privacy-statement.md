@@ -32,6 +32,7 @@ OpenCash is free bookkeeping software for Dutch verenigingen (associations). Sti
 |---|---|
 | Name | Stichting OpenHospi |
 | Town | Groningen |
+| Postal address | [the stichting's address; the bestuur fills it in] |
 | KvK number | 42025113 |
 | Privacy contact | <privacy@opencash.nl> |
 | Other questions | <support@opencash.nl> |
@@ -101,13 +102,13 @@ No law obliges you. Without a name and e-mail address we cannot check your signu
 - **You may object** to the use of your data, on grounds relating to your situation (art. 21(1)). We then stop, unless we have compelling grounds that prevail, such as an ongoing investigation of misuse.
 - The right to take your data to another service (art. 20) does not apply here, because we do not use your data on the basis of consent or a contract with you (art. 20(1)(a)). What a vereniging can export from OpenCash is on <https://opencash.nl/juridisch/export>.
 
-Send your request to <privacy@opencash.nl>. We answer within one month; for many or complex requests this may take two more months, and we tell you so within that first month (art. 12(3)). We may ask who you are, so that we do not give your data to someone else.
+Send your request to <privacy@opencash.nl>. We answer within one month; for many or complex requests this may take two more months, and we tell you so within that first month (art. 12(3)). We may ask who you are, so that we do not give your data to someone else. After deletion your data stays in our encrypted backups for at most 35 days. If your request concerns a demand from the police or the public prosecutor, we may sometimes say nothing about it (Sv 126bb(5); GDPR art. 14(5)(d); UAVG art. 41(1)(d)).
 
 If you disagree with us, you can lodge a complaint with the Autoriteit Persoonsgegevens (GDPR art. 77; UAVG art. 6(2)) at <https://autoriteitpersoonsgegevens.nl/>.
 
 ### 10. Security
 
-Every vereniging has its own key (AES-256-GCM). The keys are in a separate key service at Hetzner. Our team has no access to a vereniging's bookkeeping, not even to help. OpenCash has no passwords: you sign in with a passkey or through your vereniging's sign-in system. Annex III of the processing agreement says more.
+Every vereniging has its own key (AES-256-GCM). The keys are in a separate key service at Hetzner. Our team cannot open a vereniging's bookkeeping in the software, not even to help. One administrator can technically reach the keys, and does so only when the law obliges us. OpenCash has no passwords: you sign in with a passkey or through your vereniging's sign-in system. Annex III of the processing agreement says more.
 
 ### 11. Changes
 

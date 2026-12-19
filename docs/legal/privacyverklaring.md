@@ -31,6 +31,7 @@ OpenCash is gratis boekhoudsoftware voor Nederlandse verenigingen. Stichting Ope
 |---|---|
 | Naam | Stichting OpenHospi |
 | Plaats | Groningen |
+| Postadres | [het adres van de stichting; vult het bestuur in] |
 | KvK-nummer | 42025113 |
 | Contact over privacy | <privacy@opencash.nl> |
 | Andere vragen | <support@opencash.nl> |
@@ -100,13 +101,13 @@ Geen wet verplicht je. Zonder naam en e-mailadres kunnen wij je aanmelding niet 
 - **Je mag bezwaar maken** tegen het gebruik van je gegevens, met een reden die met jouw situatie te maken heeft (art. 21 lid 1). Wij stoppen dan, tenzij wij dwingende redenen hebben die zwaarder wegen, bijvoorbeeld een lopend onderzoek naar misbruik.
 - Het recht om je gegevens mee te nemen naar een andere dienst (art. 20) geldt hier niet, omdat wij je gegevens niet op toestemming of een overeenkomst met jou gebruiken (art. 20 lid 1 onder a). Wat een vereniging uit OpenCash kan exporteren, staat op <https://opencash.nl/juridisch/export>.
 
-Stuur je verzoek naar <privacy@opencash.nl>. Wij antwoorden binnen een maand; bij veel of ingewikkelde verzoeken mag dat twee maanden langer, en dat laten wij je dan binnen die eerste maand weten (art. 12 lid 3). Wij kunnen vragen wie je bent, zodat wij je gegevens niet aan een ander geven.
+Stuur je verzoek naar <privacy@opencash.nl>. Wij antwoorden binnen een maand; bij veel of ingewikkelde verzoeken mag dat twee maanden langer, en dat laten wij je dan binnen die eerste maand weten (art. 12 lid 3). Wij kunnen vragen wie je bent, zodat wij je gegevens niet aan een ander geven. Na het verwijderen staan je gegevens nog hoogstens 35 dagen in onze versleutelde back-ups. Gaat je vraag over een vordering van politie of justitie, dan mogen wij daar soms niets over zeggen (Sv 126bb lid 5; AVG art. 14 lid 5 onder d; UAVG art. 41 lid 1 onder d).
 
 Ben je het niet met ons eens, dan kun je een klacht indienen bij de Autoriteit Persoonsgegevens (AVG art. 77; UAVG art. 6 lid 2), via <https://autoriteitpersoonsgegevens.nl/>.
 
 ### 10. Beveiliging
 
-Elke vereniging heeft een eigen sleutel (AES-256-GCM). De sleutels staan in een aparte sleuteldienst bij Hetzner. Ons team heeft geen toegang tot de boekhouding van een vereniging, ook niet om te helpen. OpenCash heeft geen wachtwoorden: je logt in met een passkey of via het inlogsysteem van je vereniging. Meer staat in bijlage III van de verwerkersovereenkomst.
+Elke vereniging heeft een eigen sleutel (AES-256-GCM). De sleutels staan in een aparte sleuteldienst bij Hetzner. Ons team kan in de software niet bij de boekhouding van een vereniging, ook niet om te helpen. Eén beheerder kan technisch wel bij de sleutels. Die doet dat alleen als de wet ons verplicht. OpenCash heeft geen wachtwoorden: je logt in met een passkey of via het inlogsysteem van je vereniging. Meer staat in bijlage III van de verwerkersovereenkomst.
 
 ### 11. Wijzigingen
 
