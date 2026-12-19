@@ -50,6 +50,7 @@ pub enum MailKind {
     TeamSignupNotice,
     AgreementConfirmed,
     AdminNotice,
+    SuspensionNotice,
     Dormancy,
     RetentionNotice,
     DeletionConfirmed,
@@ -75,6 +76,7 @@ impl MailKind {
             | Self::TeamSignupNotice
             | Self::AgreementConfirmed
             | Self::AdminNotice
+            | Self::SuspensionNotice
             | Self::Dormancy
             | Self::RetentionNotice
             | Self::DeletionConfirmed => None,
