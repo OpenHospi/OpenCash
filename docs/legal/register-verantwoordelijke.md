@@ -56,7 +56,7 @@ Voor de verwerkingen 2.1 tot en met 2.5 is de grondslag het gerechtvaardigd bela
 
 - **Doel:** fouten vinden en oplossen.
 - **Betrokkenen:** gebruikers van OpenCash. Foutmeldingen en metingen horen geen persoonsgegevens te bevatten; het register noemt ze voor de zekerheid.
-- **Gegevens:** bij een fout het soort fout, de statuscode en de plek in de code; bij een meting van een verzoek de route, zoals `/v/{slug}`, de statuscode en de duur. Geen namen, e-mailadressen, IP-adressen van gebruikers, bedragen of inhoud van verzoeken.
+- **Gegevens:** bij een fout het soort fout, de statuscode en de plek in de code; bij een meting van een verzoek de route, zoals `/declaraties/{declaratie}`, de statuscode en de duur. Geen namen, e-mailadressen, IP-adressen van gebruikers, bedragen of inhoud van verzoeken.
 - **Ontvangers:** Sentry (hoofdstuk 3).
 - **Wissen:** na 90 dagen.
 
