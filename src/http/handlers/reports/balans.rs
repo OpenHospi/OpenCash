@@ -48,7 +48,7 @@ pub async fn show(
         None => {
             let beginbalans = report::beginbalans(boekjaren.shown()).await?;
             let prior = (!beginbalans.is_empty()).then_some(Prior::Beginbalans);
-            (prior, prior.is_some().then_some(beginbalans), 0)
+            (prior, prior.is_some().then_some(beginbalans), Cents::ZERO)
         }
     };
     let locale = Locale::of(&request);
@@ -66,21 +66,21 @@ pub async fn show(
         locale,
         &[AccountKind::EigenVermogen, AccountKind::Schuld],
     );
-    if result != 0 || previous_result != 0 {
+    if result != Cents::ZERO || previous_result != Cents::ZERO {
         let previous_result = previous.is_some().then_some(previous_result);
         add_result(&mut passiva, carrier, result, previous_result, locale)?;
     }
     // NOTE: docs/ARCHITECTURE.md 4.8: the floor of the buffer is a setting on the algemene reserve
     // (RGS BEivOvrAlr) that warns and never blocks.
-    let reserve: i64 = -saldi
+    let reserve = saldi
         .iter()
         .filter(|saldo| saldo.rgs_code.starts_with("BEivOvrAlr"))
-        .map(|saldo| saldo.cents)
-        .sum::<i64>();
+        .try_fold(Cents::ZERO, |sum, saldo| sum.checked_add(saldo.cents))?
+        .negated();
     let floor = Vereniging::buffer_floor(user.vereniging_id)
         .await?
-        .map(|floor| json!({ "cents": floor, "reserve": reserve, "below": reserve < floor }));
-    let ((activa_total, activa_previous), (passiva_total, passiva_previous)) = (total(&activa), total(&passiva));
+        .map(|floor| json!({ "cents": floor, "reserve": reserve, "below": reserve.get() < floor }));
+    let ((activa_total, activa_previous), (passiva_total, passiva_previous)) = (total(&activa)?, total(&passiva)?);
     let totals = json!({
         "activa": activa_total,
         "passiva": passiva_total,
@@ -106,8 +106,8 @@ pub async fn show(
 fn add_result(
     passiva: &mut Vec<Group>,
     carrier: Option<crate::models::AccountId>,
-    result: i64,
-    previous: Option<i64>,
+    result: Cents,
+    previous: Option<Cents>,
     locale: Locale,
 ) -> laravel::Result<()> {
     if let Some(line) = passiva
@@ -115,9 +115,9 @@ fn add_result(
         .flat_map(|group| &mut group.lines)
         .find(|line| line.id.is_some() && line.id == carrier)
     {
-        line.cents += result;
+        line.cents = line.cents.checked_add(result)?;
         if let Some(previous) = previous {
-            *line.previous.get_or_insert(0) += previous;
+            line.previous = Some(line.previous.unwrap_or_default().checked_add(previous)?);
         }
         return Ok(());
     }
@@ -171,7 +171,7 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
         None => {
             let beginbalans = report::beginbalans(boekjaren.shown()).await?;
             let prior = (!beginbalans.is_empty()).then_some(Prior::Beginbalans);
-            (prior, prior.is_some().then_some(beginbalans), 0)
+            (prior, prior.is_some().then_some(beginbalans), Cents::ZERO)
         }
     };
     let activa = groups(
@@ -188,18 +188,13 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
         locale,
         &[AccountKind::EigenVermogen, AccountKind::Schuld],
     );
-    if result != 0 || previous_result != 0 {
+    if result != Cents::ZERO || previous_result != Cents::ZERO {
         let previous_result = previous.is_some().then_some(previous_result);
         add_result(&mut passiva, carrier, result, previous_result, locale)?;
     }
     let mut table =
         Table::new(locale, "balans", boekjaren.shown().label())?.columns(&["account", "amount", "previous"])?;
-    let previous_cell = |cents: Option<i64>| -> laravel::Result<Cell> {
-        Ok(match cents {
-            Some(cents) => Cell::Cents(Cents::new(cents)?),
-            None => Cell::Empty,
-        })
-    };
+    let previous_cell = |cents: Option<Cents>| cents.map_or(Cell::Empty, Cell::Cents);
     for (key, side) in [("activa", &activa), ("passiva", &passiva)] {
         table
             .rows
@@ -216,18 +211,16 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
                 };
                 table.rows.push(vec![
                     Cell::Text(name),
-                    Cell::Cents(Cents::new(line.cents)?),
-                    previous_cell(line.previous)?,
+                    Cell::Cents(line.cents),
+                    previous_cell(line.previous),
                 ]);
             }
         }
         let label = format!("{} {}", table.text("total")?, table.text(key)?.to_lowercase());
-        let (cents, previous) = total(side);
-        table.rows.push(vec![
-            Cell::Text(label),
-            Cell::Cents(Cents::new(cents)?),
-            previous_cell(previous)?,
-        ]);
+        let (cents, previous) = total(side)?;
+        table
+            .rows
+            .push(vec![Cell::Text(label), Cell::Cents(cents), previous_cell(previous)]);
     }
     table.signers = bestuurders(boekjaren.shown().vereniging_id).await?;
 

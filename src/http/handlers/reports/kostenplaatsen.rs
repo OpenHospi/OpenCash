@@ -33,26 +33,25 @@ pub struct IndexQuery {
 }
 
 /// The begrote baten and lasten of one row in each version shown, in cents.
-type Budgets = Vec<(i64, i64)>;
+type Budgets = Vec<(Cents, Cents)>;
 
 /// One row of the report: the budgets of the versions shown and the realised baten and lasten.
 struct Row {
     budgets: Budgets,
-    baten: i64,
-    lasten: i64,
+    baten: Cents,
+    lasten: Cents,
 }
 
 impl Row {
     /// The realised saldo less the begrote saldo of the last version shown; `None` without one.
-    fn verschil(&self) -> laravel::Result<Option<i64>> {
+    fn verschil(&self) -> laravel::Result<Option<Cents>> {
         let Some(&(baten, lasten)) = self.budgets.last() else {
             return Ok(None);
         };
-        let saldo = |baten: i64, lasten: i64| baten.checked_sub(lasten).or_abort(500);
         Ok(Some(
-            saldo(self.baten, self.lasten)?
-                .checked_sub(saldo(baten, lasten)?)
-                .or_abort(500)?,
+            self.baten
+                .checked_sub(self.lasten)?
+                .checked_sub(baten.checked_sub(lasten)?)?,
         ))
     }
 
@@ -69,25 +68,22 @@ impl Row {
             "budgets": budgets,
             "baten": self.baten,
             "lasten": self.lasten,
-            "saldo": self.baten.checked_sub(self.lasten).or_abort(500)?,
+            "saldo": self.baten.checked_sub(self.lasten)?,
             "verschil": verschil,
-            "warning": percent.zip(self.budgets.last()).and_then(|(percent, &(_, begroot))| BudgetWarning::of(begroot, self.lasten, percent)),
+            "warning": percent.zip(self.budgets.last()).and_then(|(percent, &(_, begroot))| BudgetWarning::of(begroot.get(), self.lasten.get(), percent)),
         }))
     }
 
     fn cells(&self, label: String) -> laravel::Result<Vec<Cell>> {
         let mut cells = vec![Cell::Text(label)];
         for &(baten, lasten) in &self.budgets {
-            cells.extend([Cell::Cents(Cents::new(baten)?), Cell::Cents(Cents::new(lasten)?)]);
+            cells.extend([Cell::Cents(baten), Cell::Cents(lasten)]);
         }
-        cells.extend([
-            Cell::Cents(Cents::new(self.baten)?),
-            Cell::Cents(Cents::new(self.lasten)?),
-        ]);
-        cells.push(match self.verschil()? {
-            Some(verschil) => Cell::Cents(Cents::new(verschil)?),
-            None => Cell::Cents(Cents::new(self.baten.checked_sub(self.lasten).or_abort(500)?)?),
-        });
+        cells.extend([Cell::Cents(self.baten), Cell::Cents(self.lasten)]);
+        cells.push(Cell::Cents(match self.verschil()? {
+            Some(verschil) => verschil,
+            None => self.baten.checked_sub(self.lasten)?,
+        }));
         Ok(cells)
     }
 }
@@ -111,8 +107,8 @@ struct Reservering {
     toevoeging: bool,
     /// The Dutch and the English name of the reserve.
     reserve: (String, String),
-    budgets: Vec<i64>,
-    booked: i64,
+    budgets: Vec<Cents>,
+    booked: Cents,
 }
 
 impl Reservering {
@@ -135,15 +131,15 @@ impl Reservering {
         for account in Begroting::reserves(boekjaar.vereniging_id).await? {
             let (added, withdrawn) = booked.get(&account.id).copied().unwrap_or_default();
             for (toevoeging, booked) in [(true, added), (false, withdrawn)] {
-                let budgets: Vec<i64> = planned
+                let budgets: Vec<Cents> = planned
                     .iter()
                     .map(|lines| {
-                        lines
-                            .get(&account.id)
-                            .map_or(0, |line| if toevoeging { line.toevoeging } else { line.onttrekking })
+                        lines.get(&account.id).map_or(Cents::ZERO, |line| {
+                            if toevoeging { line.toevoeging } else { line.onttrekking }
+                        })
                     })
                     .collect();
-                if booked == 0 && budgets.iter().all(|&cents| cents == 0) {
+                if booked == Cents::ZERO && budgets.iter().all(|&cents| cents == Cents::ZERO) {
                     continue;
                 }
                 listed.push(Self {
@@ -166,7 +162,7 @@ impl Reservering {
         let budgets: serde_json::Map<String, Value> = keys
             .iter()
             .cloned()
-            .zip(self.budgets.iter().copied().map(Value::from))
+            .zip(self.budgets.iter().map(|cents| json!(cents)))
             .collect();
         json!({
             "kind": if self.toevoeging { "toevoeging" } else { "onttrekking" },
@@ -215,20 +211,27 @@ impl Overview {
             let saldo = saldi.get(&place.id);
             let budgets = lines
                 .iter()
-                .map(|lines| lines.get(&place.id).map_or((0, 0), |line| (line.baten, line.lasten)))
+                .map(|lines| {
+                    lines
+                        .get(&place.id)
+                        .map_or(Default::default(), |line| (line.baten, line.lasten))
+                })
                 .collect();
             let name = place.decrypt_name().await?;
             let row = Row {
                 budgets,
-                baten: saldo.map_or(0, |saldo| saldo.baten),
-                lasten: saldo.map_or(0, |saldo| saldo.lasten),
+                baten: saldo.map_or(Cents::ZERO, |saldo| saldo.baten),
+                lasten: saldo.map_or(Cents::ZERO, |saldo| saldo.lasten),
             };
             rows.push((place, name, row));
         }
         let onvoorzien = Row {
-            budgets: shown.iter().map(|&place| (0, versions[place].onvoorzien)).collect(),
-            baten: 0,
-            lasten: 0,
+            budgets: shown
+                .iter()
+                .map(|&place| (Cents::ZERO, versions[place].onvoorzien))
+                .collect(),
+            baten: Cents::ZERO,
+            lasten: Cents::ZERO,
         };
         let result = report::result(boekjaar).await?;
         let mut total = Row {
@@ -238,10 +241,7 @@ impl Overview {
         };
         for (_, _, row) in &rows {
             for (sum, &(baten, lasten)) in total.budgets.iter_mut().zip(&row.budgets) {
-                *sum = (
-                    sum.0.checked_add(baten).or_abort(500)?,
-                    sum.1.checked_add(lasten).or_abort(500)?,
-                );
+                *sum = (sum.0.checked_add(baten)?, sum.1.checked_add(lasten)?);
             }
         }
 
@@ -336,10 +336,8 @@ impl Overview {
                         &onttrekking
                     };
                     let mut cells = vec![Cell::Text(format!("{kind} {}", reservering.name(locale)))];
-                    for &cents in &reservering.budgets {
-                        cells.push(Cell::Cents(Cents::new(cents)?));
-                    }
-                    cells.push(Cell::Cents(Cents::new(reservering.booked)?));
+                    cells.extend(reservering.budgets.iter().copied().map(Cell::Cents));
+                    cells.push(Cell::Cents(reservering.booked));
                     Ok(cells)
                 })
                 .collect::<laravel::Result<_>>()?;
@@ -494,12 +492,10 @@ pub async fn show(
     let budget = match Begroting::current(boekjaar).await? {
         Some(version) => {
             let line = version.lines().await?.get(&id).copied();
-            let begroot = line
-                .map_or(Some(0), |line| line.baten.checked_sub(line.lasten))
-                .or_abort(500)?;
-            let saldo = totals.as_ref().map_or(0, |totals| totals.saldo);
+            let begroot = line.map_or(Ok(Cents::ZERO), |line| line.baten.checked_sub(line.lasten))?;
+            let saldo = totals.as_ref().map_or(Cents::ZERO, |totals| totals.saldo);
             let warning = BudgetWarnings::of(boekjaar).await?.of_kostenplaats(id);
-            Some(json!({ "saldo": begroot, "left": saldo.checked_sub(begroot).or_abort(500)?, "warning": warning }))
+            Some(json!({ "saldo": begroot, "left": saldo.checked_sub(begroot)?, "warning": warning }))
         }
         None => None,
     };
@@ -522,16 +518,16 @@ pub async fn show(
             };
             table.rows.push(vec![
                 Cell::Text(name),
-                Cell::Cents(Cents::new(found.map_or(0, |row| row.baten))?),
-                Cell::Cents(Cents::new(found.map_or(0, |row| row.lasten))?),
-                Cell::Cents(Cents::new(found.map_or(0, |row| row.saldo))?),
+                Cell::Cents(found.map_or(Cents::ZERO, |row| row.baten)),
+                Cell::Cents(found.map_or(Cents::ZERO, |row| row.lasten)),
+                Cell::Cents(found.map_or(Cents::ZERO, |row| row.saldo)),
             ]);
         }
         let sum = vec![
             Cell::Text(table.text("total")?),
-            Cell::Cents(Cents::new(totals.as_ref().map_or(0, |totals| totals.baten))?),
-            Cell::Cents(Cents::new(totals.as_ref().map_or(0, |totals| totals.lasten))?),
-            Cell::Cents(Cents::new(totals.as_ref().map_or(0, |totals| totals.saldo))?),
+            Cell::Cents(totals.as_ref().map_or(Cents::ZERO, |totals| totals.baten)),
+            Cell::Cents(totals.as_ref().map_or(Cents::ZERO, |totals| totals.lasten)),
+            Cell::Cents(totals.as_ref().map_or(Cents::ZERO, |totals| totals.saldo)),
         ];
         table.rows.push(sum);
         return Ok(table.download(format)?.into_response());
@@ -550,9 +546,9 @@ pub async fn show(
             json!({
                 "number": sub.map(|sub| sub.code(&place)),
                 "name": sub.and_then(|sub| sub_names.get(&sub.id)),
-                "baten": found.map_or(0, |row| row.baten),
-                "lasten": found.map_or(0, |row| row.lasten),
-                "saldo": found.map_or(0, |row| row.saldo),
+                "baten": found.map_or(Cents::ZERO, |row| row.baten),
+                "lasten": found.map_or(Cents::ZERO, |row| row.lasten),
+                "saldo": found.map_or(Cents::ZERO, |row| row.saldo),
                 "href": sub.map_or_else(|| href("zonder"), |sub| href(&sub.id.to_string())),
             })
         };
@@ -586,9 +582,9 @@ pub async fn show(
                 "active": place.active,
             }),
             totals => json!({
-                "baten": totals.as_ref().map_or(0, |totals| totals.baten),
-                "lasten": totals.as_ref().map_or(0, |totals| totals.lasten),
-                "saldo": totals.as_ref().map_or(0, |totals| totals.saldo),
+                "baten": totals.as_ref().map_or(Cents::ZERO, |totals| totals.baten),
+                "lasten": totals.as_ref().map_or(Cents::ZERO, |totals| totals.lasten),
+                "saldo": totals.as_ref().map_or(Cents::ZERO, |totals| totals.saldo),
             }),
             budget,
             subkostenplaatsen => split,

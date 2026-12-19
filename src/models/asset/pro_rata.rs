@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, Boekjaar, BoekjaarId, LedgerPolicy, User, UserId, VerenigingId};
+use opencash_money::Cents;
 
 super::super::id! {
     /// Identifies a deduction ratio of a boekjaar.
@@ -67,9 +68,9 @@ impl HerzieningRatio {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, db::FromRow)]
 pub struct ProRata {
     /// In cents: the vergoedingen in rubrieken 1a, 1b, 1c, 1e, 3a, 3b and 3c.
-    pub taxed: i64,
+    pub taxed: Cents,
     /// In cents: the omzet without a btw-code on the accounts marked vrijgesteld.
-    pub exempt: i64,
+    pub exempt: Cents,
 }
 
 impl ProRata {
@@ -105,7 +106,7 @@ impl ProRata {
     // NOTE: UB OB 1968 art. 11 lid 1 onder c; besluit BWBR0044485 §3.3.4.2: "op hele procenten naar
     // boven wordt afgerond".
     pub fn percentage(self) -> Option<i16> {
-        let (taxed, exempt) = (i128::from(self.taxed), i128::from(self.exempt));
+        let (taxed, exempt) = (i128::from(self.taxed.get()), i128::from(self.exempt.get()));
         let total = taxed + exempt;
         if taxed < 0 || exempt < 0 || total == 0 {
             return None;

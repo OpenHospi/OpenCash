@@ -25,6 +25,7 @@ use super::database::check_now;
 use super::documents::{claimed_png, locked_pdf, session, stored};
 use super::roles::Cast;
 use super::verenigingen::vereniging;
+use opencash_money::Cents;
 
 pub(crate) const DECLARATIES: &str = "/declaraties";
 
@@ -122,7 +123,7 @@ async fn a_member_without_a_role_submits_and_nothing_is_booked(app: Application)
     assert_eq!(
         (
             declaratie.status,
-            declaratie.cents,
+            declaratie.cents.get(),
             declaratie.submitted_by,
             declaratie.new_iban
         ),
@@ -475,7 +476,7 @@ async fn approval_books_the_cost_against_te_betalen_declaraties_with_the_receipt
             .get()
             .await?
             .into_iter()
-            .map(|line| (i64::from(line.account_id), line.amount, line.btw_code))
+            .map(|line| (i64::from(line.account_id), line.amount.get(), line.btw_code))
             .collect();
         assert_eq!(lines, [(cost, 3495, None), (payable, -3495, None)]);
         let receipt = Document::find_or_fail(declaratie.document_id.expect("a receipt")).await?;
@@ -664,7 +665,7 @@ async fn the_repayment_bank_line_is_proposed_and_closes_the_declaratie(app: Appl
     let line = a
         .scope(async || {
             BankLine::query()
-                .filter(BankLine::cents.eq(-1000))
+                .filter(BankLine::cents.eq(Cents::new(-1000)?))
                 .first_or_fail()
                 .await
         })
@@ -682,7 +683,7 @@ async fn the_repayment_bank_line_is_proposed_and_closes_the_declaratie(app: Appl
     let line = a
         .scope(async || {
             BankLine::query()
-                .filter(BankLine::cents.eq(-3495))
+                .filter(BankLine::cents.eq(Cents::new(-3495)?))
                 .first_or_fail()
                 .await
         })

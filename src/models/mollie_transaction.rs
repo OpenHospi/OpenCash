@@ -19,6 +19,7 @@ use crate::models::{
 };
 use crate::mollie::{self, Access, BalanceTransaction, MollieError, Payment};
 use crate::rules::BtwTariefKind;
+use opencash_money::Cents;
 
 super::id! {
     /// Identifies a movement on a vereniging's Mollie balance.
@@ -42,8 +43,8 @@ pub struct MollieTransaction {
     pub payment_link_id: Option<String>,
     pub profile_id: Option<String>,
     /// The amount that moved before Mollie's deductions, negative when it left the balance.
-    pub cents: i64,
-    pub deduction_cents: i64,
+    pub cents: Cents,
+    pub deduction_cents: Cents,
     /// The day in Europe/Amsterdam a payment was paid, else the day of the movement.
     pub occurred_on: Date,
     /// Mollie's description, encrypted as record `mollie_transactions/<id>/description`.
@@ -128,7 +129,7 @@ pub struct RefusedMovement {
     pub id: MollieTransactionId,
     pub on: Date,
     pub kind: String,
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 /// The blind-index field of the recognition key.
@@ -612,8 +613,8 @@ async fn store(
         settlement_id: context.settlement_id.clone(),
         payment_link_id: link.cloned(),
         profile_id: payment.map(|payment| payment.profile_id.clone()),
-        cents: movement.initial_amount.cents()?,
-        deduction_cents: movement.deductions.as_ref().map_or(Ok(0), mollie::Amount::cents)?,
+        cents: Cents::new(movement.initial_amount.cents()?)?,
+        deduction_cents: Cents::new(movement.deductions.as_ref().map_or(Ok(0), mollie::Amount::cents)?)?,
         occurred_on,
         description,
         recognition,

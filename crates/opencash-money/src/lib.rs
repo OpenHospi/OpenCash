@@ -13,6 +13,11 @@ use std::num::{NonZeroI64, NonZeroU32, NonZeroU64};
 
 use thiserror::Error;
 
+#[cfg(feature = "database")]
+mod database;
+#[cfg(feature = "serde")]
+mod serde;
+
 /// Signals that a result falls outside the range of [`Cents`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("the amount is outside the range of i64 cents")]

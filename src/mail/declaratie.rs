@@ -84,7 +84,7 @@ impl DeclaratieNotice {
                 let notice = DeclaratieMail::new(
                     submitter.language().await?,
                     &Vereniging::find_or_fail(vereniging).await?.name,
-                    Cents::new(declaratie.cents)?,
+                    declaratie.cents,
                     &declaratie.decrypt_description().await?,
                     url::route(declaraties::show, declaratie.id)?,
                 )?;

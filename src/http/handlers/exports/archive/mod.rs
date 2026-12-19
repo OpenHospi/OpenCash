@@ -227,8 +227,8 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
                 .map(|saldo| -> laravel::Result<Vec<String>> {
                     Ok(vec![
                         saldo.number.clone(),
-                        Cents::new(saldo.cents)?.max(Cents::ZERO).decimal(),
-                        Cents::new(saldo.cents)?.negated().max(Cents::ZERO).decimal(),
+                        saldo.cents.max(Cents::ZERO).decimal(),
+                        saldo.cents.negated().max(Cents::ZERO).decimal(),
                     ])
                 })
                 .collect::<laravel::Result<Vec<_>>>()?,

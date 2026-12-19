@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use super::database::check_now;
 use super::journal::{SOURCE, account, line};
 use super::verenigingen::{give_role, member, vereniging};
+use opencash_money::Cents;
 
 pub(crate) fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -80,7 +81,7 @@ async fn an_asset_takes_the_amount_and_date_of_its_line(app: Application) -> lar
     a.scope(async || {
         let asset = Asset::query().first_or_fail().await?;
         assert_eq!(
-            (asset.cost, asset.in_use_on, asset.booked_on),
+            (asset.cost.get(), asset.in_use_on, asset.booked_on),
             (120_000, date(2026, 10, 5), date(2026, 10, 5))
         );
         assert_eq!(asset.kind, AssetKind::RoerendeZaak);
@@ -223,7 +224,12 @@ async fn the_penningmeester_confirms_one_depreciation_entry_for_the_year(app: Ap
             .await?
         {
             let number = Account::find_or_fail(line.account_id).await?.number;
-            lines.push((number, line.amount, line.kostenplaats_id.is_some(), line.rgs_mutatie));
+            lines.push((
+                number,
+                line.amount.get(),
+                line.kostenplaats_id.is_some(),
+                line.rgs_mutatie,
+            ));
         }
         assert_eq!(
             lines,
@@ -465,7 +471,7 @@ async fn a_sale_books_the_depreciation_so_far_and_the_loss(app: Application) -> 
         check_now().await?;
         let disposed = Asset::query().first_or_fail().await?;
         assert_eq!(
-            (disposed.disposed_on, disposed.proceeds),
+            (disposed.disposed_on, disposed.proceeds.map(Cents::get)),
             (Some(date(2026, 12, 15)), Some(100_000))
         );
         let entry = JournalEntry::find_or_fail(disposed.disposal_entry_id.unwrap()).await?;
@@ -478,7 +484,7 @@ async fn a_sale_books_the_depreciation_so_far_and_the_loss(app: Application) -> 
         {
             lines.push((
                 Account::find_or_fail(line.account_id).await?.number,
-                line.amount,
+                line.amount.get(),
                 line.rgs_mutatie,
             ));
         }
@@ -755,12 +761,12 @@ async fn the_overview_of_the_vaste_activa_closes_per_group(app: Application) -> 
                     group.number.as_str(),
                     group.name.as_str(),
                     [
-                        group.begin,
-                        group.bought,
-                        group.disposed,
-                        group.depreciated,
-                        group.end,
-                        group.cumulative,
+                        group.begin.get(),
+                        group.bought.get(),
+                        group.disposed.get(),
+                        group.depreciated.get(),
+                        group.end.get(),
+                        group.cumulative.get(),
                     ],
                 )
             })

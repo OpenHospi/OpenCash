@@ -11,10 +11,19 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+laravel-rust = { version = "0.4", default-features = false, features = ["database-postgres"], optional = true }
+serde = { version = "1", optional = true }
 thiserror = "2"
+
+[features]
+# Encodes and decodes Cents as a bigint column of Laravel for Rust, and as a
+# JSON integer.
+database = ["dep:laravel-rust", "serde"]
+serde = ["dep:serde"]
 
 [dev-dependencies]
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+serde_json = "1"
 
 # Money never wraps, never panics and never touches a float; clippy.toml in
 # this directory bans the float types themselves.

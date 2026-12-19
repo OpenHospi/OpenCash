@@ -19,6 +19,7 @@ use serde_json::json;
 use super::assets::{algemeen, line_of, purchase, session};
 use super::journal::{SOURCE, account, line};
 use super::verenigingen::{give_role, member, vereniging};
+use opencash_money::Cents;
 
 const REPORT: &str = "/rapporten/herziening";
 const RATIO: &str = "/rapporten/herziening/verhouding";
@@ -27,7 +28,13 @@ const RATIO: &str = "/rapporten/herziening/verhouding";
 // so 2/3 is 67 where the Belastingdienst's own example deducts an unrounded 2/3.
 #[test]
 fn the_pro_rata_rounds_up_to_a_whole_percent() {
-    let ratio = |taxed, exempt| ProRata { taxed, exempt }.percentage();
+    let ratio = |taxed, exempt| {
+        ProRata {
+            taxed: Cents::new(taxed).expect("cents"),
+            exempt: Cents::new(exempt).expect("cents"),
+        }
+        .percentage()
+    };
     assert_eq!(ratio(200_000, 100_000), Some(67));
     assert_eq!(ratio(1, 999), Some(1));
     assert_eq!(ratio(999, 1), Some(100));

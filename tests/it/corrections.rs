@@ -36,7 +36,7 @@ async fn amounts(entry: JournalEntryId) -> laravel::Result<Vec<i64>> {
         .get()
         .await?
         .into_iter()
-        .map(|line| line.amount)
+        .map(|line| line.amount.get())
         .collect())
 }
 
@@ -321,7 +321,7 @@ pub async fn btw_per_rubriek(a: VerenigingId) -> laravel::Result<Vec<(String, i6
         .scope(async || btw_figures(a, date(2026, 10, 1), date(2026, 12, 31)).await)
         .await?
         .into_iter()
-        .map(|figure| (figure.rubriek, figure.btw))
+        .map(|figure| (figure.rubriek, figure.btw.get()))
         .collect();
     figures.sort();
     Ok(figures)
@@ -526,7 +526,7 @@ async fn corrigeren_keeps_the_rgs_mutatie_of_the_lines_it_corrects(app: Applicat
             .get()
             .await?
             .into_iter()
-            .map(|line| (line.amount, line.rgs_version, line.rgs_mutatie))
+            .map(|line| (line.amount.get(), line.rgs_version, line.rgs_mutatie))
             .collect();
         assert_eq!(
             lines,

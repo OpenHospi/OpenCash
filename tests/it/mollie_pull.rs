@@ -223,7 +223,7 @@ async fn the_pull_stores_every_new_movement_once(app: Application) -> laravel::R
 
     let first = &rows[0];
     assert_eq!(first.kind, "payment");
-    assert_eq!((first.cents, first.deduction_cents), (1000, -29));
+    assert_eq!((first.cents.get(), first.deduction_cents.get()), (1000, -29));
     assert_eq!(first.occurred_on, date(2026, 12, 2), "paid at 00:30 in Amsterdam");
     assert_eq!(first.payment_link_id, None);
     assert_eq!(first.profile_id.as_deref(), Some("pfl_Synthetic01"));
@@ -236,7 +236,7 @@ async fn the_pull_stores_every_new_movement_once(app: Application) -> laravel::R
 
     let refund = &rows[2];
     assert_eq!(
-        (refund.kind.as_str(), refund.cents, refund.deduction_cents),
+        (refund.kind.as_str(), refund.cents.get(), refund.deduction_cents.get()),
         ("refund", -500, 0)
     );
     assert_eq!(refund.payment_id.as_deref(), Some("tr_Synthetic01"));

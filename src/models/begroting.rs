@@ -13,7 +13,7 @@ use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use opencash_money::Amount;
+use opencash_money::{Amount, Cents};
 use serde::Serialize;
 
 use crate::encryption;
@@ -44,23 +44,23 @@ pub struct Begroting {
     pub adopted_on: Option<Date>,
     /// The begrote lasten that belong to no kostenplaats, in cents.
     #[default]
-    pub onvoorzien: i64,
+    pub onvoorzien: Cents,
 }
 
 /// The begrote baten and lasten of one kostenplaats in a version, in cents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, db::FromRow)]
 pub struct BudgetLine {
     pub kostenplaats_id: KostenplaatsId,
-    pub baten: i64,
-    pub lasten: i64,
+    pub baten: Cents,
+    pub lasten: Cents,
 }
 
 /// The planned toevoeging to and onttrekking from one reserve in a version, in cents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, db::FromRow)]
 pub struct ReserveLine {
     pub account_id: AccountId,
-    pub toevoeging: i64,
-    pub onttrekking: i64,
+    pub toevoeging: Cents,
+    pub onttrekking: Cents,
 }
 
 /// How far a kostenplaats has booked its begrote lasten: past the vereniging's threshold, or over
@@ -112,7 +112,7 @@ impl BudgetWarning {
 pub struct BudgetWarnings {
     pub percent: i16,
     /// Per kostenplaats with begrote lasten: its begrote and its booked lasten, in cents.
-    pub lasten: HashMap<KostenplaatsId, (i64, i64)>,
+    pub lasten: HashMap<KostenplaatsId, (Cents, Cents)>,
 }
 
 impl BudgetWarnings {
@@ -129,7 +129,7 @@ impl BudgetWarnings {
                 lasten: HashMap::new(),
             });
         };
-        let booked: HashMap<KostenplaatsId, i64> = report::kostenplaats_saldi(boekjaar)
+        let booked: HashMap<KostenplaatsId, Cents> = report::kostenplaats_saldi(boekjaar)
             .await?
             .into_iter()
             .map(|saldo| (saldo.kostenplaats_id, saldo.lasten))
@@ -138,9 +138,9 @@ impl BudgetWarnings {
             .lines()
             .await?
             .into_values()
-            .filter(|line| line.lasten > 0)
+            .filter(|line| line.lasten > Cents::ZERO)
             .map(|line| {
-                let booked = booked.get(&line.kostenplaats_id).copied().unwrap_or(0);
+                let booked = booked.get(&line.kostenplaats_id).copied().unwrap_or_default();
                 (line.kostenplaats_id, (line.lasten, booked))
             })
             .collect();
@@ -151,7 +151,7 @@ impl BudgetWarnings {
     /// Returns the warning of one kostenplaats.
     pub fn of_kostenplaats(&self, id: KostenplaatsId) -> Option<BudgetWarning> {
         let &(begroot, booked) = self.lasten.get(&id)?;
-        BudgetWarning::of(begroot, booked, self.percent)
+        BudgetWarning::of(begroot.get(), booked.get(), self.percent)
     }
 }
 
@@ -301,7 +301,7 @@ impl Begroting {
             )
             .await?,
             adopted_on: None,
-            onvoorzien: before.as_ref().map_or(0, |before| before.onvoorzien),
+            onvoorzien: before.as_ref().map_or(Cents::ZERO, |before| before.onvoorzien),
         })
         .await?;
         if let Some(before) = before.map(|before| before.id) {
@@ -398,7 +398,7 @@ impl Begroting {
             .statement()
             .await?;
         }
-        let onvoorzien = onvoorzien.get();
+        let onvoorzien = onvoorzien.cents();
         update!(self { onvoorzien }).await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::BegrotingChanged, id.into(), None).await
@@ -500,7 +500,7 @@ impl Begroting {
 // NOTE: decision on #859 (2026-12-19): the side RGS gives a line's mutatiecode (Avh, Tad, Toe, Dot
 // credit; Oad, Ont, Vrv debit) says which; a line without one goes by its own side. A correction
 // keeps its line's mutatiecode, so it nets out within the same kind.
-pub async fn booked_reserves(boekjaar: &Boekjaar) -> laravel::Result<HashMap<AccountId, (i64, i64)>> {
+pub async fn booked_reserves(boekjaar: &Boekjaar) -> laravel::Result<HashMap<AccountId, (Cents, Cents)>> {
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
     let rows = db::query!(
         "SELECT l.account_id,

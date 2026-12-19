@@ -12,7 +12,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use opencash_money::Amount;
+use opencash_money::{Amount, Cents};
 use serde_json::json;
 
 use crate::http::handlers::reports::account_name;
@@ -84,7 +84,9 @@ pub async fn index(
         .await?;
     let mut kostenplaatsen = Vec::with_capacity(places.len());
     for place in &places {
-        let (baten, lasten) = lines.get(&place.id).map_or((0, 0), |line| (line.baten, line.lasten));
+        let (baten, lasten) = lines
+            .get(&place.id)
+            .map_or(Default::default(), |line| (line.baten, line.lasten));
         kostenplaatsen.push(json!({
             "id": place.id,
             "number": format!("{:03}", place.number),
@@ -92,7 +94,7 @@ pub async fn index(
             "active": place.active,
             "baten": baten,
             "lasten": lasten,
-            "saldo": baten.checked_sub(lasten).or_abort(500)?,
+            "saldo": baten.checked_sub(lasten)?,
         }));
     }
     let planned = match shown {
@@ -107,8 +109,8 @@ pub async fn index(
             "id": account.id,
             "number": account.number,
             "name": account_name(Locale::of(&request), &account.name, &account.name_en),
-            "toevoeging": line.map_or(0, |line| line.toevoeging),
-            "onttrekking": line.map_or(0, |line| line.onttrekking),
+            "toevoeging": line.map_or(Cents::ZERO, |line| line.toevoeging),
+            "onttrekking": line.map_or(Cents::ZERO, |line| line.onttrekking),
         }));
     }
     let mut listed = Vec::with_capacity(versions.len());
@@ -129,7 +131,7 @@ pub async fn index(
             shown => shown.map(|version| version.id),
             kostenplaatsen,
             reserves,
-            onvoorzien => shown.map_or(0, |version| version.onvoorzien),
+            onvoorzien => shown.map_or(Cents::ZERO, |version| version.onvoorzien),
             canConfigure => can_configure,
             warningPercent => Vereniging::budget_warning_percent(vereniging).await?,
             bufferFloor => Vereniging::buffer_floor(vereniging).await?,

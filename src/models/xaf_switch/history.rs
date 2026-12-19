@@ -10,6 +10,7 @@ use super::{FileKind, XafLineId};
 use crate::encryption;
 use crate::models::report::{self, AccountSaldo, Resultaat, SaldoRow};
 use crate::models::{Boekjaar, UserId};
+use opencash_money::Cents;
 
 /// The result accounts of the closed boekjaar before a first boekjaar, each mapped account with
 /// what that boekjaar moved on it, and its result: the prior year of the first boekjaar.
@@ -65,17 +66,16 @@ pub async fn prior_year(boekjaar: &Boekjaar) -> laravel::Result<Option<PriorYear
     .await?;
     let saldi = report::decrypted(vereniging, rows).await?;
     // NOTE: RGS 3.9 (the D/C column of the workbook), as report::result sums a boekjaar.
-    let sum = |credit: Option<bool>| -> i64 {
+    let sum = |credit: Option<bool>| {
         saldi
             .iter()
             .filter(|saldo| credit.is_none_or(|credit| (saldo.debit_credit.as_deref() == Some("C")) == credit))
-            .map(|saldo| saldo.cents)
-            .sum()
+            .try_fold(Cents::ZERO, |sum, saldo| sum.checked_add(saldo.cents))
     };
     let result = Resultaat {
-        baten: -sum(Some(true)),
-        lasten: sum(Some(false)),
-        saldo: -sum(None),
+        baten: sum(Some(true))?.negated(),
+        lasten: sum(Some(false))?,
+        saldo: sum(None)?.negated(),
     };
 
     Ok(Some(PriorYear { label, saldi, result }))
@@ -92,7 +92,7 @@ pub struct HistoryRow {
     pub kostenplaats: Option<i32>,
     pub subkostenplaats: Option<i16>,
     /// Cents, debit positive.
-    pub amount: i64,
+    pub amount: Cents,
     pub btw_code: Option<String>,
     /// The penningmeester who read the file in.
     pub uploaded_by: UserId,
@@ -107,7 +107,7 @@ struct Row {
     account: String,
     kostenplaats: Option<i32>,
     subkostenplaats: Option<i16>,
-    amount: i64,
+    amount: Cents,
     btw_code: Option<String>,
     uploaded_by: UserId,
 }

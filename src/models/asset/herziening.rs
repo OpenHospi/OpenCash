@@ -11,6 +11,7 @@ use super::schedule::{self, Herzien};
 use super::{Asset, AssetId, AssetKind, Ratios};
 use crate::models::{Boekjaar, VerenigingId};
 use crate::rules::Herziening;
+use opencash_money::Cents;
 
 /// One asset's herziening in the boekjaar.
 #[derive(Debug)]
@@ -60,7 +61,7 @@ impl Asset {
             return Ok((None, Vec::new()));
         };
         let assets = Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::btw.gt(0_i64))
+            .filter(Self::vereniging_id.eq(vereniging) & Self::btw.gt(Cents::ZERO))
             .filter(Self::in_use_on.le(boekjaar.ends_on))
             .order_by(Self::in_use_on)
             .get()
@@ -73,11 +74,8 @@ impl Asset {
                     (rule.roerend_years, rule.roerend_share, ratios.omzet)
                 }
             };
-            let vergoeding = asset
-                .cost
-                .checked_sub(asset.btw.checked_sub(asset.btw_deducted).or_abort(500)?)
-                .or_abort(500)?;
-            if asset.kind == AssetKind::Investeringsdienst && vergoeding < rule.investeringsdienst_cents {
+            let vergoeding = asset.cost.checked_sub(asset.btw.checked_sub(asset.btw_deducted)?)?;
+            if asset.kind == AssetKind::Investeringsdienst && vergoeding.get() < rule.investeringsdienst_cents {
                 continue;
             }
             if asset.disposed_on.is_some_and(|on| on < boekjaar.starts_on) {
@@ -88,7 +86,7 @@ impl Asset {
                 continue;
             }
             let gone = asset.disposed_on.is_some_and(|on| on <= boekjaar.ends_on);
-            let levering = gone && asset.proceeds.is_some_and(|proceeds| proceeds > 0);
+            let levering = gone && asset.proceeds.is_some_and(|proceeds| proceeds > Cents::ZERO);
             let row = if levering {
                 let left = i64::from(term - year.max(1) + 1);
                 let sold = if asset.sale_taxed { 100 } else { 0 };
@@ -102,8 +100,8 @@ impl Asset {
                         rule,
                         share_of,
                         left,
-                        asset.btw,
-                        asset.btw_deducted,
+                        asset.btw.get(),
+                        asset.btw_deducted.get(),
                         sold,
                     )?),
                 }
@@ -115,7 +113,9 @@ impl Asset {
                     term,
                     levering: None,
                     figures: percent
-                        .map(|percent| schedule::herzien(rule, share_of, 1, asset.btw, asset.btw_deducted, percent))
+                        .map(|percent| {
+                            schedule::herzien(rule, share_of, 1, asset.btw.get(), asset.btw_deducted.get(), percent)
+                        })
                         .transpose()?,
                 }
             } else {

@@ -11,7 +11,7 @@ use app::models::{
 };
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
-use opencash_money::Side;
+use opencash_money::{Cents, Side};
 use serde_json::{Value, json};
 
 use super::bank_import::{iban, number};
@@ -212,7 +212,7 @@ async fn open_items_add_up_per_relatie_and_a_settlement_nets_them_out(app: Appli
     let reversed = a
         .scope(async || {
             JournalLine::query()
-                .filter(JournalLine::account_id.eq(debiteuren) & JournalLine::amount.eq(-50_000))
+                .filter(JournalLine::account_id.eq(debiteuren) & JournalLine::amount.eq(Cents::new(-50_000)?))
                 .first_or_fail()
                 .await
         })
@@ -534,7 +534,7 @@ async fn openstaande_posten_list_each_relatie_with_overig_last_and_add_up_to_the
         saldi
             .iter()
             .find(|saldo| saldo.number == number)
-            .map_or(0, |saldo| saldo.cents)
+            .map_or(0, |saldo| saldo.cents.get())
     };
     // 500,00 - 200,00 + 15,00 + 40,00 - 40,00 receivable, 300,00 payable.
     assert_eq!(saldo("1200"), 31_500);

@@ -38,10 +38,10 @@ pub struct MollieSettlement {
     pub mollie_id: String,
     /// The day the transfer left the Mollie balance, in Europe/Amsterdam.
     pub settled_on: Date,
-    pub amount_cents: i64,
-    pub revenue_cents: i64,
+    pub amount_cents: Cents,
+    pub revenue_cents: Cents,
     /// What Mollie withheld: the revenue less what it paid out.
-    pub costs_cents: i64,
+    pub costs_cents: Cents,
     /// The bank reference the transfer's line on the statement carries.
     pub reference: Option<String>,
     #[default]
@@ -73,9 +73,9 @@ pub struct MollieSettlementBooking {
 pub struct ProposedSettlement {
     pub id: MollieSettlementId,
     pub on: Date,
-    pub amount: i64,
-    pub revenue: i64,
-    pub costs: i64,
+    pub amount: Cents,
+    pub revenue: Cents,
+    pub costs: Cents,
     pub account: Option<AccountId>,
     pub kostenplaats: Option<KostenplaatsId>,
     pub subkostenplaats: Option<SubkostenplaatsId>,
@@ -217,10 +217,14 @@ impl MollieSettlement {
         }
 
         let posted = match settlement.costs_cents {
-            0 => None,
+            Cents::ZERO => None,
             costs => {
                 let booking = Booking {
-                    kind: if costs > 0 { BookingKind::Uit } else { BookingKind::In },
+                    kind: if costs > Cents::ZERO {
+                        BookingKind::Uit
+                    } else {
+                        BookingKind::In
+                    },
                     date: settlement.settled_on,
                     description,
                     from: None,
@@ -230,7 +234,7 @@ impl MollieSettlement {
                         account: form.account,
                         kostenplaats: form.kostenplaats,
                         subkostenplaats: form.subkostenplaats,
-                        cents: Some(costs.checked_abs().or_abort(500)?),
+                        cents: Some(costs.magnitude().get()),
                         debit: None,
                         credit: None,
                         btw: None,
@@ -273,7 +277,7 @@ impl MollieSettlement {
 /// settlement's reference books against the Mollie-saldo.
 pub struct Payouts {
     saldo: AccountId,
-    transfers: Vec<(i64, String)>,
+    transfers: Vec<(Cents, String)>,
 }
 
 impl Payouts {
@@ -306,7 +310,7 @@ impl Payouts {
     /// Returns the Mollie-saldo account when a bank line of `cents` with `description` is the
     /// transfer of a settlement.
     #[must_use]
-    pub fn account_for(&self, cents: i64, description: &str) -> Option<AccountId> {
+    pub fn account_for(&self, cents: Cents, description: &str) -> Option<AccountId> {
         self.transfers
             .iter()
             .any(|(amount, reference)| *amount == cents && description.contains(reference.as_str()))

@@ -213,7 +213,7 @@ impl PaymentFile {
             );
             payees.push((
                 format!("OPENCASH-D{}", declaratie.id),
-                Amount::new(declaratie.cents).ok().or_abort(500)?,
+                Amount::try_from(declaratie.cents).ok().or_abort(500)?,
                 payee.holder,
                 iban,
                 remittance,
