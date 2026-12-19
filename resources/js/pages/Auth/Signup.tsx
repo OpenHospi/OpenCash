@@ -12,6 +12,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { PasskeyCard } from '@/components/passkey-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Field,
     FieldDescription,
@@ -60,7 +61,12 @@ type Props = { step: 1 | 2 | 3 } & (
     | { page: 'kvk'; kvk: string | null }
     | { page: 'inUse' }
     | { page: 'vereniging'; found: Found | null; vereniging: SignupVereniging | null }
-    | { page: 'account'; account: { name: string; email: string; board_role: BoardRole } | null }
+    | {
+          page: 'account';
+          account: { name: string; email: string; board_role: BoardRole } | null;
+          /** Whether the applicant accepts the verwerkersovereenkomst and the gebruiksvoorwaarden here. */
+          accepting: boolean;
+      }
     | { page: 'code'; email: string; code: { attemptsLeft: number; expired: boolean; resendIn: number } }
     | { page: 'passkey'; options: CreationOptions }
 );
@@ -115,7 +121,9 @@ export default function Signup(props: Props) {
                                 {props.page === 'vereniging' && (
                                     <VerenigingStep found={props.found} vereniging={props.vereniging} />
                                 )}
-                                {props.page === 'account' && <AccountStep account={props.account} />}
+                                {props.page === 'account' && (
+                                    <AccountStep account={props.account} accepting={props.accepting} />
+                                )}
                                 {props.page === 'code' && <CodeStep email={props.email} code={props.code} />}
                             </Card>
                         )}
@@ -439,17 +447,29 @@ function VerenigingStep({ found, vereniging }: { found: Found | null; vereniging
 }
 
 /** Step 3: the applicant's name, address and place in the bestuur, under the privacy line. */
-function AccountStep({ account }: { account: { name: string; email: string; board_role: BoardRole } | null }) {
+function AccountStep({
+    account,
+    accepting,
+}: {
+    account: { name: string; email: string; board_role: BoardRole } | null;
+    accepting: boolean;
+}) {
     const t = useMessages();
     const s = t.signup;
     const roles = BOARD_ROLES.map((role) => ({ value: role, label: s.roles[role] }));
     const [role, setRole] = useState<BoardRole | null>(account?.board_role ?? null);
+    const [accepted, setAccepted] = useState(false);
+    const link = (href: string, label: string) => (
+        <a href={href} target="_blank" rel="noopener" className="text-foreground underline underline-offset-4">
+            {label}
+        </a>
+    );
 
     return (
         <Form
             action="/aanmelden/account"
             method="post"
-            transform={(data) => ({ ...data, board_role: role })}
+            transform={(data) => ({ ...data, board_role: role, accepted })}
             className="flex flex-col gap-6"
         >
             {({ errors, processing }) => (
@@ -501,6 +521,34 @@ function AccountStep({ account }: { account: { name: string; email: string; boar
                                     </SelectContent>
                                 </Select>
                             </TextField>
+                            {accepting && (
+                                <Field
+                                    orientation="horizontal"
+                                    className="items-start"
+                                    data-invalid={errors.accepted ? true : undefined}
+                                >
+                                    <Checkbox
+                                        id="accepted"
+                                        className="mt-0.5"
+                                        checked={accepted}
+                                        onCheckedChange={(checked) => setAccepted(checked === true)}
+                                        aria-invalid={errors.accepted ? true : undefined}
+                                        aria-describedby={errors.accepted ? 'accepted-error' : undefined}
+                                    />
+                                    <div className="flex flex-col gap-1">
+                                        <FieldLabel htmlFor="accepted" className="font-normal">
+                                            {s.accept}
+                                        </FieldLabel>
+                                        <FieldDescription>
+                                            {link('/juridisch/verwerkersovereenkomst', s.agreement)} ·{' '}
+                                            {link('/juridisch/gebruiksvoorwaarden', s.terms)}
+                                        </FieldDescription>
+                                        <FieldError id="accepted-error">
+                                            {errors.accepted && validationMessage(t, errors.accepted)}
+                                        </FieldError>
+                                    </div>
+                                </Field>
+                            )}
                         </FieldGroup>
                         <p className="text-sm text-muted-foreground">
                             {s.privacy}{' '}
@@ -509,14 +557,13 @@ function AccountStep({ account }: { account: { name: string; email: string; boar
                                 className="text-foreground underline underline-offset-4"
                             >
                                 {s.privacyMore}
-                            </a>{' '}
-                            ·{' '}
-                            <a
-                                href="/juridisch/gebruiksvoorwaarden"
-                                className="text-foreground underline underline-offset-4"
-                            >
-                                {s.terms}
                             </a>
+                            {!accepting && (
+                                <>
+                                    {' · '}
+                                    {link('/juridisch/gebruiksvoorwaarden', s.terms)}
+                                </>
+                            )}
                         </p>
                     </CardContent>
                     <Footer back="/aanmelden/vereniging" processing={processing} />

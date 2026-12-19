@@ -13,7 +13,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::handlers::home;
-use crate::models::{Account, Boekjaar, BoekjaarPolicy, Length, RgsMove, RolePolicy, User, today};
+use crate::models::{Account, Boekjaar, BoekjaarPolicy, Length, RgsMove, RolePolicy, User};
 
 /// The next boekjaar: twelve months, or a transition year to `ends_on` after the statuten change
 /// on `statuten_on`.
@@ -44,10 +44,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let rgs = Account::rgs_move(vereniging)
         .await?
         .and_then(|RgsMove { version, confirmed, .. }| confirmed.then_some(version));
-    let today = today()?;
     let mut boekjaren = Vec::with_capacity(all.len());
     for boekjaar in &all {
-        if boekjaar.in_app_on(today)? {
+        if boekjaar.erased_on.is_none() {
             boekjaren.push(json!({
                 "id": boekjaar.id,
                 "label": boekjaar.label(),

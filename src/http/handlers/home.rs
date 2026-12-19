@@ -383,8 +383,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     if let Some(href) = settings {
         navigation.push(json!({ "end": true, "items": [{ "href": href, "page": "instellingen" }] }));
     }
-    // NOTE: docs/ARCHITECTURE.md 4.11: everything works until the end date, then 30 days read-only;
-    // a vereniging without a role holder's sign-in for 24 months reads only too.
+    // NOTE: docs/ARCHITECTURE.md 4.11: everything works until the end date, then 30 days read-only.
     let role = user.role().await?.map(|role| role.kind);
     let last = async |kind| DecisionNotice::last(vereniging.id, kind).await;
     let banner = if vereniging.status == VerenigingStatus::Suspended {
@@ -409,8 +408,6 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         Some(json!({ "kind": "rejected", "reason": reason, "date": until }))
     } else if let Some(until) = vereniging.read_only_until(today()?)? {
         Some(json!({ "kind": "readonly", "date": until }))
-    } else if vereniging.is_dormant()? {
-        Some(json!({ "kind": "dormant" }))
     } else {
         vereniging.leaves_on.map(|on| json!({ "kind": "leaving", "date": on }))
     };

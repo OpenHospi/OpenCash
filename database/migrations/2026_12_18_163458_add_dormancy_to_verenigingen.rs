@@ -34,7 +34,7 @@ GRANT EXECUTE ON FUNCTION verenigingen_with_dormancy_due(date) TO opencash;
 ";
 
 // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): the last day a role holder signed in decides the
-// notices at 12 and 18 months and the dormancy at 24; a day holds no more than the date.
+// one notice at 24 months; a day holds no more than the date.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("verenigingen", |table| {
@@ -50,15 +50,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .foreign_id("vereniging_id")
                 .default(db::raw!("current_vereniging()"))
                 .references("verenigingen");
-            // The last sign-in the notice counts from, and how many months after it the notice is.
+            // The last sign-in the notice counts from.
             table.date("since");
-            table.small_integer("months");
             table.timestamp_tz("sent_at").use_current();
-            table.unique(["vereniging_id", "since", "months"]);
-            table.check(
-                "dormancy_notices_months_check",
-                db::raw!("months IN (12, 18) OR (months >= 24 AND months % 12 = 0)"),
-            );
+            table.unique(["vereniging_id", "since"]);
         })
         .await?;
     tx.query(RULES).unprepared().await.map(drop)
