@@ -104,6 +104,8 @@ pub mod penningmeester_proposals;
 pub mod penningmeesters;
 pub mod ponto_authorizations;
 pub mod ponto_connections;
+pub mod ponto_reads;
+pub mod ponto_starts;
 pub mod recovery_codes;
 pub mod recurring_bookings;
 pub mod recurring_skips;

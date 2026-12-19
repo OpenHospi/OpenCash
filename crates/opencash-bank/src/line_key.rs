@@ -36,6 +36,12 @@ pub enum LineKey {
         /// The ordinal among lines with this reference.
         ordinal: u32,
     },
+    /// The id Ponto Connect gives a transaction, a UUID unique per account; a line read through
+    /// Ponto carries no file, so it has no ordinal but 1.
+    Ponto {
+        /// The transaction id, lowercase.
+        id: String,
+    },
     /// The SHA-256 of the line's content.
     Derived {
         /// The digest of the content.
@@ -138,6 +144,7 @@ impl LineKey {
         match self {
             Self::AccountServicer { reference, ordinal } => format!("svcr:{ordinal}:{reference}"),
             Self::Entry { reference, ordinal } => format!("ntry:{ordinal}:{reference}"),
+            Self::Ponto { id } => format!("ponto:1:{id}"),
             Self::Derived { digest, ordinal } => {
                 let mut stored = format!("drv:{ordinal}:");
                 for byte in digest {
@@ -177,6 +184,7 @@ impl LineKey {
                 reference: reference()?,
                 ordinal,
             }),
+            "ponto" if ordinal == 1 && is_uuid(value) => Ok(Self::Ponto { id: value.to_owned() }),
             "drv" => {
                 if value.len() != 64 || !value.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
                     return Err(MalformedLineKey);
@@ -190,5 +198,23 @@ impl LineKey {
             }
             _ => Err(MalformedLineKey),
         }
+    }
+}
+
+/// Says whether `text` is a UUID in its lowercase hyphenated form.
+fn is_uuid(text: &str) -> bool {
+    text.len() == 36
+        && text.bytes().enumerate().all(|(at, byte)| match at {
+            8 | 13 | 18 | 23 => byte == b'-',
+            _ => matches!(byte, b'0'..=b'9' | b'a'..=b'f'),
+        })
+}
+
+impl LineKey {
+    /// Returns the key of a transaction Ponto Connect gives with id `id`, or `None` for an id that
+    /// is no UUID.
+    pub fn ponto(id: &str) -> Option<Self> {
+        let id = id.to_ascii_lowercase();
+        is_uuid(&id).then_some(Self::Ponto { id })
     }
 }

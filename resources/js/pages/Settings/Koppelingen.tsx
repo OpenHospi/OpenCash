@@ -25,6 +25,15 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -89,6 +98,8 @@ interface Props {
 interface Ponto {
     organization: string;
     connectedAt: string;
+    readAt: string | null;
+    reauthorize: boolean;
     accounts: {
         id: number;
         label: string;
@@ -96,6 +107,7 @@ interface Ponto {
         status: 'registered' | 'unregistered' | 'notEuro' | 'noIban';
         consentEndsAt: string | null;
         deprecated: boolean;
+        startsOn: string | null;
     }[];
 }
 
@@ -295,9 +307,18 @@ function PontoCard({ ponto, available, canEdit }: { ponto: Ponto | null; availab
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
                 {message && (
-                    <Alert variant={outcome === 'connected' ? 'default' : 'destructive'}>
+                    <Alert variant={outcome === 'connected' || outcome === 'reading' ? 'default' : 'destructive'}>
                         <AlertDescription>{message}</AlertDescription>
                     </Alert>
+                )}
+                {ponto?.reauthorize && (
+                    <Alert variant="destructive">
+                        <TriangleAlertIcon />
+                        <AlertDescription>{p.reauthorize}</AlertDescription>
+                    </Alert>
+                )}
+                {ponto?.readAt && (
+                    <p className="text-sm text-muted-foreground">{p.readAt(format.dateTime(ponto.readAt))}</p>
                 )}
                 {ponto &&
                     (ponto.accounts.length === 0 ? (
@@ -309,6 +330,9 @@ function PontoCard({ ponto, available, canEdit }: { ponto: Ponto | null; availab
                                     <span className="font-mono tabular-nums">
                                         {p.referenceTypes[account.label] ?? account.label}
                                     </span>
+                                    {account.status === 'registered' && account.startsOn && (
+                                        <StartsOn account={account.id} startsOn={account.startsOn} canEdit={canEdit} />
+                                    )}
                                     {account.status === 'unregistered' &&
                                         (canEdit ? (
                                             <Link className="underline underline-offset-4" href={BANK_ACCOUNTS}>
@@ -354,29 +378,90 @@ function PontoCard({ ponto, available, canEdit }: { ponto: Ponto | null; availab
             {canEdit && available && (
                 <CardFooter>
                     {ponto ? (
-                        <AlertDialog>
-                            <AlertDialogTrigger render={<Button variant="outline" />}>
-                                {k.disconnect}
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>{k.disconnect}</AlertDialogTitle>
-                                    <AlertDialogDescription>{p.disconnectConfirm}</AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => router.delete(PONTO, { preserveScroll: true })}>
-                                        {k.disconnect}
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
+                        <div className="flex flex-wrap gap-2">
+                            {ponto.reauthorize ? (
+                                <Button onClick={() => router.post(PONTO)}>{p.renew}</Button>
+                            ) : (
+                                <Button onClick={() => router.post(`${PONTO}/read`, {}, { preserveScroll: true })}>
+                                    {p.refresh}
+                                </Button>
+                            )}
+                            <AlertDialog>
+                                <AlertDialogTrigger render={<Button variant="outline" />}>
+                                    {k.disconnect}
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>{k.disconnect}</AlertDialogTitle>
+                                        <AlertDialogDescription>{p.disconnectConfirm}</AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                                        <AlertDialogAction
+                                            onClick={() => router.delete(PONTO, { preserveScroll: true })}
+                                        >
+                                            {k.disconnect}
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </div>
                     ) : (
                         <Button onClick={() => router.post(PONTO)}>{p.connect}</Button>
                     )}
                 </CardFooter>
             )}
         </Card>
+    );
+}
+
+/** "Ingelezen vanaf" a day, which the penningmeester may move; never into a closed boekjaar. */
+function StartsOn({ account, startsOn, canEdit }: { account: number; startsOn: string; canEdit: boolean }) {
+    const t = useMessages();
+    const p = t.koppelingen.ponto;
+    const format = useFormat();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <span className="flex items-center gap-2 text-muted-foreground">
+            {p.readFrom(format.date(startsOn))}
+            {canEdit && (
+                <Dialog open={open} onOpenChange={setOpen}>
+                    <DialogTrigger render={<Button variant="link" size="sm" className="h-auto p-0" />}>
+                        {p.change}
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>{p.startTitle}</DialogTitle>
+                            <DialogDescription>{p.startWhy}</DialogDescription>
+                        </DialogHeader>
+                        <Form
+                            action={`${PONTO}/accounts/${account}/start`}
+                            method="put"
+                            options={{ preserveScroll: true }}
+                            onSuccess={() => setOpen(false)}
+                            className="flex flex-col gap-4"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <DatePicker
+                                        name="starts_on"
+                                        label={p.readFromLabel}
+                                        defaultValue={startsOn}
+                                        error={errors.starts_on && validationMessage(t, errors.starts_on)}
+                                    />
+                                    <DialogFooter>
+                                        <Button type="submit" disabled={processing}>
+                                            {t.common.save}
+                                        </Button>
+                                    </DialogFooter>
+                                </>
+                            )}
+                        </Form>
+                    </DialogContent>
+                </Dialog>
+            )}
+        </span>
     );
 }
 

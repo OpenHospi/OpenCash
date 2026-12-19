@@ -10,6 +10,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
@@ -18,7 +19,7 @@ use crate::http::handlers::{journal_entries, recurring_bookings};
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
     Declaratie, InvoiceProposal, LedgerPolicy, MollieConnection, MollieInvoice, MollieSettlement, MollieTransaction,
-    Payouts, RecurringBooking, User, VerenigingId, receivables, today,
+    Payouts, PontoAccount, PontoConnection, RecurringBooking, UPLOAD, User, VerenigingId, receivables, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -41,25 +42,54 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     let waiting = BankLine::waiting(vereniging).await?;
     let mut accounts = Vec::new();
     let mut names: HashMap<BankAccountId, String> = HashMap::new();
+    let ponto_read_at = PontoConnection::of(vereniging)
+        .await?
+        .and_then(|connection| connection.read_at);
     for bank in BankAccount::of(vereniging).await? {
-        let statement = BankStatement::query()
-            .filter(BankStatement::vereniging_id.eq(vereniging) & BankStatement::bank_account_id.eq(bank.id))
-            .order_by(BankStatement::closing_on.desc())
-            .order_by(BankStatement::id.desc())
-            .first()
-            .await?;
         let account = ledger.get(&bank.account_id).or_abort(500)?;
         let (name, name_en) = account.names().await?;
         let label = format!("{} {}", account.number, if english { name_en } else { name });
-        let figures = match &statement {
-            Some(statement) => {
-                let booked = bank.ledger_on(statement.closing_on).await?;
+        // NOTE: decision of 2026-12-19 on #181: an account Ponto reads is set against Ponto's
+        // booked balance at its synchronization, and a difference warns; an uploaded one against
+        // the closing balance of its last statement.
+        let read = PontoAccount::query()
+            .filter(PontoAccount::vereniging_id.eq(vereniging) & PontoAccount::bank_account_id.eq(bank.id))
+            .first()
+            .await?;
+        // Only after OpenCash read every line up to Ponto's balance does a difference mean anything.
+        let read_through = |at: Timestamp| ponto_read_at.is_some_and(|read_at| read_at >= at);
+        let balance = match read
+            .as_ref()
+            .and_then(|read| read.current_balance_cents.zip(read.balance_at))
+            .filter(|&(_, at)| read_through(at))
+        {
+            Some((cents, at)) => Some((at.in_tz("Europe/Amsterdam")?.date(), cents, false, true)),
+            None => BankStatement::query()
+                .filter(
+                    BankStatement::vereniging_id.eq(vereniging)
+                        & BankStatement::bank_account_id.eq(bank.id)
+                        & BankStatement::source.eq(UPLOAD),
+                )
+                .order_by(BankStatement::closing_on.desc())
+                .order_by(BankStatement::id.desc())
+                .first()
+                .await?
+                .and_then(|statement| {
+                    statement
+                        .closing_cents
+                        .map(|cents| (statement.closing_on, cents, statement.gap, false))
+                }),
+        };
+        let figures = match balance {
+            Some((on, cents, gap, ponto)) => {
+                let booked = bank.ledger_on(on).await?;
                 json!({
-                    "statement": statement.closing_on,
-                    "bank": statement.closing_cents,
+                    "statement": on,
+                    "bank": cents,
                     "ledger": booked,
-                    "difference": statement.closing_cents.checked_sub(booked).or_abort(500)?,
-                    "gap": statement.gap,
+                    "difference": cents.checked_sub(booked).or_abort(500)?,
+                    "gap": gap,
+                    "ponto": ponto,
                 })
             }
             None => Value::Null,

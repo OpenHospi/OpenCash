@@ -1,0 +1,231 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use std::time::Duration;
+
+use laravel::db;
+use laravel::model::update;
+use laravel::prelude::*;
+use laravel::queue::{Queueable, job};
+
+use crate::encryption;
+use crate::models::{
+    AuditAction, AuditRecord, BankStatement, PontoAccount, PontoConnection, PontoConnectionError, VerenigingId, today,
+};
+use crate::ponto::{Access, PontoClient, PontoError, SynchronizationStatus};
+
+/// The source an audit record names for a read on the schedule.
+const SCHEDULE: &str = "ponto-read";
+/// How long a read the penningmeester asked for waits on Ponto's synchronization with the bank.
+const SYNCHRONIZATION_WAIT: Duration = Duration::from_secs(60);
+
+/// The read of one vereniging's bank accounts through Ponto Connect: on the schedule, or at the
+/// request of a penningmeester using OpenCash, whose IP address Ponto then asks for. It waits on
+/// the queue with the vereniging's id and that address only.
+#[derive(Debug, Queueable)]
+pub struct PontoRead {
+    pub vereniging: VerenigingId,
+    /// The address of the penningmeester who asked, for a synchronization with the bank first.
+    pub customer_ip: Option<String>,
+}
+
+impl PontoRead {
+    /// Queues a read for every active vereniging with a Ponto connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's or the queue's error.
+    pub async fn dispatch_all() -> laravel::Result<()> {
+        let today = today()?;
+        let due = db::query!("SELECT verenigingen_with_ponto({today})")
+            .select_as::<VerenigingId>()
+            .await?;
+        for vereniging in due {
+            Self {
+                vereniging,
+                customer_ip: None,
+            }
+            .dispatch()
+            .await?;
+        }
+
+        Ok(())
+    }
+}
+
+// NOTE: Ponto Connect v2 services, "Synchronizations": Ponto synchronizes four times a day by
+// itself; one queued read per vereniging takes the schedule and a request together, and the next
+// scheduled read retries a failure.
+#[job(name = "ponto.read", unique_for = 10.minutes(), timeout = 10.minutes())]
+impl PontoRead {
+    fn unique_id(&self) -> VerenigingId {
+        self.vereniging
+    }
+
+    async fn handle(self) -> laravel::Result<()> {
+        PontoConnection::read(self.vereniging, self.customer_ip.as_deref()).await
+    }
+}
+
+impl PontoConnection {
+    /// Reads `vereniging`'s accounts and the new booked lines of each account linked to a bank
+    /// account, from its first day; with `customer_ip`, Ponto first synchronizes them with the
+    /// bank. Each account's lines are stored in a transaction of their own, so a failure halfway
+    /// keeps what was stored and the next read takes the rest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PontoConnectionError::Ponto`] when Ponto refuses or does not answer, a
+    /// [`encryption::KeyError`] and the database's error.
+    pub async fn read(vereniging: VerenigingId, customer_ip: Option<&str>) -> laravel::Result<()> {
+        let ponto = laravel::resolve::<PontoClient>().await?;
+        if !ponto.enabled() {
+            return Ok(());
+        }
+        let Some(access) = Self::access(vereniging, &ponto).await? else {
+            return Ok(());
+        };
+        let mut linked = Self::list(vereniging, &ponto, &access).await?;
+        if let Some(ip) = customer_ip {
+            synchronize(&ponto, &access, &linked, ip).await?;
+            linked = Self::list(vereniging, &ponto, &access).await?;
+        }
+        for account in &linked {
+            let (Some(bank), Some(starts_on)) = (account.bank_account_id, account.starts_on) else {
+                continue;
+            };
+            let transactions = ponto
+                .transactions(&access, &account.ponto_account_id.to_string())
+                .await
+                .map_err(PontoConnectionError::Ponto)?;
+            let mut lines = Vec::with_capacity(transactions.len());
+            for transaction in &transactions {
+                lines.extend(transaction.to_bank().map_err(PontoConnectionError::Ponto)?);
+            }
+            vereniging
+                .scope(async || BankStatement::store_read(vereniging, bank, starts_on, &lines, SCHEDULE).await)
+                .await?;
+        }
+
+        vereniging
+            .scope(async || {
+                let mut connection = Self::of(vereniging).await?.or_abort(404)?;
+                let id = connection.id;
+                update!(connection {
+                    read_at: Some(laravel::now()),
+                })
+                .await?;
+                AuditRecord::write(None, AuditAction::PontoRead, id, Some(SCHEDULE)).await
+            })
+            .await
+    }
+
+    /// Spends the refresh token for an access token and keeps the new refresh token, in a
+    /// transaction of its own that commits before any other call, under a lock that keeps two reads
+    /// apart. Returns `None` without a connection, or once Ponto refused the token, which marks the
+    /// connection for a renewed consent.
+    // NOTE: Ponto Connect v2 services, "Token Basics": a refresh token works once, and the one
+    // issued with it replaces it; RFC 6749 section 5.2: `invalid_grant` for a revoked or expired
+    // grant.
+    async fn access(vereniging: VerenigingId, ponto: &PontoClient) -> laravel::Result<Option<Access>> {
+        let refreshed = vereniging
+            .scope(async || {
+                let Some(mut connection) = Self::query()
+                    .filter(Self::vereniging_id.eq(vereniging))
+                    .lock_for_update()
+                    .first()
+                    .await?
+                    .filter(|connection| !connection.reauthorize)
+                else {
+                    return Ok(None);
+                };
+                let token = connection.decrypt_refresh_token().await?;
+                let tokens = match ponto.refresh(&token).await {
+                    Ok(tokens) => tokens,
+                    Err(error) if error.grant_refused() => {
+                        update!(connection { reauthorize: true }).await?;
+                        return Ok(Some(Err(error)));
+                    }
+                    Err(error) => return Err(PontoConnectionError::Ponto(error).into()),
+                };
+                let next = tokens
+                    .refresh_token
+                    .as_deref()
+                    .ok_or(PontoConnectionError::Ponto(PontoError::Unreadable("refresh token")))?;
+                let refresh_token = encryption::encrypt(
+                    vereniging,
+                    &encryption::record("ponto_connections", connection.id, "refresh_token"),
+                    next.as_bytes(),
+                )
+                .await?;
+                update!(connection { refresh_token }).await?;
+
+                Ok(Some(Ok(Access::new(tokens.access_token))))
+            })
+            .await?;
+
+        match refreshed {
+            None => Ok(None),
+            Some(Ok(access)) => Ok(Some(access)),
+            Some(Err(error)) => Err(PontoConnectionError::Ponto(error).into()),
+        }
+    }
+
+    /// Reads the integration's accounts from Ponto, brings the stored ones in line, and returns them.
+    async fn list(
+        vereniging: VerenigingId,
+        ponto: &PontoClient,
+        access: &Access,
+    ) -> laravel::Result<Vec<PontoAccount>> {
+        let listed = ponto.accounts(access).await.map_err(PontoConnectionError::Ponto)?;
+
+        vereniging
+            .scope(async || {
+                let connection = Self::of(vereniging).await?.or_abort(404)?;
+                PontoAccount::sync(&connection, &listed).await?;
+                PontoAccount::of(vereniging).await
+            })
+            .await
+    }
+}
+
+/// Asks Ponto to synchronize each linked account's details and transactions with the bank, and
+/// waits for them up to [`SYNCHRONIZATION_WAIT`]. A refusal (another synchronization within 5
+/// minutes, or 50 that day) or a failed synchronization leaves the read with what Ponto holds.
+// NOTE: Ponto Connect v2 services, "Initiating a synchronization request from your software":
+// create the synchronization, then read its state until it succeeds before listing again.
+async fn synchronize(ponto: &PontoClient, access: &Access, accounts: &[PontoAccount], ip: &str) -> laravel::Result<()> {
+    let mut started = Vec::new();
+    for account in accounts.iter().filter(|account| account.bank_account_id.is_some()) {
+        let id = account.ponto_account_id.to_string();
+        for subtype in ["accountDetails", "accountTransactions"] {
+            match ponto.synchronize(access, &id, subtype, ip).await {
+                Ok(synchronization) => started.push(synchronization),
+                // NOTE: reliability.md, "Fail loud, never guess": a refused synchronization still
+                // leaves Ponto's last data, which the read takes; the warning names the status.
+                Err(error @ PontoError::Refused { .. }) => {
+                    tracing::warn!(error = %error, "Ponto refused a synchronization");
+                }
+                Err(error) => return Err(PontoConnectionError::Ponto(error).into()),
+            }
+        }
+    }
+    let deadline = tokio::time::Instant::now() + SYNCHRONIZATION_WAIT;
+    while !started.is_empty() && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let mut waiting = Vec::new();
+        for synchronization in started {
+            match ponto
+                .synchronization(access, &synchronization)
+                .await
+                .map_err(PontoConnectionError::Ponto)?
+            {
+                SynchronizationStatus::Pending | SynchronizationStatus::Running => waiting.push(synchronization),
+                SynchronizationStatus::Success | SynchronizationStatus::Error(_) => {}
+            }
+        }
+        started = waiting;
+    }
+
+    Ok(())
+}

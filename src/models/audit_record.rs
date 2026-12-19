@@ -311,6 +311,12 @@ pub enum AuditAction {
     /// The Ponto integration ended at Ponto and its token was forgotten: by the penningmeester, or
     /// because the vereniging left or fell dormant; the subject is the connection.
     PontoDisconnected,
+    /// OpenCash read the accounts and their new booked lines through Ponto Connect; the subject is
+    /// the connection.
+    PontoRead,
+    /// The penningmeester moved the first day OpenCash reads an account through Ponto; the subject
+    /// is the Ponto account.
+    PontoStartChanged,
     /// The penningmeester saved the vereniging's Congressus API key, or replaced it; the subject is
     /// the key's row.
     CongressusKeySaved,

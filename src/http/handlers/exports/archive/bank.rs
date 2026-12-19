@@ -24,12 +24,13 @@ struct StatementRow {
     id: i64,
     bank_account_id: i64,
     opening_on: String,
-    opening_cents: i64,
+    opening_cents: Option<i64>,
     closing_on: String,
-    closing_cents: i64,
+    closing_cents: Option<i64>,
     gap: bool,
-    imported_by: i64,
+    imported_by: Option<i64>,
     imported_at: String,
+    source: String,
 }
 
 #[derive(db::FromRow)]
@@ -70,7 +71,7 @@ pub(super) async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel:
 
     let statements = db::query!(
         "SELECT id, bank_account_id, opening_on::text AS opening_on, opening_cents, closing_on::text AS closing_on,
-                closing_cents, gap, imported_by,
+                closing_cents, gap, imported_by, source,
                 to_char(imported_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS imported_at
            FROM bank_statements
           WHERE vereniging_id = {vereniging} AND opening_on <= {ends_on} AND closing_on >= {starts_on}
@@ -85,12 +86,13 @@ pub(super) async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel:
                 row.id.to_string(),
                 ibans.get(&row.bank_account_id).cloned().unwrap_or_default(),
                 row.opening_on,
-                decimal(row.opening_cents),
+                row.opening_cents.map(decimal).unwrap_or_default(),
                 row.closing_on,
-                decimal(row.closing_cents),
+                row.closing_cents.map(decimal).unwrap_or_default(),
                 row.gap.to_string(),
-                row.imported_by.to_string(),
+                row.imported_by.map(|user| user.to_string()).unwrap_or_default(),
                 row.imported_at,
+                row.source,
             ]
         })
         .collect();
@@ -107,6 +109,7 @@ pub(super) async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel:
                 "aansluiting_ontbreekt",
                 "geimporteerd_door",
                 "geimporteerd_op",
+                "bron",
             ],
             &table,
         )
