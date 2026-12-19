@@ -15,7 +15,7 @@ use laravel::url;
 use serde::{Deserialize, Serialize};
 
 use crate::config::site::Publisher;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 
 /// A page of the public site besides the home page and the legal texts.
 #[derive(Clone, Copy)]

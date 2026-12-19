@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::encryption;
 use crate::http::handlers::boekjaren;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     Account, AuditAction, AuditRecord, BankError, BankLine, ClosingReason, MailKind, MollieCheck, MollieConnection,
     Role, RoleKind, User, UserId, Vereniging, VerenigingId,

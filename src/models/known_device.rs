@@ -16,7 +16,7 @@ use laravel::url;
 use serde_json::Value;
 
 use crate::http::handlers::account_passkeys;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{MailKind, PasskeyError, User, UserId, Vereniging, VerenigingId};
 
 /// The cookie that names the browser a user signs in from.

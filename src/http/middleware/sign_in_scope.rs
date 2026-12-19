@@ -9,21 +9,17 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
 use crate::models::decision::SuspensionError;
-use crate::models::{LeaveError, SecondFactor, User, UserId, Vereniging, VerenigingId, VerenigingStatus, today};
+use crate::models::{
+    LeaveError, ONE_FACTOR, SESSION_LIFETIME, SecondFactor, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
+    today,
+};
 
 /// How long a signed-in session may sit idle.
 // NOTE: ASVS 5.0 7.3.1; OWASP Session Management Cheat Sheet, "Session Expiration": 15 to 30 minutes
 // for low-risk and 2 to 5 for high-value applications. Decided by the owner on #66 (2026-12-16).
 const IDLE: SignedDuration = SignedDuration::from_mins(30);
 
-/// How long a signed-in session lasts at most.
-// NOTE: ASVS 5.0 7.3.2; the cheat sheet gives 4 to 8 hours for a working day. Decided on #66.
-pub const ABSOLUTE: SignedDuration = SignedDuration::from_hours(8);
-
 pub(super) const SIGNED_IN: &str = "signed_in";
-
-/// The context key, and the session key, that name the user whose sign-in proved one factor only.
-pub const ONE_FACTOR: &str = "one_factor_user";
 
 const HARDWARE_KEY_DUE: &str = "hardware_key_due";
 
@@ -104,7 +100,7 @@ impl SignedIn {
 
     /// Returns how long until this sign-in ends if its session stays idle from `now`.
     fn ends_in(&self, now: Timestamp) -> SignedDuration {
-        (IDLE - now.duration_since(self.seen)).min(ABSOLUTE - now.duration_since(self.at))
+        (IDLE - now.duration_since(self.seen)).min(SESSION_LIFETIME - now.duration_since(self.at))
     }
 
     /// Tells whether this sign-in still holds at `now`: within both timeouts, and not ended by its

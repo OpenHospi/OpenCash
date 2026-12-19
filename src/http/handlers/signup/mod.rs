@@ -21,9 +21,9 @@ use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::PasskeyRegistration;
 
 use crate::config::signup::SignupLimits;
-use crate::http::handlers::language::Locale;
 use crate::http::middleware::network;
 use crate::kvk::{KvkAnswer, KvkNumber};
+use crate::models::Locale;
 use crate::models::{BoardRole, MailKind, Person, SignupCode, SignupVereniging, UserId, VerenigingId};
 
 pub(crate) const SIGNUP: &str = "signup";

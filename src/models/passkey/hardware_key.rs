@@ -15,7 +15,7 @@ use webauthn_rs::prelude::{Credential as WebauthnCredential, Passkey as Credenti
 
 use super::Passkey;
 use crate::http::handlers::account_passkeys;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     AuditAction, AuditRecord, LedgerPolicy, MailKind, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
 };

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption::rotation::RotateTransitKey;
-use app::http::handlers::language::Locale;
+use app::models::Locale;
 use app::models::{
     AdminAction, AdminAuditRecord, DeletionConfirmedMail, ExitError, MollieConnection, Person, User, Vereniging,
     VerenigingId, today,

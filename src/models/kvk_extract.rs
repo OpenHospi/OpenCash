@@ -12,8 +12,8 @@ use serde_json::Value;
 
 use crate::config::admin::AdminDashboard;
 use crate::config::signup::KvkExtractTrust;
-use crate::http::handlers::language::Locale;
 use crate::kvk::extract::{self, Extract, Outcome};
+use crate::models::Locale;
 use crate::models::{
     AuditAction, AuditRecord, MailKind, Signup, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
 };

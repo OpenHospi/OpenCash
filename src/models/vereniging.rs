@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Account, Boekjaar, Invitation, Length, Offer, Person, Role, RoleKind, StartItem, User, UserId};
 use crate::encryption;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 
 super::id! {
     /// Identifies a vereniging.

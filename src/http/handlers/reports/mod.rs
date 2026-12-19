@@ -15,7 +15,7 @@ pub mod staat_van_baten_en_lasten;
 
 use laravel::prelude::*;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report::AccountSaldo;
 use crate::models::{AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, VerenigingId};
 

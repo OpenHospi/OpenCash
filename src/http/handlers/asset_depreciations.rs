@@ -7,7 +7,7 @@ use laravel::auth::Authenticated;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{Asset, AssetError, BoekjaarId, User};
 
 #[laravel::input]

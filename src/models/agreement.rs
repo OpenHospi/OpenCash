@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{AuditAction, AuditRecord, BoardRole, MailKind, User, UserId, Vereniging, VerenigingId};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 
 /// The line that marks a text a concept nobody can accept yet.
 const CONCEPT: &str = "**Concept, nog niet vastgesteld.**";

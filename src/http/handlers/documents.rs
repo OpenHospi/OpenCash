@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::{journal_entries, te_verwerken};
+use crate::models::Locale;
 use crate::models::retention::Retention;
 use crate::models::{
     BankLine, BankLineId, Boekjaar, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId,

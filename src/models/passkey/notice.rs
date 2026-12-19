@@ -9,8 +9,8 @@ use laravel::url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::{account_passkeys, users};
+use crate::models::Locale;
 use crate::models::{MailKind, User, UserId, Vereniging, VerenigingId};
 
 /// What changed in a user's passkeys.

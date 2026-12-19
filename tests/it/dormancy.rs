@@ -6,8 +6,8 @@
 //! "Inactief").
 
 use app::encryption;
-use app::http::handlers::language::Locale;
 use app::listeners::note_role_sign_in;
+use app::models::Locale;
 use app::models::dormancy::{self, DormancyMail, DormancyMailing};
 use app::models::{MollieConnection, User, Vereniging, VerenigingId};
 use laravel::auth::events::LoggedIn;

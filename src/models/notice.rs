@@ -13,7 +13,7 @@ use laravel::model::model;
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{AdminNotice, MailKind, RoleKind, Vereniging, VerenigingId};
 
 /// Marks that a notice was handed to the queue for a vereniging, so the next run hands it on once.
