@@ -1273,9 +1273,6 @@ const nl = {
         leavesOn: (date: string) => `Laatste dag: ${date}`,
         readOnlyUntil: (date: string) => `Alleen lezen tot en met ${date}`,
         moveButton: 'Einddatum verzetten',
-        proposalBy: (name: string, date: string) => `${name} stelt ${date} voor als laatste dag.`,
-        proposalMine: (date: string) => `Je stelde ${date} voor als laatste dag. Een tweede bestuurslid bevestigt.`,
-        confirmButton: 'Bevestigen',
         withdrawButton: 'Intrekken',
     },
     mail: {
