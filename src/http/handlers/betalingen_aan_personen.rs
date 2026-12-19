@@ -290,7 +290,7 @@ fn register_table(register: &Register, locale: Locale) -> laravel::Result<Table>
                 Some(minutes) => Cell::Text(hours(minutes)),
                 None => Cell::Empty,
             },
-            Cell::Cents(Cents::new(betaling.cents)?),
+            Cell::Cents(betaling.cents),
         ]);
     }
     Ok(table)

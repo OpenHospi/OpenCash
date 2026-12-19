@@ -32,7 +32,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 pub async fn summary(template: &RecurringBooking) -> laravel::Result<Value> {
     let draft = template.draft().await?;
     let cents = match draft.kind {
-        BookingKind::Uit | BookingKind::In => template.cents.map(i64::abs),
+        BookingKind::Uit | BookingKind::In => template.cents.map(|cents| cents.magnitude().get()),
         BookingKind::Overboeking => draft.cents,
         BookingKind::Memoriaal => draft
             .lines

@@ -17,6 +17,7 @@ use crate::models::{
     AccountId, AuditAction, AuditRecord, BankAccount, BankLine, BankLineId, BookingKind, Categories, Draft, DraftLine,
     LedgerPolicy, User, UserId, VerenigingId, typed_iban,
 };
+use opencash_money::Cents;
 
 super::id! {
     /// Identifies a recurring booking.
@@ -62,7 +63,7 @@ pub struct RecurringBooking {
     /// The kas or bank account of a Geld uit or Geld in.
     pub account_id: Option<AccountId>,
     /// What the booking changes that account by, signed as a bank line's amount.
-    pub cents: Option<i64>,
+    pub cents: Option<Cents>,
     pub interval: Interval,
     pub starts_on: Date,
     /// The date of the next booking OpenCash proposes.
@@ -185,7 +186,7 @@ impl RecurringBooking {
             iban,
             iban_index,
             account_id,
-            cents,
+            cents: cents.map(Cents::new).transpose()?,
             interval,
             starts_on,
             next_on: starts_on,

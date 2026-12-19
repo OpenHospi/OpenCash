@@ -18,6 +18,7 @@ use crate::models::{
 };
 use crate::ponto::{self, PontoClient, PontoError, Tokens, UserInfo};
 use opencash_bank::Iban;
+use opencash_money::Cents;
 
 /// The vereniging's Ponto Connect integration, through which OpenCash reads its bank accounts
 /// (`docs/ARCHITECTURE.md` 5.2). A vereniging has at most one, and an organisation of Ponto serves
@@ -71,7 +72,7 @@ pub struct PontoAccount {
     pub starts_on: Option<Date>,
     /// Ponto's booked balance in cents, credit positive, and when Ponto took it from the bank.
     #[default]
-    pub current_balance_cents: Option<i64>,
+    pub current_balance_cents: Option<Cents>,
     #[default]
     pub balance_at: Option<Timestamp>,
 }
@@ -353,7 +354,7 @@ impl PontoAccount {
                 starts_on,
                 authorization_expires_at: read.authorization_expires_at,
                 deprecated: read.deprecated,
-                current_balance_cents: read.current_balance_cents,
+                current_balance_cents: read.current_balance_cents.map(Cents::new).transpose()?,
                 balance_at: read.balance_at,
             })
             .await?;

@@ -211,7 +211,9 @@ impl Reserve {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
         let from = reserve_account(vereniging, transfer.from).await?;
-        let balance = movement::balance_on(vereniging, from.id, transfer.decided_on).await?;
+        let balance = movement::balance_on(vereniging, from.id, transfer.decided_on)
+            .await?
+            .get();
         if transfer.cents < 1 || transfer.cents > balance {
             return Err(TransferError::Amount(balance).into());
         }

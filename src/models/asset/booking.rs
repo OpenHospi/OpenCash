@@ -8,7 +8,7 @@ use laravel::db;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-use opencash_money::{Amount, Side, Signed};
+use opencash_money::{Amount, Cents, Side, Signed};
 
 use super::{Asset, AssetDepreciation, AssetError, AssetId};
 use crate::models::{
@@ -105,7 +105,7 @@ async fn written_off(asset: &Asset) -> laravel::Result<i64> {
     .await?
     .unwrap_or(0);
 
-    asset.depreciated_before.checked_add(booked).or_abort(500)
+    asset.depreciated_before.get().checked_add(booked).or_abort(500)
 }
 
 /// One asset's line of the yearly depreciation.
@@ -234,7 +234,7 @@ impl Asset {
                 asset_id: proposed.asset,
                 boekjaar_id: entry.boekjaar_id,
                 journal_entry_id: entry.id,
-                amount: proposed.cents,
+                amount: Cents::new(proposed.cents)?,
             })
             .await?;
         }
@@ -271,7 +271,7 @@ impl Asset {
     /// Returns an overflow and the database's error.
     pub async fn disposal_result(&self, on: Date, proceeds: i64) -> laravel::Result<(i64, i64)> {
         let written = written_off(self).await?.max(self.straight()?.accumulated(on)?);
-        let book_value = self.cost.checked_sub(written).or_abort(500)?;
+        let book_value = self.cost.get().checked_sub(written).or_abort(500)?;
 
         Ok((book_value, proceeds.checked_sub(book_value).or_abort(500)?))
     }
@@ -355,7 +355,7 @@ impl Asset {
         lines.push(line(
             &accounts.cost,
             Side::Credit,
-            asset.cost,
+            asset.cost.get(),
             None,
             mutatie(&accounts.cost, "Des").await?,
         )?);
@@ -384,13 +384,17 @@ impl Asset {
                 asset_id: id,
                 boekjaar_id: entry.boekjaar_id,
                 journal_entry_id: entry.id,
-                amount: year,
+                amount: Cents::new(year)?,
             })
             .await?;
         }
         let row = Self::query().filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id));
-        let (disposed_on, proceeds, sale_taxed, disposal_entry_id) =
-            (Some(on), Some(disposal.proceeds), disposal.sale_taxed, Some(entry.id));
+        let (disposed_on, proceeds, sale_taxed, disposal_entry_id) = (
+            Some(on),
+            Some(Cents::new(disposal.proceeds)?),
+            disposal.sale_taxed,
+            Some(entry.id),
+        );
         update!(row {
             disposed_on,
             proceeds,

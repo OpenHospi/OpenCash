@@ -97,7 +97,7 @@ async fn equity_table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Ta
             movement.moved,
             movement.end,
         ]) {
-            *amount = Cents::new(cents)?;
+            *amount = cents;
         }
         for (total, amount) in totals.iter_mut().zip(amounts) {
             *total = total.checked_add(amount)?;
@@ -141,12 +141,12 @@ async fn assets_table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Ta
                 group.number,
                 account_name(locale, &group.name, &group.name_en)
             )),
-            Cell::Cents(Cents::new(group.begin)?),
-            Cell::Cents(Cents::new(group.bought)?),
-            Cell::Cents(Cents::new(group.disposed)?),
-            Cell::Cents(Cents::new(group.depreciated)?),
-            Cell::Cents(Cents::new(group.end)?),
-            Cell::Cents(Cents::new(group.cumulative)?),
+            Cell::Cents(group.begin),
+            Cell::Cents(group.bought),
+            Cell::Cents(group.disposed),
+            Cell::Cents(group.depreciated),
+            Cell::Cents(group.end),
+            Cell::Cents(group.cumulative),
         ]);
     }
 

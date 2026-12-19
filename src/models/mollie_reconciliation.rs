@@ -15,6 +15,7 @@ use crate::models::{
     AuditAction, AuditRecord, BoekjaarId, MollieConnection, MollieConnectionError, User, UserId, VerenigingId,
 };
 use crate::mollie;
+use opencash_money::Cents;
 
 super::id! {
     /// Identifies the reason a boekjaar closed despite a warning.
@@ -31,7 +32,7 @@ pub struct ClosingReason {
     pub vereniging_id: VerenigingId,
     pub boekjaar_id: BoekjaarId,
     pub closed_by: UserId,
-    pub mollie_difference: Option<i64>,
+    pub mollie_difference: Option<Cents>,
     pub open_points: i16,
     pub reason: Vec<u8>,
 }
@@ -157,7 +158,7 @@ impl ClosingReason {
             boekjaar_id: boekjaar,
             closed_by: actor.id,
             mollie_difference: match check {
-                MollieCheck::Differs(difference) => Some(difference),
+                MollieCheck::Differs(difference) => Some(Cents::new(difference)?),
                 MollieCheck::Agrees | MollieCheck::Unreachable => None,
             },
             open_points: i16::try_from(open).ok().or_abort(500)?,

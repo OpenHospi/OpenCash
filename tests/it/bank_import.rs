@@ -214,7 +214,7 @@ async fn a_statement_imported_twice_or_overlapping_stores_each_line_once(app: Ap
     let stored = lines(a).await?;
     assert_eq!(stored.len(), 3, "an overlapping statement adds only its new line");
     assert_eq!(
-        stored.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        stored.iter().map(|line| line.cents.get()).collect::<Vec<_>>(),
         [12_500, -4_050, -1_875]
     );
     assert!(
@@ -469,7 +469,7 @@ async fn each_statement_of_a_de_volksbank_file_is_checked_against_the_accounts(
     upload(&app, a, &pen, sns.to_vec()).await.assert_redirect();
     let stored = lines(a).await?;
     assert_eq!(
-        stored.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        stored.iter().map(|line| line.cents.get()).collect::<Vec<_>>(),
         [30_000, -275],
         "each account gets its own line, once"
     );
@@ -497,7 +497,7 @@ async fn a_triodos_file_uploaded_twice_adds_each_line_once(app: Application) -> 
     }
     let stored = lines(a).await?;
     assert_eq!(
-        stored.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        stored.iter().map(|line| line.cents.get()).collect::<Vec<_>>(),
         [159_500, -90_200, -5_856]
     );
 

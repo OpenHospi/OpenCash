@@ -133,7 +133,7 @@ async fn a_read_stores_each_booked_line_once_from_the_first_day(app: Application
     let stored = lines(a).await?;
     let found: Vec<(String, i64)> = stored
         .iter()
-        .map(|line| (line.booked_on.to_string(), line.cents))
+        .map(|line| (line.booked_on.to_string(), line.cents.get()))
         .collect();
     // 23:30 UTC on 31 October is 00:30 on 1 November in Amsterdam; the line before the first day
     // stays out.

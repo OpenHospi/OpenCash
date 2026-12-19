@@ -22,6 +22,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
+use opencash_money::Cents;
 
 pub mod preview;
 
@@ -138,7 +139,7 @@ pub struct Document {
     /// The posted entry the document belongs to, once linked.
     pub journal_entry_id: Option<JournalEntryId>,
     /// The amount the uploader typed, in cents.
-    pub cents: Option<i64>,
+    pub cents: Option<Cents>,
     /// The date the uploader typed.
     pub dated_on: Option<Date>,
     /// The counterparty the uploader typed, encrypted as record `documents/<id>/counterparty`.
@@ -466,7 +467,7 @@ impl Document {
             None => None,
         };
         update!(document {
-            cents: typed.cents,
+            cents: typed.cents.map(Cents::new).transpose()?,
             dated_on: typed.date,
             counterparty
         })

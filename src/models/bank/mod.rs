@@ -13,6 +13,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use opencash_bank::{ArchiveError, Iban, MaskedIban, ReadError};
+use opencash_money::Cents;
 
 use crate::encryption;
 use crate::models::{
@@ -303,12 +304,12 @@ impl BankAccount {
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn ledger_on(&self, on: Date) -> laravel::Result<i64> {
+    pub async fn ledger_on(&self, on: Date) -> laravel::Result<Cents> {
         db::query!(
             "SELECT coalesce(sum(l.amount), 0)::bigint FROM ledger_lines l
               WHERE l.vereniging_id = {self.vereniging_id} AND l.account_id = {self.account_id} AND l.booked_on <= {on}"
         )
-        .scalar::<i64>()
+        .scalar::<Cents>()
         .await?
         .or_abort(500)
     }

@@ -58,8 +58,8 @@ pub async fn show(
         Some(Rekeningen::Debiteuren) => {
             saldi.retain(report::AccountSaldo::receivable);
             json!({
-                "debit": saldi.iter().map(|saldo| saldo.cents.max(0)).sum::<i64>(),
-                "credit": saldi.iter().map(|saldo| (-saldo.cents).max(0)).sum::<i64>(),
+                "debit": saldi.iter().try_fold(Cents::ZERO, |sum, saldo| sum.checked_add(saldo.cents.max(Cents::ZERO)))?,
+                "credit": saldi.iter().try_fold(Cents::ZERO, |sum, saldo| sum.checked_add(saldo.cents.negated().max(Cents::ZERO)))?,
             })
         }
         None => {
@@ -76,8 +76,8 @@ pub async fn show(
                 "number": saldo.number,
                 "name": account_name(locale, &saldo.name, &saldo.name_en),
                 "kind": saldo.kind(),
-                "debit": saldo.cents.max(0),
-                "credit": (-saldo.cents).max(0),
+                "debit": saldo.cents.max(Cents::ZERO),
+                "credit": saldo.cents.negated().max(Cents::ZERO),
                 "unappropriated": unappropriated(saldo, earlier, carrier),
                 "previous": previous.get(&saldo.account_id),
             })
@@ -121,16 +121,16 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
         let row = vec![
             Cell::Text(name),
             Cell::Text(table.kind(saldo.kind())?),
-            Cell::Cents(Cents::new(saldo.cents)?.max(Cents::ZERO)),
-            Cell::Cents(Cents::new(saldo.cents)?.negated().max(Cents::ZERO)),
+            Cell::Cents(saldo.cents.max(Cents::ZERO)),
+            Cell::Cents(saldo.cents.negated().max(Cents::ZERO)),
         ];
         table.rows.push(row);
     }
     let total = vec![
         Cell::Text(table.text("total")?),
         Cell::Empty,
-        Cell::Cents(Cents::new(totals.debit)?),
-        Cell::Cents(Cents::new(totals.credit)?),
+        Cell::Cents(totals.debit),
+        Cell::Cents(totals.credit),
     ];
     table.rows.push(total);
 

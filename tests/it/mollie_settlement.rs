@@ -105,7 +105,7 @@ async fn booked(
                 .await?
             {
                 let number = Account::find_or_fail(line.account_id).await?.number;
-                lines.push((number, line.amount, line.btw_code));
+                lines.push((number, line.amount.get(), line.btw_code));
             }
             lines.sort();
             Ok(lines)
@@ -253,7 +253,7 @@ async fn a_settlement_is_stored_once(app: Application) -> laravel::Result<()> {
     let only = settlements.first().or_abort(500)?;
     assert_eq!(only.mollie_id, "stl_Synthetic01");
     assert_eq!(only.settled_on, date(2026, 9, 16));
-    assert_eq!((only.amount_cents, only.costs_cents), (3_975, 315));
+    assert_eq!((only.amount_cents.get(), only.costs_cents.get()), (3_975, 315));
     assert_eq!(only.reference.as_deref(), Some("1234567.2609.01"));
     assert!(only.booked_at.is_none());
 

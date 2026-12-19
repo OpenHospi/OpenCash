@@ -53,7 +53,7 @@ async fn posted() -> laravel::Result<Vec<(AccountId, i64, Option<KostenplaatsId>
         .map(|line| {
             (
                 line.account_id,
-                line.amount,
+                line.amount.get(),
                 line.kostenplaats_id,
                 line.subkostenplaats_id.map(i64::from),
             )
@@ -188,7 +188,7 @@ async fn geld_in_overboeking_and_memoriaal_post_balanced_entries(app: Applicatio
                 .order_by(JournalLine::id)
                 .get()
                 .await?;
-            amounts.push(lines.iter().map(|line| line.amount).collect::<Vec<_>>());
+            amounts.push(lines.iter().map(|line| line.amount.get()).collect::<Vec<_>>());
         }
         assert_eq!(amounts, [vec![-5000, 5000], vec![10000, -10000], vec![60000, -60000]]);
 
@@ -705,7 +705,7 @@ async fn lines_of(number: i64) -> laravel::Result<Vec<(String, i64, Option<Strin
             .filter(Account::id.eq(line.account_id))
             .first_or_fail()
             .await?;
-        lines.push((account.number, line.amount, line.btw_code));
+        lines.push((account.number, line.amount.get(), line.btw_code));
     }
 
     Ok(lines)

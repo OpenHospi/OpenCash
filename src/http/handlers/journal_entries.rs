@@ -21,6 +21,7 @@ use crate::models::{
     User, Vereniging, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
+use opencash_money::Cents;
 
 const PER_PAGE: u64 = 25;
 
@@ -184,12 +185,12 @@ pub async fn show(
         .filter(Asset::journal_line_id.is_in(lines.iter().map(|line| line.id).collect::<Vec<_>>()))
         .get()
         .await?;
-    let mut total = 0_i64;
+    let mut total = Cents::ZERO;
     let mut shown = Vec::with_capacity(lines.len());
     for line in &lines {
         let account = accounts.get(&line.account_id).or_abort(500)?;
-        if line.amount > 0 {
-            total = total.checked_add(line.amount).or_abort(500)?;
+        if line.amount > Cents::ZERO {
+            total = total.checked_add(line.amount)?;
         }
         let (name, name_en) = account.names().await?;
         shown.push(json!({
@@ -199,9 +200,9 @@ pub async fn show(
             "name": if english { name_en } else { name },
             "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
             "subkostenplaats": line.subkostenplaats_id.and_then(|id| subs.get(&id)),
-            "debit": line.amount.max(0),
-            "credit": line.amount.min(0).checked_neg().or_abort(500)?,
-            "asset": (standing && line.amount > 0 && Asset::on_asset_account(&account.rgs_code)).then(|| json!({
+            "debit": line.amount.max(Cents::ZERO),
+            "credit": line.amount.min(Cents::ZERO).negated(),
+            "asset": (standing && line.amount > Cents::ZERO && Asset::on_asset_account(&account.rgs_code)).then(|| json!({
                 "id": assets.iter().find(|asset| asset.journal_line_id == line.id).map(|asset| asset.id),
                 "date": entry.booked_on,
                 "cost": line.amount,
@@ -423,7 +424,7 @@ pub(crate) async fn budgets(boekjaar: &Boekjaar) -> laravel::Result<Value> {
         .lasten
         .iter()
         .filter_map(|(id, &(begroot, booked))| {
-            let (near, over) = BudgetWarning::room(begroot, booked, warnings.percent)?;
+            let (near, over) = BudgetWarning::room(begroot.get(), booked.get(), warnings.percent)?;
             Some((id.to_string(), json!({ "near": near, "over": over })))
         })
         .collect();

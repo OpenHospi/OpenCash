@@ -18,6 +18,7 @@ use crate::models::{
     AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, User, UserId, Vereniging,
     VerenigingId,
 };
+use opencash_money::Cents;
 
 /// A point of the year-end checklist that a person ticks.
 // NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-15): the checklist only warns; "Te verwerken is
@@ -73,7 +74,7 @@ pub struct Checklist {
     /// The bank lines up to the last day that wait in Te verwerken.
     pub te_verwerken: u64,
     /// The saldo of the debiteuren accounts at the end of the boekjaar, debit positive.
-    pub debiteuren: i64,
+    pub debiteuren: Cents,
 }
 
 impl Checklist {
@@ -112,7 +113,7 @@ impl Checklist {
 }
 
 // NOTE: RGS 3.9: BVorDeb holds the debiteuren (vorderingen op handelsdebiteuren).
-async fn debiteuren(boekjaar: &Boekjaar) -> laravel::Result<i64> {
+async fn debiteuren(boekjaar: &Boekjaar) -> laravel::Result<Cents> {
     let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
     db::query!(
         "SELECT coalesce(sum(l.amount), 0)::bigint
@@ -124,7 +125,7 @@ async fn debiteuren(boekjaar: &Boekjaar) -> laravel::Result<i64> {
           WHERE l.vereniging_id = {vereniging} AND (y.id = {id} OR y.starts_on < {starts_on})
             AND coalesce(s.rgs_code, a.rgs_code) LIKE 'BVorDeb%'"
     )
-    .scalar::<i64>()
+    .scalar::<Cents>()
     .await
     .map(Option::unwrap_or_default)
 }

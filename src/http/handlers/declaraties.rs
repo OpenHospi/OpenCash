@@ -7,6 +7,7 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde_json::{Value, json};
 
 use crate::http::handlers::{journal_entries, te_verwerken};
@@ -161,7 +162,7 @@ pub async fn show(
             "btw": BtwStatus::plichtig_on(vereniging, spent_on).await?,
             "tarieven": { "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) },
             "budgets": budgets,
-            "simplified": declaratie.cents <= SIMPLIFIED_INVOICE_CENTS,
+            "simplified": declaratie.cents.get() <= SIMPLIFIED_INVOICE_CENTS,
             "vereniging": Vereniging::find_or_fail(vereniging).await?.name,
         })
     } else {
@@ -203,7 +204,7 @@ async fn lines(user: &User, declaratie: &Declaratie, english: bool) -> laravel::
         .filter(
             JournalLine::vereniging_id.eq(vereniging)
                 & JournalLine::journal_entry_id.eq(entry)
-                & JournalLine::amount.gt(0),
+                & JournalLine::amount.gt(Cents::ZERO),
         )
         .order_by(JournalLine::id)
         .get()

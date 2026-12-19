@@ -46,7 +46,7 @@ pub async fn index(
     }
     let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let (prior, previous) = previous_saldi(&boekjaren).await?;
-    let side = |kind: AccountKind, cents: i64| if kind.debit_side() { cents } else { -cents };
+    let side = |kind: AccountKind, cents: Cents| if kind.debit_side() { cents } else { cents.negated() };
     let groups: Vec<_> = KINDS
         .iter()
         .map(|&kind| {
@@ -132,8 +132,8 @@ pub async fn show(
                 "date": line.booked_on,
                 "description": descriptions.get(&line.source)?,
                 "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
-                "debit": line.amount.max(0),
-                "credit": (-line.amount).max(0),
+                "debit": line.amount.max(Cents::ZERO),
+                "credit": line.amount.negated().max(Cents::ZERO),
                 "saldo": line.saldo,
                 "corrected": line.corrected,
             }))
@@ -154,7 +154,7 @@ pub async fn show(
         ])?;
         table.title = format!("{} {name}", table.title);
         let edge =
-            |table: &Table, key: &str, date: laravel::time::civil::Date, saldo: i64| -> laravel::Result<Vec<Cell>> {
+            |table: &Table, key: &str, date: laravel::time::civil::Date, saldo: Cents| -> laravel::Result<Vec<Cell>> {
                 Ok(vec![
                     Cell::Text(table.text(key)?),
                     Cell::Text(date.to_string()),
@@ -162,7 +162,7 @@ pub async fn show(
                     Cell::Empty,
                     Cell::Empty,
                     Cell::Empty,
-                    Cell::Cents(Cents::new(saldo)?),
+                    Cell::Cents(saldo),
                 ])
             };
         let first = edge(&table, "beginsaldo", selection.from, begin)?;
@@ -175,17 +175,17 @@ pub async fn show(
                 line.kostenplaats_id
                     .and_then(|id| names.get(&id))
                     .map_or(Cell::Empty, |name| Cell::Text(name.clone())),
-                if line.amount > 0 {
-                    Cell::Cents(Cents::new(line.amount)?)
+                if line.amount > Cents::ZERO {
+                    Cell::Cents(line.amount)
                 } else {
                     Cell::Empty
                 },
-                if line.amount < 0 {
-                    Cell::Cents(Cents::new(line.amount)?.negated())
+                if line.amount < Cents::ZERO {
+                    Cell::Cents(line.amount.negated())
                 } else {
                     Cell::Empty
                 },
-                Cell::Cents(Cents::new(line.saldo)?),
+                Cell::Cents(line.saldo),
             ]);
         }
         let last = edge(&table, "eindsaldo", selection.to, end)?;
@@ -259,7 +259,7 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
     for kind in KINDS {
         let word = table.kind(kind)?;
         for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
-            let cents = Cents::new(saldo.cents)?;
+            let cents = saldo.cents;
             table.rows.push(vec![
                 Cell::Text(format!(
                     "{} {}",

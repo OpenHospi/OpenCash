@@ -4,13 +4,13 @@
 //! The movement of the reserves and of the eigen vermogen per boekjaar.
 
 use laravel::db;
-use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::Serialize;
 
 use crate::models::account::decrypt_names;
 use crate::models::report;
 use crate::models::{AccountId, Boekjaar, BoekjaarId, BoekjaarState, VerenigingId};
+use opencash_money::Cents;
 
 /// The RGS code of the algemene reserve, where a release goes and the rest of the result.
 pub(super) const ALGEMENE_RESERVE: &str = "BEivOvrAlr";
@@ -78,12 +78,12 @@ pub async fn reserve_accounts(vereniging: VerenigingId) -> laravel::Result<Vec<N
 }
 
 /// Returns what a reserve account holds at the end of `on`, credit positive.
-pub(super) async fn balance_on(vereniging: VerenigingId, account: AccountId, on: Date) -> laravel::Result<i64> {
+pub(super) async fn balance_on(vereniging: VerenigingId, account: AccountId, on: Date) -> laravel::Result<Cents> {
     db::query!(
         "SELECT coalesce(-sum(amount), 0)::bigint FROM ledger_lines
           WHERE vereniging_id = {vereniging} AND account_id = {account} AND booked_on <= {on}"
     )
-    .scalar::<i64>()
+    .scalar::<Cents>()
     .await
     .map(Option::unwrap_or_default)
 }
@@ -93,21 +93,21 @@ pub(super) async fn balance_on(vereniging: VerenigingId, account: AccountId, on:
 /// balance at its end.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Movement {
-    pub begin: i64,
-    pub added: i64,
-    pub withdrawn: i64,
-    pub moved: i64,
-    pub end: i64,
+    pub begin: Cents,
+    pub added: Cents,
+    pub withdrawn: Cents,
+    pub moved: Cents,
+    pub end: Cents,
 }
 
 #[derive(db::FromRow)]
 struct FlowRow {
     account_id: AccountId,
     boekjaar_id: BoekjaarId,
-    opening: i64,
-    added: i64,
-    withdrawn: i64,
-    moved: i64,
+    opening: Cents,
+    added: Cents,
+    withdrawn: Cents,
+    moved: Cents,
 }
 
 /// Reads per account and boekjaar what the lines did, credit positive: the opening lines (the
@@ -155,21 +155,20 @@ pub async fn movements(
     let years = boekjaren(vereniging).await?;
     let mut all = Vec::with_capacity(accounts.len());
     for &account in accounts {
-        let mut balance = 0_i64;
+        let mut balance = Cents::ZERO;
         let mut rows = Vec::new();
         for year in &years {
             let flow = flows
                 .iter()
                 .find(|flow| flow.account_id == account && flow.boekjaar_id == year.id);
-            let (opening, added, withdrawn, moved) = flow.map_or((0, 0, 0, 0), |flow| {
+            let (opening, added, withdrawn, moved) = flow.map_or(Default::default(), |flow| {
                 (flow.opening, flow.added, flow.withdrawn, flow.moved)
             });
-            let begin = balance.checked_add(opening).or_abort(500)?;
+            let begin = balance.checked_add(opening)?;
             let end = begin
                 .checked_add(added)
                 .and_then(|end| end.checked_sub(withdrawn))
-                .and_then(|end| end.checked_add(moved))
-                .or_abort(500)?;
+                .and_then(|end| end.checked_add(moved))?;
             balance = end;
             // An open boekjaar always shows, so a reserve without lines still has a row.
             let started = !rows.is_empty() || flow.is_some() || year.state == BoekjaarState::Open;
@@ -230,7 +229,7 @@ pub async fn equity(boekjaar: &Boekjaar) -> laravel::Result<Vec<EquityRow>> {
                     .iter()
                     .rev()
                     .find(|(year, _)| year.starts_on < boekjaar.starts_on)
-                    .map_or(0, |(_, movement)| movement.end);
+                    .map_or(Cents::ZERO, |(_, movement)| movement.end);
                 Movement {
                     begin: end,
                     end,
@@ -276,7 +275,7 @@ async fn result_movement(boekjaar: &Boekjaar) -> laravel::Result<Movement> {
           WHERE l.vereniging_id = {vereniging} AND y.starts_on < {starts_on}
             AND (coalesce(s.rgs_code, a.rgs_code) LIKE 'W%' OR coalesce(s.rgs_code, a.rgs_code) = 'BEivOreRvh')"
     )
-    .scalar::<i64>()
+    .scalar::<Cents>()
     .await?
     .unwrap_or_default();
     let lines = db::query!(
@@ -288,27 +287,24 @@ async fn result_movement(boekjaar: &Boekjaar) -> laravel::Result<Movement> {
           WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id}
             AND coalesce(s.rgs_code, a.rgs_code) = 'BEivOreRvh'"
     )
-    .scalar::<i64>()
+    .scalar::<Cents>()
     .await?
     .unwrap_or_default();
     let result = report::result(boekjaar).await?.saldo;
-    let (mut added, mut withdrawn) = (result.max(0), (-result).max(0));
+    let (mut added, mut withdrawn) = (result.max(Cents::ZERO), result.negated().max(Cents::ZERO));
     // The lines on the account of the result appropriate it: a debit takes it off.
-    if lines < 0 {
-        withdrawn = withdrawn.checked_sub(lines).or_abort(500)?;
+    if lines < Cents::ZERO {
+        withdrawn = withdrawn.checked_sub(lines)?;
     } else {
-        added = added.checked_add(lines).or_abort(500)?;
+        added = added.checked_add(lines)?;
     }
-    let end = begin
-        .checked_add(added)
-        .and_then(|end| end.checked_sub(withdrawn))
-        .or_abort(500)?;
+    let end = begin.checked_add(added).and_then(|end| end.checked_sub(withdrawn))?;
 
     Ok(Movement {
         begin,
         added,
         withdrawn,
-        moved: 0,
+        moved: Cents::ZERO,
         end,
     })
 }

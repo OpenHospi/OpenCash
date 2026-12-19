@@ -249,7 +249,7 @@ pub struct JournalLine {
     pub kostenplaats_id: Option<KostenplaatsId>,
     pub subkostenplaats_id: Option<SubkostenplaatsId>,
     /// Cents, debit positive and credit negative.
-    pub amount: i64,
+    pub amount: Cents,
     pub btw_code: Option<String>,
     /// The RGS version of `rgs_mutatie`: the account's when the line was posted.
     pub rgs_version: Option<String>,
@@ -408,7 +408,7 @@ impl JournalEntry {
             .await?
             .into_iter()
             .map(|line| {
-                let cents = Cents::new(line.amount).map_err(PostingError::from)?;
+                let cents = line.amount;
                 Ok(DraftLine {
                     account: Some(line.account_id),
                     kostenplaats: line.kostenplaats_id,
@@ -499,7 +499,7 @@ impl JournalEntry {
                     account_id: line.account,
                     kostenplaats_id: line.kostenplaats,
                     subkostenplaats_id: line.subkostenplaats,
-                    amount: line.booking.cents().get(),
+                    amount: line.booking.cents(),
                     btw_code: line.btw_code,
                     rgs_version: None,
                     rgs_mutatie: line.rgs_mutatie,
@@ -532,7 +532,7 @@ async fn reversal_lines(vereniging: VerenigingId, original: JournalEntryId) -> l
     lines
         .into_iter()
         .map(|line| {
-            let cents = Cents::new(line.amount)?;
+            let cents = line.amount;
             let side = if cents.get() > 0 { Side::Credit } else { Side::Debit };
 
             Ok(NewLine {

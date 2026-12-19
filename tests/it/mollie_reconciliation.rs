@@ -21,6 +21,7 @@ use crate::beginbalans::opening;
 use crate::mollie::{GRANTED, connect, mollie, tokens, with_mollie};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
+use opencash_money::Cents;
 
 const SETTINGS: &str = "/settings/koppelingen";
 
@@ -250,7 +251,11 @@ async fn a_difference_at_the_end_closes_only_with_a_reason(app: Application) -> 
     let kept = reasons(a).await?;
     assert_eq!(kept.len(), 1);
     assert_eq!(
-        (kept[0].boekjaar_id, kept[0].closed_by, kept[0].mollie_difference),
+        (
+            kept[0].boekjaar_id,
+            kept[0].closed_by,
+            kept[0].mollie_difference.map(Cents::get)
+        ),
         (boekjaar.id, pen.id, Some(-50))
     );
     let plain = b"Synthetisch: een terugbetaling";

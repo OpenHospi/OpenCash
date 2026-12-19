@@ -182,7 +182,7 @@ pub(crate) async fn entry_lines(
                     .filter(Account::id.eq(line.account_id))
                     .first_or_fail()
                     .await?;
-                booked.push((account.number, line.amount, line.btw_code));
+                booked.push((account.number, line.amount.get(), line.btw_code));
             }
             Ok(booked)
         })

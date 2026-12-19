@@ -34,15 +34,15 @@ pub struct Resultaatbestemming {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct BestemmingLine {
     pub account: AccountId,
-    pub added: i64,
-    pub withdrawn: i64,
+    pub added: Cents,
+    pub withdrawn: Cents,
 }
 
 /// The resultaatbestemming of a boekjaar as OpenCash proposes it, or as it was booked.
 #[derive(Debug, Serialize)]
 pub struct BestemmingProposal {
     /// The result of the boekjaar, a profit positive.
-    pub result: i64,
+    pub result: Cents,
     /// A line per bestemmingsreserve; a withdrawal is proposed for the costs on its kostenplaats.
     pub lines: Vec<BestemmingLine>,
     /// The algemene reserve that takes the rest, if the chart has one.
@@ -119,13 +119,18 @@ impl Resultaatbestemming {
             let withdrawn = match kostenplaats {
                 Some(kostenplaats) => {
                     let costs = net_lasten(vereniging, boekjaar.id, kostenplaats).await?;
-                    costs.clamp(0, balance_on(vereniging, reserve.id, boekjaar.ends_on).await?.max(0))
+                    costs.clamp(
+                        Cents::ZERO,
+                        balance_on(vereniging, reserve.id, boekjaar.ends_on)
+                            .await?
+                            .max(Cents::ZERO),
+                    )
                 }
-                None => 0,
+                None => Cents::ZERO,
             };
             lines.push(BestemmingLine {
                 account: reserve.id,
-                added: 0,
+                added: Cents::ZERO,
                 withdrawn,
             });
         }
@@ -184,29 +189,30 @@ impl Resultaatbestemming {
                 .iter()
                 .find(|reserve| reserve.id == line.account && reserve.rgs_code != ALGEMENE_RESERVE)
                 .or_abort(404)?;
-            if line.added < 0 || line.withdrawn < 0 {
+            if line.added < Cents::ZERO || line.withdrawn < Cents::ZERO {
                 return Err(BestemmingError::Line.into());
             }
             rest = rest
                 .checked_sub(line.added)
                 .and_then(|rest| rest.checked_add(line.withdrawn))
+                .ok()
                 .or_abort(422)?;
             for (cents, side, flow) in [
                 (line.added, Side::Credit, Flow::In),
                 (line.withdrawn, Side::Debit, Flow::Out),
             ] {
-                if cents > 0 {
+                if cents > Cents::ZERO {
                     lines.push(equity_line(
                         reserve.id,
                         side,
-                        Amount::new(cents)?,
+                        Amount::try_from(cents)?,
                         mutatie(&reserve.rgs_code, flow, Via::Bestemming),
                     ));
                 }
             }
         }
-        if rest != 0 {
-            let (side, flow) = if rest > 0 {
+        if rest != Cents::ZERO {
+            let (side, flow) = if rest > Cents::ZERO {
                 (Side::Credit, Flow::In)
             } else {
                 (Side::Debit, Flow::Out)
@@ -214,17 +220,21 @@ impl Resultaatbestemming {
             lines.push(equity_line(
                 general.id,
                 side,
-                Cents::new(rest)?.magnitude(),
+                rest.magnitude(),
                 mutatie(ALGEMENE_RESERVE, flow, Via::Bestemming),
             ));
         }
         // The account of the result gives up the whole result: a profit debit, a loss credit.
-        if result != 0 {
-            let side = if result > 0 { Side::Debit } else { Side::Credit };
+        if result != Cents::ZERO {
+            let side = if result > Cents::ZERO {
+                Side::Debit
+            } else {
+                Side::Credit
+            };
             lines.push(equity_line(
                 carrier,
                 side,
-                Cents::new(result)?.magnitude(),
+                result.magnitude(),
                 mutatie(RESULT, Flow::Out, Via::Bestemming),
             ));
         }
@@ -266,7 +276,7 @@ async fn net_lasten(
     vereniging: VerenigingId,
     boekjaar: BoekjaarId,
     kostenplaats: KostenplaatsId,
-) -> laravel::Result<i64> {
+) -> laravel::Result<Cents> {
     db::query!(
         "SELECT coalesce(sum(l.amount), 0)::bigint
            FROM ledger_lines l
@@ -276,7 +286,7 @@ async fn net_lasten(
           WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {boekjaar}
             AND l.kostenplaats_id = {kostenplaats} AND coalesce(s.rgs_code, a.rgs_code) LIKE 'W%'"
     )
-    .scalar::<i64>()
+    .scalar::<Cents>()
     .await
     .map(Option::unwrap_or_default)
 }

@@ -92,7 +92,10 @@ async fn lines(vereniging: VerenigingId, entry: app::models::JournalEntryId) -> 
                 .order_by(JournalLine::id)
                 .get()
                 .await?;
-            Ok(lines.into_iter().map(|line| (line.account_id, line.amount)).collect())
+            Ok(lines
+                .into_iter()
+                .map(|line| (line.account_id, line.amount.get()))
+                .collect())
         })
         .await
 }
