@@ -38,6 +38,7 @@ pub mod notice;
 mod passkey;
 mod payment_file;
 mod recurring_booking;
+mod redaction;
 pub mod report;
 pub mod retention;
 pub mod rgs;
@@ -125,6 +126,7 @@ pub use passkey::{
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
+pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
