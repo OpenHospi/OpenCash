@@ -29,4 +29,10 @@ test('the penningmeester records the purpose and decision of a reserve', async (
     await expect(page.getByRole('table', { name: 'Verloop Bestemmingsreserve lustrum' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'reserves');
+
+    await page.goto('/jaarafsluiting');
+    await expect(page.getByRole('heading', { level: 2, name: 'Resultaatbestemming' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /^Onttrekking aan 0510 / })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'resultaatbestemming');
 });

@@ -445,6 +445,20 @@ async fn the_resultaatbestemming_withdraws_the_reserve_costs_and_books_the_rest_
     assert_eq!((lustrum.added, lustrum.withdrawn), (0, 15_000));
     assert_eq!(proposal.rest_to, Some(books.algemene));
 
+    let page = app
+        .get("/jaarafsluiting")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    let shown = prop(&page, "bestemming");
+    assert_eq!(shown["result"], json!(35_000));
+    assert!(
+        shown["lines"]
+            .as_array()
+            .is_some_and(|lines| lines.iter().any(|line| line["withdrawn"] == json!(15_000)))
+    );
+    assert_eq!(shown["entry"], Value::Null);
+
     let path = format!("/jaarafsluiting/{}/resultaatbestemming", books.boekjaar);
     let key = books.bestemming.to_string();
     app.post(&path)
@@ -486,6 +500,12 @@ async fn the_resultaatbestemming_withdraws_the_reserve_costs_and_books_the_rest_
         .await?;
     assert_eq!(booked_on, Some(date(2027, 8, 31)));
     assert_eq!(audited(a, AuditAction::ResultaatbestemmingBooked).await?, 1);
+    let page = app
+        .get("/jaarafsluiting")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    assert_eq!(prop(&page, "bestemming")["entry"], json!(entry));
 
     // The reserve took the costs, the algemene reserve the rest, and the result is appropriated in
     // full; the result itself stays 350,00.

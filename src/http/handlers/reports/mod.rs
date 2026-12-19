@@ -30,7 +30,7 @@ pub struct ReportQuery {
 }
 
 /// Picks the Dutch or the English name of an account for the request's language.
-fn account_name<'a>(locale: Locale, name: &'a str, name_en: &'a str) -> &'a str {
+pub(crate) fn account_name<'a>(locale: Locale, name: &'a str, name_en: &'a str) -> &'a str {
     match locale {
         Locale::Nl => name,
         Locale::En => name_en,

@@ -781,6 +781,7 @@ const nl = {
             onttrekking: (reserve: string) => `Onttrekking aan ${reserve}`,
         },
         rest: (reserve: string) => `Rest naar ${reserve}`,
+        bestemmingBooked: 'De resultaatbestemming is geboekt.',
         bestemmingSubmit: 'Resultaatbestemming boeken',
         amount: 'Bedrag',
         due: (date: string) => `Jaarstukken uiterlijk ${date} op de ALV`,

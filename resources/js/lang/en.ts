@@ -774,6 +774,7 @@ const en: Messages = {
             onttrekking: (reserve: string) => `Withdrawal from ${reserve}`,
         },
         rest: (reserve: string) => `Rest to ${reserve}`,
+        bestemmingBooked: 'The appropriation of the result is booked.',
         bestemmingSubmit: 'Book the appropriation',
         amount: 'Amount',
         due: (date: string) => `Annual accounts at the ALV by ${date}`,
