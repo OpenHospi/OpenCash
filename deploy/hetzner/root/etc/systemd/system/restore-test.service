@@ -1,6 +1,7 @@
 [Unit]
 Description=Restore the newest backup into a throwaway database and OpenBao and check it
-After=postgresql.service openbao.service backup.service
+After=postgresql.service network-online.target backup.service
+Wants=network-online.target
 OnFailure=alert@%n.service
 [Service]
 Type=oneshot

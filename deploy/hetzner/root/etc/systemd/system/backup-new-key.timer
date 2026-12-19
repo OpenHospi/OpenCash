@@ -1,0 +1,5 @@
+# A new vereniging key is in a backup within minutes.
+[Timer]
+OnCalendar=*:0/5
+[Install]
+WantedBy=timers.target

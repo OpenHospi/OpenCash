@@ -1,5 +1,5 @@
 [Unit]
-Description=Renew the localhost certificates of PostgreSQL and OpenBao
+Description=Renew the localhost certificate of PostgreSQL
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/opencash-local-tls

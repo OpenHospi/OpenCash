@@ -314,10 +314,10 @@ async fn periodic_token(policies: &[&str]) -> laravel::Result<String> {
     Ok(reply["auth"]["client_token"].as_str().expect("a token").to_owned())
 }
 
-/// Writes the policy `name` from its file in `deploy/hetzner/root/etc/opencash/openbao/`.
+/// Writes the policy `name` from its file in `deploy/hetzner/openbao/root/etc/opencash/openbao/`.
 async fn server_policy(name: &str) -> laravel::Result<()> {
     let path = format!(
-        "{}/deploy/hetzner/root/etc/opencash/openbao/{name}.hcl",
+        "{}/deploy/hetzner/openbao/root/etc/opencash/openbao/{name}.hcl",
         env!("CARGO_MANIFEST_DIR")
     );
     let policy = std::fs::read_to_string(path)?;

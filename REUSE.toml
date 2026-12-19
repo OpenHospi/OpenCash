@@ -54,9 +54,9 @@ precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "MIT"
 
-# The server's configuration files under their own paths; several formats take no comment.
+# The servers' configuration files under their own paths; several formats take no comment.
 [[annotations]]
-path = "deploy/hetzner/root/**"
+path = ["deploy/hetzner/root/**", "deploy/hetzner/openbao/root/**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "MIT"

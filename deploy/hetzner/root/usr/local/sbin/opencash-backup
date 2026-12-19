@@ -1,30 +1,37 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
-# Backs up the database (pg_dump), the OpenBao storage (a raft snapshot,
-# which holds no unseal key) and the restore test's canary, the first two
-# encrypted with AES-256 in OCB mode under the passphrase, to Object Storage in Nuremberg, the only
-# copy off the server, whose lifecycle rule removes it after 35 days, and
-# to this disk for 7 days. It never deletes from the bucket. It fails,
-# and so alerts, when the disk is fuller than 80%. It runs every night and
-# whenever opencash-bao-watch marks a new vereniging key (openbao-snapshot.path).
+# Backs up the database (pg_dump), the OpenBao storage (a raft snapshot, taken
+# from the OpenBao server over the private network, which holds no unseal key)
+# and the restore test's canary, the first two encrypted with AES-256 in OCB
+# mode under the passphrase, to Object Storage in Nuremberg, the only copy off
+# the server, whose lifecycle rule removes it after 35 days, and to this disk
+# for 7 days. It never deletes from the bucket. It fails, and so alerts, when
+# the disk is fuller than 80%. It runs every night and whenever
+# opencash-backup-new-key sees a key the last snapshot may not hold.
 set -euo pipefail
 umask 077
-# Removed before the snapshot, so a key made during this run marks again and starts the next.
-rm -f /var/lib/openbao-watch/new-key
-[[ -n ${BACKUP_BUCKET:-} && -n ${BAO_TOKEN:-} ]] ||
+[[ -n ${BACKUP_BUCKET:-} && -n ${BAO_ADDR:-} && -n ${BAO_TOKEN:-} ]] ||
   { echo "opencash-backup: fill /etc/opencash/backup/backup.env and run it as backup.service" >&2; exit 1; }
-export BAO_ADDR=https://127.0.0.1:8200
-export BAO_CACERT=/usr/local/share/ca-certificates/opencash-local-ca.crt
+# NOTE: OpenBao API: POST auth/token/renew-self, POST transit/encrypt/:name, LIST transit/keys and
+# GET sys/storage/raft/snapshot, which answers the snapshot as binary data. TLS 1.3 with
+# X25519MLKEM768 only, between our own servers (.claude/rules/post-quantum.md); the token goes
+# in a header read from a file descriptor, never in the arguments.
+openbao() {
+  curl -fsS --proto =https --tlsv1.3 --curves X25519MLKEM768 --max-time 600 \
+    --cacert /usr/local/share/ca-certificates/opencash-openbao-ca.crt \
+    -H @<(printf 'X-Vault-Token: %s\n' "$BAO_TOKEN") -X "$1" "$BAO_ADDR/v1/$2" "${@:3}"
+}
 # The token is periodic: each run renews it, and a refused renewal fails the run.
-bao token renew >/dev/null
+openbao POST auth/token/renew-self >/dev/null
 # Content-MD5 alone lets the bucket check the bytes of each upload.
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
 root=/var/backups/opencash
+state=/var/lib/opencash-backup
 stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
 work="$root/.incoming"
 rm -r -f "$work"
-install -d -m 700 "$work" "$work/gnupg"
+install -d -m 700 "$work" "$work/gnupg" "$state"
 trap 'rm -r -f "$work"' EXIT
 encrypt() {
   gpg --batch --quiet --no-options --homedir "$work/gnupg" --pinentry-mode loopback \
@@ -36,10 +43,12 @@ runuser -u postgres -- pg_dump --format=custom opencash | encrypt "$work/opencas
 # A synthetic canary under the transit key restore-canary, which no vereniging uses, encrypted
 # before the snapshot; opencash-restore-test decrypts it from the restored OpenBao.
 canary="opencash restore canary $stamp"
-ciphertext="$(bao write -field=ciphertext transit/encrypt/restore-canary \
-  plaintext="$(printf '%s' "$canary" | base64 -w0)")"
+ciphertext="$(jq -n --arg plaintext "$(printf '%s' "$canary" | base64 -w0)" '{$plaintext}' |
+  openbao POST transit/encrypt/restore-canary -d @- | jq -er .data.ciphertext)"
 printf '%s\n%s\n' "$canary" "$ciphertext" >"$work/canary.txt"
-bao operator raft snapshot save "$work/openbao.snap"
+# The key names before the snapshot: a key made after this list starts another run.
+openbao LIST transit/keys | jq -r '.data.keys[]' | LC_ALL=C sort >"$work/keys"
+openbao GET sys/storage/raft/snapshot -o "$work/openbao.snap"
 encrypt "$work/openbao.snap.gpg" <"$work/openbao.snap"
 rm -f "$work/openbao.snap"
 rm -r -f "$work/gnupg"
@@ -48,6 +57,7 @@ for file in opencash.dump.gpg openbao.snap.gpg canary.txt SHA256SUMS; do
   aws s3api put-object --bucket "$BACKUP_BUCKET" --key "opencash/$stamp/$file" \
     --body "$work/$file" --content-md5 "$(openssl md5 -binary "$work/$file" | base64)" >/dev/null
 done
+mv "$work/keys" "$state/keys"
 mv -T "$work" "$root/$stamp"
 find "$root" -mindepth 1 -maxdepth 1 -type d -name '20*' -mmin +$((7 * 24 * 60 - 60)) -exec rm -r -f {} +
 used="$(df --output=pcent "$root" | tail -n 1 | tr -dc 0-9)"

@@ -1,0 +1,52 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Runs once, from cloud-init, after it unpacked deploy/hetzner/openbao/root/:
+# installs OpenBao, issues its certificate, makes the static unseal key, which
+# never leaves this server, and sets up the watch and the firewall. The owner
+# initialises OpenBao afterwards with opencash-bao-init.
+set -euo pipefail
+umask 077
+grep -qx 'VERSION_ID="26.04"' /etc/os-release ||
+  { echo "opencash-bao-first-boot: needs Ubuntu 26.04, as the app server" >&2; exit 1; }
+ip -4 -o addr show | grep -q ' inet 10\.0\.0\.3/' ||
+  { echo "opencash-bao-first-boot: no 10.0.0.3; attach the server to the network opencash with --ip 10.0.0.3 before the rebuild" >&2; exit 1; }
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+chmod 755 "$work"
+curl -fsSL --proto =https --tlsv1.2 --retry 3 -o "$work/openbao.deb" \
+  https://github.com/openbao/openbao/releases/download/v2.7.3/openbao_2.7.3_linux_arm64.deb
+printf '%s  %s\n' 5b9f980245e083a6eaf88e7fce1e7d77a75bb1befd2b824e550fe6edd3e28d27 "$work/openbao.deb" |
+  sha256sum -c --strict --quiet -
+DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold "$work/openbao.deb"
+# The package's own self-signed certificate and data directory stay unused.
+rm -rf /opt/openbao
+
+/usr/local/sbin/opencash-bao-tls
+install -d -m 750 -o root -g openbao /etc/openbao/policies
+install -m 640 -o root -g openbao /etc/opencash/openbao/openbao.hcl /etc/openbao/openbao.hcl
+install -m 640 -o root -g openbao /etc/opencash/openbao/opencash-*.hcl /etc/openbao/policies/
+install -d -m 700 -o openbao -g openbao /etc/openbao/unseal /var/lib/openbao /var/lib/openbao/data /var/log/openbao
+if [[ ! -s /etc/openbao/unseal/unseal-1.key ]]; then
+  openssl rand -out /etc/openbao/unseal/unseal-1.key 32
+fi
+chown openbao:openbao /etc/openbao/unseal/unseal-1.key
+chmod 600 /etc/openbao/unseal/unseal-1.key
+systemctl daemon-reload
+systemctl enable --now openbao
+
+install -d -m 750 -o root -g root /etc/opencash
+printf 'ALERT_TO=ops@opencash.nl\n' >/etc/opencash/alert.env
+# The journal keeps at most a year (/etc/systemd/journald.conf.d/opencash.conf).
+systemctl restart systemd-journald
+
+# SSH from anywhere, as the Hetzner firewall allows; OpenBao only from the app server.
+ufw default deny incoming
+ufw default allow outgoing
+ufw limit 22/tcp
+ufw allow proto tcp from 10.0.0.2 to 10.0.0.3 port 8200
+ufw --force enable
+
+systemctl enable --now openbao-watch.timer openbao-tls.timer
+systemctl restart ssh

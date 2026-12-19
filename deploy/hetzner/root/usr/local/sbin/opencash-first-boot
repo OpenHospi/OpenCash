@@ -2,9 +2,10 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
 # Runs once, from cloud-init, after it unpacked deploy/hetzner/root/: installs
-# OpenBao and the GitHub CLI, sets up PostgreSQL, OpenBao, nginx, the backups
-# and the firewall, and writes the app's environment with passwords and
-# APP_KEY made here.
+# the GitHub CLI, sets up PostgreSQL, nginx, the backups and the firewall, and
+# writes the app's environment with passwords and APP_KEY made here. OpenBao
+# runs on its own server, 10.0.0.3 on the private network
+# (deploy/hetzner/openbao/).
 set -euo pipefail
 umask 077
 grep -qx 'VERSION_ID="26.04"' /etc/os-release ||
@@ -17,14 +18,10 @@ fetch() {
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 chmod 755 "$work"
-fetch https://github.com/openbao/openbao/releases/download/v2.7.3/openbao_2.7.3_linux_arm64.deb \
-  5b9f980245e083a6eaf88e7fce1e7d77a75bb1befd2b824e550fe6edd3e28d27 "$work/openbao.deb"
 fetch https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_linux_arm64.deb \
   5006962696f01e1624b3fcf1f9d8e1a11547f24bf067dd2a0371b7b421945237 "$work/gh.deb"
 DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold \
-  "$work/openbao.deb" "$work/gh.deb"
-# The package's own self-signed certificate and data directory stay unused.
-rm -rf /opt/openbao
+  "$work/gh.deb"
 
 /usr/local/sbin/opencash-local-tls
 ca=/usr/local/share/ca-certificates/opencash-local-ca.crt
@@ -82,7 +79,7 @@ ADMIN_NOTIFY_ADDRESS=ops@opencash.nl
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database
-OPENBAO_ADDR=https://127.0.0.1:8200
+OPENBAO_ADDR=https://10.0.0.3:8200
 OPENBAO_TOKEN=
 SENTRY_DSN=
 MAIL_MAILER=smtp
@@ -109,19 +106,6 @@ chmod 640 /etc/opencash/app.env
 chmod 600 /etc/opencash/migrate.env
 install -d -m 755 /opt/opencash /opt/opencash/releases
 
-# OpenBao: its own user, localhost only, unsealed by a key made here.
-install -d -m 750 -o root -g openbao /etc/openbao/policies
-install -m 640 -o root -g openbao /etc/opencash/openbao/openbao.hcl /etc/openbao/openbao.hcl
-install -m 640 -o root -g openbao /etc/opencash/openbao/opencash-*.hcl /etc/openbao/policies/
-install -d -m 700 -o openbao -g openbao /etc/openbao/unseal /var/lib/openbao /var/lib/openbao/data /var/log/openbao
-if [[ ! -s /etc/openbao/unseal/unseal-1.key ]]; then
-  openssl rand -out /etc/openbao/unseal/unseal-1.key 32
-fi
-chown openbao:openbao /etc/openbao/unseal/unseal-1.key
-chmod 600 /etc/openbao/unseal/unseal-1.key
-systemctl daemon-reload
-systemctl enable --now openbao
-
 # The backups: the passphrase is made here and leaves the server only as
 # the owner's offline copies.
 install -d -m 700 /etc/opencash/backup /var/backups/opencash
@@ -134,8 +118,12 @@ AWS_ENDPOINT_URL=https://nbg1.your-objectstorage.com
 AWS_DEFAULT_REGION=nbg1
 AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
+BAO_ADDR=https://10.0.0.3:8200
 BAO_TOKEN=
 ENV
+# The key that starts the OpenBao half of the restore test on the OpenBao server, and nothing else.
+[[ -s /etc/opencash/backup/restore-test.key ]] ||
+  ssh-keygen -q -t ed25519 -N "" -C opencash-restore-test -f /etc/opencash/backup/restore-test.key
 printf 'ALERT_TO=ops@opencash.nl\n' >/etc/opencash/alert.env
 # The token that deletes a key; only key-deletion.service reads it, as opencash-keys (#809).
 [[ -s /etc/opencash/key-deletion.env ]] || printf 'OPENBAO_DELETION_TOKEN=\n' >/etc/opencash/key-deletion.env
@@ -165,5 +153,5 @@ ufw --force enable
 # Enabled during boot, a timer would wait for the next boot to start; --now starts it now.
 systemctl enable opencash-ssr.service opencash-web.service opencash-queue.service
 systemctl enable --now opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer \
-  openbao-watch.timer openbao-snapshot.path restore-test.timer key-deletion.timer
+  backup-new-key.timer restore-test.timer key-deletion.timer
 systemctl restart ssh

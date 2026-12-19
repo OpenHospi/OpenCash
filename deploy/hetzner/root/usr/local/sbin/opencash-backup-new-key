@@ -1,0 +1,19 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Starts backup.service when OpenBao lists a key that the last backup did not:
+# a new vereniging key or the sign-in-lookup key, so a backup holds it within
+# minutes. It compares key names only, which hold no key material, with the
+# list opencash-backup took before its snapshot. It waits for the first backup.
+set -euo pipefail
+seen=/var/lib/opencash-backup/keys
+[[ -f $seen && -n ${BAO_ADDR:-} && -n ${BAO_TOKEN:-} ]] || exit 0
+# NOTE: OpenBao API, LIST transit/keys: the names only. TLS as opencash-backup.
+now="$(curl -fsS --proto =https --tlsv1.3 --curves X25519MLKEM768 --max-time 60 \
+  --cacert /usr/local/share/ca-certificates/opencash-openbao-ca.crt \
+  -H @<(printf 'X-Vault-Token: %s\n' "$BAO_TOKEN") -X LIST "$BAO_ADDR/v1/transit/keys" |
+  jq -r '.data.keys[]' | LC_ALL=C sort)"
+if [[ -n $(LC_ALL=C comm -23 <(printf '%s\n' "$now") "$seen") ]]; then
+  echo "opencash-backup-new-key: a key the last backup does not hold; starting backup.service"
+  systemctl start --no-block backup.service
+fi
