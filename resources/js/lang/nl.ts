@@ -1564,6 +1564,7 @@ const nl = {
         bankChanges: { date: 'datum', amount: 'bedrag', counterparty: 'tegenpartij', description: 'omschrijving' },
         entry: 'Boeking',
         seen: 'Gezien',
+        newRelatie: (name: string) => `Nieuwe relatie: ${name}`,
         mollie: 'Mollie',
         mollieCount: (count: number) => (count === 1 ? '1 regel' : `${count} regels`),
         mollieBook: (date: string) => `Mollie ${date} boeken`,

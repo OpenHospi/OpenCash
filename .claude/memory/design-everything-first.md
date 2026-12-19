@@ -17,8 +17,8 @@ components (base-vega) with synthetic data before they are wired to data.
 view leads to a major refactor later, which is worse than designing it all
 first.
 
-**How to apply:** a design or preview shows no "later" or "pilot" label; every
+**How to apply:** a design or preview shows no "later" label; every
 screen of every milestone is in it. A schema, route or component in the core
 is checked against the later screens that will use it. Related:
-[[no-vague-later]], [[core-then-pilot]], [[ui-shadcn-base-ui]],
+[[no-vague-later]], [[core-then-live]], [[ui-shadcn-base-ui]],
 [[ui-less-text]].

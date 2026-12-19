@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::rules::{BtwForm, BtwRubriek};
 
-use super::{Variant, kostenplaatsen, shell};
+use super::{Variant, kostenplaatsen, minus, shell, total};
 
 /// An account line of the balans or the staat, beside last year's amount; the number is the id.
 fn line(number: &str, name: &str, cents: i64, previous: i64) -> Value {
@@ -144,7 +144,7 @@ const BTW_LINES: [BtwLine; 7] = [
 /// with its omzet and its btw (null where the form has no field), 5a and 5b, and the total.
 // NOTE: GSP OB aangifte & Suppletie 2025_3: 509406 (5a) sums the btw of rubrieken 1 to 4 and 509408
 // is 509406 minus 509407 (5b); the layout comes from the generated BtwForm of the tijdvak's year.
-fn btw(query: &ReportQuery) -> Value {
+fn btw(query: &ReportQuery) -> laravel::Result<Value> {
     let (from, to) = TIJDVAKKEN
         .iter()
         .find(|tijdvak| tijdvak.0 == query.tijdvak)
@@ -152,41 +152,41 @@ fn btw(query: &ReportQuery) -> Value {
         .unwrap_or(TIJDVAKKEN[1]);
     // Both fixture tijdvakken lie in 2026, whose ODB package is vendored.
     let Some(form) = BtwForm::on(date(2026, 7, 1)) else {
-        return Value::Null;
+        return Ok(Value::Null);
     };
     let lines: Vec<&BtwLine> = BTW_LINES.iter().filter(|_| from == "2026-07-01").collect();
     let sum = |rubriek: &str, field: fn(&BtwLine) -> i64| {
-        lines
-            .iter()
-            .filter(|line| line.0 == rubriek)
-            .map(|line| field(line))
-            .sum::<i64>()
+        total(lines.iter().filter(|line| line.0 == rubriek).map(|line| field(line)))
     };
     let href = |rubriek: &str| format!("/_fixtures/rapporten/btw?tijdvak={from}&rubriek={rubriek}");
-    let owed: i64 = form
-        .rubrieken()
-        .filter(|rubriek| rubriek.btw.is_some() && !rubriek.code.starts_with('5'))
-        .map(|rubriek| sum(rubriek.code, |line| line.6))
-        .sum();
-    let voorbelasting = sum("5b", |line| line.6);
-    let row = |rubriek: &BtwRubriek| {
+    let owed = total(
+        form.rubrieken()
+            .filter(|rubriek| rubriek.btw.is_some() && !rubriek.code.starts_with('5'))
+            .map(|rubriek| sum(rubriek.code, |line| line.6))
+            .collect::<laravel::Result<Vec<_>>>()?,
+    )?;
+    let voorbelasting = sum("5b", |line| line.6)?;
+    let row = |rubriek: &BtwRubriek| -> laravel::Result<Value> {
         let (omzet, btw) = match rubriek.code {
             "5a" => (0, owed),
-            code => (sum(code, |line| line.5), sum(code, |line| line.6)),
+            code => (sum(code, |line| line.5)?, sum(code, |line| line.6)?),
         };
         let used = lines.iter().any(|line| line.0 == rubriek.code);
-        json!({
+        Ok(json!({
             "rubriek": rubriek.code,
             "base": rubriek.omzet.map(|_| omzet),
             "btw": rubriek.btw.map(|_| btw),
             "href": used.then(|| href(rubriek.code)),
-        })
+        }))
     };
     let sections: Vec<Value> = form
         .sections
         .iter()
-        .map(|section| json!({ "section": section.number, "rows": section.rubrieken.iter().map(row).collect::<Vec<_>>() }))
-        .collect();
+        .map(|section| -> laravel::Result<Value> {
+            let rows = section.rubrieken.iter().map(row).collect::<laravel::Result<Vec<_>>>()?;
+            Ok(json!({ "section": section.number, "rows": rows }))
+        })
+        .collect::<laravel::Result<_>>()?;
     let drill = lines.iter().any(|line| line.0 == query.rubriek).then(|| {
         let shown: Vec<Value> = lines
             .iter()
@@ -195,13 +195,13 @@ fn btw(query: &ReportQuery) -> Value {
             .collect();
         json!({ "rubriek": query.rubriek, "lines": shown, "back": format!("/_fixtures/rapporten/btw?tijdvak={from}") })
     });
-    json!({
+    Ok(json!({
         "tijdvak": { "from": from, "to": to },
         "tijdvakken": TIJDVAKKEN.map(|(from, to)| json!({ "from": from, "to": to })),
         "sections": sections,
-        "total": owed - voorbelasting,
+        "total": minus(owed, voorbelasting)?,
         "drill": drill,
-    })
+    }))
 }
 
 /// Shows one report of the boekjaar as its real page; every account line opens that account's page.
@@ -305,7 +305,7 @@ pub async fn show(
             )
         }
         "btw" => {
-            let mut data = btw(&query);
+            let mut data = btw(&query)?;
             inertia::render(
                 "Rapporten/Btw",
                 props! {
@@ -393,27 +393,28 @@ const RESERVES: [Reserve; 4] = [
 const REDESIGNATIONS: [(usize, usize, i64, &str, &str); 1] = [(2, 1, 250000, "2026-03-10", "alv")];
 
 /// What the herbestemmingen of the open boekjaar move into a reserve, out of it negative.
-fn moved(index: usize) -> i64 {
-    REDESIGNATIONS
-        .iter()
-        .map(|&(from, to, cents, ..)| {
-            if to == index {
-                cents
-            } else if from == index {
-                -cents
-            } else {
-                0
-            }
-        })
-        .sum()
+fn moved(index: usize) -> laravel::Result<i64> {
+    let into = total(
+        REDESIGNATIONS
+            .iter()
+            .filter(|move_| move_.1 == index)
+            .map(|move_| move_.2),
+    )?;
+    let out = total(
+        REDESIGNATIONS
+            .iter()
+            .filter(|move_| move_.0 == index)
+            .map(|move_| move_.2),
+    )?;
+    minus(into, out)
 }
 
 /// One movement row: begin, addition, withdrawal, herbestemming and end.
-fn movement(year: &str, begin: i64, added: i64, withdrawn: i64, moved: i64) -> Value {
-    json!({
+fn movement(year: &str, begin: i64, added: i64, withdrawn: i64, moved: i64) -> laravel::Result<Value> {
+    Ok(json!({
         "year": year, "open": year == OPEN, "begin": begin, "added": added, "withdrawn": withdrawn,
-        "moved": moved, "end": begin + added - withdrawn + moved,
-    })
+        "moved": moved, "end": minus(total([begin, added, moved])?, withdrawn)?,
+    }))
 }
 
 /// The real Reserves: every reserve with its ALV decision and its movement over all boekjaren, the
@@ -423,25 +424,25 @@ pub async fn reserves(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let reserves: Vec<Value> = RESERVES
         .iter()
         .enumerate()
-        .map(|(index, reserve)| {
+        .map(|(index, reserve)| -> laravel::Result<Value> {
             let mut begin = 0;
             let mut movements: Vec<Value> = CLOSED
                 .iter()
                 .skip_while(|year| reserve.moves.first().is_some_and(|first| first.0 != **year))
-                .map(|year| {
+                .map(|year| -> laravel::Result<Value> {
                     let (added, withdrawn) = reserve
                         .moves
                         .iter()
                         .find(|move_| move_.0 == *year)
                         .map_or((0, 0), |move_| (move_.1, move_.2));
-                    let row = movement(year, begin, added, withdrawn, 0);
-                    begin += added - withdrawn;
-                    row
+                    let row = movement(year, begin, added, withdrawn, 0)?;
+                    begin = minus(total([begin, added])?, withdrawn)?;
+                    Ok(row)
                 })
-                .collect();
-            let moved = moved(index);
-            movements.push(movement(OPEN, begin, 0, 0, moved));
-            begin += moved;
+                .collect::<laravel::Result<_>>()?;
+            let moved = moved(index)?;
+            movements.push(movement(OPEN, begin, 0, 0, moved)?);
+            begin = total([begin, moved])?;
             let last = reserve.moves.last().map(|move_| move_.0);
             // Unused after two closed boekjaren without a movement and none in the open one.
             let quiet = moved == 0
@@ -449,15 +450,15 @@ pub async fn reserves(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                     .and_then(|year| CLOSED.iter().position(|closed| *closed == year))
                     .is_some_and(|at| CLOSED.len() - 1 - at >= 2);
             let unused_since = (index != ALGEMEEN && quiet).then(|| last.map(|year| &year[5..])).flatten();
-            json!({
+            Ok(json!({
                 "account": reserve.account, "number": reserve.number, "name": reserve.name, "general": index == ALGEMEEN,
                 "decided": { "purpose": reserve.purpose, "by": "alv", "on": reserve.decided, "kostenplaats": null },
                 "balance": begin, "unusedSince": unused_since,
                 "floor": reserve.floor.map(|floor| json!({ "cents": floor, "below": begin < floor })),
                 "movements": movements,
-            })
+            }))
         })
-        .collect();
+        .collect::<laravel::Result<_>>()?;
     let transfers: Vec<Value> = REDESIGNATIONS
         .iter()
         .enumerate()

@@ -1557,6 +1557,7 @@ const en: Messages = {
         bankChanges: { date: 'date', amount: 'amount', counterparty: 'counterparty', description: 'description' },
         entry: 'Entry',
         seen: 'Seen',
+        newRelatie: (name: string) => `New relation: ${name}`,
         mollie: 'Mollie',
         mollieCount: (count: number) => (count === 1 ? '1 line' : `${count} lines`),
         mollieBook: (date: string) => `Book Mollie ${date}`,

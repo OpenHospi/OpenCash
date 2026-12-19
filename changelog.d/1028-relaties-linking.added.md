@@ -1,0 +1,1 @@
+- Declaraties, their payouts and bank lines name their relatie by themselves: the member of a declaratie, or the relatie of the bank line's IBAN with its open item. A bank line from an unknown IBAN adds its counterparty as a new relatie with one click.
