@@ -124,7 +124,20 @@ fn shell(variant: &Variant) -> Value {
         _ => ("Sam de Penningmeester", "penningmeester@example.org"),
     };
     let banner = match variant.banner.as_str() {
-        "pending" => json!({ "kind": "pending", "extract": true }),
+        "pending" => json!({ "kind": "pending", "extract": true, "question": null }),
+        "question" => json!({ "kind": "pending", "extract": true, "question": {
+            "id": 1,
+            "text": "Kunnen jullie een link sturen naar de statuten of de ledenlijst van het bestuur op jullie website?",
+            "answered": false,
+            "canAnswer": true,
+        } }),
+        "answered" => json!({ "kind": "pending", "extract": true, "question": {
+            "id": 1,
+            "text": "Kunnen jullie een link sturen naar de statuten of de ledenlijst van het bestuur op jullie website?",
+            "answered": true,
+            "canAnswer": true,
+        } }),
+        "rejected" => json!({ "kind": "rejected", "reason": "not_a_vereniging", "date": "2026-11-12" }),
         "readonly" => json!({ "kind": "readonly", "date": "2026-11-12" }),
         "suspended" => {
             json!({ "kind": "suspended", "reason": "Er ging spam via OpenCash uit naar adressen buiten de vereniging." })

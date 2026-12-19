@@ -63,11 +63,20 @@ export interface Shell {
     readOnly: keyof Messages['common']['readOnlyWhy'] | null;
 }
 
-/** Names a status of the vereniging that limits the app: suspended with the stichting's reason, in review, read-only before deletion, or leaving on a date. */
+/** A question of the OpenCash team on the signup, which the penningmeester answers. */
+export interface ReviewQuestion {
+    id: number;
+    text: string;
+    answered: boolean;
+    canAnswer: boolean;
+}
+
+/** Names a status of the vereniging that limits the app: suspended with the stichting's reason, in review with the team's last question, rejected, read-only before deletion, or leaving on a date. */
 export type Banner =
     | { kind: 'suspended'; reason: string | null }
     /** `extract` says whether this user may upload the KvK extract that speeds the review up. */
-    | { kind: 'pending'; extract: boolean }
+    | { kind: 'pending'; question: ReviewQuestion | null; extract: boolean }
+    | { kind: 'rejected'; reason: keyof Messages['admin']['reasons'] | null; date: string }
     | { kind: 'readonly'; date: string }
     | { kind: 'leaving'; date: string };
 

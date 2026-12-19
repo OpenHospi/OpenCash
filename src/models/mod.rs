@@ -19,6 +19,7 @@ mod concept;
 mod congressus_invoice;
 mod congressus_key;
 mod congressus_proposal;
+pub mod decision;
 mod declaratie;
 mod document;
 pub mod dormancy;
@@ -49,14 +50,16 @@ mod second_factor;
 mod sign_in_domain;
 mod signup;
 mod subkostenplaats;
-pub mod suspension;
 mod user;
 mod vereniging;
 pub mod xaf_switch;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
-pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminRole, AdminVereniging};
+pub use admin::{
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminQuestion, AdminRole, AdminVereniging,
+    RejectionReason,
+};
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,

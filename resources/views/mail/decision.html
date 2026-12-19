@@ -1,0 +1,25 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+
+    A decision of the OpenCash team on a vereniging: a suspension or its lift, or on a signup the
+    approval, a question or the rejection. The reason, the question and the note are the team's own.
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t[kind] -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":vereniging", vereniging)|replace(":until", until or "") }}</p>
+{% if reason %}
+<p><strong>{{ m.reason }}</strong></p>
+<p style="white-space: pre-line">{{ reason }}</p>
+{% endif %}
+{% if note %}
+<p><strong>{{ m.note }}</strong></p>
+<p style="white-space: pre-line">{{ note }}</p>
+{% endif %}
+{{ mail.button(t.open, link) }}
+<p>{{ m.reply }}</p>
+{% endblock %}

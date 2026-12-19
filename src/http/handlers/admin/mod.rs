@@ -5,9 +5,12 @@
 //! (`docs/ARCHITECTURE.md` 4.1). Its routes run on the admin database user's own connection.
 
 pub mod aanmeldingen;
+pub mod approvals;
 pub mod google;
 pub mod holds;
 pub mod notices;
+pub mod questions;
+pub mod rejections;
 pub mod sign_in;
 pub mod suspensions;
 pub mod verenigingen;
