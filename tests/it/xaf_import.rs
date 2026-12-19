@@ -4,6 +4,7 @@
 //! Switching to OpenCash with the XAF of the package before: the last boekjaar closed elsewhere,
 //! the current one up to the switch date, or both (docs/ARCHITECTURE.md 4.12).
 
+use app::encryption::rotation::ReplaceDataKey;
 use app::http::middleware::SignedIn;
 use app::models::xaf_switch::{XafAccount, XafLine, prior_year};
 use app::models::{
@@ -12,6 +13,7 @@ use app::models::{
 };
 use laravel::db;
 use laravel::http::client::Attachment;
+use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
@@ -20,7 +22,8 @@ use opencash_xaf::{AccountKind, Auditfile, FiscalYear, LedgerAccount, OpeningLin
 use serde_json::{Value, json};
 
 use super::beginbalans::opening;
-use super::database::check_now;
+use super::database::{check_now, with_own_database};
+use super::encryption;
 use super::exports::files;
 use super::journal::{SOURCE, account};
 use super::verenigingen::{give_role, member, vereniging};
@@ -695,6 +698,11 @@ async fn nothing_is_booked_before_the_switch_date_and_the_history_is_kept(app: A
         "UPDATE xaf_accounts SET account_id = NULL",
         "UPDATE xaf_codes SET btw_code = NULL",
         "UPDATE xaf_lines SET amount = 0",
+        // Only a new data key rewrites the encrypted columns, as the rekey user.
+        "UPDATE xaf_files SET file = file || '\\x00'::bytea",
+        "UPDATE xaf_accounts SET name = name || '\\x00'::bytea",
+        "UPDATE xaf_codes SET code = code || '\\x00'::bytea",
+        "UPDATE xaf_lines SET description = description || '\\x00'::bytea",
         "DELETE FROM xaf_lines",
         "INSERT INTO xaf_lines (xaf_file_id, journal, transaction, booked_on, xaf_account_id, amount, description)
          SELECT xaf_file_id, journal, transaction, booked_on, xaf_account_id, 1, description FROM xaf_lines LIMIT 1",
@@ -1317,4 +1325,43 @@ async fn the_export_of_the_first_boekjaar_carries_the_read_in_file_as_it_came(ap
     );
 
     Ok(())
+}
+
+// NOTE: BW 2:10 lid 3 and AVG art. 17 lid 3 onder b: the XAF history stays as it came, so a new data
+// key is the only change to a confirmed switch, and it runs as the rekey user.
+#[laravel::test]
+async fn a_new_data_key_moves_the_confirmed_history_as_it_came(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "a_new_data_key_moves_the_confirmed_xaf", 4, &[], async |app| {
+        let (a, pen) = encryption::vereniging(app, "A", "pen@example.test").await?;
+        switched(app, a, &pen, None).await?;
+        let read = async || {
+            app.scope(async || {
+                a.scope(async || {
+                    let switch = XafSwitch::of(a).await?.or_abort(404)?;
+                    let file = switch.files().await?.into_iter().next().or_abort(404)?.file().await?;
+                    let mut lines = Vec::new();
+                    for line in XafLine::query().order_by(XafLine::id).get().await? {
+                        lines.push(line.decrypt_description().await?);
+                    }
+                    Ok::<_, laravel::Error>((file, lines))
+                })
+                .await
+            })
+            .await
+        };
+        let before = read().await?;
+
+        let _queue = queue::fake();
+        for finish in [false, true] {
+            app.job(ReplaceDataKey { vereniging: a, finish })
+                .await
+                .assert_succeeded();
+            app.travel(16.minutes());
+        }
+
+        assert_eq!(read().await?, before, "the file and the lines decrypt as they came");
+
+        Ok(())
+    })
+    .await
 }
