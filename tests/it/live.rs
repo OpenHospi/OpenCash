@@ -16,6 +16,7 @@ pub struct Keys {
     pub mollie_client_secret: Option<String>,
     pub mollie_test_api_key: Option<String>,
     pub mollie_test_access_token: Option<String>,
+    pub congressus_test_api_key: Option<String>,
 }
 
 static KEYS: LazyLock<Keys> = LazyLock::new(|| {
@@ -28,6 +29,7 @@ static KEYS: LazyLock<Keys> = LazyLock::new(|| {
                 mollie_client_secret: env.get("MOLLIE_CLIENT_SECRET"),
                 mollie_test_api_key: env.get("MOLLIE_TEST_API_KEY"),
                 mollie_test_access_token: env.get("MOLLIE_TEST_ACCESS_TOKEN"),
+                congressus_test_api_key: env.get("CONGRESSUS_TEST_API_KEY"),
             });
         })
         .create()

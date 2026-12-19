@@ -120,6 +120,7 @@ own test environment through the same client code, one command per provider:
 
 ```sh
 scripts/dev/live-checks.sh mollie
+scripts/dev/live-checks.sh congressus
 ```
 
 They read the provider keys from the environment file of the main checkout
@@ -127,8 +128,10 @@ They read the provider keys from the environment file of the main checkout
 stay the scratch ones. A check whose key is missing prints a `skipped:` line
 and makes no request, and a Mollie key that is not a test-mode key (`test_`)
 or an organisation token that is not `access_` stops the run before any
-request. `congressus` and `ponto` have no checks yet; they wait for a test
-environment.
+request. The Congressus checks need the key of a demo administration that
+holds synthetic data only: they add synthetic members and a group with its
+memberships to it, and print field names, never values.
+`ponto` has no checks yet.
 
 A change under `.github/` or to a shell script also passes the repository
 tooling:
