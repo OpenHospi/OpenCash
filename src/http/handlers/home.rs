@@ -16,7 +16,7 @@ use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
     KvkExtractPolicy, LedgerPolicy, PontoConsent, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy,
-    TakeoverPolicy, TakeoverRequest, User, Vereniging, VerenigingStatus, today,
+    TakeoverPolicy, TakeoverRequest, User, Vereniging, VerenigingLogo, VerenigingStatus, today,
 };
 use opencash_money::Cents;
 
@@ -481,6 +481,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
 
     Ok(json!({
         "vereniging": vereniging.name,
+        "logo": VerenigingLogo::newest(vereniging.id).await?.map(|logo| format!("/settings/logo/{}", logo.id)),
         "user": { "name": person.name, "email": person.email },
         "account": "/account/passkeys",
         "banner": banner,

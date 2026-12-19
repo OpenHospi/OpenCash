@@ -6,7 +6,9 @@
 use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{home, kvk_extracts, leaving, review_answers, skipped_start_items, takeover_objections};
+use crate::http::handlers::{
+    home, kvk_extracts, leaving, review_answers, skipped_start_items, takeover_objections, vereniging_logos,
+};
 
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
@@ -21,6 +23,14 @@ pub fn routes(route: &mut Router) {
     route.post("/aanmelding/vragen/{question}/antwoord", review_answers::store);
     route.post("/aan-de-slag/overgeslagen", skipped_start_items::store);
     route.delete("/aan-de-slag/overgeslagen", skipped_start_items::destroy);
+    route.get("/settings/logo", vereniging_logos::index);
+    // One logo of at most 2 MB, with room for the form around it, three a minute per user.
+    // NOTE: OWASP ASVS 5.0 5.2.1: each upload is decoded, so their size and rate are bounded.
+    route
+        .post("/settings/logo", vereniging_logos::store)
+        .middleware(LimitUploads::megabytes(3))
+        .middleware(Throttle::per_minute(3).bucket("logo"));
+    route.get("/settings/logo/{logo}", vereniging_logos::show);
     route.put("/settings/vertrek", leaving::update);
     route.delete("/settings/vertrek", leaving::destroy);
 }

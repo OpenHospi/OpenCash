@@ -33,6 +33,8 @@ pub enum DecisionKind {
     Approved,
     Question,
     Rejected,
+    /// The team rejected the vereniging's logo; the reason is the team's own text.
+    LogoRejected,
 }
 
 impl DecisionKind {
@@ -44,6 +46,7 @@ impl DecisionKind {
             Self::Approved => "approved",
             Self::Question => "question",
             Self::Rejected => "rejected",
+            Self::LogoRejected => "logo_rejected",
         }
     }
 }

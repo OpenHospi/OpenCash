@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router } from '@inertiajs/react';
-import { Building2Icon, InboxIcon } from 'lucide-react';
+import { Building2Icon, ImageIcon, InboxIcon } from 'lucide-react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
 import { NavUser } from '@/components/nav-user';
@@ -28,27 +28,31 @@ export interface AdminPerson {
 }
 
 /** The pages of the admin dashboard in its sidebar. */
-export type AdminSection = 'verenigingen' | 'aanmeldingen';
+export type AdminSection = 'verenigingen' | 'aanmeldingen' | 'logos';
 
-// shadcn/ui block sidebar-07 as the app uses it, for the OpenCash team: the dashboard's two lists
-// and the admin's own menu.
+// shadcn/ui block sidebar-07 as the app uses it, for the OpenCash team: the dashboard's lists and
+// the admin's own menu.
 export function AdminSidebar({
     base,
     admin,
     section,
     pendingCount,
+    logoCount,
 }: {
     base: string;
     admin: AdminPerson;
     section: AdminSection;
     /** The signups waiting for review, which every admin page passes. */
     pendingCount: number;
+    /** The logos waiting for the team's decision, which every admin page passes. */
+    logoCount: number;
 }) {
     const t = useMessages();
     const a = t.admin;
     const items = [
         { key: 'verenigingen', href: `${base}/`, label: a.verenigingen, Icon: Building2Icon, count: 0 },
         { key: 'aanmeldingen', href: `${base}/aanmeldingen`, label: a.queue, Icon: InboxIcon, count: pendingCount },
+        { key: 'logos', href: `${base}/logos`, label: a.logos, Icon: ImageIcon, count: logoCount },
     ] as const;
 
     return (

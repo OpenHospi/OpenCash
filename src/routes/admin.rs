@@ -4,8 +4,8 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::admin::{
-    aanmeldingen, approvals, google, holds, notices, objection_decisions, objections, questions, rejections, sign_in,
-    suspensions, takeovers, verenigingen,
+    aanmeldingen, approvals, google, holds, logo_approvals, logo_rejections, logos, notices, objection_decisions,
+    objections, questions, rejections, sign_in, suspensions, takeovers, verenigingen,
 };
 use crate::http::middleware::{admin, on_admin_connection};
 
@@ -32,6 +32,10 @@ pub fn routes(route: &mut Router) {
             );
             route.post("/verenigingen/{admin_vereniging}/takeover", takeovers::store);
             route.delete("/verenigingen/{admin_vereniging}/takeover", takeovers::destroy);
+            route.get("/logos", logos::index);
+            route.get("/logos/{admin_logo}", logos::show);
+            route.post("/logos/{admin_logo}/approval", logo_approvals::store);
+            route.post("/logos/{admin_logo}/rejection", logo_rejections::store);
             route.post("/notices", notices::store);
             route.delete("/sign-in", sign_in::destroy);
         });
