@@ -18,6 +18,7 @@ export const screens: Screen[] = [
         slug: `banner-${banner}`,
         path: `/_fixtures/home?banner=${banner}`,
     })),
+    { slug: 'kvk-uittreksel-afgekeurd', path: '/_fixtures/home?banner=pending&kvk=other_legal_form' },
     { slug: 'boekingen', path: '/_fixtures/boekingen' },
     { slug: 'boekingen-leeg', path: '/_fixtures/boekingen?state=empty' },
     { slug: 'boekingen-zoeken', path: '/_fixtures/boekingen?zoek=drukwerk&verberg=1' },

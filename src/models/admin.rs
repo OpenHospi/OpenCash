@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{BoardRole, SignupSignIn, VerenigingId, VerenigingKind, VerenigingStatus};
 use crate::kvk::KvkCheck;
+use crate::kvk::extract::Outcome;
 
 /// What a person of the OpenCash team may do on the admin dashboard, from the Workspace group
 /// they are in at sign-in (`docs/ARCHITECTURE.md` 4.4).
@@ -211,6 +212,8 @@ pub struct AdminVereniging {
     pub btw_plichtig: Option<bool>,
     /// Whether an order to preserve its data runs, so its retention schedule deletes nothing.
     pub held: bool,
+    /// What the check of its uploaded KvK extract found, if one was uploaded.
+    pub kvk_extract: Option<Outcome>,
 }
 
 impl AdminVereniging {

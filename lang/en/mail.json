@@ -158,6 +158,17 @@
             "in_use": "Already in use (claim)",
             "none": "No KvK number"
         },
+        "fast_lane": "Fast lane",
+        "yes": "Yes",
+        "no": "No",
+        "button": "View signup",
+        "why": "You get this e-mail because this address receives the signups for the OpenCash team."
+    },
+    "team_kvk_extract": {
+        "subject": "KvK extract checked: :vereniging",
+        "title": "KvK extract checked",
+        "body": ":vereniging uploaded a valid KvK extract of a vereniging and is now at the front of the queue.",
+        "city": "City",
         "button": "View signup",
         "why": "You get this e-mail because this address receives the signups for the OpenCash team."
     },

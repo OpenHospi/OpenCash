@@ -390,12 +390,13 @@ pub struct TeamSignupMail {
     city: String,
     kind: Option<String>,
     kvk_check: String,
+    fast_lane: String,
     link: String,
 }
 
 impl TeamSignupMail {
     /// Writes the notice of the signup of `vereniging` from `city`, with what its `kind` and KvK
-    /// `check` are and a `link` to it in the admin dashboard.
+    /// `check` are, whether it took the `fast` lane, and a `link` to it in the admin dashboard.
     ///
     /// # Errors
     ///
@@ -406,6 +407,7 @@ impl TeamSignupMail {
         city: &str,
         kind: Option<VerenigingKind>,
         check: KvkCheck,
+        fast: bool,
         link: String,
     ) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "team_signup")?;
@@ -418,6 +420,7 @@ impl TeamSignupMail {
             .map(|kind| label("kinds", serde_json::to_value(kind)?))
             .transpose()?;
         let kvk_check = label("kvk_checks", serde_json::to_value(check)?)?;
+        let fast_lane = String::deserialize(&t["team_signup"][if fast { "yes" } else { "no" }])?;
 
         Ok(Self {
             subject: subject.replace(":vereniging", vereniging),
@@ -427,6 +430,7 @@ impl TeamSignupMail {
             city: city.to_owned(),
             kind,
             kvk_check,
+            fast_lane,
             link,
             t,
         })
@@ -480,6 +484,7 @@ impl TeamSignupNotice {
                 &signup.city,
                 signup.kind,
                 signup.kvk_check,
+                signup.fast_lane,
                 link,
             )?)
             .await
