@@ -32,7 +32,7 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
 
     inertia::render(
         "Admin/Verenigingen",
-        props! { base => "/admin", admin => admin(&variant), verenigingen => verenigingen },
+        props! { base => "/admin", admin => admin(&variant), pendingCount => 2, verenigingen => verenigingen },
     )
 }
 
@@ -49,7 +49,12 @@ pub async fn aanmeldingen(Query(variant): Query<Variant>) -> Page {
 
     inertia::render(
         "Admin/Aanmeldingen",
-        props! { base => "/admin", admin => admin(&variant), pending => pending },
+        props! {
+            base => "/admin",
+            admin => admin(&variant),
+            pendingCount => pending.as_array().map_or(0, Vec::len),
+            pending => pending,
+        },
     )
 }
 
@@ -64,6 +69,7 @@ pub async fn show(Query(variant): Query<Variant>) -> Page {
             props! {
                 base => "/admin",
                 admin => admin(&variant),
+                pendingCount => 2,
                 vereniging => json!({ "id": 4, "name": "Dispuut Voorbeeld", "status": "pending", "users": 1, "journal_entries": 3, "documents": 1, "leaving": false, "submitted_at": "2026-12-15T16:40:00Z", "kvk_number": null, "kvk_check": "none", "city": "Groningen", "sign_in": "passkey", "email_domain": "example.org", "board_role": "voorzitter", "about": "Dispuut van 24 leden, informele vereniging.", "link": "https://dispuut.example.org", "fast_lane": false, "kind": "studentenvereniging", "btw_plichtig": false, "held": false }),
                 deletionStartedAt => Value::Null,
             },
@@ -74,6 +80,7 @@ pub async fn show(Query(variant): Query<Variant>) -> Page {
         props! {
             base => "/admin",
             admin => admin(&variant),
+            pendingCount => 2,
             vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "status": match variant.state.as_str() { "suspended" => "suspended", "rejected" => "rejected", _ => "active" }, "users": 14, "journal_entries": 1204, "documents": 388, "leaving": variant.state != "staying", "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": variant.state == "held" }),
             deletionStartedAt => if variant.state == "deleting" { json!("2026-12-17T10:00:00Z") } else { Value::Null },
         },

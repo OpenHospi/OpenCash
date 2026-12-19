@@ -15,17 +15,18 @@ import type { AdminVereniging } from './Verenigingen';
 interface Props {
     base: string;
     admin: AdminPerson;
+    pendingCount: number;
     pending: AdminVereniging[];
 }
 
 /** The review queue: the fast lane first, then the oldest signup, with metadata only. */
-export default function Aanmeldingen({ base, admin, pending }: Props) {
+export default function Aanmeldingen({ base, admin, pendingCount, pending }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { dateTime } = useFormat();
 
     return (
-        <AdminLayout title={a.queue} base={base} admin={admin} section="aanmeldingen">
+        <AdminLayout title={a.queue} base={base} admin={admin} pendingCount={pendingCount} section="aanmeldingen">
             {pending.length === 0 ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
