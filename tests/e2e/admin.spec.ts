@@ -214,9 +214,12 @@ test('the metadata badge tells in full what the dashboard reads', async ({ page 
 test('the Aanmeldingen item counts the signups waiting, for support and the bestuur', async ({ page }) => {
     for (const role of ['support', 'bestuur']) {
         await page.goto(`/_fixtures/beheer?role=${role}`);
-        const item = page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: /^Aanmeldingen/ });
-        await expect(item).toHaveAccessibleName('Aanmeldingen, 2 open');
-        await expect(page.locator('[data-sidebar=menu-badge]')).toHaveText('2');
+        const entry = page
+            .getByRole('navigation', { name: 'Hoofdmenu' })
+            .locator('[data-sidebar=menu-item]')
+            .filter({ has: page.getByRole('link', { name: /^Aanmeldingen/ }) });
+        await expect(entry.getByRole('link')).toHaveAccessibleName('Aanmeldingen, 2 open');
+        await expect(entry.locator('[data-sidebar=menu-badge]')).toHaveText('2');
         await expectNoAxeViolations(page);
     }
 });
@@ -224,8 +227,11 @@ test('the Aanmeldingen item counts the signups waiting, for support and the best
 test('no count shows when no signup waits', async ({ page }) => {
     await page.goto('/_fixtures/beheer/aanmeldingen?state=empty');
     const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
-    await expect(nav.getByRole('link', { name: 'Aanmeldingen', exact: true })).toBeVisible();
-    await expect(page.locator('[data-sidebar=menu-badge]')).toHaveCount(0);
+    const entry = nav
+        .locator('[data-sidebar=menu-item]')
+        .filter({ has: page.getByRole('link', { name: 'Aanmeldingen', exact: true }) });
+    await expect(entry).toBeVisible();
+    await expect(entry.locator('[data-sidebar=menu-badge]')).toHaveCount(0);
 });
 
 test('the admin menu names the admin and role and signs out', async ({ page }) => {

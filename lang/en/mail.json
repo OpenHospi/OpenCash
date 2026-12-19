@@ -273,6 +273,14 @@
         },
         "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
     },
+    "logo_rejected": {
+        "subject": "The logo of :vereniging was rejected",
+        "title": "Your logo was rejected",
+        "body": "The OpenCash team rejected the new logo of :vereniging, so the sign-in page does not show it. Upload a new logo under Settings, Logo.",
+        "reason": "Reason",
+        "reply": "Questions? Reply to this e-mail.",
+        "why": "You get this e-mail because you are on the bestuur of :vereniging."
+    },
     "team_answer": {
         "subject": "Answer from :vereniging",
         "title": "Answer to a question",

@@ -4,6 +4,7 @@
 import { FolderIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { BankLogo } from '@/components/bank-logo';
 import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
@@ -22,6 +23,8 @@ import { useForm } from '@/lib/form';
 interface BankAccount {
     id: number;
     name: string;
+    /** The bank code of a Dutch IBAN, for the bank's logo. */
+    bankCode: string | null;
     iban: string;
     ledger: string;
     kostenplaats: Numbered | null;
@@ -76,17 +79,26 @@ export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatse
                             {accounts.map((account) => (
                                 <TableRow key={account.id}>
                                     <TableCell className="whitespace-normal">
-                                        <div className="flex flex-wrap items-center gap-2 font-medium">
-                                            {account.name}
-                                            {account.ponto && (
-                                                <Badge variant={account.ponto === 'gone' ? 'destructive' : 'secondary'}>
-                                                    {account.ponto === 'gone'
-                                                        ? t.koppelingen.ponto.deprecated
-                                                        : b.viaPonto}
-                                                </Badge>
-                                            )}
+                                        <div className="flex items-start gap-2">
+                                            <BankLogo code={account.bankCode} />
+                                            <div>
+                                                <div className="flex flex-wrap items-center gap-2 font-medium">
+                                                    {account.name}
+                                                    {account.ponto && (
+                                                        <Badge
+                                                            variant={
+                                                                account.ponto === 'gone' ? 'destructive' : 'secondary'
+                                                            }
+                                                        >
+                                                            {account.ponto === 'gone'
+                                                                ? t.koppelingen.ponto.deprecated
+                                                                : b.viaPonto}
+                                                        </Badge>
+                                                    )}
+                                                </div>
+                                                <div className="text-muted-foreground tabular-nums">{account.iban}</div>
+                                            </div>
                                         </div>
-                                        <div className="text-muted-foreground tabular-nums">{account.iban}</div>
                                     </TableCell>
                                     <TableCell className="whitespace-normal">
                                         <div className="tabular-nums">{account.ledger}</div>

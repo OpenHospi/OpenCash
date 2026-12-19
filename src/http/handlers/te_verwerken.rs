@@ -12,6 +12,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use opencash_bank::Iban;
 use serde_json::{Value, json};
 
 use crate::http::handlers::{journal_entries, recurring_bookings};
@@ -20,7 +21,7 @@ use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
     Declaratie, InvoiceProposal, LedgerPolicy, MollieConnection, MollieInvoice, MollieSettlement, MollieTransaction,
     Payouts, PontoAccount, PontoConnection, PontoConsent, RecurringBooking, UPLOAD, User, VerenigingId, receivables,
-    today,
+    relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -95,10 +96,12 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             }
             None => Value::Null,
         };
+        let iban = bank.decrypt_iban().await?;
         accounts.push(json!({
             "id": bank.id,
             "name": label,
-            "iban": grouped(&bank.decrypt_iban().await?),
+            "bankCode": bank_code(&iban),
+            "iban": grouped(&iban),
             "open": waiting.iter().filter(|line| line.bank_account_id == bank.id).count(),
             "figures": figures,
         }));
@@ -154,6 +157,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             ledgerAccounts => ledger_accounts(vereniging, english).await?,
             kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,
             subkostenplaatsen => journal_entries::subkostenplaatsen(vereniging).await?,
+            relaties => journal_entries::relaties(vereniging).await?,
             pontoConsent => PontoConsent::banner(&user).await?,
         },
     ))
@@ -175,6 +179,7 @@ pub async fn lines(
     let proposals = BankLine::proposals(vereniging).await?;
     let recurring = RecurringBooking::matching(vereniging, waiting).await?;
     let repayments = Declaratie::repayments(vereniging).await?;
+    let known = relatie::by_iban(vereniging, today()?).await?;
     let collectable = if waiting.is_empty() {
         None
     } else {
@@ -210,6 +215,7 @@ pub async fn lines(
         let payout = payouts
             .as_ref()
             .and_then(|payouts| payouts.account_for(line.cents, &details.description));
+        let known = line.counterparty_index.as_ref().and_then(|index| known.get(index));
         let proposal = match (bank_paid.proposal(line.cents, &details.description), payout, repayment) {
             (Some(invoice), _, _) => Some(json!(invoice)),
             (None, Some(saldo), _) => Some(json!({
@@ -222,12 +228,27 @@ pub async fn lines(
                 "kostenplaats": null,
                 "subkostenplaats": null,
                 "declaratie": repayment.declaratie,
+                "relatie": repayment.relatie,
             })),
-            (None, None, None) => line
-                .counterparty_index
-                .as_ref()
-                .and_then(|index| proposals.get(index))
-                .map(|proposal| json!(proposal)),
+            // An open item of the IBAN's relatie that the line settles comes before the way the
+            // last line from that IBAN was booked.
+            (None, None, None) => match known.and_then(|known| Some((known.relatie, known.settles(line.cents)?))) {
+                Some((relatie, account)) => Some(json!({
+                    "account": account,
+                    "kostenplaats": null,
+                    "subkostenplaats": null,
+                    "relatie": relatie,
+                })),
+                None => line
+                    .counterparty_index
+                    .as_ref()
+                    .and_then(|index| proposals.get(index))
+                    .map(|proposal| {
+                        let mut proposal = json!(proposal);
+                        proposal["relatie"] = json!(known.map(|known| known.relatie));
+                        proposal
+                    }),
+            },
         };
         lines.push(json!({
             "id": line.id,
@@ -272,6 +293,7 @@ pub async fn ledger_accounts(vereniging: VerenigingId, english: bool) -> laravel
                 "name": if english { account.name_en } else { account.name },
                 "kind": account.kind,
                 "parked": account.rgs_code == NOG_TE_VERWERKEN,
+                "openItems": relatie::holds_open_items(&account.rgs_code),
             })
         })
         .collect())
@@ -288,6 +310,11 @@ async fn parked(vereniging: VerenigingId) -> laravel::Result<i64> {
     .scalar::<i64>()
     .await?
     .or_abort(500)
+}
+
+/// The bank code of a Dutch IBAN, by which the page shows the bank's logo.
+pub fn bank_code(iban: &str) -> Option<String> {
+    Iban::parse(iban).ok()?.dutch_bank_code().map(str::to_owned)
 }
 
 /// Writes an IBAN in groups of four, as a statement prints it.

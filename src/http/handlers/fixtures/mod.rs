@@ -14,10 +14,12 @@ pub mod publiek;
 pub mod rapporten;
 pub mod werk;
 
+use crate::http::handlers::home::{self, Menu};
 use crate::kvk::extract::Outcome;
 use crate::models::relatie;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -45,6 +47,20 @@ fn reads_ledger(role: &str) -> bool {
     matches!(role, "" | "penningmeester" | "aspirant" | "bestuur" | "kascommissie")
 }
 
+/// Adds synthetic amounts as checked cents, as the real reports do.
+fn total(amounts: impl IntoIterator<Item = i64>) -> laravel::Result<i64> {
+    let mut sum = Cents::ZERO;
+    for cents in amounts {
+        sum = sum.checked_add(Cents::new(cents)?)?;
+    }
+    Ok(sum.get())
+}
+
+/// Subtracts one synthetic amount from another as checked cents.
+fn minus(from: i64, cents: i64) -> laravel::Result<i64> {
+    Ok(Cents::new(from)?.checked_sub(Cents::new(cents)?)?.get())
+}
+
 /// Whether the role books and changes things: only the penningmeester.
 fn writes(role: &str) -> bool {
     matches!(role, "" | "penningmeester")
@@ -55,69 +71,52 @@ fn writes(role: &str) -> bool {
 /// bestuur, the declaratie-indiener and the kascommissie, who reads everything and changes nothing.
 fn shell(variant: &Variant) -> Value {
     let role = variant.role.as_str();
-    let item = |href: &str, page: &str| json!({ "href": href, "page": page });
     let penningmeester = matches!(role, "" | "penningmeester" | "aspirant");
-    let mut items = vec![item("/_fixtures/home", "overzicht")];
-    if reads_ledger(role) {
-        let mut boekingen = vec![
-            item("/_fixtures/kas", "kas"),
-            item("/_fixtures/vaste-activa", "vasteActiva"),
-        ];
-        // Concepten are the own drafts of whoever books.
-        if writes(role) {
-            boekingen.insert(
-                0,
-                json!({ "href": "/_fixtures/boekingen/concepten", "page": "concepten", "count": 2 }),
-            );
-        }
-        if penningmeester {
-            boekingen.insert(
-                0,
-                json!({ "href": "/_fixtures/te-verwerken", "page": "teVerwerken", "count": 5 }),
-            );
-            boekingen.push(item("/_fixtures/boekingen/terugkerend", "terugkerend"));
-        }
-        items.push(json!({ "href": "/_fixtures/boekingen", "page": "boekingen", "children": boekingen }));
-        let documenten = if penningmeester {
-            json!({ "href": "/_fixtures/documenten", "page": "documenten", "count": 2 })
-        } else {
-            item("/_fixtures/documenten", "documenten")
-        };
-        items.push(documenten);
-    }
-    let mut declaraties = Vec::new();
-    if penningmeester {
-        declaraties.push(json!({ "href": "/_fixtures/declaraties/beoordelen", "page": "beoordelen", "count": 4 }));
-    }
-    // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur and the kascommissie see the register.
-    if reads_ledger(role) {
-        declaraties.push(item("/_fixtures/betalingen-aan-personen", "betalingenAanPersonen"));
-    }
-    let declaraties_href = if role.is_empty() {
+    let menu = Menu {
+        reads: reads_ledger(role),
+        te_verwerken: penningmeester.then_some(5),
+        concepten: writes(role).then_some(2),
+        terugkerend: writes(role),
+        documenten: writes(role).then_some(2),
+        beoordelen: penningmeester.then_some(4),
+        btw: true,
+    };
+    let declaraties = if role.is_empty() {
         "/_fixtures/declaraties".to_owned()
     } else {
         format!("/_fixtures/declaraties?role={role}")
     };
-    items.push(json!({ "href": declaraties_href, "page": "declaraties", "children": declaraties }));
-    if reads_ledger(role) {
-        items.push(json!({ "page": "rapporten", "children": [
-            item("/_fixtures/rapporten/grootboek", "grootboek"),
-            item("/_fixtures/rapporten/saldibalans", "saldibalans"),
-            item("/_fixtures/rapporten/balans", "balans"),
-            item("/_fixtures/rapporten/reserves", "reserves"),
-            item("/_fixtures/rapporten/resultaat", "resultaat"),
-            item("/_fixtures/rapporten/kostenplaatsen", "kostenplaatsRapport"),
-            item("/_fixtures/rapporten/btw", "btw"),
-        ] }));
-        items.push(item("/_fixtures/jaarafsluiting", "jaarafsluiting"));
-    }
-    let mut navigation = vec![
-        json!({ "items": items }),
-        json!({ "group": "voorbeeld", "items": [item("/_fixtures/components", "onderdelen")] }),
-    ];
-    if matches!(role, "" | "penningmeester" | "aspirant" | "bestuur") {
-        navigation.push(json!({ "end": true, "items": [item("/_fixtures/instellingen", "instellingen")] }));
-    }
+    let mut navigation = home::navigation(&menu, |page| {
+        let href = match page {
+            "overzicht" => "/_fixtures/home",
+            "boekingen" => "/_fixtures/boekingen",
+            "teVerwerken" => "/_fixtures/te-verwerken",
+            "concepten" => "/_fixtures/boekingen/concepten",
+            "terugkerend" => "/_fixtures/boekingen/terugkerend",
+            "documenten" => "/_fixtures/documenten",
+            "vasteActiva" => "/_fixtures/vaste-activa",
+            "declaraties" => return Some(declaraties.clone()),
+            "beoordelen" => "/_fixtures/declaraties/beoordelen",
+            "betalingenAanPersonen" => "/_fixtures/betalingen-aan-personen",
+            "grootboek" => "/_fixtures/rapporten/grootboek",
+            "saldibalans" => "/_fixtures/rapporten/saldibalans",
+            "balans" => "/_fixtures/rapporten/balans",
+            "reserves" => "/_fixtures/rapporten/reserves",
+            "resultaat" => "/_fixtures/rapporten/resultaat",
+            "kostenplaatsRapport" => "/_fixtures/rapporten/kostenplaatsen",
+            "btw" => "/_fixtures/rapporten/btw",
+            "jaarafsluiting" => "/_fixtures/jaarafsluiting",
+            "instellingen" if matches!(role, "" | "penningmeester" | "aspirant" | "bestuur") => {
+                "/_fixtures/instellingen"
+            }
+            _ => return None,
+        };
+        Some(href.to_owned())
+    });
+    navigation.insert(
+        1,
+        json!({ "group": "voorbeeld", "items": [{ "href": "/_fixtures/components", "page": "onderdelen" }] }),
+    );
     let (name, email) = match role {
         "bestuur" => ("Robin de Voorzitter", "voorzitter@example.org"),
         "declaratieIndiener" => ("Eva Visser", "eva@example.org"),
@@ -150,6 +149,7 @@ fn shell(variant: &Variant) -> Value {
     };
     json!({
         "vereniging": "Studievereniging Voorbeeld",
+        "logo": Value::Null,
         "user": { "name": name, "email": email },
         "account": "/_fixtures/account",
         "navigation": navigation,
@@ -428,51 +428,93 @@ pub async fn components(Query(query): Query<ComponentsQuery>, Query(variant): Qu
     ))
 }
 
-/// Renders the home page as each role sees it (`?role=`): the penningmeester and the bestuur get
-/// the figures, the work waiting and the last entries; the kascommissie the saldibalans beside
-/// last year and the contributie against the members; a
-/// declaratie-indiener only the own declaraties. `?state=empty` is a new vereniging.
+/// Renders the real home page as each role sees it (`?role=`): the penningmeester and the bestuur
+/// get the figures, the work waiting and the last entries; the kascommissie the saldibalans beside
+/// last year and the contributie; a declaratie-indiener only the own declaraties. `?state=empty`
+/// is a new vereniging with its "Aan de slag" list.
 pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let role = variant.role.as_str();
     let empty = variant.state == "empty";
-    let own_declaraties = json!({ "open": 1, "href": "/_fixtures/declaraties" });
-    let view = match variant.role.as_str() {
-        "kascommissie" => json!({
-            "role": "kascommissie",
-            "saldibalans": { "rows": rapporten::saldibalans()["rows"] },
-            "contributie": { "members": 248, "fee": 5000, "expected": 1240000, "booked": 1250000 },
-        }),
-        "declaratieIndiener" => json!({ "role": "declaratieIndiener", "declaraties": own_declaraties }),
-        _ if empty => json!({
-            "role": "ledger",
-            "figures": { "money": 0, "result": 0, "receivable": 0, "budget": { "booked": 0, "total": 0, "percent": 0 } },
-            "todo": [],
-            "commissies": [],
-            "entries": [],
-        }),
-        _ => json!({
-            "role": "ledger",
-            "figures": { "money": 1234567, "result": 1140310, "receivable": 45000, "budget": { "booked": 502590, "total": 870000, "percent": 57 } },
-            "commissies": kostenplaatsen::commissies(),
-            "todo": if variant.role == "bestuur" { json!([]) } else { json!([
+    let start = (empty && matches!(role, "" | "penningmeester" | "aspirant")).then(|| {
+        let items = [
+            ("beginbalans", "/_fixtures/beginbalans", true),
+            ("congressus", "/_fixtures/instellingen/inloggen", false),
+            ("mollie", "/_fixtures/instellingen/koppelingen", false),
+            ("bank", "/_fixtures/te-verwerken", false),
+            ("bestuur", "/_fixtures/instellingen/gebruikers", false),
+        ];
+        json!({
+            "items": items.map(|(item, href, done)| json!({ "item": item, "href": href, "done": done, "skipped": false })),
+            "canSkip": writes(role),
+        })
+    });
+    let ledger = (reads_ledger(role) && role != "kascommissie").then(|| {
+        if empty {
+            return json!({
+                "canBook": writes(role),
+                "figures": { "money": 0, "result": 0, "receivable": 0, "lasten": 0, "budget": null },
+                "todo": [],
+                "commissies": [],
+                "entries": [],
+            });
+        }
+        let todo = if writes(role) || role == "aspirant" {
+            json!([
                 { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 5 },
                 { "href": "/_fixtures/declaraties/beoordelen", "kind": "declaraties", "count": 4 },
                 { "href": "/_fixtures/documenten", "kind": "documenten", "count": 2 },
                 { "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 },
-            ]) },
+            ])
+        } else {
+            json!([])
+        };
+        let entry = |id: u32, number: &str, date: &str, description: &str, kostenplaats: &str, cents: i64| {
+            json!({ "id": id, "number": number, "date": date, "description": description, "kostenplaats": numbered(kostenplaats), "cents": cents })
+        };
+        json!({
+            "canBook": writes(role),
+            "figures": {
+                "money": 1234567,
+                "result": 1140310,
+                "receivable": 45000,
+                "lasten": 502590,
+                "budget": { "booked": 502590, "total": 870000, "percent": 57, "near": 0, "over": 0 },
+            },
+            "todo": todo,
+            "commissies": kostenplaatsen::commissies(),
             "entries": [
-                { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": numbered("Almanakcommissie"), "cents": 25400 },
-                { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": numbered("Algemeen"), "cents": 312500 },
-                { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": numbered("Algemeen"), "cents": 18000 },
-                { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": numbered("Reiscommissie"), "cents": 145000 },
+                entry(25, "2026-0025", "2026-10-03", "Drukwerk almanak", "Almanakcommissie", 25400),
+                entry(23, "2026-0023", "2026-10-02", "Contributie oktober", "Algemeen", 312500),
+                entry(22, "2026-0022", "2026-10-01", "Huur zaal ALV", "Algemeen", 18000),
+                entry(20, "2026-0020", "2026-09-28", "Bus studiereis Gent", "Reiscommissie", 145000),
             ],
-        }),
-    };
+        })
+    });
+    let kascommissie = (role == "kascommissie").then(|| {
+        let rows: Vec<Value> = rapporten::saldibalans()["rows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .map(|(index, row)| {
+                let mut row = row.clone();
+                row["id"] = json!(index + 1);
+                row
+            })
+            .collect();
+        json!({
+            "previous": "2025-2026",
+            "contributie": { "cents": 1250000, "href": "/_fixtures/rekening?nummer=8000" },
+            "rows": rows,
+        })
+    });
+    let declaraties = (role == "declaratieIndiener")
+        .then(|| json!({ "open": 1, "href": "/_fixtures/declaraties?role=declaratieIndiener" }));
     Ok(inertia::render(
-        "Fixtures/Home",
+        "Home",
         props! {
             shell => shell(&variant),
-            boekjaar => "2026-2027",
-            view,
+            aanDeSlag => start,
             kvkUittreksel => (variant.banner == "pending").then(|| json!({ "outcome": variant.kvk })),
             overname => (variant.banner == "overname").then(|| json!({
                 "name": "Iemand Voorbeeld",
@@ -480,6 +522,10 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 "requestedAt": "2026-12-15T09:12:00Z",
                 "until": "2026-12-29T09:12:00Z",
             })),
+            pontoConsent => Value::Null,
+            ledger,
+            kascommissie,
+            declaraties,
         },
     ))
 }

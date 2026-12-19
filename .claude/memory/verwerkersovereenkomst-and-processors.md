@@ -45,7 +45,7 @@ stichting may restrict the service at once to reading and exporting and
 says why directly (artikel 15 lid 8, built in #745); after 24
 months without a role holder's sign-in, one notice and the integrations
 stop, with no read-only state (#759); exit deletion runs by itself unless a
-hold is set; no parallel bookkeeping in the pilot (artikel 6 lid 4 now
+hold is set; no parallel bookkeeping required (artikel 6 lid 4
 advises a monthly export); no named court,
 only Dutch law (artikel 20 lid 2). The Google and Sentry terms impose in
 substance the same obligations (AVG art. 28 lid 4, EDPB 07/2020 para. 160;

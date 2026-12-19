@@ -247,12 +247,13 @@ impl SignInDomain {
 }
 
 /// A vereniging that "Inloggen via je vereniging" offers: approved by the OpenCash team, with an
-/// issuer, named by its KvK name and plaats.
+/// issuer, named by its KvK name and plaats, with the address of its approved logo.
 #[derive(Debug, Clone, PartialEq, Eq, db::FromRow, Serialize)]
 pub struct ListedVereniging {
     pub id: VerenigingId,
     pub name: String,
     pub city: Option<String>,
+    pub logo: Option<String>,
 }
 
 impl ListedVereniging {
@@ -262,7 +263,7 @@ impl ListedVereniging {
     ///
     /// Returns the database's error.
     pub async fn all() -> laravel::Result<Vec<Self>> {
-        db::query!("SELECT id, name, city FROM sign_in_verenigingen()")
+        db::query!("SELECT id, name, city, approved_logo_url(id) AS logo FROM sign_in_verenigingen()")
             .select_as::<Self>()
             .await
     }
@@ -273,7 +274,7 @@ impl ListedVereniging {
     ///
     /// Returns the database's error.
     pub async fn find(id: VerenigingId) -> laravel::Result<Option<Self>> {
-        db::query!("SELECT id, name, city FROM sign_in_verenigingen() WHERE id = {id}")
+        db::query!("SELECT id, name, city, approved_logo_url(id) AS logo FROM sign_in_verenigingen() WHERE id = {id}")
             .select_one_as::<Self>()
             .await
     }

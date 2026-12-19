@@ -25,6 +25,7 @@ interface Props {
     base: string;
     admin: AdminPerson;
     pendingCount: number;
+    logoCount: number;
     vereniging: AdminVereniging;
     takeover: Takeover | null;
     questions: AdminQuestion[];
@@ -43,7 +44,7 @@ interface Takeover {
 }
 
 /** The metadata of one vereniging, with the decisions of the stichting's bestuur for that role. */
-export default function Vereniging({ base, admin, pendingCount, vereniging, takeover, questions }: Props) {
+export default function Vereniging({ base, admin, pendingCount, logoCount, vereniging, takeover, questions }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
@@ -86,6 +87,7 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, take
             base={base}
             admin={admin}
             pendingCount={pendingCount}
+            logoCount={logoCount}
             section={pending ? 'aanmeldingen' : 'verenigingen'}
             crumb={
                 pending ? { label: a.queue, href: `${base}/aanmeldingen` } : { label: a.verenigingen, href: `${base}/` }

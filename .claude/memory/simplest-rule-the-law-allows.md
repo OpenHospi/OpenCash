@@ -22,5 +22,5 @@ every new version, three retention notices and a yearly security summary.
 **How to apply:** check a new rule against the governing source and one or
 two comparable services before writing it down. Tenant isolation, the admin
 boundary, encryption, double entry, immutability and every legal duty stay
-as they are. Related: [[proportionate-privacy]], [[core-then-pilot]],
+as they are. Related: [[proportionate-privacy]], [[core-then-live]],
 [[people-decide-opencash-reminds]].

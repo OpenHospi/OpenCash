@@ -225,6 +225,7 @@ pub async fn index(
                     "ledgerAccounts": te_verwerken::ledger_accounts(vereniging, english).await?,
                     "kostenplaatsen": journal_entries::kostenplaatsen(vereniging).await?,
                     "subkostenplaatsen": journal_entries::subkostenplaatsen(vereniging).await?,
+                    "relaties": journal_entries::relaties(vereniging).await?,
                 })
             } else {
                 Value::Null

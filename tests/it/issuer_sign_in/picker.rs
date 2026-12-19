@@ -56,8 +56,8 @@ async fn the_list_names_the_approved_verenigingen_with_an_issuer_by_name_and_pla
     assert_eq!(
         list.json(),
         json!([
-            { "id": i64::from(b), "name": "Alfa", "city": null },
-            { "id": i64::from(a), "name": "Studievereniging Proef", "city": "Groningen" },
+            { "id": i64::from(b), "name": "Alfa", "city": null, "logo": null },
+            { "id": i64::from(a), "name": "Studievereniging Proef", "city": "Groningen", "logo": null },
         ])
     );
 
@@ -91,7 +91,10 @@ async fn a_pick_goes_to_the_issuer_and_the_sign_in_page_offers_it_next_time(app:
             .cookie(VERENIGING_COOKIE, i64::from(a).to_string())
             .await
             .assert_inertia()
-            .equals("last", json!({ "id": i64::from(a), "name": "Proef", "city": null }));
+            .equals(
+                "last",
+                json!({ "id": i64::from(a), "name": "Proef", "city": null, "logo": null }),
+            );
         app.get(page).await.assert_inertia().equals("last", Value::Null);
     }
     // A remembered vereniging that lost its issuer is offered no more.

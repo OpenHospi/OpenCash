@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
+import { BankLogo } from '@/components/bank-logo';
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
 import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
 import { Collection } from '@/components/congressus-collection';
@@ -48,6 +49,8 @@ import { useForm } from '@/lib/form';
 interface BankAccount {
     id: number;
     name: string;
+    /** The bank code of a Dutch IBAN, for the bank's logo. */
+    bankCode: string | null;
     iban: string;
     open: number;
     figures: {
@@ -79,6 +82,7 @@ interface Props {
     ledgerAccounts: LedgerAccount[];
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
+    relaties: Numbered[];
     /** The Congressus sale invoices that wait for a booking, a write-off or Overslaan. */
     invoices: InvoiceProposal[];
     receivables: Receivables | null;
@@ -154,7 +158,10 @@ export default function TeVerwerken({
                     {accounts.map((account) => (
                         <Card key={account.id}>
                             <CardHeader>
-                                <CardTitle>{account.name}</CardTitle>
+                                <CardTitle className="flex items-center gap-2">
+                                    <BankLogo code={account.bankCode} />
+                                    {account.name}
+                                </CardTitle>
                                 <CardDescription className="tabular-nums">{account.iban}</CardDescription>
                                 {account.figures && (
                                     <CardAction>

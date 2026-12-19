@@ -16,8 +16,8 @@ use serde_json::{Value, json};
 
 use crate::bank_import::{iban, register};
 use crate::ponto::{
-    ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, SETTINGS, account, accounts, connect, ponto, ponto_after,
-    tokens, with_ponto,
+    ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, SETTINGS, account, accounts, connect, idempotency_key,
+    ponto, ponto_after, tokens, with_ponto,
 };
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
@@ -188,6 +188,7 @@ async fn the_penningmeester_renews_the_consent_at_ponto(app: Application) -> lar
             && request.data()["data"]["attributes"]["redirectUri"]
                 .as_str()
                 .is_some_and(|uri| uri.ends_with("/integrations/ponto/callback"))
+            && idempotency_key(request).is_some()
     });
 
     let back = as_user(

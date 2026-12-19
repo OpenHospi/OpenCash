@@ -16,6 +16,12 @@ pub struct Keys {
     pub mollie_client_secret: Option<String>,
     pub mollie_test_api_key: Option<String>,
     pub mollie_test_access_token: Option<String>,
+    pub congressus_test_api_key: Option<String>,
+    pub congressus_test_oidc_client_id: Option<String>,
+    pub congressus_test_oidc_client_secret: Option<String>,
+    pub congressus_test_issuer: Option<String>,
+    pub congressus_test_member_username: Option<String>,
+    pub congressus_test_member_password: Option<String>,
     /// The Ponto Connect sandbox application, as `PONTO_*` in `.env.example` names it.
     pub ponto: Vec<(&'static str, String)>,
     /// The checkout the relative Ponto certificate paths start from.
@@ -45,6 +51,12 @@ static KEYS: LazyLock<Keys> = LazyLock::new(|| {
                 mollie_client_secret: env.get("MOLLIE_CLIENT_SECRET"),
                 mollie_test_api_key: env.get("MOLLIE_TEST_API_KEY"),
                 mollie_test_access_token: env.get("MOLLIE_TEST_ACCESS_TOKEN"),
+                congressus_test_api_key: env.get("CONGRESSUS_TEST_API_KEY"),
+                congressus_test_oidc_client_id: env.get("CONGRESSUS_TEST_OIDC_CLIENT_ID"),
+                congressus_test_oidc_client_secret: env.get("CONGRESSUS_TEST_OIDC_CLIENT_SECRET"),
+                congressus_test_issuer: env.get("CONGRESSUS_TEST_ISSUER"),
+                congressus_test_member_username: env.get("CONGRESSUS_TEST_MEMBER_USERNAME"),
+                congressus_test_member_password: env.get("CONGRESSUS_TEST_MEMBER_PASSWORD"),
                 ponto: PONTO
                     .into_iter()
                     .filter_map(|name| env.get(name).map(|value| (name, value)))
