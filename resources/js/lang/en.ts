@@ -558,6 +558,7 @@ const en: Messages = {
         kas: 'Cash',
         grootboek: 'General ledger',
         saldibalans: 'Trial balance',
+        openstaandePosten: 'Open items',
         jaarafsluiting: 'Year end',
         beginbalans: 'Opening balance',
         documenten: 'Documents',
@@ -1707,6 +1708,8 @@ const en: Messages = {
         fileHint: 'Upload the file at the bank. The bank statement then closes each expense claim in To process.',
     },
     rapporten: {
+        onDate: 'On date',
+        nothingOpen: 'Nothing open on this date.',
         unappropriated: (amount: string) => `of which ${amount} not yet appropriated`,
         empty: 'No entries in this financial year.',
         balans: 'Balance sheet',

@@ -311,8 +311,9 @@ impl Relatie {
 }
 
 /// Sums the open items of `vereniging` on `on` per relatie: every line up to that day on an account
-/// of [`OPEN_ITEMS`], under the RGS code its boekjaar holds. The lines without a relatie sum under
-/// `None`, so the sums add up to the balans saldo of those accounts.
+/// of [`OPEN_ITEMS`], under the RGS code the boekjaar that holds `on` gives it, as the balans of that
+/// boekjaar does. The lines without a relatie sum under `None`, so the sums add up to the balans
+/// saldo of those accounts.
 ///
 /// # Errors
 ///
@@ -327,7 +328,10 @@ pub async fn open_items(vereniging: VerenigingId, on: Date) -> laravel::Result<H
                FROM ledger_lines l
                JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
                LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id
-                                            AND s.boekjaar_id = l.boekjaar_id AND s.account_id = l.account_id
+                                            AND s.account_id = l.account_id
+                                            AND s.boekjaar_id = (SELECT y.id FROM boekjaren y
+                                                                  WHERE y.vereniging_id = l.vereniging_id
+                                                                    AND {on} BETWEEN y.starts_on AND y.ends_on)
                LEFT JOIN journal_lines j ON l.journal_entry_id IS NOT NULL AND j.vereniging_id = l.vereniging_id AND j.id = l.id
               WHERE l.vereniging_id = {vereniging} AND l.booked_on <= {on})
          SELECT relatie_id,
@@ -351,6 +355,51 @@ pub async fn open_items(vereniging: VerenigingId, on: Date) -> laravel::Result<H
             (row.relatie_id, open)
         })
         .collect())
+}
+
+/// A relatie with something open on a date, or the lines without a relatie.
+#[derive(Debug, Serialize)]
+pub struct OpenLine {
+    /// `None` for the lines without a relatie, which show as Overig.
+    pub relatie: Option<RelatieId>,
+    pub name: Option<String>,
+    #[serde(flatten)]
+    pub open: Open,
+}
+
+/// Lists what is open on `on` per relatie by name, a settled relatie left out and the lines without
+/// a relatie last.
+///
+/// # Errors
+///
+/// Returns the database's error and a [`KeyError`](encryption::KeyError).
+// NOTE: #963 (owner, 2026-12-19): an ALV reads who still owes the vereniging and whom it owes;
+// Overig comes last so the list adds up to the balans.
+pub async fn open_lines(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<OpenLine>> {
+    let mut open = open_items(vereniging, on).await?;
+    open.retain(|_, open| !open.settled());
+    let overig = open.remove(&None);
+    let ids: Vec<RelatieId> = open.keys().flatten().copied().collect();
+    let relaties = Relatie::query()
+        .filter(Relatie::vereniging_id.eq(vereniging) & Relatie::id.is_in(&ids))
+        .get()
+        .await?;
+    let mut lines = Vec::with_capacity(relaties.len() + 1);
+    for relatie in relaties {
+        lines.push(OpenLine {
+            relatie: Some(relatie.id),
+            name: Some(relatie.decrypt_name().await?),
+            open: open.remove(&Some(relatie.id)).or_abort(500)?,
+        });
+    }
+    lines.sort_by_cached_key(|line| line.name.as_deref().map(str::to_lowercase));
+    lines.extend(overig.map(|open| OpenLine {
+        relatie: None,
+        name: None,
+        open,
+    }));
+
+    Ok(lines)
 }
 
 /// Names the relatie of the last line that names one on each account of the vereniging, which a
