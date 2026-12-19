@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { DatePicker } from '@/components/DatePicker';
 import { HintBadge } from '@/components/hint';
 import { Disconnect, type Integration, IntegrationPage } from '@/components/integration';
+import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,8 @@ interface Details {
         deprecated: boolean;
         startsOn: string | null;
     }[];
+    /** The consent that ends within 14 days or ended, for someone who may renew it. */
+    consent: PontoConsent | null;
 }
 
 interface Props {
@@ -67,7 +70,7 @@ export default function Ponto({ integration, details, canEdit }: Props) {
                 details && (
                     <>
                         {details.reauthorize ? (
-                            <Button onClick={() => router.post(PONTO)}>{p.renew}</Button>
+                            !details.consent && <Button onClick={() => router.post(PONTO)}>{p.renew}</Button>
                         ) : (
                             <Button onClick={() => router.post(`${PONTO}/read`, {}, { preserveScroll: true })}>
                                 {p.refresh}
@@ -78,7 +81,8 @@ export default function Ponto({ integration, details, canEdit }: Props) {
                 )
             }
         >
-            {details?.reauthorize && (
+            <PontoConsentBanner consent={details?.consent ?? null} />
+            {details?.reauthorize && !details.consent && (
                 <Alert variant="destructive">
                     <TriangleAlertIcon />
                     <AlertDescription>{p.reauthorize}</AlertDescription>

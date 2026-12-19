@@ -161,6 +161,16 @@ struct Document<T> {
 }
 
 #[derive(Deserialize)]
+struct Reauthorization {
+    links: ReauthorizationLinks,
+}
+
+#[derive(Deserialize)]
+struct ReauthorizationLinks {
+    redirect: String,
+}
+
+#[derive(Deserialize)]
 struct Synchronization {
     id: String,
     attributes: SynchronizationAttributes,
@@ -597,6 +607,36 @@ impl PontoClient {
         let created: Document<Synchronization> = json(link, request, "synchronization").await?;
 
         Ok(created.data.id)
+    }
+
+    /// Asks Ponto for the page where the customer renews the bank's consent for account `account`
+    /// and returns its address; the bank sends the customer back to `redirect_uri`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PontoError`] when Ponto refuses or does not answer, or the answer holds no link.
+    // NOTE: Ponto Connect v2 services, "Account Reauthorization", and API reference, "Request Account
+    // Reauthorization": one account per request, the customer may renew more at the bank.
+    pub async fn reauthorization(
+        &self,
+        access: &Access,
+        account: &str,
+        redirect_uri: &str,
+    ) -> Result<String, PontoError> {
+        let link = self.link()?;
+        let request = api(link, access)
+            .post("/accounts/{account}/reauthorization-requests")
+            .url_parameters([("account", account)])
+            .body(
+                serde_json::json!({
+                    "data": { "type": "reauthorizationRequest", "attributes": { "redirectUri": redirect_uri } },
+                })
+                .to_string(),
+                JSON_API,
+            );
+        let created: Document<Reauthorization> = json(link, request, "reauthorization request").await?;
+
+        Ok(created.data.links.redirect)
     }
 
     /// Reads the state of synchronization `id`.

@@ -15,8 +15,8 @@ use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
-    KvkExtractPolicy, LedgerPolicy, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, TakeoverPolicy,
-    TakeoverRequest, User, Vereniging, VerenigingStatus, today,
+    KvkExtractPolicy, LedgerPolicy, PontoConsent, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy,
+    TakeoverPolicy, TakeoverRequest, User, Vereniging, VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -71,6 +71,7 @@ pub async fn show(
             aanDeSlag => start(&user).await?,
             kvkUittreksel => kvk_extract(&user).await?,
             overname => takeover(&user).await?,
+            pontoConsent => PontoConsent::banner(&user).await?,
             ledger,
             kascommissie,
             declaraties,
