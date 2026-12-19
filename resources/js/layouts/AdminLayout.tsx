@@ -31,6 +31,7 @@ export function AdminLayout({
     admin,
     section,
     pendingCount,
+    logoCount,
     crumb,
     action,
     children,
@@ -41,6 +42,7 @@ export function AdminLayout({
     admin: AdminPerson;
     section: AdminSection;
     pendingCount: number;
+    logoCount: number;
     /** The list above the page in the breadcrumb. */
     crumb?: { label: string; href: string };
     /** The page's action at the right of its title. */
@@ -60,7 +62,13 @@ export function AdminLayout({
                 >
                     {t.layout.skip}
                 </a>
-                <AdminSidebar base={base} admin={admin} section={section} pendingCount={pendingCount} />
+                <AdminSidebar
+                    base={base}
+                    admin={admin}
+                    section={section}
+                    pendingCount={pendingCount}
+                    logoCount={logoCount}
+                />
                 <SidebarInset id="main" tabIndex={-1} className="overflow-y-auto">
                     <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
                         <SidebarTrigger className="-ml-1" />

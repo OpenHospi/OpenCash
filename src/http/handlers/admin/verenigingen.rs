@@ -7,7 +7,8 @@ use laravel::prelude::*;
 
 use crate::config::admin::AdminDashboard;
 use crate::models::{
-    Admin, AdminAction, AdminAuditRecord, AdminQuestion, AdminTakeoverRequest, AdminVereniging, VerenigingStatus,
+    Admin, AdminAction, AdminAuditRecord, AdminLogo, AdminQuestion, AdminTakeoverRequest, AdminVereniging,
+    VerenigingStatus,
 };
 
 /// Lists every vereniging past its signup, with its metadata only; the signups waiting for review
@@ -26,6 +27,7 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
             base => dashboard.base(),
             admin => admin.shown(),
             pendingCount => AdminVereniging::pending_count().await?,
+            logoCount => AdminLogo::query().count().await?,
             verenigingen => verenigingen,
         },
     ))
@@ -52,6 +54,7 @@ pub async fn show(
             base => dashboard.base(),
             admin => admin.shown(),
             pendingCount => AdminVereniging::pending_count().await?,
+            logoCount => AdminLogo::query().count().await?,
             vereniging => vereniging,
             takeover => takeover,
             questions => questions,

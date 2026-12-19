@@ -645,8 +645,9 @@ async fn every_table_is_a_framework_table_or_forces_row_level_security(_app: App
     assert_eq!(
         open,
         [
-            // The review's questions with their answers and the admin user's metadata view, which read
-            // through the owner's policies (ARCHITECTURE 4.1 and 4.3).
+            // The review's questions with their answers, the waiting logos and the admin user's
+            // metadata view, which read through the owner's policies (ARCHITECTURE 4.1 and 4.3).
+            "admin_logos",
             "admin_questions",
             "admin_takeover_requests",
             "admin_verenigingen",
@@ -696,6 +697,7 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
         "journal_lines",
         "passkeys",
         "recovery_codes",
+        "vereniging_logos",
     ] {
         let refused = admin.table(table).count().await.unwrap_err();
         assert!(refused.to_string().contains("permission denied"), "{refused}");
@@ -712,12 +714,13 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
     .await?;
     // NOTE: docs/ARCHITECTURE.md 4.1 and 4.13: the metadata view, the admin audit log with the
     // reasons and the team's notices beside it, the review's questions with their answers (#556),
-    // nothing else.
+    // the logos that wait for a decision (#992), nothing else.
     assert_eq!(
         granted,
         [
             "admin_audit_reasons",
             "admin_audit_records",
+            "admin_logos",
             "admin_notices",
             "admin_questions",
             "admin_takeover_requests",

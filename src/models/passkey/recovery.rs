@@ -29,9 +29,9 @@ const ATTEMPTS: u8 = 5;
 /// 6.6.2).
 #[derive(Serialize, Deserialize)]
 pub struct Recovery {
-    pub vereniging: VerenigingId,
-    /// The account and the hash of its recovery code, when the address and the code matched.
-    account: Option<(UserId, Vec<u8>)>,
+    /// The vereniging, the account and the hash of its recovery code, when the address and the
+    /// code matched.
+    account: Option<(VerenigingId, UserId, Vec<u8>)>,
     /// The SHA-256 of the e-mailed code.
     emailed: Vec<u8>,
     issued: Timestamp,
@@ -91,7 +91,7 @@ impl Recovery {
                 let user = User::find_or_fail(user).await?;
 
                 Ok((
-                    Some((user.id, hash.clone())),
+                    Some((vereniging.id, user.id, hash.clone())),
                     Some((user.language().await?, user.person().await?)),
                 ))
             })
@@ -106,9 +106,24 @@ impl Recovery {
         }
 
         Ok(Self {
-            vereniging: vereniging.id,
             account,
             emailed: sha256(emailed.as_bytes()),
+            issued: laravel::now().timestamp(),
+            attempts: 0,
+        })
+    }
+
+    /// Starts a recovery for an address no vereniging knows. It goes on to the e-mailed code like
+    /// any other, mails nothing and refuses every code.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the system's random source fails.
+    // NOTE: ASVS 5.0 6.3.8: forgot-password functionality must not tell which users exist.
+    pub fn unknown() -> laravel::Result<Self> {
+        Ok(Self {
+            account: None,
+            emailed: sha256(six_digits()?.as_bytes()),
             issued: laravel::now().timestamp(),
             attempts: 0,
         })
@@ -127,8 +142,8 @@ impl Recovery {
         }
         let digits: String = typed.chars().filter(char::is_ascii_digit).collect();
         match self.account.take() {
-            Some((user, code)) if sha256(digits.as_bytes()) == self.emailed => Check::Passed(Recovered {
-                vereniging: self.vereniging,
+            Some((vereniging, user, code)) if sha256(digits.as_bytes()) == self.emailed => Check::Passed(Recovered {
+                vereniging,
                 user,
                 code,
                 issued: laravel::now().timestamp(),

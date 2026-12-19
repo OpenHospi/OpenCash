@@ -16,19 +16,27 @@ interface Props {
     base: string;
     admin: AdminPerson;
     pendingCount: number;
+    logoCount: number;
     pending: AdminVereniging[];
     /** The state of the last question of each signup, by the vereniging's id. */
     questions: Partial<Record<string, 'open' | 'answered'>>;
 }
 
 /** The review queue: the fast lane first, then the oldest signup, with metadata only. */
-export default function Aanmeldingen({ base, admin, pendingCount, pending, questions }: Props) {
+export default function Aanmeldingen({ base, admin, pendingCount, logoCount, pending, questions }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { dateTime } = useFormat();
 
     return (
-        <AdminLayout title={a.queue} base={base} admin={admin} pendingCount={pendingCount} section="aanmeldingen">
+        <AdminLayout
+            title={a.queue}
+            base={base}
+            admin={admin}
+            pendingCount={pendingCount}
+            logoCount={logoCount}
+            section="aanmeldingen"
+        >
             {pending.length === 0 ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>

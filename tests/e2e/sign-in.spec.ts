@@ -343,12 +343,18 @@ test('the sign-in screen answers every address alike and searches the vereniging
         route.request().method() === 'GET'
             ? route.fulfill({
                   json: [
-                      { id: 9001, name: 'Studievereniging Proef', city: 'Groningen' },
-                      { id: 9002, name: 'Studentenvereniging Écht', city: 'Enschede' },
-                      { id: 9003, name: 'Sportvereniging Zwolle', city: 'Zwolle' },
+                      { id: 9001, name: 'Studievereniging Proef', city: 'Groningen', logo: '/logos/9001/1' },
+                      { id: 9002, name: 'Studentenvereniging Écht', city: 'Enschede', logo: null },
+                      { id: 9003, name: 'Sportvereniging Zwolle', city: 'Zwolle', logo: null },
                   ],
               })
             : route.continue(),
+    );
+    // The approved logo is the fixture's synthetic one.
+    await page.route('**/logos/9001/1', async (route) =>
+        route.fulfill({
+            response: await route.fetch({ url: new URL('/_fixtures/beheer/logos/1', route.request().url()).href }),
+        }),
     );
     await page.goto(second.link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
@@ -375,6 +381,7 @@ test('the sign-in screen answers every address alike and searches the vereniging
     await page.getByRole('button', { name: 'Inloggen via je vereniging' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('option')).toHaveCount(3);
+    await expect(dialog.locator('img[src="/logos/9001/1"]')).toHaveJSProperty('naturalWidth', 256);
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '8-vereniging-zoeken');
     // The search matches the plaats too, and ignores case and accents.

@@ -142,23 +142,59 @@ async fn a_recovery_code_and_the_e_mailed_code_give_a_new_passkey(app: Applicati
     Ok(())
 }
 
-// NOTE: owner, 2026-12-18 (#707): an unknown address is told so; a wrong recovery code gets the same
-// answer as a right one, and only a matching pair mails a code.
+// NOTE: ASVS 5.0 6.3.8: recovery tells nobody which addresses have an account. An unknown address,
+// a wrong recovery code and a right one get the same answer and the same code page; only a matching
+// pair mails a code.
 #[laravel::test]
-async fn a_wrong_address_or_recovery_code_mails_nothing(app: Application) -> laravel::Result<()> {
+async fn recovery_answers_a_known_and_an_unknown_address_alike(app: Application) -> laravel::Result<()> {
     let (_, codes, _) = enrolled_with_codes(&app).await?;
     let mail = mail::fake();
 
-    start(&app, "nobody@example.test", codes[0].as_str())
-        .await
-        .assert_invalid_messages(&[("email", "noAccount")]);
     start(&app, "pen@example.test", "").await.assert_invalid(&["code"]);
-    let started = start(&app, "pen@example.test", "000000000000000000000000000000").await;
+    let unknown = start(&app, "nobody@example.test", codes[0].as_str()).await;
+    let wrong = start(&app, "pen@example.test", "000000000000000000000000000000").await;
+    for started in [&unknown, &wrong] {
+        started.assert_redirect_to(CODE).assert_guest();
+        follow(&app, started)
+            .await
+            .assert_inertia()
+            .component("Auth/RecoveryCode")
+            .missing("vereniging");
+        enter(&app, started, "123456")
+            .await
+            .assert_redirect_to(CODE)
+            .assert_invalid(&["code"]);
+    }
+    assert!(emailed(&mail).is_empty(), "a wrong pair mails nothing");
+
+    let right = start(&app, "pen@example.test", codes[0].as_str()).await;
+    right.assert_redirect_to(CODE).assert_guest();
+    follow(&app, &right)
+        .await
+        .assert_inertia()
+        .component("Auth/RecoveryCode")
+        .missing("vereniging");
+    assert_eq!(emailed(&mail).len(), 1, "only the right pair mails a code");
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 6.3.8, 6.6.3: a recovery of an unknown address refuses every code and ends after
+// the same 5 attempts as any other.
+#[laravel::test]
+async fn a_recovery_of_an_unknown_address_ends_after_five_codes(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+
+    let started = start(&app, "nobody@example.test", "abcde-fghij-klmno").await;
     started.assert_redirect_to(CODE);
+    for _ in 0..4 {
+        enter(&app, &started, "123456")
+            .await
+            .assert_invalid_messages(&[("code", "emailedCode")]);
+    }
     enter(&app, &started, "123456")
         .await
-        .assert_redirect_to(CODE)
-        .assert_invalid(&["code"]);
+        .assert_invalid_messages(&[("code", "recoveryOver")]);
     assert!(emailed(&mail).is_empty());
 
     Ok(())
@@ -176,10 +212,12 @@ async fn the_recovery_code_finds_its_vereniging(app: Application) -> laravel::Re
     let started = start(&app, "pen@example.test", codes[0].as_str()).await;
     started.assert_redirect_to(CODE);
     assert_eq!(emailed(&mail).len(), 1);
-    follow(&app, &started)
+    let passed = enter(&app, &started, &emailed(&mail)[0]).await;
+    passed.assert_redirect_to(PASSKEY);
+    follow(&app, &passed)
         .await
         .assert_inertia()
-        .component("Auth/RecoveryCode")
+        .component("Auth/RecoveryPasskey")
         .equals("vereniging", "Synthetica");
 
     Ok(())
