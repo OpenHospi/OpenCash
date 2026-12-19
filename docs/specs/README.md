@@ -33,7 +33,6 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `openid-connect-core` | OpenID Connect Core 1.0 |
 | `openid-connect-discovery` | OpenID Connect Discovery 1.0 |
 | `openid-connect-rpinitiated` | OpenID Connect RP-Initiated Logout 1.0 |
-| `openkvk` | OpenKvK v3 on overheid.io (documentation, API key, terms, prices) |
 | `owasp-asvs` | OWASP Application Security Verification Standard 5.0.0 |
 | `owasp-cheatsheets` | OWASP Cheat Sheet Series (the sheets OpenCash reads) |
 | `owasp-top10` | OWASP Top 10:2025 and API Security Top 10 2023 |

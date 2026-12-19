@@ -10,7 +10,7 @@ use laravel::validation::{ValidRequest, invalid};
 
 use super::{Applying, Found, Page, SIGNUP, in_use, redirect_to, refuse_past_the_limits};
 use crate::config::signup::SignupLimits;
-use crate::kvk::{Bedrijfsdata, KvkNumber, KvkProvider};
+use crate::kvk::{self, KvkNumber};
 use crate::models::Signup;
 
 /// The KvK number the applicant looks up.
@@ -52,7 +52,7 @@ pub async fn store(
         session.forget(SIGNUP);
         return Ok(redirect!(in_use::show));
     }
-    let answer = Bedrijfsdata.lookup(&number).await;
+    let answer = kvk::lookup(&number).await;
     session.put(SIGNUP, Applying::start(Some(Found { number, answer })));
 
     Ok(redirect_to(Page::Vereniging))
