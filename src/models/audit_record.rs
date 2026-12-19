@@ -407,6 +407,8 @@ pub enum AuditAction {
     /// The app invited the applicant of an approved takeover request as penningmeester; the
     /// subject is the request.
     TakeoverInvited,
+    /// A bestuurslid uploaded the vereniging's logo; the subject is the logo.
+    LogoUploaded,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

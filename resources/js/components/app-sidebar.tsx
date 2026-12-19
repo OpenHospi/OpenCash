@@ -54,6 +54,8 @@ interface NavItem {
 /** Describes the frame as the server shares it: the vereniging, the user and what the user may open. */
 export interface Shell {
     vereniging: string;
+    /** The vereniging's newest logo, which its own members see before the team approves it. */
+    logo: string | null;
     user: { name: string; email: string };
     /** The user's own settings, reached from the user menu. */
     account: string | null;
@@ -114,7 +116,7 @@ export function AppSidebar({ shell }: { shell: Shell }) {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" render={<div />}>
-                            <img src={mark} alt="" className="size-8 shrink-0" />
+                            <img src={shell.logo ?? mark} alt="" className="size-8 shrink-0 rounded-md" />
                             <div className="grid flex-1 text-left text-sm leading-tight">
                                 <span className="truncate font-semibold">{shell.vereniging}</span>
                                 <span className="truncate text-xs">OpenCash</span>

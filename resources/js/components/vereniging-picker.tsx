@@ -24,6 +24,8 @@ export interface ListedVereniging {
     id: number;
     name: string;
     city: string | null;
+    /** The address of the logo the OpenCash team approved. */
+    logo: string | null;
 }
 
 /** Lower-cases a text and drops its accents, so "Zwolle" finds "zwólle" and the other way round. */
@@ -43,7 +45,7 @@ function Row({ vereniging }: { vereniging: ListedVereniging }) {
             keywords={[vereniging.name, vereniging.city ?? '']}
             onSelect={() => signInVia(vereniging.id)}
         >
-            <VerenigingAvatar name={vereniging.name} />
+            <VerenigingAvatar name={vereniging.name} logo={vereniging.logo} />
             <span className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{vereniging.name}</span>
                 {vereniging.city && <span className="truncate text-xs text-muted-foreground">{vereniging.city}</span>}

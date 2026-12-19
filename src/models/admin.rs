@@ -101,6 +101,10 @@ pub enum AdminAction {
     /// The bestuur dismissed the bezwaar; the database counts the 30 days before the deletion from
     /// that day.
     ObjectionDismissed,
+    /// The team approved the logo the record names; the sign-in list shows it from then on.
+    LogoApproved,
+    /// The team rejected the logo the record names, with a reason; the bestuur hears it by mail.
+    LogoRejected,
 }
 
 /// The fixed reason of a rejected signup (`docs/ARCHITECTURE.md` 4.3).
@@ -144,6 +148,8 @@ pub struct AdminAuditRecord {
     pub vereniging_id: Option<VerenigingId>,
     /// The day a bezwaar came in, on its [`AdminAction::ObjectionReceived`] only.
     pub received_on: Option<Date>,
+    /// The logo a decision on a logo is about, on those decisions only.
+    pub logo_id: Option<i64>,
 }
 
 impl AdminAuditRecord {
@@ -349,5 +355,52 @@ impl AdminTakeoverRequest {
             .order_by(Self::id.desc())
             .first()
             .await
+    }
+}
+
+/// A logo that waits for the team's decision, as the admin view shows it: the vereniging's name and
+/// the image, nothing else of the vereniging.
+#[model(table = "admin_logos")]
+pub struct AdminLogo {
+    pub id: i64,
+    pub vereniging_id: VerenigingId,
+    pub name: String,
+    pub uploaded_at: Timestamp,
+    pub image: Vec<u8>,
+}
+
+impl AdminAuditRecord {
+    /// Records `admin`'s decision on `logo`, with the reason of a rejection in the same
+    /// transaction. The database marks the logo, and on a rejection writes the notice the bestuur
+    /// is mailed.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, such as its refusal of a logo that was decided or replaced.
+    pub async fn decide_logo(admin: &Admin, logo: &AdminLogo, reason: Option<&str>) -> laravel::Result<Self> {
+        let action = if reason.is_some() {
+            AdminAction::LogoRejected
+        } else {
+            AdminAction::LogoApproved
+        };
+        db::transaction(async |_| {
+            let record = create!(Self {
+                actor: &admin.sub,
+                role: admin.role,
+                action,
+                vereniging_id: logo.vereniging_id,
+                logo_id: logo.id
+            })
+            .await?;
+            if let Some(reason) = reason {
+                create!(AdminAuditReason {
+                    record_id: record.id,
+                    reason
+                })
+                .await?;
+            }
+            Ok(record)
+        })
+        .await
     }
 }

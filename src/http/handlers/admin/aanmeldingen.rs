@@ -6,7 +6,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::config::admin::AdminDashboard;
-use crate::models::{Admin, AdminQuestion, AdminVereniging, VerenigingStatus};
+use crate::models::{Admin, AdminLogo, AdminQuestion, AdminVereniging, VerenigingStatus};
 
 /// Lists the review queue: the pending verenigingen with the metadata of their signup.
 pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> laravel::Result<Page> {
@@ -35,6 +35,7 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
             base => dashboard.base(),
             admin => admin.shown(),
             pendingCount => pending.len(),
+            logoCount => AdminLogo::query().count().await?,
             pending => pending,
             questions => questions,
         },

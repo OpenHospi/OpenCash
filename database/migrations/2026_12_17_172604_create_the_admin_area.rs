@@ -98,7 +98,7 @@ BEGIN
 END $$;
 
 CREATE CONSTRAINT TRIGGER need_a_reason AFTER INSERT ON admin_audit_records DEFERRABLE INITIALLY DEFERRED
-    FOR EACH ROW WHEN (NEW.action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected'))
+    FOR EACH ROW WHEN (NEW.action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected'))
     EXECUTE FUNCTION admin_audit_records_need_a_reason();
 
 -- A rejection's reason is one of its fixed codes, and only a rejection has a note (#556).
@@ -107,7 +107,7 @@ DECLARE
     decided text;
 BEGIN
     SELECT action INTO decided FROM admin_audit_records WHERE id = NEW.record_id;
-    IF decided IS NULL OR decided NOT IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected') THEN
+    IF decided IS NULL OR decided NOT IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected') THEN
         RAISE EXCEPTION 'only a suspension, its lift, a question or a rejection carries a reason'
             USING ERRCODE = 'check_violation';
     END IF;
@@ -137,7 +137,7 @@ CREATE POLICY erase ON admin_audit_reasons FOR DELETE TO opencash_owner USING (t
 -- PostgreSQL 18 documentation, CREATE POLICY).
 CREATE POLICY erase_read ON admin_audit_reasons FOR SELECT TO opencash_owner USING (true);
 CREATE POLICY reasons ON admin_audit_records FOR SELECT TO opencash_owner
-    USING (action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected'));
+    USING (action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected'));
 
 REVOKE ALL ON admin_audit_reasons FROM opencash;
 REVOKE ALL ON SEQUENCE admin_audit_reasons_id_seq FROM opencash;
@@ -150,7 +150,7 @@ GRANT USAGE ON SEQUENCE admin_audit_reasons_id_seq TO opencash_admin;
 const GRANTS: &str = "
 REVOKE ALL ON admin_audit_records FROM opencash;
 REVOKE ALL ON SEQUENCE admin_audit_records_id_seq FROM opencash;
-GRANT SELECT, INSERT (actor, role, action, vereniging_id, received_on) ON admin_audit_records TO opencash_admin;
+GRANT SELECT, INSERT (actor, role, action, vereniging_id, received_on, logo_id) ON admin_audit_records TO opencash_admin;
 GRANT USAGE ON SEQUENCE admin_audit_records_id_seq TO opencash_admin;
 ";
 
@@ -167,6 +167,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("vereniging_id").nullable();
             // The day the stichting received a bezwaar against a rejection, by mail.
             table.date("received_on").nullable();
+            // The logo a decision on a logo is about; no foreign key, as a logo goes with its vereniging.
+            table.big_integer("logo_id").nullable();
             table.binary("hash");
             table.check(
                 "admin_audit_records_role_check",
@@ -186,7 +188,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                     "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
                                 'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted', 'vereniging_approved',
                                 'question_asked', 'vereniging_rejected', 'takeover_approved', 'takeover_refused',
-                                'objection_received', 'objection_upheld', 'objection_dismissed')"
+                                'objection_received', 'objection_upheld', 'objection_dismissed', 'logo_approved',
+                                'logo_rejected')"
                 ),
             );
             // NOTE: docs/ARCHITECTURE.md 4.1, 4.3, 4.4 and 4.14: only the bestuur suspends, lifts a
@@ -222,6 +225,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!(
                     "action NOT IN ('takeover_approved', 'takeover_refused') OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
                 ),
+            );
+            table.check(
+                "admin_audit_records_logo_check",
+                db::raw!("(action IN ('logo_approved', 'logo_rejected')) = (logo_id IS NOT NULL AND vereniging_id IS NOT NULL)"),
             );
             table.check(
                 "admin_audit_records_viewed_check",

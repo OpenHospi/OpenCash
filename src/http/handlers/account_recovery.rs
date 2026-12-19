@@ -6,7 +6,6 @@
 
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::validation::invalid;
 
 use crate::http::handlers::account_recovery_code;
 use crate::models::Locale;
@@ -31,7 +30,7 @@ pub async fn show() -> Page {
 }
 
 /// Starts the recovery at every vereniging of the address and goes on to the e-mailed code, whether
-/// or not a recovery code matched; an address OpenCash does not know is refused.
+/// or not the address is known and a recovery code matched.
 pub async fn store(session: Session, Valid(input): Valid<StartRecovery>) -> laravel::Result<Redirect> {
     let locale = session.get::<Locale>("locale").unwrap_or_default();
     let mut started: Option<Recovery> = None;
@@ -45,8 +44,9 @@ pub async fn store(session: Session, Valid(input): Valid<StartRecovery>) -> lara
         }
         started.get_or_insert(recovery);
     }
-    let Some(recovery) = started else {
-        invalid!(email => "noAccount");
+    let recovery = match started {
+        Some(recovery) => recovery,
+        None => Recovery::unknown()?,
     };
     session.put(RECOVERY, recovery);
 

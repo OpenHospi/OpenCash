@@ -198,6 +198,7 @@ async fn a_reason_is_erased_and_the_chain_holds(app: Application) -> laravel::Re
                 "action",
                 "vereniging_id",
                 "received_on",
+                "logo_id",
                 "hash"
             ]
         );

@@ -32,7 +32,7 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
 
     inertia::render(
         "Admin/Verenigingen",
-        props! { base => "/admin", admin => admin(&variant), pendingCount => 2, verenigingen => verenigingen },
+        props! { base => "/admin", admin => admin(&variant), pendingCount => 2, logoCount => 1, verenigingen => verenigingen },
     )
 }
 
@@ -53,6 +53,7 @@ pub async fn aanmeldingen(Query(variant): Query<Variant>) -> Page {
             base => "/admin",
             admin => admin(&variant),
             pendingCount => pending.as_array().map_or(0, Vec::len),
+            logoCount => 1,
             pending => pending,
             questions => json!({ "4": "answered" }),
         },
@@ -72,6 +73,7 @@ pub async fn show(Query(variant): Query<Variant>) -> Page {
                 base => "/admin",
                 admin => admin(&variant),
                 pendingCount => 2,
+                logoCount => 1,
                 vereniging => json!({ "id": 4, "name": "Dispuut Voorbeeld", "status": "pending", "users": 1, "journal_entries": 3, "documents": 1, "leaving": false, "submitted_at": "2026-12-15T16:40:00Z", "kvk_number": null, "kvk_check": "none", "kvk_extract": null, "city": "Groningen", "sign_in": "passkey", "email_domain": "example.org", "board_role": "voorzitter", "about": "Dispuut van 24 leden, informele vereniging.", "link": "https://dispuut.example.org", "fast_lane": false, "kind": "studentenvereniging", "btw_plichtig": false, "held": false, "objection_received_on": null }),
                 takeover => Value::Null,
                 questions => json!([
@@ -86,9 +88,50 @@ pub async fn show(Query(variant): Query<Variant>) -> Page {
             base => "/admin",
             admin => admin(&variant),
             pendingCount => 2,
+            logoCount => 1,
             vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "status": match variant.state.as_str() { "suspended" => "suspended", "rejected" | "bezwaar" => "rejected", _ => "active" }, "users": 14, "journal_entries": 1204, "documents": 388, "leaving": variant.state != "staying", "submitted_at": null, "kvk_number": null, "kvk_check": null, "kvk_extract": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": variant.state == "held", "objection_received_on": (variant.state == "bezwaar").then_some("2026-12-17") }),
             takeover => (variant.state == "overname").then(|| json!({ "id": 1, "vereniging_id": 1, "board_role": "voorzitter", "extract_signed_at": "2026-12-01T10:00:00Z", "requested_at": "2026-12-02T09:12:00Z", "objections_end": "2026-12-16T09:12:00Z", "objected_at": null, "approved_at": null, "refused_at": null, "invited_at": null })),
             questions => json!([]),
         },
     )
+}
+
+/// Shows the queue of logos (`?state=empty` for none), whose images the fixture serves itself.
+pub async fn logos(Query(variant): Query<Variant>) -> Page {
+    let logos = if variant.state == "empty" {
+        json!([])
+    } else {
+        json!([
+            { "id": 1, "vereniging": 1, "name": "Studentenvereniging Voorbeeld", "uploadedAt": "2026-12-18T10:15:00Z" },
+            { "id": 2, "vereniging": 2, "name": "Vereniging Voorbeeld", "uploadedAt": "2026-12-19T08:40:00Z" },
+        ])
+    };
+
+    inertia::render(
+        "Admin/Logos",
+        props! {
+            base => "/_fixtures/beheer",
+            admin => admin(&variant),
+            pendingCount => 2,
+            logoCount => logos.as_array().map_or(0, Vec::len),
+            logos => logos,
+        },
+    )
+}
+
+/// Serves a synthetic logo: a grey disc, encoded as an upload is.
+pub async fn logo(Params(_): Params<i64>) -> laravel::Result<Response> {
+    let disc = image::RgbaImage::from_fn(200, 200, |x, y| {
+        let (dx, dy) = (f64::from(x) - 99.5, f64::from(y) - 99.5);
+        if dx.hypot(dy) < 90.0 {
+            image::Rgba([120, 120, 120, 255])
+        } else {
+            image::Rgba([0, 0, 0, 0])
+        }
+    });
+    let mut png = Vec::new();
+    disc.write_with_encoder(image::codecs::png::PngEncoder::new(&mut png))?;
+    let webp = crate::models::vereniging_logo::reencode(&png)?;
+
+    Ok(webp.with_header("content-type", "image/webp").into_response())
 }

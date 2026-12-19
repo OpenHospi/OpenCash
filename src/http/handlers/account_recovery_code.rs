@@ -9,7 +9,7 @@ use laravel::validation::invalid;
 
 use crate::http::handlers::account_recovery::{self, RECOVERY};
 use crate::http::handlers::account_recovery_passkey::{self, RECOVERED};
-use crate::models::{Check, Recovery, Vereniging};
+use crate::models::{Check, Recovery};
 
 /// The code from the e-mail.
 #[laravel::input]
@@ -19,14 +19,14 @@ pub struct EmailedCode {
     code: String,
 }
 
-/// Shows the field for the e-mailed code, or the start of a recovery when none waits.
-pub async fn show(session: Session) -> laravel::Result<Response> {
-    let Some(id) = session.get::<Recovery>(RECOVERY).map(|recovery| recovery.vereniging) else {
-        return Ok(redirect!(account_recovery::show).into_response());
-    };
-    let vereniging = id.scope(async || Vereniging::find_or_fail(id).await).await?;
+/// Shows the field for the e-mailed code, or the start of a recovery when none waits. The page
+/// names no vereniging, so it looks the same whether or not the address and the code matched.
+pub async fn show(session: Session) -> Response {
+    if session.get::<Recovery>(RECOVERY).is_none() {
+        return redirect!(account_recovery::show).into_response();
+    }
 
-    Ok(inertia::render("Auth/RecoveryCode", props! { vereniging => vereniging.name }).into_response())
+    inertia::render("Auth/RecoveryCode", props! {}).into_response()
 }
 
 /// Checks the e-mailed code: a match goes on to the new passkey, a wrong code takes another try
