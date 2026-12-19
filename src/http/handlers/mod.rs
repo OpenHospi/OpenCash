@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+pub mod account_handovers;
 pub mod account_number_length;
 pub mod account_passkeys;
 pub mod account_recovery;
@@ -19,6 +20,7 @@ pub mod bank_line_duplicates;
 pub mod bank_statements;
 pub mod beginbalans;
 pub mod begrotingen;
+pub mod bestuurswissels;
 pub mod betalingen_aan_personen;
 pub mod boekjaar_adoptions;
 pub mod boekjaar_closings;
