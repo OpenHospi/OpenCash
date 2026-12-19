@@ -1,0 +1,1 @@
+- A field's error now goes away as soon as you change that field; the errors of the other fields stay until you submit again.

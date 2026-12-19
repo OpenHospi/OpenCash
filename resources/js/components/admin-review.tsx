@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { CheckIcon, MessageCircleQuestionIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -13,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { useForm } from '@/lib/form';
 
 type Reason = keyof Messages['admin']['reasons'];
 

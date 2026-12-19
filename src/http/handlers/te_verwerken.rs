@@ -17,8 +17,8 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, recurring_bookings};
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
-    Declaratie, InvoiceProposal, LedgerPolicy, MollieInvoice, MollieSettlement, MollieTransaction, Payouts,
-    RecurringBooking, User, VerenigingId, receivables, today,
+    Declaratie, InvoiceProposal, LedgerPolicy, MollieConnection, MollieInvoice, MollieSettlement, MollieTransaction,
+    Payouts, RecurringBooking, User, VerenigingId, receivables, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -97,6 +97,14 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     let settlements = MollieSettlement::proposals(vereniging).await?;
     let mollie_invoices = MollieInvoice::proposals(vereniging).await?;
     let mollie_refused = MollieTransaction::refused(vereniging).await?;
+    // Who turned automatic booking on, while it stands still because they lost the role.
+    let automatic_still = match MollieConnection::of(vereniging).await? {
+        Some(connection) => match connection.automatic().await? {
+            Some((by, true)) => Some(by.person().await?.name),
+            _ => None,
+        },
+        None => None,
+    };
     Ok(inertia::render(
         "TeVerwerken/Index",
         props! {
@@ -107,6 +115,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             settlements,
             mollieInvoices => mollie_invoices,
             mollieRefused => mollie_refused,
+            automaticStill => automatic_still,
             accounts,
             lines => lines(vereniging, &waiting, &names).await?,
             parked => parked(vereniging).await?,

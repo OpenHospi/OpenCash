@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { CircleAlertIcon } from 'lucide-react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -31,6 +31,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Hint } from '@/components/hint';
 import { useMessages, validationMessage } from '@/lang';
 import { type CreationOptions, createPasskey } from '@/passkey';
+import { Form, useForm } from '@/lib/form';
 
 const TOTAL = 3;
 const BOARD_ROLES = ['voorzitter', 'secretaris', 'penningmeester', 'bestuurslid'] as const;
@@ -330,6 +331,7 @@ function VerenigingStep({ found, vereniging }: { found: Found | null; vereniging
                             </TextField>
                             <TextField id="kind" label={s.kind} error={errors.kind}>
                                 <Select
+                                    name="kind"
                                     items={kinds}
                                     value={kind}
                                     onValueChange={(value) => value && setKind(value as Kind)}
@@ -502,6 +504,7 @@ function AccountStep({
                             </TextField>
                             <TextField id="role" label={s.role} error={errors.board_role}>
                                 <Select
+                                    name="board_role"
                                     items={roles}
                                     value={role}
                                     onValueChange={(value) => value && setRole(value as BoardRole)}
@@ -530,6 +533,7 @@ function AccountStep({
                                 >
                                     <Checkbox
                                         id="accepted"
+                                        name="accepted"
                                         className="mt-0.5"
                                         checked={accepted}
                                         onCheckedChange={(checked) => setAccepted(checked === true)}

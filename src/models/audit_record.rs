@@ -328,6 +328,9 @@ pub enum AuditAction {
     /// The penningmeester marked a Mollie movement OpenCash does not book as handled; the subject
     /// is the movement.
     MollieMovementHandled,
+    /// The penningmeester turned booking Mollie's proposals without a click on or off; the subject
+    /// is the connection.
+    MollieAutomaticChanged,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.

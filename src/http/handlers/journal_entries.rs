@@ -293,6 +293,7 @@ pub async fn show(
                 "date": entry.booked_on,
                 "description": entry.decrypt_description().await?,
                 "postedBy": poster.person().await?.name,
+                "automatic": entry.automatic,
                 "postedAt": entry.posted_at,
                 "reason": entry.decrypt_reason().await?,
                 "reverses": linked(entry.reverses).await?,

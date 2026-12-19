@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
@@ -9,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 /** Lets the penningmeester answer the OpenCash team's question on the signup; the team reads it in the admin. */
 export function ReviewAnswer({ question }: { question: { id: number; text: string } }) {
