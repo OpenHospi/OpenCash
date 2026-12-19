@@ -23,6 +23,7 @@ use url::Url;
 
 use crate::config::admin::Workspace;
 use crate::models::AdminRole;
+use crate::outbound::{self, Answer, Unanswered};
 
 // NOTE: Google's OpenID Connect discovery document (docs/specs/google-identity/): these endpoints,
 // RS256 only, and `authorization_response_iss_parameter_supported` (RFC 9207).
@@ -39,6 +40,10 @@ const MEMBERSHIP_LOOKUP: &str = "https://cloudidentity.googleapis.com/v1/groups/
 
 /// How far the ID token's `iat` may lie ahead of this server's clock.
 const CLOCK_SKEW: i64 = 60;
+/// How long one call to Google may take, its answer whole.
+const ANSWER_TIME: std::time::Duration = std::time::Duration::from_secs(10);
+/// The most one answer of Google may hold; the largest, the JWKS, is a few kilobytes.
+const MAX_BYTES: usize = 64 * 1024;
 
 const PENDING: &str = "admin.sign_in";
 
@@ -51,9 +56,9 @@ pub enum SignInError {
     /// The person cancelled at Google.
     #[error("the sign-in was cancelled at Google")]
     Denied,
-    /// Google could not be reached.
-    #[error("Google could not be reached")]
-    Unreachable(#[from] client::Error),
+    /// Google could not be reached, or its answer passed the size or time cap.
+    #[error("Google gave no answer OpenCash reads")]
+    Unreachable(#[from] Unanswered),
     /// Google's answer failed a check; the reason names the check, never a value.
     #[error("Google's answer failed a check: {0}")]
     Untrusted(&'static str),
@@ -184,21 +189,19 @@ pub async fn finish(
     }
     let code = callback.code.as_deref().ok_or(SignInError::InvalidState)?;
 
-    let tokens: Tokens = answer(
-        &client::post(TOKEN)
-            .form([
-                ("grant_type", "authorization_code"),
-                ("code", code),
-                ("redirect_uri", redirect),
-                ("client_id", workspace.client_id),
-                ("client_secret", workspace.client_secret),
-                ("code_verifier", &pending.verifier),
-            ])
-            .timeout(10.seconds())
-            .await?,
-        "token request",
+    let tokens = client::post(TOKEN).form([
+        ("grant_type", "authorization_code"),
+        ("code", code),
+        ("redirect_uri", redirect),
+        ("client_id", workspace.client_id),
+        ("client_secret", workspace.client_secret),
+        ("code_verifier", &pending.verifier),
+    ]);
+    let tokens: Tokens = answer(&outbound::read(tokens, MAX_BYTES, ANSWER_TIME).await?, "token request")?;
+    let keys: Keys = answer(
+        &outbound::read(client::get(JWKS), MAX_BYTES, ANSWER_TIME).await?,
+        "JWKS request",
     )?;
-    let keys: Keys = answer(&client::get(JWKS).timeout(10.seconds()).await?, "JWKS request")?;
     let claims = verify(
         &tokens.id_token,
         &keys,
@@ -337,7 +340,7 @@ fn decode<T: DeserializeOwned>(part: &str) -> Option<T> {
         .and_then(|json| serde_json::from_slice(&json).ok())
 }
 
-fn json<T: DeserializeOwned>(response: &client::Response) -> Result<T, Failure> {
+fn json<T: DeserializeOwned>(response: &Answer) -> Result<T, Failure> {
     if !response.successful() {
         return Err(Failure::Refused(refusal(response)));
     }
@@ -345,7 +348,7 @@ fn json<T: DeserializeOwned>(response: &client::Response) -> Result<T, Failure> 
 }
 
 /// Reads the answer to the token or JWKS request as [`json`] does, naming the call when it fails.
-fn answer<T: DeserializeOwned>(response: &client::Response, what: &'static str) -> Result<T, SignInError> {
+fn answer<T: DeserializeOwned>(response: &Answer, what: &'static str) -> Result<T, SignInError> {
     json(response).map_err(|failure| match failure {
         Failure::Refused(refusal) => SignInError::Refused(what, refusal),
         Failure::Unreadable => SignInError::Untrusted(what),
@@ -361,7 +364,7 @@ const MAX_MESSAGE: usize = 300;
 /// `error_description`; Google may quote the request in it, so every word with an `@` is masked.
 // NOTE: Google AIP-193 "Errors" (Status.message, ErrorInfo.reason, Status.status) and RFC 6749
 // 5.2 (`error`, `error_description`).
-fn refusal(response: &client::Response) -> Refusal {
+fn refusal(response: &Answer) -> Refusal {
     let body: Value = response.json().unwrap_or_default();
     let error = body.get("error");
     let reason = match error {
@@ -382,7 +385,7 @@ fn refusal(response: &client::Response) -> Refusal {
         .filter(|message| !message.is_empty());
 
     Refusal {
-        status: response.status().as_u16(),
+        status: response.status.as_u16(),
         reason: reason.map(str::to_owned),
         message,
     }
@@ -438,9 +441,8 @@ async fn role(access_token: &str, email: &str, workspace: &Workspace<'_>) -> Res
 async fn is_member(access_token: &str, email: &str, group: &str) -> Result<bool, SignInError> {
     let found = client::get(GROUP_LOOKUP)
         .token(access_token)
-        .query([("groupKey.id", group)])
-        .timeout(10.seconds())
-        .await?;
+        .query([("groupKey.id", group)]);
+    let found = outbound::read(found, MAX_BYTES, ANSWER_TIME).await?;
     let Group { name } = json(&found).map_err(groups_unread)?;
     let id = name
         .strip_prefix("groups/")
@@ -449,10 +451,9 @@ async fn is_member(access_token: &str, email: &str, group: &str) -> Result<bool,
     let membership = client::get(MEMBERSHIP_LOOKUP)
         .url_parameters([("group", id)])
         .token(access_token)
-        .query([("memberKey.id", email)])
-        .timeout(10.seconds())
-        .await?;
-    if membership.status().as_u16() == 404 {
+        .query([("memberKey.id", email)]);
+    let membership = outbound::read(membership, MAX_BYTES, ANSWER_TIME).await?;
+    if membership.status.as_u16() == 404 {
         return Ok(false);
     }
     json::<Value>(&membership).map_err(groups_unread)?;

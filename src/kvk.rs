@@ -11,6 +11,8 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::outbound;
+
 /// A KvK number: eight digits.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -86,6 +88,8 @@ impl KvkAnswer {
 
 /// How long the check waits for the source.
 const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+/// The most an answer of the source may hold; one number's answer is a few hundred bytes.
+const MAX_BYTES: usize = 64 * 1024;
 
 /// Looks `number` up at the free source `free.bedrijfsdata.nl`, which knows the type and the
 /// activity of a number but not its legal form. Every failure is an answer that sends the signup to
@@ -93,14 +97,11 @@ const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 // NOTE: docs/ARCHITECTURE.md 4.3: the answer `{status, found, kvk[]}` is known from use only, so any
 // other shape and every outage go to the review, never through as passed.
 pub async fn lookup(number: &KvkNumber) -> KvkAnswer {
-    let response = client::get("https://free.bedrijfsdata.nl/v1.1/kvk")
-        .query([("kvk", number.as_str())])
-        .timeout(TIMEOUT)
-        .await;
-    let Ok(response) = response else {
+    let request = client::get("https://free.bedrijfsdata.nl/v1.1/kvk").query([("kvk", number.as_str())]);
+    let Ok(response) = outbound::read(request, MAX_BYTES, TIMEOUT).await else {
         return KvkAnswer::bare(KvkCheck::Unavailable);
     };
-    if response.server_error() || response.status() == 429 {
+    if response.status.is_server_error() || response.status == 429 {
         return KvkAnswer::bare(KvkCheck::Unavailable);
     }
     if !response.successful() {
