@@ -16,8 +16,8 @@ use laravel::schedule::{self, Schedule};
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
-    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, TakeoverRequest, dormancy, notice,
-    retention, suspension,
+    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, TakeoverRequest, decision, dormancy,
+    notice, retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
@@ -61,13 +61,17 @@ fn schedule(schedule: &mut Schedule) {
         .name("vereniging-dormancy")
         .daily()
         .without_overlapping_for(1.hours());
-    // NOTE: verwerkersovereenkomst artikel 15 lid 8: the bestuur hears of a suspension and its lift
-    // at once.
+    // NOTE: verwerkersovereenkomst artikel 15 lid 8 and docs/ARCHITECTURE.md 4.3: the bestuur
+    // hears of each decision of the team at once.
     schedule
-        .call(suspension::send_due)
-        .name("suspension-notices")
+        .call(decision::send_due)
+        .name("decision-notices")
         .every_minute()
         .without_overlapping_for(10.minutes());
+    schedule
+        .call(decision::erase_rejection_reasons)
+        .name("rejection-reasons")
+        .daily();
     // A failed mail keeps its addresses under the application key; the team retries it within a
     // week or it goes. No specification governs the week: our own design (#519).
     // NOTE: OWASP ASVS 5.0 14.2.7 and AVG art. 5 lid 1 onder e (storage limitation).

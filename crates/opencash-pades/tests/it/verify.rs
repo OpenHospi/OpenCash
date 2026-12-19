@@ -284,3 +284,31 @@ fn names_a_loopback_crl_address_without_fetching_it() {
         Some(Refusal::RevocationMissing(urls)) if urls == [seal::LOOPBACK_CRL_URL]
     ));
 }
+
+// NOTE: OWASP ASVS 5.0 5.2.3: lopdf decodes every object stream while it loads a file, each
+// within its own limit, so many that each fit are refused before loading; these 200 are 10 MB and
+// would be 1.6 GiB.
+#[test]
+fn refuses_many_object_streams_that_each_fit_but_together_pass_the_budget() {
+    let unsigned = Seal {
+        dss: false,
+        ..Seal::new(LINES)
+    }
+    .pdf();
+    let eight_megabytes = zeros_deflated(8 * 1024 * 1024 / 258);
+    let objects: Vec<(u32, Vec<u8>)> = (10..210)
+        .map(|id| {
+            let mut object = format!(
+                "<</Type/ObjStm/N 1/First 4/Length {}/Filter/FlateDecode>>stream\n",
+                eight_megabytes.len()
+            )
+            .into_bytes();
+            object.extend_from_slice(&eight_megabytes);
+            object.extend_from_slice(b"\nendstream");
+            (id, object)
+        })
+        .collect();
+    let pdf = seal::append(&unsigned, &objects);
+
+    assert_eq!(check(&pdf).err(), Some(Refusal::Unreadable));
+}

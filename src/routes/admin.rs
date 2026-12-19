@@ -4,7 +4,8 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::admin::{
-    aanmeldingen, google, holds, notices, sign_in, suspensions, takeovers, verenigingen,
+    aanmeldingen, approvals, google, holds, notices, questions, rejections, sign_in, suspensions, takeovers,
+    verenigingen,
 };
 use crate::http::middleware::{admin, on_admin_connection};
 
@@ -17,6 +18,9 @@ pub fn routes(route: &mut Router) {
             route.get("/", verenigingen::index);
             route.get("/aanmeldingen", aanmeldingen::index);
             route.get("/verenigingen/{admin_vereniging}", verenigingen::show);
+            route.post("/verenigingen/{admin_vereniging}/approval", approvals::store);
+            route.post("/verenigingen/{admin_vereniging}/questions", questions::store);
+            route.post("/verenigingen/{admin_vereniging}/rejection", rejections::store);
             route.post("/verenigingen/{admin_vereniging}/suspension", suspensions::store);
             route.delete("/verenigingen/{admin_vereniging}/suspension", suspensions::destroy);
             route.post("/verenigingen/{admin_vereniging}/hold", holds::store);

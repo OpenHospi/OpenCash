@@ -57,8 +57,8 @@ async fn the_admin_user_reads_metadata_and_appends_to_its_log_only(app: Applicat
         .await
         .expect("refused");
         assert!(refused.contains("admin_audit_records_decision_check"), "{refused}");
-        // A suspension and a lift need a reason beside them when the transaction commits, and no
-        // other action carries one.
+        // A suspension, a lift, a question and a rejection need a reason beside them when the
+        // transaction commits, and no other action carries one.
         for (statement, why) in [
             (
                 "INSERT INTO admin_audit_records (actor, role, action, vereniging_id) VALUES ('x', 'bestuur', 'vereniging_suspended', 1)",
@@ -72,7 +72,7 @@ async fn the_admin_user_reads_metadata_and_appends_to_its_log_only(app: Applicat
             (
                 "INSERT INTO admin_audit_records (actor, role, action) VALUES ('x', 'support', 'signed_in');
                  INSERT INTO admin_audit_reasons (record_id, reason) VALUES (currval('admin_audit_records_id_seq'), 'r')",
-                "only a suspension or its lift carries a reason",
+                "only a suspension, its lift, a question or a rejection carries a reason",
             ),
         ] {
             let refused = as_admin(statement).await.unwrap_or_else(|| panic!("{statement} ran"));

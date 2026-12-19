@@ -680,6 +680,48 @@ test('the Congressus invoices wait as proposals to book, write off or skip', asy
     );
 });
 
+test('a bank line that collects or returns Congressus invoices is booked with one click only without a difference', async ({
+    page,
+}) => {
+    await page.goto('/_fixtures/te-verwerken');
+    const lines = page.getByRole('table', { name: 'Bankregels te verwerken' });
+    const batch = lines.getByRole('row', { name: /SEPA incasso batch/ });
+    await expect(batch).toContainText('Incasso Congressus: 2026-0412, 2026-0418');
+    await batch.getByRole('button', { name: /Studievereniging Voorbeeld/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Boeken als incasso' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    const storno = lines.getByRole('row', { name: /Storno 2026-0412/ });
+    await expect(storno).toContainText('Storno Congressus: 2026-0412, weer open');
+    await expect(storno).toContainText(/Verschil -€\s5,00 met de facturen/);
+    await storno.getByRole('button', { name: /J\. Bakker/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Boeken als storno' })).toHaveCount(0);
+});
+
+test('a rejected vereniging sees the reason and the way to its export', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=rejected');
+    await expect(page.getByRole('main').getByText('Jullie aanmelding is afgewezen.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Reden: Geen vereniging')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Naar export' })).toHaveAttribute(
+        'href',
+        '/settings/export',
+    );
+});
+
+test('the penningmeester answers the team question from the banner', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=question');
+    await expect(page.getByText('Vraag van het OpenCash-team:')).toBeVisible();
+    await page.getByRole('main').getByRole('button', { name: 'Beantwoorden' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Vraag beantwoorden' });
+    await expect(dialog.getByRole('textbox', { name: 'Antwoord' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('an answered question says the answer is sent and offers no second answer', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=answered');
+    await expect(page.getByRole('status').filter({ hasText: 'Jullie antwoord is verstuurd.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Beantwoorden' })).toHaveCount(0);
+});
+
 /** Fails when the boxes of `a` and `b` share any area. */
 async function expectApart(a: Locator, b: Locator) {
     const [one, two] = [await a.boundingBox(), await b.boundingBox()];
@@ -708,7 +750,7 @@ for (const width of [320, 390]) {
         await screenshot(page, testInfo, `beheer-vereniging-${width}`);
     });
 
-    for (const banner of ['pending', 'readonly', 'suspended', 'leaving']) {
+    for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected']) {
         test(`the ${banner} banner's button stays clear of its text at ${width} px`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width, height: 844 });
             await page.goto(`/_fixtures/home?banner=${banner}`);

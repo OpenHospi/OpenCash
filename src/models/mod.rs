@@ -16,9 +16,11 @@ mod boekjaar;
 mod booking;
 mod btw_aangifte;
 mod concept;
+mod congressus_collection;
 mod congressus_invoice;
 mod congressus_key;
 mod congressus_proposal;
+pub mod decision;
 mod declaratie;
 mod document;
 pub mod dormancy;
@@ -49,7 +51,6 @@ mod second_factor;
 mod sign_in_domain;
 mod signup;
 mod subkostenplaats;
-pub mod suspension;
 mod takeover;
 mod user;
 mod vereniging;
@@ -58,8 +59,8 @@ pub mod xaf_switch;
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use admin::{
-    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminRole, AdminTakeoverRequest,
-    AdminVereniging,
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminQuestion, AdminRole,
+    AdminTakeoverRequest, AdminVereniging, RejectionReason,
 };
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
@@ -84,6 +85,9 @@ pub use boekjaar::{
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
+pub use congressus_collection::{
+    Collectable, CollectedInvoice, CollectionProposal, CongressusCollection, CongressusCollectionId,
+};
 pub use congressus_invoice::{
     CongressusInvoice, CongressusInvoiceId, CongressusSync, Ran, RefusedInvoice, SyncOutcome,
 };

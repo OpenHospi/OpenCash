@@ -57,6 +57,26 @@ pub(crate) fn pdf() -> Vec<u8> {
     assemble(&objects, "")
 }
 
+/// A synthetic one-page PDF that repeats its text outside the page: a form field value, the
+/// replacement text of its structure tree, an outline entry, the XMP metadata and the document
+/// information.
+pub(crate) fn form_pdf() -> Vec<u8> {
+    let objects = [
+        b"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> /StructTreeRoot 6 0 R /Metadata 7 0 R /Outlines 9 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 8 0 R >> >> /Annots [5 0 R] /StructParents 0 >>".to_vec(),
+        stream("", b"BT /F1 24 Tf 40 100 Td (Bon synthetisch 12,34) Tj ET"),
+        b"<< /Type /Annot /Subtype /Widget /FT /Tx /T (naam) /V (Veld synthetisch) /Rect [40 40 200 60] /P 3 0 R >>".to_vec(),
+        b"<< /Type /StructTreeRoot /K << /S /P /Pg 3 0 R /ActualText (Tag synthetisch) /Alt (Alt synthetisch) >> >>".to_vec(),
+        stream("/Type /Metadata /Subtype /XML", b"<x:xmpmeta xmlns:x='adobe:ns:meta/'>Xmp synthetisch</x:xmpmeta>"),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+        b"<< /Type /Outlines /First 10 0 R /Last 10 0 R /Count 1 >>".to_vec(),
+        b"<< /Title (Kop synthetisch) /Parent 9 0 R /Dest [3 0 R /Fit] >>".to_vec(),
+        b"<< /Author (Auteur synthetisch) /Title (Titel synthetisch) >>".to_vec(),
+    ];
+    assemble(&objects, "/Info 11 0 R")
+}
+
 /// A synthetic PDF of `count` pages, page `n` holding "Pagina n synthetisch". The pages are thin
 /// strips, so twenty previews draw well within the read time of a debug build.
 pub(crate) fn long_pdf(count: usize) -> Vec<u8> {

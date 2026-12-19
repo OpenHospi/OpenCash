@@ -144,8 +144,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "admin_audit_records_action_check",
                 db::raw!(
                     "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
-                                'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted',
-                                'takeover_approved', 'takeover_refused')"
+                                'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted', 'vereniging_approved',
+                                'question_asked', 'vereniging_rejected', 'takeover_approved', 'takeover_refused')"
                 ),
             );
             // NOTE: decision on #557 (2026-12-18): only the stichting's bestuur lets a new bestuur in.

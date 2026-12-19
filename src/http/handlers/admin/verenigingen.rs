@@ -6,7 +6,9 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::config::admin::AdminDashboard;
-use crate::models::{Admin, AdminAction, AdminAuditRecord, AdminTakeoverRequest, AdminVereniging, VerenigingStatus};
+use crate::models::{
+    Admin, AdminAction, AdminAuditRecord, AdminQuestion, AdminTakeoverRequest, AdminVereniging, VerenigingStatus,
+};
 
 /// Lists every vereniging past its signup, with its metadata only; the signups waiting for review
 /// are on the Aanmeldingen page.
@@ -38,6 +40,11 @@ pub async fn show(
     let admin = Admin::of(&session)?;
     AdminAuditRecord::record(&admin, AdminAction::VerenigingViewed, Some(vereniging.id)).await?;
     let takeover = AdminTakeoverRequest::last(vereniging.id).await?;
+    let questions = AdminQuestion::query()
+        .filter(AdminQuestion::vereniging_id.eq(vereniging.id))
+        .order_by(AdminQuestion::record_id.asc())
+        .get()
+        .await?;
 
     Ok(inertia::render(
         "Admin/Vereniging",
@@ -47,6 +54,7 @@ pub async fn show(
             pendingCount => AdminVereniging::pending_count().await?,
             vereniging => vereniging,
             takeover => takeover,
+            questions => questions,
         },
     ))
 }

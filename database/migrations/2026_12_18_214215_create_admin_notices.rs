@@ -85,7 +85,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "admin_audit_records_action_check",
                 db::raw!(
                     "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
-                                'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted')"
+                                'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted', 'vereniging_approved',
+                                'question_asked', 'vereniging_rejected')"
                 ),
             );
             // NOTE: verwerkersovereenkomst artikel 12 and 19: the stichting's bestuur informs the
@@ -93,6 +94,13 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "admin_audit_records_notice_check",
                 db::raw!("action <> 'notice_sent' OR role = 'bestuur'"),
+            );
+            // NOTE: docs/ARCHITECTURE.md 4.3: support and the bestuur decide on one signup (#556).
+            table.check(
+                "admin_audit_records_review_check",
+                db::raw!(
+                    "action NOT IN ('vereniging_approved', 'question_asked', 'vereniging_rejected') OR vereniging_id IS NOT NULL"
+                ),
             );
         })
         .await?;

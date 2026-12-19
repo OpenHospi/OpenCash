@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
 use crate::kvk::extract::Outcome;
+use crate::models::decision::{DecisionKind, DecisionNotice};
 use crate::models::report;
-use crate::models::suspension::SuspensionNotice;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
@@ -427,16 +427,35 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         navigation.push(json!({ "end": true, "items": [{ "href": href, "page": "instellingen" }] }));
     }
     // NOTE: docs/ARCHITECTURE.md 4.11: everything works until the end date, then 30 days read-only.
+    let role = user.role().await?.map(|role| role.kind);
+    let last = async |kind| DecisionNotice::last(vereniging.id, kind).await;
     let banner = if vereniging.status == VerenigingStatus::Suspended {
-        Some(json!({ "kind": "suspended", "reason": SuspensionNotice::current_reason(vereniging.id).await? }))
+        let reason = last(DecisionKind::Suspended).await?.and_then(|notice| notice.reason);
+        Some(json!({ "kind": "suspended", "reason": reason }))
     } else if vereniging.status == VerenigingStatus::Pending {
-        Some(json!({ "kind": "pending", "extract": user.can(KvkExtractPolicy::upload, ()).await? }))
+        // NOTE: docs/ARCHITECTURE.md 4.3: the penningmeester answers the team's question here.
+        let can_answer = user.can(LedgerPolicy::configure, ()).await?;
+        let question = last(DecisionKind::Question).await?.map(|notice| {
+            json!({
+                "id": notice.id,
+                "text": notice.reason,
+                "answered": notice.answer.is_some(),
+                "canAnswer": can_answer,
+            })
+        });
+        let extract = user.can(KvkExtractPolicy::upload, ()).await?;
+        Some(json!({ "kind": "pending", "question": question, "extract": extract }))
+    } else if let Some(until) = vereniging.read_only_until(today()?)?
+        && vereniging.status == VerenigingStatus::Rejected
+    {
+        let reason = last(DecisionKind::Rejected).await?.and_then(|notice| notice.reason);
+        Some(json!({ "kind": "rejected", "reason": reason, "date": until }))
     } else if let Some(until) = vereniging.read_only_until(today()?)? {
         Some(json!({ "kind": "readonly", "date": until }))
     } else {
         vereniging.leaves_on.map(|on| json!({ "kind": "leaving", "date": on }))
     };
-    let read_only = match user.role().await?.map(|role| role.kind) {
+    let read_only = match role {
         Some(RoleKind::Kascommissie) => Some("kascommissie"),
         Some(RoleKind::AspirantPenningmeester) => Some("aspirant"),
         _ => None,

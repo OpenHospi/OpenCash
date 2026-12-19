@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use crate::congressus::invoices::{Details, InvoiceStatus, Refused, SaleInvoice};
 use crate::congressus::{Congressus, CongressusError};
 use crate::encryption;
-use crate::models::{Boekjaar, BoekjaarState, CongressusKey, JournalEntryId, Vereniging, VerenigingId, today};
+use crate::models::{
+    Boekjaar, BoekjaarState, CongressusKey, JournalEntryId, REDACTED, Vereniging, VerenigingId, today,
+};
 
 super::id! {
     /// Identifies a Congressus sale invoice OpenCash keeps.
@@ -51,6 +53,9 @@ pub struct CongressusInvoice {
     /// When the penningmeester skipped the invoice, booked outside OpenCash's proposal.
     #[default]
     pub skipped_at: Option<Timestamp>,
+    /// When a redaction took the addressee and the line descriptions out of the details.
+    #[default]
+    pub redacted_at: Option<Timestamp>,
 }
 
 /// How the last sync of a vereniging ended.
@@ -96,6 +101,19 @@ impl CongressusInvoice {
             .first()
             .await?;
         match existing {
+            // A redaction keeps what Congressus still holds out of the details.
+            Some(mut row) if row.redacted_at.is_some() => update!(row {
+                invoice_date: invoice.invoice_date,
+                status: invoice.status,
+                price_inclusive_vat: invoice.price_inclusive_vat.ten_thousandths(),
+                price_exclusive_vat: invoice.price_exclusive_vat.ten_thousandths(),
+                vat: invoice.vat.ten_thousandths(),
+                price_paid: invoice.price_paid.ten_thousandths(),
+                price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                synced_at: laravel::now().timestamp(),
+            })
+            .await
+            .map(drop),
             Some(mut row) => {
                 let id = row.id;
                 update!(row {
@@ -149,6 +167,42 @@ impl CongressusInvoice {
         let plain = encryption::decrypt(self.vereniging_id, &record(self.id), &self.details).await?;
 
         Ok(serde_json::from_slice(&plain)?)
+    }
+}
+
+impl CongressusInvoice {
+    /// Takes the addressee and the line descriptions out of the invoices booked or written off by
+    /// `entry`, for a redaction of its description. The member id stays, because a write-off picks
+    /// the receivable account by it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a key error, a JSON error and the database's error.
+    pub(crate) async fn redact(vereniging: VerenigingId, entry: JournalEntryId) -> laravel::Result<()> {
+        let invoices = Self::query()
+            .filter(
+                Self::vereniging_id.eq(vereniging)
+                    & (Self::journal_entry_id.eq(entry) | Self::write_off_entry_id.eq(entry))
+                    & Self::redacted_at.is_null(),
+            )
+            .lock_for_update()
+            .get()
+            .await?;
+        for mut invoice in invoices {
+            let mut details = invoice.decrypt_details().await?;
+            details.addressee = details.addressee.map(|_| REDACTED.to_owned());
+            for item in &mut details.items {
+                item.description = item.description.as_ref().map(|_| REDACTED.to_owned());
+            }
+            let details = encryption::encrypt(vereniging, &record(invoice.id), &serde_json::to_vec(&details)?).await?;
+            update!(invoice {
+                details,
+                redacted_at: Some(laravel::now().timestamp()),
+            })
+            .await?;
+        }
+
+        Ok(())
     }
 }
 

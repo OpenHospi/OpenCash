@@ -214,6 +214,10 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "bank_lines.line_key:SELECT",
             "bank_lines.line_key:UPDATE",
             "bank_lines.vereniging_id:SELECT",
+            "congressus_invoices.details:SELECT",
+            "congressus_invoices.details:UPDATE",
+            "congressus_invoices.id:SELECT",
+            "congressus_invoices.vereniging_id:SELECT",
             "declaraties.description:SELECT",
             "declaraties.description:UPDATE",
             "declaraties.holder:SELECT",
@@ -240,6 +244,10 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "journal_entries.reason:SELECT",
             "journal_entries.reason:UPDATE",
             "journal_entries.vereniging_id:SELECT",
+            "mollie_transactions.description:SELECT",
+            "mollie_transactions.description:UPDATE",
+            "mollie_transactions.id:SELECT",
+            "mollie_transactions.vereniging_id:SELECT",
         ]
     );
     assert_eq!(deletes, Some(0));

@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, Declaratie, Document, DocumentId, JournalEntry, JournalEntryId, LedgerPolicy, User,
-    UserId, VerenigingId,
+    AuditAction, AuditRecord, CongressusInvoice, Declaratie, Document, DocumentId, JournalEntry, JournalEntryId,
+    LedgerPolicy, MollieTransaction, User, UserId, VerenigingId,
 };
 
 super::id! {
@@ -87,8 +87,12 @@ pub struct NewRedaction {
 
 impl Redaction {
     /// Takes an item out of posted entry `entry`: a text becomes [`REDACTED`], a page a blank page
-    /// of its size. Amounts, accounts, dates and lines stay as posted; the database refuses any other
-    /// change. The redaction and its audit record are written in the same transaction.
+    /// of its size. The description goes from every row that holds a copy of it: the declaratie,
+    /// the Mollie movement and the Congressus invoice the entry booked; the bank line stays as the
+    /// bank sent it. Amounts, accounts, dates and lines stay as posted. The database
+    /// lets an entry or document text change only to a sealed value of the length of [`REDACTED`],
+    /// and a copy only in the redaction's transaction. The redaction and its audit record are
+    /// written in the same transaction, before the file changes.
     ///
     /// # Errors
     ///
@@ -158,6 +162,14 @@ impl Redaction {
             redacted_by: actor.id,
         })
         .await?;
+        // The storage takes no part in the transaction, so the audit record comes before the file.
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::PersonalDataRedacted,
+            redaction.id.into(),
+            Some(source),
+        )
+        .await?;
         let sealed = async |record: String| encryption::encrypt(vereniging, &record, REDACTED.as_bytes()).await;
         match form.part {
             RedactedPart::Description => {
@@ -172,6 +184,11 @@ impl Redaction {
                     let text = sealed(format!("declaraties/{}/description", declaratie.id)).await?;
                     update!(declaratie { description: text }).await?;
                 }
+                // So do the Mollie movement and the Congressus invoice it booked. The bank line and
+                // its statement stay as the bank sent them, kept under BW 2:10 (AVG art. 17 lid 3
+                // onder b).
+                MollieTransaction::redact(vereniging, entry.id).await?;
+                CongressusInvoice::redact(vereniging, entry.id).await?;
             }
             RedactedPart::Reason => {
                 let text = sealed(format!("journal_entries/{}/reason", entry.id)).await?;
@@ -190,17 +207,8 @@ impl Redaction {
                 })
                 .await?;
             }
-            // The storage takes no part in the transaction, so the file goes last.
             RedactedPart::Page => document.or_abort(500)?.blank_page(page.or_abort(500)?).await?,
         }
-        AuditRecord::write(
-            Some(actor.id),
-            AuditAction::PersonalDataRedacted,
-            redaction.id.into(),
-            Some(source),
-        )
-        .await?;
-
         Ok(redaction)
     }
 

@@ -16,9 +16,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, recurring_bookings};
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Declaratie,
-    InvoiceProposal, LedgerPolicy, MollieInvoice, MollieSettlement, MollieTransaction, Payouts, RecurringBooking, User,
-    VerenigingId, receivables, today,
+    Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
+    Declaratie, InvoiceProposal, LedgerPolicy, MollieInvoice, MollieSettlement, MollieTransaction, Payouts,
+    RecurringBooking, User, VerenigingId, receivables, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -120,8 +120,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
 }
 
 /// Describes each waiting line for the screen: its bank account, date, counterparty, texts, amount,
-/// proposed booking, the percent of each btw tariff on its date while the vereniging is btw-plichtig
-/// then, and whether it waits for a decision as a possible duplicate.
+/// proposed booking, the Congressus invoices it collects or returns, the percent of each btw tariff
+/// on its date while the vereniging is btw-plichtig then, and whether it waits for a decision as a
+/// possible duplicate.
 ///
 /// # Errors
 ///
@@ -134,6 +135,11 @@ pub async fn lines(
     let proposals = BankLine::proposals(vereniging).await?;
     let recurring = RecurringBooking::matching(vereniging, waiting).await?;
     let repayments = Declaratie::repayments(vereniging).await?;
+    let collectable = if waiting.is_empty() {
+        None
+    } else {
+        Some(Collectable::of(vereniging).await?)
+    };
     let payouts = Payouts::of(vereniging).await?;
     let bank_paid = BankPaid::of(vereniging).await?;
     let mut plichtig: HashMap<Date, bool> = HashMap::new();
@@ -201,6 +207,7 @@ pub async fn lines(
                 }),
                 None => Value::Null,
             },
+            "congressus": collectable.as_ref().and_then(|collectable| collectable.proposal(line, &details)),
             "tarieven": tarieven,
             "possibleDuplicate": line.possible_duplicate_of.is_some() && line.duplicate.is_none(),
         }));

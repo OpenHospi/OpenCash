@@ -12,7 +12,10 @@ const LINK: &str = "/account/issuer";
 
 /// The founding penningmeester of a vereniging with the issuer connected, signed in with the passkey
 /// of the invitation.
-async fn founder(app: &Application, name: &str) -> laravel::Result<(VerenigingId, User, TestResponse, Authenticator)> {
+pub(crate) async fn founder(
+    app: &Application,
+    name: &str,
+) -> laravel::Result<(VerenigingId, User, TestResponse, Authenticator)> {
     let (a, link) = invited(app, name).await?;
     let (session, passkey) = enrolled(app, &link).await;
     let pen = a.scope(async || User::query().first_or_fail().await).await?;
@@ -42,7 +45,7 @@ async fn ask(app: &Application, session: &TestResponse, passkey: &mut Authentica
 }
 
 /// Asks to link and answers at the issuer as `sub`; returns the callback's response.
-async fn linked(
+pub(crate) async fn linked(
     app: &Application,
     idp: &Idp,
     session: &TestResponse,

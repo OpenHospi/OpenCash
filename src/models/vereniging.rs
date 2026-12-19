@@ -48,13 +48,14 @@ pub enum MailKind {
     PasskeyChanged,
     HardwareKeyRequired,
     TeamSignupNotice,
+    TeamAnswerNotice,
+    DecisionNotice,
     TeamKvkExtractNotice,
     TeamTakeoverNotice,
     TakeoverRequested,
     TakeoverObjected,
     AgreementConfirmed,
     AdminNotice,
-    SuspensionNotice,
     Dormancy,
     RetentionNotice,
     LeavingSet,
@@ -79,13 +80,14 @@ impl MailKind {
             | Self::PasskeyChanged
             | Self::HardwareKeyRequired
             | Self::TeamSignupNotice
+            | Self::TeamAnswerNotice
+            | Self::DecisionNotice
             | Self::TeamKvkExtractNotice
             | Self::TeamTakeoverNotice
             | Self::TakeoverRequested
             | Self::TakeoverObjected
             | Self::AgreementConfirmed
             | Self::AdminNotice
-            | Self::SuspensionNotice
             | Self::Dormancy
             | Self::RetentionNotice
             | Self::LeavingSet

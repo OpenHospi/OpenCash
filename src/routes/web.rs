@@ -12,19 +12,20 @@ use crate::http::handlers::{
     accounts, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts, bank_line_bookings,
     bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen, boekjaar_adoptions,
     boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
-    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_invitations, congressus_invoice_bookings,
-    congressus_invoice_skips, congressus_invoice_write_offs, congressus_keys, congressus_syncs, corrections,
-    current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
-    declaratie_rejections, declaratie_settings, declaraties, document_currents, document_details, document_files,
-    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home,
-    iban_prefill, integrations, invitation_issuer, invitations, issuer_links, issuer_reauthentications, issuer_sign_in,
-    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, kvk_extracts, language, leaving,
-    mollie_authorizations, mollie_congressus_profiles, mollie_connections, mollie_days, mollie_invoices,
-    mollie_movements, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers, ontvanger_gegevens,
-    ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
-    recovery_codes, recurring_bookings, recurring_skips, redactions, reports, rgs_moves, roles, second_factor,
-    sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items,
-    subkostenplaatsen, subkostenplaatsen_layer, takeover, takeover_objections, te_verwerken, user_invitations, users,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_collections, congressus_invitations,
+    congressus_invoice_bookings, congressus_invoice_skips, congressus_invoice_write_offs, congressus_keys,
+    congressus_syncs, corrections, current_session, declaratie_approvals, declaratie_overview, declaratie_queue,
+    declaratie_receipts, declaratie_rejections, declaratie_settings, declaraties, document_currents, document_details,
+    document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key,
+    herziening_ratios, home, iban_prefill, integrations, invitation_issuer, invitations, issuer_links,
+    issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
+    kostenplaatsgroepen, kvk_extracts, language, leaving, mollie_authorizations, mollie_congressus_profiles,
+    mollie_connections, mollie_days, mollie_invoices, mollie_movements, mollie_openings, mollie_settlements,
+    mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
+    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings,
+    recurring_skips, redactions, reports, review_answers, rgs_moves, roles, second_factor, sessions, sign_in,
+    sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen,
+    subkostenplaatsen_layer, takeover, takeover_objections, te_verwerken, user_invitations, users,
     vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
@@ -223,6 +224,7 @@ pub fn routes(route: &mut Router) {
             "/te-verwerken/mollie-uitbetalingen/{settlement}",
             mollie_settlements::store,
         );
+        route.post("/te-verwerken/{line}/incasso", congressus_collections::store);
         route.post("/te-verwerken/mollie-facturen/{invoice}", mollie_invoices::store);
         route.post("/te-verwerken/mollie-bewegingen/{movement}", mollie_movements::store);
         route.post("/te-verwerken/congressus/overslaan", congressus_invoice_skips::store);
@@ -330,6 +332,7 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/sign-in/domains", sign_in_domains::store);
         route.put("/settings/sign-in/domains/{domain}", sign_in_domains::update);
         route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
+        route.post("/aanmelding/vragen/{question}/antwoord", review_answers::store);
         route.post("/aan-de-slag/overgeslagen", skipped_start_items::store);
         route.delete("/aan-de-slag/overgeslagen", skipped_start_items::destroy);
         route.get("/settings/boekjaren", boekjaren::index);

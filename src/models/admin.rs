@@ -16,7 +16,7 @@ use crate::kvk::extract::Outcome;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum AdminRole {
-    /// Reads the review queue and the metadata of each vereniging.
+    /// Reads the review queue and the metadata of each vereniging, and decides on a signup.
     Support,
     /// Reads what support reads, and takes the decisions of the stichting's bestuur: suspending a
     /// vereniging, lifting its suspension and recording a preservation order.
@@ -85,6 +85,40 @@ pub enum AdminAction {
     /// The bestuur refused the open takeover request of a vereniging; the database marks it and
     /// clears the applicant in the same transaction.
     TakeoverRefused,
+    /// The team approved a pending vereniging; the database makes it active.
+    VerenigingApproved,
+    /// The team asked a pending vereniging a question, which the penningmeester answers in the app.
+    QuestionAsked,
+    /// The team rejected a pending vereniging with a fixed reason and an optional note; the
+    /// database makes it read-only for the 30 days before its deletion.
+    VerenigingRejected,
+}
+
+/// The fixed reason of a rejected signup (`docs/ARCHITECTURE.md` 4.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum RejectionReason {
+    /// Another legal form, or a VvE.
+    NotAVereniging,
+    NotInTheNetherlands,
+    WrongDetails,
+    /// No answer to the team's question within 14 days.
+    NoAnswer,
+    Abuse,
+}
+
+impl RejectionReason {
+    /// Returns the value the database stores and the strings name.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NotAVereniging => "not_a_vereniging",
+            Self::NotInTheNetherlands => "not_in_the_netherlands",
+            Self::WrongDetails => "wrong_details",
+            Self::NoAnswer => "no_answer",
+            Self::Abuse => "abuse",
+        }
+    }
 }
 
 /// One link in the admin audit chain. The database numbers and hashes it on insert and refuses to
@@ -117,8 +151,9 @@ impl AdminAuditRecord {
         .await
     }
 
-    /// Records a decision of the bestuur on `vereniging` with its reason, in one transaction. The
-    /// database refuses a suspension or a lift without a reason, and a reason on any other action.
+    /// Records a decision on `vereniging` with its reason, and for a rejection its note, in one
+    /// transaction. The database refuses a suspension, a lift, a question or a rejection without a
+    /// reason, and a reason on any other action.
     ///
     /// # Errors
     ///
@@ -128,12 +163,14 @@ impl AdminAuditRecord {
         action: AdminAction,
         vereniging: VerenigingId,
         reason: &str,
+        note: Option<&str>,
     ) -> laravel::Result<Self> {
         db::transaction(async |_| {
             let record = Self::record(admin, action, Some(vereniging)).await?;
             create!(AdminAuditReason {
                 record_id: record.id,
-                reason
+                reason,
+                note
             })
             .await?;
             Ok(record)
@@ -187,6 +224,19 @@ pub struct AdminAuditReason {
     pub id: i64,
     pub record_id: i64,
     pub reason: String,
+    pub note: Option<String>,
+}
+
+/// A question of the review with the penningmeester's answer, as the admin view shows it.
+#[model(table = "admin_questions")]
+pub struct AdminQuestion {
+    #[key]
+    pub record_id: i64,
+    pub vereniging_id: VerenigingId,
+    pub created_at: Timestamp,
+    pub question: String,
+    pub answer: Option<String>,
+    pub answered_at: Option<Timestamp>,
 }
 
 /// The metadata of a vereniging the admin dashboard reads: who it is, where it stands with the
