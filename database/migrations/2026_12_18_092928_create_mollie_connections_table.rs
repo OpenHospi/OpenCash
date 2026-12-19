@@ -28,6 +28,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The Mollie website profile Congressus takes its payments through, which the
             // penningmeester marks; its payments settle Congressus invoices on Debiteuren.
             table.text("congressus_profile").nullable();
+            // The webhook subscription that starts the pull sooner, and its signing secret,
+            // encrypted as record `mollie_connections/<id>/webhook_secret`.
+            table.text("webhook_id").nullable();
+            table.binary("webhook_secret").nullable();
+            table.check(
+                "mollie_connections_webhook_check",
+                db::raw!("(webhook_id IS NULL) = (webhook_secret IS NULL) AND (webhook_secret IS NULL OR (length(webhook_secret) > 29 AND get_byte(webhook_secret, 0) = 1))"),
+            );
             table.unique(["vereniging_id"]);
         })
         .await?;

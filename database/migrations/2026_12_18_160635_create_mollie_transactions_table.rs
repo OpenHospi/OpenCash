@@ -28,6 +28,22 @@ END $$;
 
 REVOKE ALL ON FUNCTION verenigingen_with_mollie(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION verenigingen_with_mollie(date) TO opencash;
+
+-- A webhook arrives for no signed-in user and names its connection in the URL; this finds the
+-- vereniging whose secret checks the signature, only while the pull reaches it.
+CREATE FUNCTION mollie_webhook_vereniging(connection bigint, today date) RETURNS SETOF bigint
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+    found bigint;
+BEGIN
+    PERFORM set_config('opencash.mollie_pull', 'on', true);
+    SELECT vereniging_id INTO found FROM mollie_connections WHERE id = connection AND webhook_id IS NOT NULL;
+    PERFORM set_config('opencash.mollie_pull', '', true);
+    RETURN QUERY SELECT reached FROM verenigingen_with_mollie(today) AS reached WHERE reached = found;
+END $$;
+
+REVOKE ALL ON FUNCTION mollie_webhook_vereniging(bigint, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mollie_webhook_vereniging(bigint, date) TO opencash;
 ";
 
 // Every movement on the vereniging's Mollie balance, as the scheduled pull reads it from the

@@ -189,7 +189,8 @@ struct Embedded<T> {
         alias = "payment_links",
         alias = "payments",
         alias = "invoices",
-        alias = "profiles"
+        alias = "profiles",
+        alias = "webhooks"
     )]
     items: Vec<T>,
 }
@@ -471,6 +472,102 @@ pub async fn link_payments(access: &Access, link: &str, from: Option<&str>) -> R
         "payment link payments",
     )
     .await
+}
+
+/// The events whose webhook starts the pull sooner.
+// NOTE: Mollie docs `reference/webhooks-new.md`, "Global Events": `payment.paid` (payments.read)
+// and `balance-transaction.created` (balances.read); the refund and chargeback events are beta.
+pub const WEBHOOK_EVENTS: [&str; 2] = ["payment.paid", "balance-transaction.created"];
+
+/// A webhook subscription (Mollie OpenAPI, schemas `create-webhook` and `list-entity-webhook`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Webhook {
+    pub id: String,
+    pub url: String,
+    /// The signing secret; Mollie gives it only in the answer to the creation.
+    pub webhook_secret: Option<String>,
+}
+
+/// Subscribes `url` to [`WEBHOOK_EVENTS`] and returns the subscription with its signing secret.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer, and
+/// [`MollieError::Unreadable`] for an answer without a signing secret.
+// NOTE: Mollie OpenAPI, operation `create-webhook` (scope webhooks.write): `testmode` goes in the
+// body for an organisation-level token (schema `oauth-testmode-create`).
+pub async fn create_webhook(access: &Access, url: &str) -> Result<Webhook, MollieError> {
+    let webhook: Webhook = json(
+        access.api().post("/webhooks").json(serde_json::json!({
+            "name": "OpenCash",
+            "url": url,
+            "eventTypes": WEBHOOK_EVENTS,
+            "testmode": access.testmode,
+        })),
+        "webhook",
+    )
+    .await?;
+    if webhook.webhook_secret.as_deref().is_none_or(str::is_empty) {
+        return Err(MollieError::Unreadable("webhook secret"));
+    }
+
+    Ok(webhook)
+}
+
+/// Reads the organisation's webhook subscriptions; an organisation holds at most three.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operation `list-webhooks` (scope webhooks.read); Mollie docs
+// `reference/webhooks-new.md`, "Limits": three active subscriptions in live mode, two in test mode.
+pub async fn webhooks(access: &Access) -> Result<Vec<Webhook>, MollieError> {
+    let page: Page<Webhook> = json(page(access.api(), None).get("/webhooks"), "webhooks").await?;
+
+    Ok(page.into_items())
+}
+
+/// Removes the webhook subscription `id`; one Mollie no longer knows is gone all the same.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses otherwise or does not answer.
+// NOTE: Mollie OpenAPI, operation `delete-webhook` (scope webhooks.write): `204`, a `404` for an
+// unknown id and a `422` for one deleted already.
+pub async fn delete_webhook(access: &Access, id: &str) -> Result<(), MollieError> {
+    let request = access
+        .api()
+        .delete("/webhooks/{id}")
+        .url_parameters([("id", id)])
+        .json(serde_json::json!({ "testmode": access.testmode }));
+    match send(request).await {
+        Ok(_) | Err(MollieError::Refused(404 | 422)) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+/// Says whether one of the `X-Mollie-Signature` headers signs `body` with `secret`.
+// NOTE: Mollie docs `reference/webhooks-new.md`, "Manual signature verification": `sha256=` and
+// the hex HMAC-SHA256 of the unaltered body; during a secret rotation more than one header comes.
+pub fn signed<'a>(secret: &[u8], body: &[u8], signatures: impl IntoIterator<Item = &'a str>) -> bool {
+    use std::fmt::Write as _;
+
+    let key = aws_lc_rs::hmac::Key::new(aws_lc_rs::hmac::HMAC_SHA256, secret);
+    let tag = aws_lc_rs::hmac::sign(&key, body);
+    let expected = tag.as_ref().iter().fold(String::with_capacity(64), |mut hex, byte| {
+        let _ = write!(hex, "{byte:02x}");
+        hex
+    });
+    signatures.into_iter().any(|header| {
+        header.strip_prefix("sha256=").is_some_and(|given| {
+            aws_lc_rs::constant_time::verify_slices_are_equal(
+                given.to_ascii_lowercase().as_bytes(),
+                expected.as_bytes(),
+            )
+            .is_ok()
+        })
+    })
 }
 
 fn page(api: PendingRequest, from: Option<&str>) -> PendingRequest {

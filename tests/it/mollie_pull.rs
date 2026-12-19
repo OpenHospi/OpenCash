@@ -69,7 +69,7 @@ fn payment(id: &str, profile: &str, created: &str, paid: &str) -> Value {
 
 /// A Mollie balance with two ticket payments, one through a payment link, a refund of the first,
 /// and an older payment from before the account was connected, over two pages.
-fn balance() -> client::HttpFake {
+pub(crate) fn balance() -> client::HttpFake {
     mollie(json!({
         "access_token": "access_SyntheticAccess02",
         "refresh_token": ROTATED,
@@ -153,7 +153,7 @@ fn balance() -> client::HttpFake {
 }
 
 /// Connects Mollie for a new vereniging `name`, pulled from 1 December 2026.
-async fn connected(app: &Application, name: &str) -> laravel::Result<VerenigingId> {
+pub(crate) async fn connected(app: &Application, name: &str) -> laravel::Result<VerenigingId> {
     let (vereniging, pen) = vereniging(app, name).await?;
     {
         let _http = mollie(tokens(GRANTED));
@@ -173,7 +173,7 @@ async fn connected(app: &Application, name: &str) -> laravel::Result<VerenigingI
     Ok(vereniging)
 }
 
-async fn stored(vereniging: VerenigingId) -> laravel::Result<Vec<MollieTransaction>> {
+pub(crate) async fn stored(vereniging: VerenigingId) -> laravel::Result<Vec<MollieTransaction>> {
     vereniging
         .scope(async || {
             MollieTransaction::query()

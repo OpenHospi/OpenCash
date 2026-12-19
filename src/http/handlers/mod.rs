@@ -84,6 +84,7 @@ pub mod mollie_movements;
 pub mod mollie_openings;
 pub mod mollie_settlements;
 pub mod mollie_starts;
+pub mod mollie_webhooks;
 pub mod omzetbelastingnummers;
 pub mod ontvanger_gegevens;
 pub mod ontvangers;
