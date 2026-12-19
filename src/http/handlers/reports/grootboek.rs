@@ -10,6 +10,7 @@ use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use opencash_money::Cents;
 use serde_json::{Value, json};
 
 use super::export::{Cell, Format, Table};
@@ -161,7 +162,7 @@ pub async fn show(
                     Cell::Empty,
                     Cell::Empty,
                     Cell::Empty,
-                    Cell::Cents(saldo),
+                    Cell::Cents(Cents::new(saldo)?),
                 ])
             };
         let first = edge(&table, "beginsaldo", selection.from, begin)?;
@@ -175,16 +176,16 @@ pub async fn show(
                     .and_then(|id| names.get(&id))
                     .map_or(Cell::Empty, |name| Cell::Text(name.clone())),
                 if line.amount > 0 {
-                    Cell::Cents(line.amount)
+                    Cell::Cents(Cents::new(line.amount)?)
                 } else {
                     Cell::Empty
                 },
                 if line.amount < 0 {
-                    Cell::Cents(-line.amount)
+                    Cell::Cents(Cents::new(line.amount)?.negated())
                 } else {
                     Cell::Empty
                 },
-                Cell::Cents(line.saldo),
+                Cell::Cents(Cents::new(line.saldo)?),
             ]);
         }
         let last = edge(&table, "eindsaldo", selection.to, end)?;
@@ -258,6 +259,7 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
     for kind in KINDS {
         let word = table.kind(kind)?;
         for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
+            let cents = Cents::new(saldo.cents)?;
             table.rows.push(vec![
                 Cell::Text(format!(
                     "{} {}",
@@ -265,7 +267,7 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
                     account_name(locale, &saldo.name, &saldo.name_en)
                 )),
                 Cell::Text(word.clone()),
-                Cell::Cents(if kind.debit_side() { saldo.cents } else { -saldo.cents }),
+                Cell::Cents(if kind.debit_side() { cents } else { cents.negated() }),
             ]);
         }
     }

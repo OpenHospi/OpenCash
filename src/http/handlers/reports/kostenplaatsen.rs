@@ -10,6 +10,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde_json::{Value, json};
 
 use super::account_name;
@@ -77,12 +78,15 @@ impl Row {
     fn cells(&self, label: String) -> laravel::Result<Vec<Cell>> {
         let mut cells = vec![Cell::Text(label)];
         for &(baten, lasten) in &self.budgets {
-            cells.extend([Cell::Cents(baten), Cell::Cents(lasten)]);
+            cells.extend([Cell::Cents(Cents::new(baten)?), Cell::Cents(Cents::new(lasten)?)]);
         }
-        cells.extend([Cell::Cents(self.baten), Cell::Cents(self.lasten)]);
+        cells.extend([
+            Cell::Cents(Cents::new(self.baten)?),
+            Cell::Cents(Cents::new(self.lasten)?),
+        ]);
         cells.push(match self.verschil()? {
-            Some(verschil) => Cell::Cents(verschil),
-            None => Cell::Cents(self.baten.checked_sub(self.lasten).or_abort(500)?),
+            Some(verschil) => Cell::Cents(Cents::new(verschil)?),
+            None => Cell::Cents(Cents::new(self.baten.checked_sub(self.lasten).or_abort(500)?)?),
         });
         Ok(cells)
     }
@@ -325,18 +329,20 @@ impl Overview {
             let rows = self
                 .reserveringen
                 .iter()
-                .map(|reservering| {
+                .map(|reservering| -> laravel::Result<Vec<Cell>> {
                     let kind = if reservering.toevoeging {
                         &toevoeging
                     } else {
                         &onttrekking
                     };
-                    std::iter::once(Cell::Text(format!("{kind} {}", reservering.name(locale))))
-                        .chain(reservering.budgets.iter().map(|&cents| Cell::Cents(cents)))
-                        .chain([Cell::Cents(reservering.booked)])
-                        .collect()
+                    let mut cells = vec![Cell::Text(format!("{kind} {}", reservering.name(locale)))];
+                    for &cents in &reservering.budgets {
+                        cells.push(Cell::Cents(Cents::new(cents)?));
+                    }
+                    cells.push(Cell::Cents(Cents::new(reservering.booked)?));
+                    Ok(cells)
                 })
-                .collect();
+                .collect::<laravel::Result<_>>()?;
             table.sections.push(Section {
                 title: table.text("reserveringen")?,
                 columns,
@@ -517,16 +523,16 @@ pub async fn show(
             };
             table.rows.push(vec![
                 Cell::Text(name),
-                Cell::Cents(found.map_or(0, |row| row.baten)),
-                Cell::Cents(found.map_or(0, |row| row.lasten)),
-                Cell::Cents(found.map_or(0, |row| row.saldo)),
+                Cell::Cents(Cents::new(found.map_or(0, |row| row.baten))?),
+                Cell::Cents(Cents::new(found.map_or(0, |row| row.lasten))?),
+                Cell::Cents(Cents::new(found.map_or(0, |row| row.saldo))?),
             ]);
         }
         let sum = vec![
             Cell::Text(table.text("total")?),
-            Cell::Cents(totals.as_ref().map_or(0, |totals| totals.baten)),
-            Cell::Cents(totals.as_ref().map_or(0, |totals| totals.lasten)),
-            Cell::Cents(totals.as_ref().map_or(0, |totals| totals.saldo)),
+            Cell::Cents(Cents::new(totals.as_ref().map_or(0, |totals| totals.baten))?),
+            Cell::Cents(Cents::new(totals.as_ref().map_or(0, |totals| totals.lasten))?),
+            Cell::Cents(Cents::new(totals.as_ref().map_or(0, |totals| totals.saldo))?),
         ];
         table.rows.push(sum);
         return Ok(table.download(format)?.into_response());

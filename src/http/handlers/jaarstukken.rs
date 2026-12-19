@@ -8,6 +8,7 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::prelude::*;
+use opencash_money::Cents;
 
 use crate::http::handlers::reports::account_name;
 use crate::http::handlers::reports::export::{Bundle, Cell, Format, Note, Part, Table};
@@ -85,18 +86,21 @@ async fn equity_table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Ta
         "overboekingen",
         "eindsaldo",
     ])?;
-    let mut totals = [0_i64; 5];
+    let mut totals = [Cents::ZERO; 5];
     for row in equity(boekjaar).await? {
         let movement = row.movement;
-        let amounts = [
+        let mut amounts = [Cents::ZERO; 5];
+        for (amount, cents) in amounts.iter_mut().zip([
             movement.begin,
             movement.added,
             movement.withdrawn,
             movement.moved,
             movement.end,
-        ];
+        ]) {
+            *amount = Cents::new(cents)?;
+        }
         for (total, amount) in totals.iter_mut().zip(amounts) {
-            *total = total.checked_add(amount).or_abort(500)?;
+            *total = total.checked_add(amount)?;
         }
         let name = if row.number.is_empty() {
             table.text("resultBoekjaar")?
@@ -137,12 +141,12 @@ async fn assets_table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Ta
                 group.number,
                 account_name(locale, &group.name, &group.name_en)
             )),
-            Cell::Cents(group.begin),
-            Cell::Cents(group.bought),
-            Cell::Cents(group.disposed),
-            Cell::Cents(group.depreciated),
-            Cell::Cents(group.end),
-            Cell::Cents(group.cumulative),
+            Cell::Cents(Cents::new(group.begin)?),
+            Cell::Cents(Cents::new(group.bought)?),
+            Cell::Cents(Cents::new(group.disposed)?),
+            Cell::Cents(Cents::new(group.depreciated)?),
+            Cell::Cents(Cents::new(group.end)?),
+            Cell::Cents(Cents::new(group.cumulative)?),
         ]);
     }
 

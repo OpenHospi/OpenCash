@@ -11,6 +11,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -289,7 +290,7 @@ fn register_table(register: &Register, locale: Locale) -> laravel::Result<Table>
                 Some(minutes) => Cell::Text(hours(minutes)),
                 None => Cell::Empty,
             },
-            Cell::Cents(betaling.cents),
+            Cell::Cents(Cents::new(betaling.cents)?),
         ]);
     }
     Ok(table)
@@ -308,7 +309,7 @@ fn year_table(register: &Register, locale: Locale) -> laravel::Result<Table> {
             Cell::Text(person.name.clone()),
             Cell::Text(table.text(if person.adult { "yes" } else { "no" })?),
             Cell::Text(table.text(&format!("statuses.{}", status(&overview)))?),
-            Cell::Cents(overview.total),
+            Cell::Cents(Cents::new(overview.total)?),
         ]);
     }
     Ok(table)
@@ -328,7 +329,7 @@ async fn ubd_table(register: &Register, locale: Locale) -> laravel::Result<Table
             Cell::Text(person.name.clone()),
             text(address),
             text(birth_date),
-            Cell::Cents(cents),
+            Cell::Cents(Cents::new(cents)?),
         ]);
     }
     Ok(table)
