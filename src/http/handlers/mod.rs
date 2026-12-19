@@ -69,6 +69,7 @@ pub mod journal_entries;
 pub mod kostenplaats_accounts;
 pub mod kostenplaatsen;
 pub mod kostenplaatsgroepen;
+pub mod kvk_extracts;
 pub mod language;
 pub mod leaving;
 pub mod mollie_authorizations;

@@ -11,9 +11,9 @@ change its `EU CELEX ...` row in docs/VERSIONS.md and re-run the script.
   from; each file is the Dutch XHTML manifestation of the act as first
   published in the Official Journal (not a consolidated version)
 - Pinned by: Cellar manifestation URL + sha256, one row per act
-- Fetched: 2026-12-17
-- Files: 16
-- Tree digest: `2d6bb9c09f223397158e340874d81f621ad614bd0046d923cd111db0cb452fa7`
+- Fetched: 2026-12-18
+- Files: 18
+- Tree digest: `39ab9b283ba6d0df1a42231669cd56a693f58aab5560f70211767fb024d429f8`
 - Licence: reuse is authorised. Commission Decision 2011/833/EU (CELEX
   32011D0833, vendored here), art. 6 lid 1, read on 2026-12-14: "Documenten
   voor hergebruik worden ter beschikking gesteld zonder dat hiervoor een
@@ -70,6 +70,10 @@ change its `EU CELEX ...` row in docs/VERSIONS.md and re-run the script.
   <https://publications.europa.eu/resource/cellar/abb0ba05-5750-11ee-9220-01aa75ed71a1.0017.03/DOC_1>
 - CELEX 32021D0914, van 4 juni 2021 (L_2021199NL.01003101.xml): `32021D0914.nl.xhtml` sha256 `f20ecb6e1469c4bb9a35f77462f65228733eff31af9c7308fe5226034cc37675` (269927 bytes)
   <https://publications.europa.eu/resource/cellar/55862dbf-c72b-11eb-a925-01aa75ed71a1.0017.03/DOC_1>
+- CELEX 32014R0910, van 23 juli 2014 (L_2014257NL.01007301.xml): `32014R0910.nl.xhtml` sha256 `93e0634b81b93c7f3e3300f04ae405e954f41e9f436c0e0ad101789808da8aa8` (353166 bytes)
+  <https://publications.europa.eu/resource/cellar/23b61856-2e82-11e4-8c3c-01aa75ed71a1.0017.03/DOC_1>
+- CELEX 32024R1183, van 11 april 2024 (L_202401183NL.000101.fmx.xml): `32024R1183.nl.xhtml` sha256 `97a573823bfec674b8388c81172011a5dc48670a0708cd4ab4fc286646fef01f` (606101 bytes)
+  <https://publications.europa.eu/resource/cellar/459993a1-068e-11ef-a251-01aa75ed71a1.0017.03/DOC_1>
 
 ## Refresh
 
