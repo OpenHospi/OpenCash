@@ -95,7 +95,7 @@ pub use betaling_aan_persoon::{
 };
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
-    CHOSEN_BOEKJAAR, Length, Reopening, ReopeningId, today,
+    CHOSEN_BOEKJAAR, ClosingReason, ClosingReasonId, Length, Reopening, ReopeningId, today,
 };
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
@@ -147,7 +147,7 @@ pub use mollie_day::{
     Coding, MollieCoding, MollieCodingId, MollieDayBooking, MollieDayRow, Origin, ProposedRow, WaitingDay,
 };
 pub use mollie_invoice::{BankPaid, BankPaidProposal, MollieInvoice, MollieInvoiceId, ProposedInvoice};
-pub use mollie_reconciliation::{ClosingReason, ClosingReasonId, MollieCheck, MollieReconciliation};
+pub use mollie_reconciliation::{MollieCheck, MollieReconciliation};
 pub use mollie_settlement::{
     MollieSettlement, MollieSettlementBooking, MollieSettlementId, Payouts, ProposedSettlement, SettlementFigures,
     cost_coding,

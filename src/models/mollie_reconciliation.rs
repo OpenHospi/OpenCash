@@ -1,41 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The Mollie-saldo account beside Mollie's own balance, and the reason a boekjaar closed while
-//! they differed (`docs/ARCHITECTURE.md` 5.1).
+//! The Mollie-saldo account beside Mollie's own balance (`docs/ARCHITECTURE.md` 5.1).
 
 use laravel::db;
-use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
-use crate::encryption;
 use crate::models::boekjaar::today;
-use crate::models::{
-    AuditAction, AuditRecord, BoekjaarId, MollieConnection, MollieConnectionError, User, UserId, VerenigingId,
-};
+use crate::models::{MollieConnection, MollieConnectionError, VerenigingId};
 use crate::mollie;
-use opencash_money::Cents;
-
-super::id! {
-    /// Identifies the reason a boekjaar closed despite a warning.
-    ClosingReasonId
-}
-
-/// Why the penningmeester closed a boekjaar despite a warning: the Mollie difference, or none when
-/// it agreed or Mollie could not be reached, the year-end points left unticked, and the reason
-/// encrypted.
-#[model(table = "boekjaar_closing_reasons")]
-pub struct ClosingReason {
-    pub id: ClosingReasonId,
-    #[default]
-    pub vereniging_id: VerenigingId,
-    pub boekjaar_id: BoekjaarId,
-    pub closed_by: UserId,
-    pub mollie_difference: Option<Cents>,
-    pub open_points: i16,
-    pub reason: Vec<u8>,
-}
 
 /// The Mollie-saldo account beside Mollie's balance at the end of a day, in cents, debit
 /// positive.
@@ -128,55 +102,5 @@ impl MollieConnection {
             Err(error) if error.downcast_ref::<MollieConnectionError>().is_some() => Ok(MollieCheck::Unreachable),
             Err(error) => Err(error),
         }
-    }
-}
-
-impl ClosingReason {
-    /// Keeps why `actor` closes the boekjaar `boekjaar` despite `check` or `open` unticked
-    /// year-end points, with an audit record for each warning.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`KeyError`](crate::encryption::KeyError) when the reason cannot be encrypted, a
-    /// `500` when `open` does not fit, and the database's error.
-    pub async fn keep(
-        actor: &User,
-        boekjaar: BoekjaarId,
-        check: MollieCheck,
-        open: usize,
-        reason: &str,
-    ) -> laravel::Result<()> {
-        let vereniging = actor.vereniging_id;
-        // The id comes first, because it is bound into the ciphertext.
-        let id = db::query!("SELECT nextval('boekjaar_closing_reasons_id_seq')")
-            .scalar::<ClosingReasonId>()
-            .await?
-            .or_abort(500)?;
-        create!(ClosingReason {
-            id,
-            vereniging_id: vereniging,
-            boekjaar_id: boekjaar,
-            closed_by: actor.id,
-            mollie_difference: match check {
-                MollieCheck::Differs(difference) => Some(Cents::new(difference)?),
-                MollieCheck::Agrees | MollieCheck::Unreachable => None,
-            },
-            open_points: i16::try_from(open).ok().or_abort(500)?,
-            reason: encryption::encrypt(
-                vereniging,
-                &encryption::record("boekjaar_closing_reasons", id, "reason"),
-                reason.as_bytes(),
-            )
-            .await?,
-        })
-        .await?;
-        if check != MollieCheck::Agrees {
-            AuditRecord::write(Some(actor.id), AuditAction::MollieDifferenceAccepted, id.into(), None).await?;
-        }
-        if open > 0 {
-            AuditRecord::write(Some(actor.id), AuditAction::YearEndPointsAccepted, id.into(), None).await?;
-        }
-
-        Ok(())
     }
 }
