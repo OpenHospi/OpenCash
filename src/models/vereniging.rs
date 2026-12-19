@@ -97,12 +97,6 @@ impl MailKind {
         }
     }
 
-    /// Tells whether a vereniging sends this mail while it waits for its review.
-    #[must_use]
-    pub const fn while_pending(self) -> bool {
-        self.held_for().is_none()
-    }
-
     /// Starts this mail to `recipients`, or returns `None` while its vereniging may not send it.
     ///
     /// Every mail of OpenCash starts here.
@@ -191,15 +185,7 @@ impl Vereniging {
     ///
     /// Returns the database's error, or the decryption's error of a person or the role address.
     pub async fn notice_recipients(&self, roles: &[RoleKind]) -> laravel::Result<Vec<NoticeRecipient>> {
-        let holders = Role::current()
-            .filter(Role::vereniging_id.eq(self.id))
-            .filter(Role::kind.is_in(roles.iter().copied()))
-            .select_column(Role::user_id);
-        let users = User::query()
-            .filter(User::vereniging_id.eq(self.id))
-            .filter(User::id.is_in(holders))
-            .get()
-            .await?;
+        let users = Role::holders(self.id, roles).await?;
         let mut recipients = Vec::with_capacity(users.len() + 1);
         for user in &users {
             recipients.push(NoticeRecipient {
@@ -449,3 +435,6 @@ impl IntegrationPolicy {
         Ok(vereniging.status == VerenigingStatus::Active)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,1 @@
+- `sudo opencash-bao-root [command]` makes a temporary OpenBao root token from the recovery key on OpenBao 2.6 and later, runs the command or a shell with it, and revokes it. Copy the script to `/usr/local/sbin/` on a running server (`deploy/hetzner/README.md`, "Changing a running server").

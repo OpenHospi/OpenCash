@@ -5,7 +5,8 @@ use laravel::db::{self, Transaction};
 
 // A reset of another user's passkeys (ASVS 5.0 6.5.6, 6.4.6; decision on #443). The penningmeester
 // resets at once; a penningmeester's own reset is proposed by one bestuurslid and confirmed by a
-// second. A proposal ends confirmed, withdrawn by its proposer or expired after 7 days, and only an
+// second. A handover to a new person (#853) is a reset with the new person's name, and the holder
+// may hand over the own account at once. A proposal ends confirmed, withdrawn by its proposer or expired after 7 days, and only an
 // open one blocks a new proposal for the same user. The builder has no partial index or policy.
 const RULES: &str = "
 CREATE UNIQUE INDEX passkey_resets_open ON passkey_resets (vereniging_id, user_id)
@@ -58,6 +59,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp_tz("confirmed_at").nullable();
             table.timestamp_tz("withdrawn_at").nullable();
             table.timestamp_tz("expired_at").nullable();
+            table.boolean("handover").default(false);
+            // The new person's name of a handover, encrypted as record `passkey_resets/<id>/handover_name`,
+            // until the handover is carried out, withdrawn or expired.
+            table.binary("handover_name").nullable();
             table
                 .foreign(["vereniging_id", "user_id"])
                 .references("users", ["vereniging_id", "id"]);
@@ -73,11 +78,22 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             );
             table.check(
                 "passkey_resets_other_check",
-                db::raw!("user_id <> proposed_by AND user_id IS DISTINCT FROM confirmed_by"),
+                db::raw!(
+                    "(user_id <> proposed_by AND user_id IS DISTINCT FROM confirmed_by)
+                     OR (handover AND proposed_by = user_id AND confirmed_by = user_id)"
+                ),
             );
             table.check(
                 "passkey_resets_ended_check",
                 db::raw!("num_nonnulls(confirmed_at, withdrawn_at, expired_at) <= 1"),
+            );
+            table.check(
+                "passkey_resets_handover_name_check",
+                db::raw!(
+                    "(handover_name IS NULL OR (handover AND length(handover_name) >= 29 AND get_byte(handover_name, 0) = 1))
+                     AND (NOT handover OR handover_name IS NOT NULL OR confirmed_at IS NOT NULL OR withdrawn_at IS NOT NULL
+                          OR expired_at IS NOT NULL)"
+                ),
             );
         })
         .await?;

@@ -28,7 +28,7 @@ fn reset_of(user: &User) -> String {
 }
 
 /// Gives each user a first passkey and its recovery codes, as the invitation does.
-async fn with_passkeys(vereniging: VerenigingId, users: &[&User]) -> laravel::Result<()> {
+pub(crate) async fn with_passkeys(vereniging: VerenigingId, users: &[&User]) -> laravel::Result<()> {
     let webauthn = laravel::resolve::<Webauthn>().await?;
     vereniging
         .scope(async || {
@@ -45,7 +45,10 @@ async fn with_passkeys(vereniging: VerenigingId, users: &[&User]) -> laravel::Re
 
 /// What a reset leaves of a user: passkeys, unused recovery codes, whether the sessions ended,
 /// and the role.
-async fn state(vereniging: VerenigingId, user: &User) -> laravel::Result<(u64, i64, bool, Option<RoleKind>)> {
+pub(crate) async fn state(
+    vereniging: VerenigingId,
+    user: &User,
+) -> laravel::Result<(u64, i64, bool, Option<RoleKind>)> {
     vereniging
         .scope(async || {
             let passkeys = Passkey::query().filter(Passkey::user_id.eq(user.id)).count().await?;
@@ -61,7 +64,10 @@ async fn state(vereniging: VerenigingId, user: &User) -> laravel::Result<(u64, i
         .await
 }
 
-async fn audited(vereniging: VerenigingId, action: AuditAction) -> laravel::Result<Vec<(Option<UserId>, i64)>> {
+pub(crate) async fn audited(
+    vereniging: VerenigingId,
+    action: AuditAction,
+) -> laravel::Result<Vec<(Option<UserId>, i64)>> {
     vereniging
         .scope(async || {
             Ok(AuditRecord::query()

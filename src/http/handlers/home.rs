@@ -69,7 +69,6 @@ pub async fn show(
     Ok(inertia::render(
         "Home",
         props! {
-            shell => shell(&user).await?,
             aanDeSlag => start(&user).await?,
             kvkUittreksel => kvk_extract(&user).await?,
             overname => takeover(&user).await?,
@@ -406,6 +405,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             json!({ "href": "/rapporten/grootboek", "page": "grootboek" }),
             json!({ "href": "/rapporten/saldibalans", "page": "saldibalans" }),
             json!({ "href": "/rapporten/balans", "page": "balans" }),
+            json!({ "href": "/rapporten/reserves", "page": "reserves" }),
             json!({ "href": "/rapporten/staat-van-baten-en-lasten", "page": "resultaat" }),
             json!({ "href": "/rapporten/kostenplaatsen", "page": "kostenplaatsRapport" }),
         ];
@@ -414,6 +414,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             rapporten.push(json!({ "href": "/rapporten/herziening", "page": "herziening" }));
         }
         items.push(json!({ "page": "rapporten", "children": rapporten }));
+        items.push(json!({ "href": "/jaarafsluiting", "page": "jaarafsluiting" }));
     }
     let mut navigation = vec![json!({ "items": items })];
     let settings = if user.can(RolePolicy::view, ()).await? {

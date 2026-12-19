@@ -10,8 +10,8 @@ use laravel::prelude::*;
 use opencash_money::Side;
 use serde_json::{Value, json};
 
+use crate::http::handlers::journal_entries;
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{home, journal_entries};
 use crate::models::beginbalans::{self, Beginbalans};
 
 use crate::models::xaf_switch::CodeKind;
@@ -132,7 +132,6 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
     Ok(inertia::render(
         "Beginbalans/Show",
         props! {
-            shell => home::shell(&user).await?,
             boekjaar => json!({ "id": boekjaar.id, "label": boekjaar.label(), "date": boekjaar.starts_on }),
             entry => entry.map(|entry: JournalEntry| json!({ "id": entry.id, "number": boekjaar.entry_number(entry.number) })),
             canEnter => can_enter,

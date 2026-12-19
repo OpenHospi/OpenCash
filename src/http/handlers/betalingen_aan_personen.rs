@@ -14,7 +14,6 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::reports::export::{Cell, Format, Table};
 use crate::models::{
@@ -126,7 +125,6 @@ pub async fn index(
     Ok(inertia::render(
         "BetalingenAanPersonen/Index",
         props! {
-            shell => home::shell(&user).await?,
             canEdit => can_edit,
             year,
             years => years(year)?,

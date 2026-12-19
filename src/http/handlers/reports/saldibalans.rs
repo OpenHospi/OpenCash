@@ -10,9 +10,8 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use super::export::{Cell, Table, money};
+use super::export::{Cell, Table};
 use super::{ReportQuery, account_name};
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{AccountId, Boekjaar, Boekjaren};
@@ -57,7 +56,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Saldibalans",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             rows,
             total => json!({ "debit": totals.debit, "credit": totals.credit }),
@@ -81,7 +79,7 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
     for saldo in &saldi {
         let mut name = format!("{} {}", saldo.number, account_name(locale, &saldo.name, &saldo.name_en));
         if let Some(cents) = unappropriated(saldo, earlier, carrier) {
-            name = format!("{name} ({} {})", table.text("unappropriated")?, money(cents, locale));
+            name = format!("{name} ({} {})", table.text("unappropriated")?, locale.money(cents));
         }
         let row = vec![
             Cell::Text(name),

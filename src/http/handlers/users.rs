@@ -14,10 +14,9 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::http::handlers::home;
 use crate::models::{
-    CongressusKey, Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person,
-    Role, RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
+    Bestuurswissel, CongressusKey, Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy,
+    PasskeyReset, Person, Role, RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -41,6 +40,8 @@ struct Row {
     passkey: bool,
     /// Who proposed to reset the passkeys of this penningmeester, waiting for a second bestuurslid.
     reset_proposed_by: Option<UserId>,
+    /// The new person's name when that proposal hands the account over.
+    handover_to: Option<String>,
 }
 
 /// The role keys of the UI with the role each stands for; no role only submits declaraties.
@@ -88,13 +89,12 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             .await?
             .into_iter()
             .collect();
-    let resets: HashMap<UserId, UserId> = PasskeyReset::open(user.vereniging_id)
-        .get()
-        .await?
-        .into_iter()
-        .filter(|reset| !reset.expired())
-        .map(|reset| (reset.user_id, reset.proposed_by))
-        .collect();
+    let mut resets: HashMap<UserId, (UserId, Option<String>)> = HashMap::new();
+    for reset in PasskeyReset::open(user.vereniging_id).get().await? {
+        if !reset.expired() {
+            resets.insert(reset.user_id, (reset.proposed_by, reset.new_name().await?));
+        }
+    }
     let mut people = Vec::with_capacity(users.len());
     for member in &users {
         let person = member.person().await?;
@@ -131,7 +131,8 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             invited,
             resend,
             passkey: enrolled.contains(&member.id),
-            reset_proposed_by: resets.get(&member.id).copied(),
+            reset_proposed_by: resets.get(&member.id).map(|(by, _)| *by),
+            handover_to: resets.remove(&member.id).and_then(|(_, name)| name),
         });
     }
     people.sort_by_cached_key(|row| {
@@ -153,7 +154,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render(
         "Settings/Users",
         props! {
-            shell => home::shell(&user).await?,
             people,
             invites,
             me => user.id,
@@ -164,6 +164,8 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "configure": user.can(LedgerPolicy::configure, ()).await?,
             }),
             hardwareKey => Vereniging::hardware_key_required(user.vereniging_id).await?,
+            wissel => Bestuurswissel::latest(user.vereniging_id).await?.map(|wissel| wissel.alv_on),
+            tooFew => Bestuurswissel::too_few(user.vereniging_id).await?,
             startSkipped => skipped_start_items(&user).await?,
             congressus => congressus_invites(&user).await?,
         },

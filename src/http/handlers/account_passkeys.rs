@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::container::Inject;
 use laravel::http::RequestId;
 use laravel::inertia::{self, Inertia, Page, props};
@@ -14,10 +14,10 @@ use webauthn_rs::prelude::{
     PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, Webauthn,
 };
 
+use crate::http::handlers::issuer_sign_in;
 use crate::http::handlers::passkey_sign_in::answer;
-use crate::http::handlers::{home, issuer_sign_in};
 use crate::http::middleware::{ONE_FACTOR, SignedIn};
-use crate::models::{Issuer, Passkey, PasskeyError, SecondFactor, User, UserId, backed_up, device_bound};
+use crate::models::{Issuer, Passkey, PasskeyError, RolePolicy, SecondFactor, User, UserId, backed_up, device_bound};
 
 const CEREMONY: &str = "account_passkeys";
 
@@ -158,7 +158,6 @@ pub async fn index(
     Ok(inertia::render(
         "Account/Passkeys",
         props! {
-            shell => home::shell(&user).await?,
             passkeys => passkeys,
             confirm => confirm,
             issuer => issuer,
@@ -167,6 +166,7 @@ pub async fn index(
             proposedName => proposed_name(&request),
             hardwareKeyDue => SignedIn::is_hardware_key_due(&session),
             roleNeedsPasskey => role_needs_passkey,
+            handover => user.can(RolePolicy::appoint, ()).await?,
         },
     ))
 }

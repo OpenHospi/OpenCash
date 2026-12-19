@@ -43,6 +43,8 @@ interface Props {
     hardwareKeyDue: boolean;
     /** A role holder signed in with one factor and no passkey, sent here from a page of the role. */
     roleNeedsPasskey: boolean;
+    /** The user holds a bestuur role and may hand the own account over to a new person. */
+    handover: boolean;
 }
 
 /**
@@ -59,6 +61,7 @@ export default function Passkeys({
     proposedName,
     hardwareKeyDue,
     roleNeedsPasskey,
+    handover,
 }: Props) {
     const t = useMessages();
     const m = t.myAccount;
@@ -113,6 +116,12 @@ export default function Passkeys({
         change(
             confirmed(async (confirmation) => ({ confirmation })),
             (data) => router.post('/account/issuer', data, { onFinish: () => setBusy(false) }),
+        );
+
+    const handOver = (name: string) =>
+        change(
+            confirmed(async (confirmation) => ({ confirmation, name })),
+            (data) => router.post('/account/handover', data, { onFinish: () => setBusy(false) }),
         );
 
     const removePasskey = (id: number) =>
@@ -209,6 +218,17 @@ export default function Passkeys({
                                 {m.issuerLinkButton}
                             </Button>
                         )}
+                    </ItemActions>
+                </Item>
+            )}
+            {handover && confirm !== null && (
+                <Item variant="outline">
+                    <ItemContent>
+                        <ItemTitle>{m.handover}</ItemTitle>
+                        <ItemDescription>{m.handoverWhy}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                        <HandoverDialog disabled={busy || !supported} onHandOver={handOver} />
                     </ItemActions>
                 </Item>
             )}
@@ -348,5 +368,45 @@ function RemoveDialog({ open, onOpenChange, finalFocus, onRemove }: RowDialog & 
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+    );
+}
+
+/** Asks the new person's name, then hands the own account over after a fresh sign-in. */
+function HandoverDialog({ disabled, onHandOver }: { disabled: boolean; onHandOver: (name: string) => void }) {
+    const t = useMessages();
+    const [open, setOpen] = useState(false);
+    const [name, setName] = useState('');
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(opening) => {
+                setName('');
+                setOpen(opening);
+            }}
+            trigger={
+                <Button variant="outline" size="sm" disabled={disabled}>
+                    {t.myAccount.handoverButton}
+                </Button>
+            }
+            title={t.myAccount.handover}
+            line={t.leden.handoverLine}
+            submit={t.myAccount.handoverButton}
+            onSubmit={() => {
+                setOpen(false);
+                onHandOver(name.trim());
+            }}
+        >
+            <Field>
+                <FieldLabel htmlFor="handover-name">{t.leden.handoverName}</FieldLabel>
+                <Input
+                    id="handover-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    maxLength={200}
+                    required
+                />
+            </Field>
+        </FormDialog>
     );
 }

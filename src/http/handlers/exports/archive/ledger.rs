@@ -7,12 +7,11 @@ use std::collections::HashMap;
 
 use laravel::db;
 use laravel::prelude::*;
-use opencash_money::Cents;
+use opencash_money::{Cents, decimal};
 use opencash_xaf::{AccountKind, Auditfile, FiscalYear, LedgerAccount, OpeningLine, Transaction, TransactionLine};
 
 use super::Archive;
 use crate::encryption;
-use crate::http::handlers::reports::export::decimal;
 use crate::models::report;
 use crate::models::xaf_switch;
 use crate::models::{Boekjaar, Vereniging, today};

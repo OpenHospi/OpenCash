@@ -143,7 +143,7 @@ async fn a_test_payment_link_and_its_payments_read_as_the_coding_reads_them(_app
 }
 
 /// The organisation access token in test mode, or `None` after a line that says why the check
-/// skips. The balances, the balance report and the profiles take no API key.
+/// skips. The balances, the organisation and the profiles take no API key.
 ///
 /// # Panics
 ///
@@ -163,44 +163,49 @@ fn organisation_token() -> Option<Access> {
     Some(access)
 }
 
-// NOTE: Mollie OpenAPI, operation `list-balance-transactions` (an organisation access token,
-// `testmode`): the pull reads the primary balance's movements, the first call of every proposal.
-#[laravel::test]
-#[ignore = "live Mollie test mode; run with scripts/dev/live-checks.sh mollie"]
-async fn the_balance_transactions_read_as_the_pull_reads_them(_app: Application) -> laravel::Result<()> {
-    let Some(access) = organisation_token() else {
-        return Ok(());
-    };
+/// Asserts that Mollie refuses the request in test mode as it did on 2026-12-19, so a check fails
+/// the day Mollie opens the endpoint to test mode.
+async fn assert_live_mode_only(request: laravel::http::client::PendingRequest, path: &str) -> laravel::Result<()> {
+    let answer = request.get(path).await?;
+    let body: serde_json::Value = answer.json()?;
 
-    let page = mollie::balance_transactions(&access, None).await?;
-
-    for transaction in page.into_items() {
-        transaction.initial_amount.cents()?;
-        if let Some(deductions) = &transaction.deductions {
-            deductions.cents()?;
-        }
-    }
+    assert_eq!(answer.status().as_u16(), 400, "{path}: {}", body["detail"]);
+    assert_eq!(
+        body["detail"], "This API endpoint is only available in live mode and cannot be accessed in test mode.",
+        "{path}"
+    );
 
     Ok(())
 }
 
-// NOTE: Mollie OpenAPI, operation `get-balance-report` (an organisation access token, `testmode`):
-// the start of the Mollie-saldo reads the opening of yesterday's report.
+// NOTE: Mollie answered on 2026-12-19, with and without `testmode`: "This API endpoint is only
+// available in live mode and cannot be accessed in test mode." The Mollie OpenAPI lists
+// `oauth-testmode` on list-balance-transactions and get-balance-report, so only the fakes cover
+// the pull and the start of the Mollie-saldo.
 #[laravel::test]
 #[ignore = "live Mollie test mode; run with scripts/dev/live-checks.sh mollie"]
-async fn the_balance_report_reads_as_the_start_reads_it(_app: Application) -> laravel::Result<()> {
+async fn mollie_refuses_the_balance_in_test_mode(_app: Application) -> laravel::Result<()> {
     let Some(access) = organisation_token() else {
         return Ok(());
     };
-    let yesterday = laravel::now()
-        .in_tz("Europe/Amsterdam")?
-        .date()
-        .yesterday()
-        .expect("a day before today");
 
-    mollie::balance_report(&access, yesterday).await?.opening_cents()?;
+    assert_live_mode_only(access.api_with_testmode(), "/balances/primary/transactions").await?;
+    assert_live_mode_only(access.api_with_testmode(), "/balances/primary/report").await?;
 
     Ok(())
+}
+
+// NOTE: Mollie answered on 2026-12-19 for an organisation access token, with and without
+// `testmode`, that get-current-organization is live mode only. The Connect callback reads it; this
+// check records whether that holds.
+#[laravel::test]
+#[ignore = "live Mollie test mode; run with scripts/dev/live-checks.sh mollie"]
+async fn mollie_answers_the_current_organisation_only_in_live_mode(_app: Application) -> laravel::Result<()> {
+    let Some(access) = organisation_token() else {
+        return Ok(());
+    };
+
+    assert_live_mode_only(access.api(), "/organizations/me").await
 }
 
 // NOTE: Mollie OpenAPI, operation `list-profiles` (an organisation access token): the

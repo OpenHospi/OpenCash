@@ -9,16 +9,14 @@ use serde_json::{Value, json};
 
 use super::{Variant, accounts, kostenplaatsen, numbered, shell, subkostenplaatsen, writes};
 
-const BOEKJAREN: [&str; 3] = ["2026-2027", "2025-2026", "2024-2025"];
+/// The boekjaren of the list's select, the current one first.
+const BOEKJAREN: [(u32, &str); 3] = [(3, "2026-2027"), (2, "2025-2026"), (1, "2024-2025")];
 
-/// Filters a list of entries: the search over the descriptions of the boekjaar (`?zoek=`) and
-/// whether corrected pairs hide (`?verberg=1`); they show muted by default.
+/// Searches the descriptions and numbers of the boekjaar (`?zoek=`).
 #[laravel::query]
 pub struct ListQuery {
     #[default]
     zoek: String,
-    #[default]
-    verberg: u8,
 }
 
 /// Lists the journal entries of a boekjaar, a page at a time; `?state=empty` for a new vereniging,
@@ -26,17 +24,17 @@ pub struct ListQuery {
 pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let empty = variant.state == "empty";
     let all = json!([
-        { "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "kostenplaats": numbered("Algemeen"), "cents": 120000 },
-        { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": numbered("Almanakcommissie"), "cents": 25400, "corrects": "2026-0021" },
-        { "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak", "kostenplaats": numbered("Algemeen"), "cents": 24500, "reverses": "2026-0021" },
-        { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": numbered("Algemeen"), "cents": 312500 },
-        { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": numbered("Algemeen"), "cents": 18000 },
-        { "number": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak", "kostenplaats": numbered("Algemeen"), "cents": 24500, "correctedBy": "2026-0025" },
-        { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": numbered("Reiscommissie"), "cents": 145000 },
-        { "number": "2026-0019", "date": "2026-09-27", "description": "Sponsoring Voorbeeld B.V.", "kostenplaats": numbered("Algemeen"), "cents": 50000 },
-        { "number": "2026-0018", "date": "2026-09-25", "description": "Boodschappen borrel", "kostenplaats": numbered("Activiteitencommissie"), "cents": 8735 },
-        { "number": "2026-0017", "date": "2026-09-22", "description": "Kasopname", "kostenplaats": null, "cents": 2000 },
-        { "number": "2026-0016", "date": "2026-09-20", "description": "Bankkosten september", "kostenplaats": numbered("Algemeen"), "cents": 1295 },
+        { "id": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "kostenplaats": numbered("Algemeen"), "cents": 120000, "correction": false },
+        { "id": 25, "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": numbered("Almanakcommissie"), "cents": 25400, "correction": false },
+        { "id": 24, "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak", "kostenplaats": numbered("Algemeen"), "cents": 24500, "correction": true },
+        { "id": 23, "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": numbered("Algemeen"), "cents": 312500, "correction": false },
+        { "id": 22, "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": numbered("Algemeen"), "cents": 18000, "correction": false },
+        { "id": 21, "number": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak", "kostenplaats": numbered("Algemeen"), "cents": 24500, "correction": true },
+        { "id": 20, "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": numbered("Reiscommissie"), "cents": 145000, "correction": false },
+        { "id": 19, "number": "2026-0019", "date": "2026-09-27", "description": "Sponsoring Voorbeeld B.V.", "kostenplaats": numbered("Algemeen"), "cents": 50000, "correction": false },
+        { "id": 18, "number": "2026-0018", "date": "2026-09-25", "description": "Boodschappen borrel", "kostenplaats": numbered("Activiteitencommissie"), "cents": 8735, "correction": false },
+        { "id": 17, "number": "2026-0017", "date": "2026-09-22", "description": "Kasopname", "kostenplaats": null, "cents": 2000, "correction": false },
+        { "id": 16, "number": "2026-0016", "date": "2026-09-20", "description": "Bankkosten september", "kostenplaats": numbered("Algemeen"), "cents": 1295, "correction": false },
     ]);
     let search = list.zoek.to_lowercase();
     let entries: Vec<Value> = if empty {
@@ -46,27 +44,29 @@ pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>
             .into_iter()
             .flatten()
             .filter(|entry| {
-                list.verberg == 0 || (entry.get("reverses").is_none() && entry.get("correctedBy").is_none())
-            })
-            .filter(|entry| {
                 search.is_empty()
-                    || entry["description"]
-                        .as_str()
-                        .is_some_and(|text| text.to_lowercase().contains(&search))
+                    || ["description", "number"].iter().any(|field| {
+                        entry[*field]
+                            .as_str()
+                            .is_some_and(|text| text.to_lowercase().contains(&search))
+                    })
             })
             .cloned()
             .collect()
     };
+    let last = if empty || !search.is_empty() { 1 } else { 3 };
+    let total = if empty || !search.is_empty() { entries.len() } else { 25 };
     Ok(inertia::render(
-        "Fixtures/Boekingen",
+        "Boekingen/Index",
         props! {
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
-            boekjaren => BOEKJAREN,
-            search => list.zoek,
-            "hideCorrected" => list.verberg == 1,
+            beginbalans => empty,
+            boekjaren => BOEKJAREN.map(|(id, label)| json!({ "id": id, "label": label })),
+            boekjaar => BOEKJAREN[0].0,
             entries,
-            page => json!({ "current": 1, "last": if empty { 1 } else { 3 }, "total": if empty { 0 } else { 25 } }),
+            search => (!list.zoek.is_empty()).then_some(list.zoek),
+            page => json!({ "current": 1, "last": last, "total": total }),
         },
     ))
 }
@@ -74,12 +74,12 @@ pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>
 /// Lists the author's own concepts: saved forms with no number, posted by nobody yet.
 pub async fn concepts(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     Ok(inertia::render(
-        "Fixtures/Concepten",
+        "Boekingen/Concepten",
         props! {
             shell => shell(&variant),
             concepts => json!([
-                { "id": "c2", "kind": "uit", "saved": "2026-10-04", "date": "2026-10-04", "description": "Taart bestuurswissel", "cents": 3495 },
-                { "id": "c1", "kind": "memoriaal", "saved": "2026-10-02", "date": "2026-09-30", "description": "Vooruitbetaalde zaalhuur", "cents": null },
+                { "id": 2, "kind": "uit", "saved": "2026-10-04", "date": "2026-10-04", "description": "Taart bestuurswissel", "cents": 3495 },
+                { "id": 1, "kind": "memoriaal", "saved": "2026-10-02", "date": "2026-09-30", "description": "Vooruitbetaalde zaalhuur", "cents": null },
             ]),
         },
     ))
@@ -88,7 +88,7 @@ pub async fn concepts(Query(variant): Query<Variant>) -> laravel::Result<Page> {
 /// Lists the recurring bookings: a monthly one with its IBAN, a yearly one, and one that ended.
 pub async fn recurring(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     Ok(inertia::render(
-        "Fixtures/Terugkerend",
+        "Boekingen/Terugkerend",
         props! {
             shell => shell(&variant),
             recurring => json!([
@@ -439,7 +439,7 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
             end => json!({ "date": "2026-10-03", "saldo": saldo }),
             lines,
             "hideCorrected" => hide_corrected,
-            boekjaren => BOEKJAREN,
+            boekjaren => BOEKJAREN.map(|(_, label)| label),
             kostenplaatsen => kostenplaatsen(),
         },
     ))

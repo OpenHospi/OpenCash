@@ -71,6 +71,15 @@ proptest! {
     }
 
     #[test]
+    fn ten_thousandths_round_as_a_division_by_a_hundred(value in cents()) {
+        let hundred = NonZeroI64::new(100).unwrap();
+        prop_assert_eq!(
+            Cents::from_ten_thousandths(value.get()),
+            value.div_round_half_away_from_zero(hundred).unwrap()
+        );
+    }
+
+    #[test]
     fn split_parts_sum_to_the_whole(value in cents(), parts in 1_u32..=500) {
         let split: Vec<i128> = value
             .split(NonZeroU32::new(parts).unwrap())

@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 
 use laravel::db;
+use opencash_money::decimal;
 
 use super::Archive;
 use crate::encryption::{self, KeyError};
-use crate::http::handlers::reports::export::decimal;
 use crate::models::{BankFile, Boekjaar, LineDetails};
 
 #[derive(db::FromRow)]

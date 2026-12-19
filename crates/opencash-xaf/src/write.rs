@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 
 use jiff::civil::Date;
-use opencash_money::{Balance, Cents, Side, Signed};
+use opencash_money::{Balance, Cents, Side, Signed, decimal};
 use quick_xml::escape::escape;
 
 use crate::error::{ErrorKind, Location, XafError};
@@ -130,8 +130,8 @@ impl Auditfile {
         let (debit, credit) = totals(lines.iter().map(|line| line.cents))?;
         out.push_str("\n<openingBalance>");
         text(out, "linesCount", &lines.len().to_string());
-        text(out, "totalDebit", &decimal(debit));
-        text(out, "totalCredit", &decimal(credit));
+        text(out, "totalDebit", &decimal(debit.get()));
+        text(out, "totalCredit", &decimal(credit.get()));
         for (nr, line) in (1_usize..).zip(lines) {
             out.push_str("\n<obLine>");
             text(out, "nr", &nr.to_string());
@@ -152,8 +152,8 @@ impl Auditfile {
         let (debit, credit) = totals(lines.map(|line| line.cents))?;
         out.push_str("\n<transactions>");
         text(out, "linesCount", &count.to_string());
-        text(out, "totalDebit", &decimal(debit));
-        text(out, "totalCredit", &decimal(credit));
+        text(out, "totalDebit", &decimal(debit.get()));
+        text(out, "totalCredit", &decimal(credit.get()));
         out.push_str("\n<journal>");
         text(out, "jrnID", "M");
         text(out, "desc", "Memoriaal");
@@ -201,8 +201,10 @@ fn text(out: &mut String, name: &str, value: &str) {
 }
 
 /// Writes the size of `cents` as `amnt` and its side, `D` or `C`, as `amntTp`.
+// NOTE: XMLAuditfileFinancieelVersie_4.0_Toelichting section 3.6: an amount is a decimal with a
+// point as the decimal mark, without thousands separators or spaces, as the totals are too.
 fn amount(out: &mut String, cents: Cents) {
-    text(out, "amnt", &decimal(cents.magnitude().cents()));
+    text(out, "amnt", &decimal(cents.magnitude().get()));
     text(out, "amntTp", if cents.get() < 0 { "C" } else { "D" });
 }
 
@@ -222,15 +224,6 @@ fn totals(amounts: impl Iterator<Item = Cents>) -> Result<(Cents, Cents), XafErr
         }
     }
     Ok((debit.cents(), credit.cents()))
-}
-
-/// Returns `cents` as euros with two decimals and a point, `-12.05` for -1205.
-// NOTE: XMLAuditfileFinancieelVersie_4.0_Toelichting section 3.6: a decimal with a point as the
-// decimal mark, without thousands separators or spaces.
-pub(crate) fn decimal(cents: Cents) -> String {
-    let magnitude = cents.magnitude().get();
-    let sign = if cents.get() < 0 { "-" } else { "" };
-    format!("{sign}{}.{:02}", magnitude / 100, magnitude % 100)
 }
 
 /// Returns at most `chars` characters of `text`.

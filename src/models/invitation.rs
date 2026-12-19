@@ -139,7 +139,7 @@ impl Invitation {
             Some(existing) => {
                 let role = existing.role().await?.map(|role| role.kind);
                 // NOTE: BW 2:48 lid 2: the kascommissie is no part of the bestuur.
-                let bestuur = matches!(role, Some(RoleKind::Penningmeester | RoleKind::Bestuur));
+                let bestuur = role.is_some_and(RoleKind::is_bestuur);
                 if bestuur && matches!(grant, Some(Grant::Kascommissie { .. })) {
                     return Err(InvitationError::Bestuurslid.into());
                 }
@@ -399,10 +399,7 @@ impl InvitationPolicy {
     // NOTE: docs/ARCHITECTURE.md 4.3 and 4.5: the bestuur grants the aspirant-penningmeester and
     // invites the kascommissie; appointing a penningmeester takes two bestuursleden.
     pub async fn create(user: &User, invitee: &Invitee) -> laravel::Result<bool> {
-        let inviter = user
-            .role()
-            .await?
-            .is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur));
+        let inviter = user.role().await?.is_some_and(|role| role.kind.is_bestuur());
         if !inviter || invitee.kind == Some(RoleKind::Penningmeester) {
             return Ok(false);
         }

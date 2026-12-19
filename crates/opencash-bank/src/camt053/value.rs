@@ -4,7 +4,7 @@
 //! The simple types of the camt.053 schemas the reader reads.
 
 use jiff::civil::Date;
-use opencash_money::Amount;
+use opencash_money::{Amount, scaled};
 
 use crate::error::{ErrorKind, ReadError};
 use crate::xml::{El, Element};
@@ -139,13 +139,7 @@ fn decimal_cents(value: &str, fraction: usize, negative: bool) -> Result<i64, Er
     if part.bytes().skip(2).any(|b| b != b'0') {
         return Err(ErrorKind::SubCent);
     }
-    let cents_text = format!("{whole}{:0<2}", part.get(..2.min(part.len())).unwrap_or_default());
-    let cents = cents_text.trim_start_matches('0');
-    let cents: i64 = if cents.is_empty() {
-        0
-    } else {
-        cents.parse().map_err(|_| ErrorKind::Overflow)?
-    };
+    let cents = scaled(whole, part.get(..2.min(part.len())).unwrap_or_default(), 2).ok_or(ErrorKind::Overflow)?;
     match (minus, cents) {
         (_, 0) | (false, _) => Ok(cents),
         (true, _) if negative => Ok(cents.checked_neg().ok_or(ErrorKind::Overflow)?),

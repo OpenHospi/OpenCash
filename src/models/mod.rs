@@ -11,6 +11,7 @@ mod audit_record;
 mod bank;
 pub mod beginbalans;
 mod begroting;
+mod bestuurswissel;
 mod betaling_aan_persoon;
 mod boekjaar;
 mod booking;
@@ -46,6 +47,7 @@ mod payment_file;
 mod recurring_booking;
 mod redaction;
 pub mod report;
+mod reserve;
 pub mod retention;
 pub mod rgs;
 mod role;
@@ -57,6 +59,7 @@ mod takeover;
 mod user;
 mod vereniging;
 pub mod xaf_switch;
+mod year_end;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
@@ -76,6 +79,7 @@ pub use bank::{
     Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
+pub use bestuurswissel::Bestuurswissel;
 pub use betaling_aan_persoon::{
     AdultChoice, Betaling, BetalingId, BetalingKind, Grond, Jaaroverzicht, Line, NewBetaling, Ontvanger, OntvangerId,
     OntvangerJaar, PersonYear, RegelingJaar, Register, UbdDetails, Warning, YearChoice, ubd_cents,
@@ -138,7 +142,7 @@ pub use mollie_day::{
 pub use mollie_invoice::{BankPaid, BankPaidProposal, MollieInvoice, MollieInvoiceId, ProposedInvoice};
 pub use mollie_settlement::{
     MollieSettlement, MollieSettlementBooking, MollieSettlementId, Payouts, ProposedSettlement, SettlementFigures,
-    cost_coding, to_cents,
+    cost_coding,
 };
 pub use mollie_transaction::{Handling, MollieTransaction, MollieTransactionId, RefusedMovement, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
@@ -149,6 +153,11 @@ pub use passkey::{
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
+pub use reserve::{
+    Bestemming, BestemmingError, BestemmingLine, BestemmingProposal, DecidedBy, EquityRow, Movement, NamedReserve,
+    Reserve, ReserveAccount, ReserveDetails, ReserveTransfer, Resultaatbestemming, Target, Transfer, TransferError,
+    TransferKind, equity, movements, reserve_accounts,
+};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
@@ -168,6 +177,9 @@ pub use vereniging::{
 };
 pub use xaf_switch::{
     XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,
+};
+pub use year_end::{
+    CheckItem, Checklist, ChecklistItem, Extension, ExtensionError, JaarstukkenExtension, JaarstukkenTerm, YearEndCheck,
 };
 
 /// Defines the id of a model, so one id never passes for another.

@@ -14,21 +14,8 @@ fn text_that_starts_a_formula_gets_a_quote() {
 }
 
 #[test]
-fn cents_become_exact_decimal_euros() {
-    assert_eq!(decimal(0), "0.00");
-    assert_eq!(decimal(5), "0.05");
-    assert_eq!(decimal(-5), "-0.05");
-    assert_eq!(decimal(123_456), "1234.56");
-    assert_eq!(decimal(i64::MIN), "-92233720368547758.08");
+fn a_spreadsheet_cell_holds_the_decimal_euros() {
     assert_eq!(format!("{:.2}", euros(-123_456)), "-1234.56");
-}
-
-#[test]
-fn money_reads_as_the_language_writes_it() {
-    assert_eq!(money(123_456_789, Locale::Nl), "€ 1.234.567,89");
-    assert_eq!(money(-5, Locale::Nl), "-€ 0,05");
-    assert_eq!(money(100_000, Locale::En), "€1,000.00");
-    assert_eq!(money(99_900, Locale::En), "€999.00");
 }
 
 #[test]

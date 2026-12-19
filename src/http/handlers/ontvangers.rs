@@ -11,7 +11,6 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::betalingen_aan_personen::{limits, overview_of, year_of};
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::reports::export::{Cell, Format, Table};
 use crate::models::{AdultChoice, LedgerPolicy, Ontvanger, OntvangerId, Register, User};
@@ -84,7 +83,6 @@ pub async fn show(
     Ok(inertia::render(
         "BetalingenAanPersonen/Show",
         props! {
-            shell => home::shell(&user).await?,
             canEdit => user.can(LedgerPolicy::configure, ()).await?,
             person => json!({ "id": ontvanger.id, "name": name, "adult": adult, "member": ontvanger.user_id.is_some() }),
             year,
