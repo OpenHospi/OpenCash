@@ -35,8 +35,8 @@ fn member(id: i64, first: &str, email: &str) -> Value {
     json!({ "id": id, "first_name": first, "primary_last_name_main": "Synthetisch", "email": email })
 }
 
-/// Fakes Congressus with folder 5 ("Bestuur") holding group 50 ("Bestuur 26/27") and group 60
-/// ("Kascommissie"). Group 50 has a new member, the aspirant as secretaris, the bestuurslid as
+/// Fakes Congressus with folder 5 ("Bestuur") holding group 50 ("Bestuur 26/27"), and group 60
+/// ("Kascommissie", from 2026-10-15) in folder 9. Group 50 has a new member, the aspirant as secretaris, the bestuurslid as
 /// penningmeester and a membership that ended; group 60 has the lid and the bestuurslid.
 fn congressus() -> client::HttpFake {
     let openbao = laravel::config()
@@ -67,12 +67,13 @@ fn congressus() -> client::HttpFake {
             };
             client::response().json(page(data))
         })
+        .with("api.congressus.nl/v30/groups/60", kascommissie())
         .with("api.congressus.nl/v30/groups*", |request: &Request| {
             let bestuur = json!({ "id": 50, "folder_id": 5, "name": "Bestuur 26/27", "slug": "bestuur-26-27" });
             let data = if request.url().contains("folder_id=5") {
                 json!([bestuur])
             } else {
-                json!([bestuur, { "id": 60, "folder_id": 9, "name": "Kascommissie", "slug": "kascommissie" }])
+                json!([bestuur, kascommissie()])
             };
             client::response().json(page(data))
         })
@@ -92,6 +93,10 @@ fn congressus() -> client::HttpFake {
             "api.congressus.nl/v30/members/25",
             member(25, "Lid", "lid@example.test"),
         )
+}
+
+fn kascommissie() -> Value {
+    json!({ "id": 60, "folder_id": 9, "name": "Kascommissie", "slug": "kascommissie", "start": "2026-10-15" })
 }
 
 fn on_18_december(app: &Application) -> laravel::Result<()> {
@@ -114,16 +119,39 @@ async fn connect(app: &Application, vereniging: VerenigingId, pen: &User) {
 async fn mapped(app: &Application, cast: &Cast) {
     connect(app, cast.id, &cast.pen).await;
     for body in [
-        json!({ "folder_id": 5, "kind": "bestuur", "function": "penningmeester " }),
+        json!({ "folder_id": 5, "kind": "bestuur" }),
         json!({ "group_id": 60, "kind": "kascommissie" }),
     ] {
         as_user(app.post(PAGE).json(body), cast.id, &cast.pen)
             .await
             .assert_redirect_to(PAGE);
     }
+    pick(app, cast, &["penningmeester "]).await;
     as_user(app.post(format!("{PAGE}/sync")), cast.id, &cast.pen)
         .await
         .assert_redirect_to(PAGE);
+}
+
+/// Picks the penningmeester functions of the first mapping, the bestuur.
+async fn pick(app: &Application, cast: &Cast, functions: &[&str]) {
+    let mapping = first_mapping(app, cast).await;
+    as_user(
+        app.put(format!("{PAGE}/{mapping}"))
+            .json(json!({ "functions": functions })),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect_to(PAGE);
+}
+
+async fn first_mapping(app: &Application, cast: &Cast) -> i64 {
+    as_user(app.get(PAGE), cast.id, &cast.pen)
+        .await
+        .assert_inertia()
+        .prop("mappings.0.id")
+        .and_then(Value::as_i64)
+        .unwrap_or_default()
 }
 
 fn proposals(page: &TestResponse) -> Vec<Value> {
@@ -178,7 +206,11 @@ async fn mapped_groups_propose_roles_and_grant_none(app: Application) -> laravel
         .has_count("mappings", 2)
         .equals("mappings.0.label", "Bestuur")
         .equals("mappings.0.folder", true)
-        .equals("mappings.0.function", "penningmeester")
+        .equals("mappings.0.functions", json!(["penningmeester"]))
+        .equals(
+            "mappings.0.choices",
+            json!(["penningmeester", "Secretaris", "Voorzitter"]),
+        )
         .equals("mappings.1.label", "Kascommissie");
     let rows: Vec<(String, String, bool, bool)> = proposals(&page)
         .iter()
@@ -231,8 +263,8 @@ async fn mapped_groups_propose_roles_and_grant_none(app: Application) -> laravel
     Ok(())
 }
 
-// NOTE: decision 3 and 4 on #56 (2026-12-19): an unknown member is invited into the role, and a
-// kascommissie role takes the membership's start as its ALV date unless the penningmeester changes it.
+// NOTE: decision 3 and 4 on #56 (2026-12-19) and #1013: an unknown member is invited into the role,
+// and a kascommissie role takes its group's start as the ALV date unless the penningmeester changes it.
 #[laravel::test]
 async fn the_penningmeester_confirms_bestuur_and_kascommissie(app: Application) -> laravel::Result<()> {
     on_18_december(&app)?;
@@ -270,7 +302,7 @@ async fn the_penningmeester_confirms_bestuur_and_kascommissie(app: Application) 
                 .map(|invitation| (invitation.kind, invitation.appointed_on))
                 .collect();
             assert!(offered.contains(&(Some(RoleKind::Bestuur), None)));
-            assert!(offered.contains(&(Some(RoleKind::Kascommissie), Some(date(2026, 9, 1)))));
+            assert!(offered.contains(&(Some(RoleKind::Kascommissie), Some(date(2026, 10, 15)))));
             let index = User::index_of_congressus_member(cast.id, 21).await?;
             let nieuw = User::query()
                 .filter(User::congressus_member_index.eq(index))
@@ -541,8 +573,8 @@ async fn the_penningmeester_confirms_all_and_a_refused_one_stays_open(app: Appli
                 .await?;
             assert_eq!(
                 kascommissie.appointed_on,
-                Some(date(2026, 9, 1)),
-                "the membership's start"
+                Some(date(2026, 10, 15)),
+                "the kascommissie group's start"
             );
             Ok(())
         })
@@ -592,6 +624,341 @@ async fn confirming_all_never_reaches_another_vereniging(app: Application) -> la
     as_user(app.post(ALL), b, &pen_b).await.assert_redirect_to(PAGE);
     assert_eq!(proposals(&as_user(app.get(PAGE), cast.id, &cast.pen).await).len(), 5);
     assert_eq!(cast.kind(&cast.bestuurslid).await?, Some(RoleKind::Bestuur));
+
+    Ok(())
+}
+
+/// Fakes Congressus with folder 5 ("Bestuur") and its sub-folder 7, folder 9 ("Commissies"),
+/// `groups` and `memberships`: a membership answers for the `group_id` its group has.
+fn years(groups: Value, memberships: Value) -> client::HttpFake {
+    let openbao = laravel::config()
+        .section::<OpenBao>()
+        .address
+        .trim_end_matches('/')
+        .to_owned();
+    let listed = groups.clone();
+    client::fake()
+        .allow_stray_requests([format!("{openbao}/*")])
+        .with("api.congressus.nl/v30/vat-categories*", page(json!([])))
+        .with(
+            "api.congressus.nl/v30/group-folders/recursive*",
+            page(json!([
+                { "id": 5, "name": "Bestuur", "breadcrumbs": "Bestuur", "slug": "bestuur",
+                  "children": [{ "id": 7, "name": "Huidig", "breadcrumbs": "Bestuur > Huidig", "slug": "huidig", "children": [] }] },
+                { "id": 9, "name": "Commissies", "breadcrumbs": "Commissies", "slug": "commissies", "children": [] },
+            ])),
+        )
+        .with(
+            "api.congressus.nl/v30/group-folders*",
+            page(json!([
+                { "id": 5, "name": "Bestuur", "breadcrumbs": "Bestuur", "slug": "bestuur" },
+                { "id": 7, "name": "Huidig", "breadcrumbs": "Bestuur > Huidig", "slug": "huidig" },
+                { "id": 9, "name": "Commissies", "breadcrumbs": "Commissies", "slug": "commissies" },
+            ])),
+        )
+        .with("api.congressus.nl/v30/groups/memberships*", move |request: &Request| {
+            let asked: Vec<i64> = request
+                .url()
+                .split(['?', '&'])
+                .filter_map(|pair| pair.strip_prefix("group_id=")?.parse().ok())
+                .collect();
+            let data: Vec<Value> = memberships
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|membership| membership["group_id"].as_i64().is_some_and(|group| asked.contains(&group)))
+                .cloned()
+                .collect();
+            client::response().json(page(json!(data)))
+        })
+        .with("api.congressus.nl/v30/groups/*", move |request: &Request| {
+            let id = request.url().rsplit('/').next().and_then(|id| id.parse::<i64>().ok());
+            match groups.as_array().into_iter().flatten().find(|group| group["id"].as_i64() == id) {
+                Some(group) => client::response().json(group.clone()),
+                None => client::response().status(404),
+            }
+        })
+        .with("api.congressus.nl/v30/groups*", page(listed))
+        .with("api.congressus.nl/v30/members/21", member(21, "Nieuw", "nieuw@example.test"))
+        .with("api.congressus.nl/v30/members/22", member(22, "Aspirant", "aspirant@example.test"))
+        .with("api.congressus.nl/v30/members/23", member(23, "Bestuurslid", "bestuurslid@example.test"))
+        .with("api.congressus.nl/v30/members/25", member(25, "Lid", "lid@example.test"))
+}
+
+fn group(id: i64, folder: i64, name: &str, start: &str, end: Option<&str>) -> Value {
+    json!({ "id": id, "folder_id": folder, "name": name, "slug": format!("groep-{id}"), "start": start, "end": end })
+}
+
+/// The open proposals as (name, kind) pairs.
+fn offered(page: &TestResponse) -> Vec<(String, String)> {
+    proposals(page)
+        .iter()
+        .map(|row| {
+            (
+                row["name"].as_str().unwrap_or_default().to_owned(),
+                row["kind"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
+async fn sync(app: &Application, cast: &Cast) {
+    as_user(app.post(format!("{PAGE}/sync")), cast.id, &cast.pen)
+        .await
+        .assert_redirect_to(PAGE);
+}
+
+// NOTE: #1013 and Congressus kennisbank 1744723: a vereniging keeps one group per bestuur per year,
+// and the old year groups stay with memberships that never got an end date. Only the current group
+// of a mapped folder, sub-folders included, proposes, and a new year's group takes over by itself.
+#[laravel::test]
+async fn a_folder_proposes_only_its_current_year_group(app: Application) -> laravel::Result<()> {
+    on_18_december(&app)?;
+    let http = years(
+        json!([
+            group(40, 5, "Bestuur 25/26", "2025-09-01", None),
+            group(50, 7, "Bestuur 26/27", "2026-09-01", None),
+            group(55, 7, "Bestuur 27/28", "2027-09-01", None),
+        ]),
+        json!([
+            membership(401, 21, 40, "Voorzitter", None),
+            membership(502, 22, 50, "Secretaris", None),
+            membership(552, 25, 55, "Voorzitter", None),
+        ]),
+    );
+    let cast = Cast::new(&app, "A").await?;
+    connect(&app, cast.id, &cast.pen).await;
+    as_user(
+        app.post(PAGE).json(json!({ "folder_id": 5, "kind": "bestuur" })),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect_to(PAGE);
+    sync(&app, &cast).await;
+
+    let page = as_user(app.get(PAGE), cast.id, &cast.pen).await;
+    assert_eq!(
+        offered(&page),
+        [("Aspirant Synthetisch".to_owned(), "bestuur".to_owned())]
+    );
+    page.assert_inertia()
+        .equals("sources.groups.1.start", "2026-09-01")
+        .equals("sources.folders.1.name", "Bestuur > Huidig");
+    http.assert_sent(|request: &Request| request.url().contains("/v30/group-folders/recursive"));
+    http.assert_sent(|request: &Request| {
+        let url = request.url();
+        url.contains("/v30/groups?") && url.contains("folder_id=5") && url.contains("folder_id=7")
+    });
+    http.assert_not_sent(|request: &Request| request.url().ends_with("/v30/members/21"));
+
+    app.travel_to(date(2027, 10, 1).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    sync(&app, &cast).await;
+    assert_eq!(
+        offered(&as_user(app.get(PAGE), cast.id, &cast.pen).await),
+        [
+            ("Aspirant Synthetisch".to_owned(), "bestuur".to_owned()),
+            ("Lid Synthetisch".to_owned(), "bestuur".to_owned()),
+        ]
+    );
+
+    Ok(())
+}
+
+// NOTE: #1013 and docs/ARCHITECTURE.md 4.5: several penningmeesters are allowed, so every picked
+// function proposes one; a function that only contains a picked one is another function.
+#[laravel::test]
+async fn every_picked_treasurer_function_proposes_a_penningmeester(app: Application) -> laravel::Result<()> {
+    on_18_december(&app)?;
+    let _http = years(
+        json!([group(50, 5, "Bestuur 26/27", "2026-09-01", None)]),
+        json!([
+            membership(501, 21, 50, "Penningmeester Vereniging en Vice-voorzitter", None),
+            membership(502, 22, 50, "Penningmeester Societeit", None),
+            membership(503, 23, 50, " Penningmeester Vereniging", None),
+        ]),
+    );
+    let cast = Cast::new(&app, "A").await?;
+    connect(&app, cast.id, &cast.pen).await;
+    as_user(
+        app.post(PAGE).json(json!({ "folder_id": 5, "kind": "bestuur" })),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect_to(PAGE);
+    as_user(app.get(PAGE), cast.id, &cast.pen)
+        .await
+        .assert_inertia()
+        .equals("mappings.0.functions", json!([]))
+        .equals(
+            "mappings.0.choices",
+            json!([
+                "Penningmeester Societeit",
+                "Penningmeester Vereniging",
+                "Penningmeester Vereniging en Vice-voorzitter"
+            ]),
+        );
+    pick(&app, &cast, &["Penningmeester Vereniging", "Penningmeester Societeit"]).await;
+    sync(&app, &cast).await;
+
+    let page = as_user(app.get(PAGE), cast.id, &cast.pen).await;
+    assert_eq!(
+        offered(&page),
+        [
+            ("Nieuw Synthetisch".to_owned(), "bestuur".to_owned()),
+            ("Aspirant Synthetisch".to_owned(), "penningmeester".to_owned()),
+            ("Bestuurslid Synthetisch".to_owned(), "penningmeester".to_owned()),
+        ]
+    );
+    page.assert_inertia().equals(
+        "mappings.0.functions",
+        json!(["Penningmeester Societeit", "Penningmeester Vereniging"]),
+    );
+    assert_eq!(actions(cast.id, AuditAction::CongressusMappingChanged).await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_own_penningmeester_changes_a_mapping(app: Application) -> laravel::Result<()> {
+    on_18_december(&app)?;
+    let _http = years(
+        json!([
+            group(50, 5, "Bestuur 26/27", "2026-09-01", None),
+            group(60, 9, "Kascommissie 2025-2026", "2025-10-01", Some("2026-09-30")),
+            group(61, 9, "Kascommissie 2026-2027", "2026-10-15", None),
+        ]),
+        json!([]),
+    );
+    let cast = Cast::new(&app, "A").await?;
+    connect(&app, cast.id, &cast.pen).await;
+    for body in [
+        json!({ "folder_id": 5, "kind": "bestuur" }),
+        json!({ "group_id": 60, "kind": "kascommissie" }),
+    ] {
+        as_user(app.post(PAGE).json(body), cast.id, &cast.pen)
+            .await
+            .assert_redirect_to(PAGE);
+    }
+    let page = as_user(app.get(PAGE), cast.id, &cast.pen).await;
+    let id = |n: &str| {
+        page.assert_inertia()
+            .prop(&format!("mappings.{n}.id"))
+            .and_then(Value::as_i64)
+            .unwrap_or_default()
+    };
+    let (bestuur, kascommissie) = (id("0"), id("1"));
+    let functions = json!({ "functions": ["Penningmeester"] });
+    let move_on = json!({ "group_id": 61 });
+
+    for actor in [&cast.bestuurslid, &cast.aspirant, &cast.kascommissie, &cast.lid] {
+        as_user(
+            app.put(format!("{PAGE}/{bestuur}")).json(functions.clone()),
+            cast.id,
+            actor,
+        )
+        .await
+        .assert_forbidden();
+        as_user(
+            app.put(format!("{PAGE}/{kascommissie}")).json(move_on.clone()),
+            cast.id,
+            actor,
+        )
+        .await
+        .assert_forbidden();
+    }
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    as_user(app.put(format!("{PAGE}/{bestuur}")).json(functions.clone()), b, &pen_b)
+        .await
+        .assert_not_found();
+    as_user(
+        app.put(format!("{PAGE}/{kascommissie}")).json(move_on.clone()),
+        b,
+        &pen_b,
+    )
+    .await
+    .assert_not_found();
+    as_user(
+        app.put(format!("{PAGE}/{kascommissie}")).json(functions),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_invalid_messages(&[("function", "function")]);
+    as_user(app.put(format!("{PAGE}/{bestuur}")).json(move_on), cast.id, &cast.pen)
+        .await
+        .assert_invalid_messages(&[("source", "source")]);
+    assert_eq!(actions(cast.id, AuditAction::CongressusMappingChanged).await?, 0);
+
+    Ok(())
+}
+
+// NOTE: #1013: a mapped group of a year that ended proposes nothing, even with memberships that
+// never got an end date; the page suggests the newer group in its folder, and only the
+// penningmeester's click moves the mapping.
+#[laravel::test]
+async fn an_ended_group_suggests_the_new_year_with_one_click(app: Application) -> laravel::Result<()> {
+    on_18_december(&app)?;
+    let _http = years(
+        json!([
+            group(60, 9, "Kascommissie 2025-2026", "2025-10-01", Some("2026-09-30")),
+            group(61, 9, "Kascommissie 2026-2027", "2026-10-15", None),
+            group(62, 5, "Bestuur 26/27", "2026-11-01", None),
+        ]),
+        json!([
+            membership(601, 21, 60, "Lid", None),
+            membership(611, 25, 61, "Lid", None),
+        ]),
+    );
+    let cast = Cast::new(&app, "A").await?;
+    connect(&app, cast.id, &cast.pen).await;
+    as_user(
+        app.post(PAGE).json(json!({ "group_id": 60, "kind": "kascommissie" })),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect_to(PAGE);
+    sync(&app, &cast).await;
+    let page = as_user(app.get(PAGE), cast.id, &cast.pen).await;
+    assert!(offered(&page).is_empty(), "an ended group proposes nobody");
+    page.assert_inertia()
+        .equals("mappings.0.suggestion.id", 61)
+        .equals("mappings.0.suggestion.name", "Kascommissie 2026-2027")
+        .equals("mappings.0.suggestion.start", "2026-10-15");
+    let mapping = first_mapping(&app, &cast).await;
+    as_user(app.get(PAGE), cast.id, &cast.bestuurslid)
+        .await
+        .assert_inertia()
+        .equals("mappings.0.suggestion", Value::Null);
+
+    as_user(
+        app.put(format!("{PAGE}/{mapping}")).json(json!({ "group_id": 62 })),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_invalid_messages(&[("source", "source")]);
+    as_user(
+        app.put(format!("{PAGE}/{mapping}")).json(json!({ "group_id": 61 })),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect_to(PAGE);
+    sync(&app, &cast).await;
+
+    let page = as_user(app.get(PAGE), cast.id, &cast.pen).await;
+    page.assert_inertia()
+        .equals("mappings.0.label", "Kascommissie 2026-2027")
+        .equals("mappings.0.suggestion", Value::Null)
+        .equals("proposals.0.startsOn", "2026-10-15");
+    assert_eq!(
+        offered(&page),
+        [("Lid Synthetisch".to_owned(), "kascommissie".to_owned())]
+    );
+    assert_eq!(actions(cast.id, AuditAction::CongressusMappingChanged).await?, 1);
 
     Ok(())
 }

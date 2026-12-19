@@ -10,8 +10,17 @@ import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Combobox,
+    ComboboxChip,
+    ComboboxChips,
+    ComboboxChipsInput,
+    ComboboxContent,
+    ComboboxItem,
+    ComboboxList,
+    useComboboxAnchor,
+} from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -28,18 +37,26 @@ import { useVerenigingSections } from '@/lib/settings-sections';
 type MappedRole = 'bestuur' | 'kascommissie';
 type ProposedRole = 'penningmeester' | MappedRole;
 
+/** A Congressus group or folder; a group has the dates it runs. */
 interface Source {
     id: number;
     name: string;
+    start?: string | null;
+    end?: string | null;
 }
 
 interface Mapping {
     id: number;
     label: string;
     kind: MappedRole;
-    /** A folder, whose group of every year counts. */
+    /** A folder, whose current group counts. */
     folder: boolean;
-    function: string | null;
+    /** The functions that propose the penningmeester. */
+    functions: string[];
+    /** For the penningmeester, the functions of a bestuur mapping's current members to pick from. */
+    choices: string[] | null;
+    /** For the penningmeester, the group of a new year that takes over from a mapped group. */
+    suggestion: Source | null;
 }
 
 interface Proposal {
@@ -133,6 +150,28 @@ export default function CongressusRoles({
                     </AlertDescription>
                 </Alert>
             )}
+            {mappings.map(
+                (mapping) =>
+                    mapping.suggestion && (
+                        <Alert key={`suggestion-${mapping.id}`}>
+                            <CircleAlertIcon />
+                            <AlertDescription className="flex flex-wrap items-center gap-2">
+                                {t.congressusRoles.suggest(mapping.suggestion.name, mapping.label)}
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        router.put(`${page}/${mapping.id}`, {
+                                            group_id: mapping.suggestion?.id ?? null,
+                                        })
+                                    }
+                                >
+                                    {t.congressusRoles.add}
+                                </Button>
+                            </AlertDescription>
+                        </Alert>
+                    ),
+            )}
             {ended.map((role) => (
                 <Alert key={role.id}>
                     <CircleAlertIcon />
@@ -222,7 +261,13 @@ export default function CongressusRoles({
                                 </Badge>
                             </TableCell>
                             <TableCell>{t.roles[mapping.kind]}</TableCell>
-                            <TableCell>{mapping.function ?? ''}</TableCell>
+                            <TableCell>
+                                {mapping.choices ? (
+                                    <FunctionPicker mapping={mapping} choices={mapping.choices} />
+                                ) : (
+                                    mapping.functions.join(', ')
+                                )}
+                            </TableCell>
                             <TableCell className="text-right">
                                 {canMap && (
                                     <Button
@@ -304,7 +349,6 @@ function NewMapping({ sources }: { sources: { groups: Source[]; folders: Source[
     const t = useMessages();
     const [source, setSource] = useState<string | null>(null);
     const [kind, setKind] = useState<MappedRole>('bestuur');
-    const [fn, setFn] = useState('');
     const items = [
         ...sources.folders.map((folder) => ({ value: `folder:${folder.id}`, label: folder.name })),
         ...sources.groups.map((group) => ({ value: `group:${group.id}`, label: group.name })),
@@ -321,7 +365,6 @@ function NewMapping({ sources }: { sources: { groups: Source[]; folders: Source[
         router.post(page, {
             [by === 'folder' ? 'folder_id' : 'group_id']: Number(id),
             kind,
-            ...(kind === 'bestuur' && fn.trim() !== '' && { function: fn.trim() }),
         });
     };
 
@@ -350,6 +393,7 @@ function NewMapping({ sources }: { sources: { groups: Source[]; folders: Source[
                                 {sources.groups.map((group) => (
                                     <SelectItem key={`group:${group.id}`} value={`group:${group.id}`}>
                                         {group.name}
+                                        <Dates source={group} />
                                     </SelectItem>
                                 ))}
                             </SelectGroup>
@@ -372,16 +416,66 @@ function NewMapping({ sources }: { sources: { groups: Source[]; folders: Source[
                     </SelectContent>
                 </Select>
             </Field>
-            {kind === 'bestuur' && (
-                <Field className="w-56">
-                    <FieldLabel htmlFor="mapping-function">{t.congressusRoles.function}</FieldLabel>
-                    <Input id="mapping-function" value={fn} maxLength={255} onChange={(e) => setFn(e.target.value)} />
-                    <FieldDescription className="sr-only">{t.congressusRoles.functionHint}</FieldDescription>
-                </Field>
-            )}
             <Button disabled={!source} onClick={submit}>
                 {t.congressusRoles.add}
             </Button>
         </div>
+    );
+}
+
+/** When a group runs, after its name. */
+function Dates({ source }: { source: Source }) {
+    const t = useMessages();
+    const format = useFormat();
+    if (!source.start) {
+        return null;
+    }
+
+    return (
+        <span className="text-muted-foreground">
+            {source.end
+                ? `${format.date(source.start)} – ${format.date(source.end)}`
+                : `${t.congressusRoles.from} ${format.date(source.start)}`}
+        </span>
+    );
+}
+
+/** Picks the functions of a bestuur mapping that propose the penningmeester, saved on each change. */
+function FunctionPicker({ mapping, choices }: { mapping: Mapping; choices: string[] }) {
+    const t = useMessages();
+    const anchor = useComboboxAnchor();
+    const id = `mapping-functions-${mapping.id}`;
+
+    return (
+        <Field className="w-full min-w-44 max-w-64">
+            <FieldLabel htmlFor={id} className="sr-only">
+                {t.congressusRoles.function}
+            </FieldLabel>
+            <Combobox
+                items={choices}
+                multiple
+                value={mapping.functions}
+                onValueChange={(picked: string[]) =>
+                    router.put(`${page}/${mapping.id}`, { functions: picked }, { preserveScroll: true })
+                }
+            >
+                <ComboboxChips ref={anchor}>
+                    {mapping.functions.map((picked) => (
+                        <ComboboxChip key={picked}>{picked}</ComboboxChip>
+                    ))}
+                    <ComboboxChipsInput id={id} placeholder={t.congressusRoles.pickFunctions} />
+                </ComboboxChips>
+                <ComboboxContent anchor={anchor}>
+                    <ComboboxList>
+                        {(choice: string) => (
+                            <ComboboxItem key={choice} value={choice}>
+                                {choice}
+                            </ComboboxItem>
+                        )}
+                    </ComboboxList>
+                </ComboboxContent>
+            </Combobox>
+            <FieldDescription className="sr-only">{t.congressusRoles.functionHint}</FieldDescription>
+        </Field>
     );
 }

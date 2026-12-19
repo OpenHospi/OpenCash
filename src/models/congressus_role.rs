@@ -15,7 +15,7 @@ use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::congressus::Congressus;
-use crate::congressus::groups::Membership;
+use crate::congressus::groups::{self, Membership, Source};
 use crate::encryption::{self, KeyError};
 use crate::models::{
     AuditAction, AuditRecord, CongressusKey, Grant, Invitation, InvitationError, Person, Role, RoleError, RoleKind,
@@ -52,7 +52,7 @@ pub enum ProposalOutcome {
 pub enum MappedSource {
     /// One group.
     Group(i64),
-    /// A folder, whose groups of every year count.
+    /// A folder, whose current groups count, those of its sub-folders included.
     Folder(i64),
 }
 
@@ -67,8 +67,9 @@ pub struct CongressusRoleMapping {
     pub kind: MappedRole,
     /// The group's or folder's name when it was mapped, encrypted.
     pub label: Vec<u8>,
-    /// For a bestuur mapping, the membership function that proposes the penningmeester, encrypted.
-    pub penningmeester_function: Option<Vec<u8>>,
+    /// For a bestuur mapping, the membership functions that propose the penningmeester, a JSON
+    /// array, encrypted.
+    pub penningmeester_functions: Option<Vec<u8>>,
     pub mapped_by: UserId,
     #[default]
     pub mapped_at: Timestamp,
@@ -84,7 +85,8 @@ pub struct CongressusRoleProposal {
     pub membership_id: i64,
     pub member_id: i64,
     pub kind: ProposedRole,
-    /// The membership's start, the default ALV date of a kascommissie role.
+    /// The start of the membership's group, or else of the membership: the default ALV date of a
+    /// kascommissie role.
     pub starts_on: Option<Date>,
     /// The member's name, encrypted.
     pub name: Vec<u8>,
@@ -121,38 +123,19 @@ pub enum ProposalError {
 }
 
 impl CongressusRoleMapping {
-    /// Maps a Congressus group or folder to a role, with the function that proposes the
-    /// penningmeester for a bestuur mapping.
+    /// Maps a Congressus group or folder to a role.
     ///
     /// # Errors
     ///
     /// Returns a `403` unless `actor` is the penningmeester, a [`KeyError`], and the database's
     /// refusal of a group or folder mapped twice.
-    pub async fn add(
-        actor: &User,
-        source: MappedSource,
-        kind: MappedRole,
-        label: &str,
-        function: Option<&str>,
-    ) -> laravel::Result<Self> {
+    pub async fn add(actor: &User, source: MappedSource, kind: MappedRole, label: &str) -> laravel::Result<Self> {
         actor.authorize(RolePolicy::change, ()).await?;
         let vereniging = actor.vereniging_id;
         let id = db::query!("SELECT nextval('congressus_role_mappings_id_seq')")
             .scalar::<i64>()
             .await?
             .or_abort(500)?;
-        let seal = async |column: &str, text: &str| {
-            encryption::encrypt(
-                vereniging,
-                &format!("congressus_role_mappings/{id}/{column}"),
-                text.as_bytes(),
-            )
-            .await
-        };
-        let penningmeester_function = match function.map(str::trim).filter(|function| !function.is_empty()) {
-            Some(function) => Some(seal("penningmeester_function", function).await?),
-            None => None,
-        };
         let (group_id, folder_id) = match source {
             MappedSource::Group(group) => (Some(group), None),
             MappedSource::Folder(folder) => (None, Some(folder)),
@@ -163,8 +146,13 @@ impl CongressusRoleMapping {
             group_id,
             folder_id,
             kind,
-            label: seal("label", label.trim()).await?,
-            penningmeester_function,
+            label: encryption::encrypt(
+                vereniging,
+                &format!("congressus_role_mappings/{id}/label"),
+                label.trim().as_bytes()
+            )
+            .await?,
+            penningmeester_functions: None,
             mapped_by: actor.id,
         })
         .await?;
@@ -199,16 +187,18 @@ impl CongressusRoleMapping {
         self.open("label", &self.label).await
     }
 
-    /// Decrypts the function that proposes the penningmeester, if the mapping has one.
+    /// Decrypts the functions that propose the penningmeester; empty when none is picked.
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when it does not decrypt for this mapping.
-    pub async fn decrypt_function(&self) -> laravel::Result<Option<String>> {
-        match &self.penningmeester_function {
-            Some(sealed) => self.open("penningmeester_function", sealed).await.map(Some),
-            None => Ok(None),
-        }
+    /// Returns a [`KeyError`] when they do not decrypt for this mapping.
+    pub async fn decrypt_functions(&self) -> laravel::Result<Vec<String>> {
+        let Some(sealed) = &self.penningmeester_functions else {
+            return Ok(Vec::new());
+        };
+        let plain = self.open("penningmeester_functions", sealed).await?;
+
+        serde_json::from_str(&plain).map_err(|_| KeyError::Undecryptable.into())
     }
 
     async fn open(&self, column: &str, sealed: &[u8]) -> laravel::Result<String> {
@@ -218,24 +208,122 @@ impl CongressusRoleMapping {
         String::from_utf8(plain).map_err(|_| KeyError::Undecryptable.into())
     }
 
-    /// Returns the memberships of the mapped group, or of every group in the mapped folder.
-    pub(super) async fn memberships(&self, congressus: &Congressus) -> laravel::Result<Vec<Membership>> {
+    /// Returns the actor's mapping `id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a mapping of another vereniging or none.
+    pub async fn of(actor: &User, id: i64) -> laravel::Result<Self> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
+            .first_or_fail()
+            .await
+    }
+
+    /// Sets the membership functions of a bestuur mapping that propose the penningmeester; none
+    /// proposes nobody.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` is the penningmeester, a `404` for a mapping of another
+    /// vereniging or none, a `422` for a kascommissie mapping, and a [`KeyError`].
+    // NOTE: docs/ARCHITECTURE.md 4.5 allows several penningmeesters, so every picked function
+    // proposes one (#1013).
+    pub async fn pick_functions(actor: &User, id: i64, functions: &[String]) -> laravel::Result<()> {
+        actor.authorize(RolePolicy::change, ()).await?;
+        let mut mapping = Self::of(actor, id).await?;
+        (mapping.kind == MappedRole::Bestuur).then_some(()).or_abort(422)?;
+        let mut picked: Vec<&str> = functions
+            .iter()
+            .map(|function| function.trim())
+            .filter(|f| !f.is_empty())
+            .collect();
+        picked.sort_unstable();
+        picked.dedup();
+        let sealed = if picked.is_empty() {
+            None
+        } else {
+            Some(
+                encryption::encrypt(
+                    mapping.vereniging_id,
+                    &format!("congressus_role_mappings/{id}/penningmeester_functions"),
+                    &serde_json::to_vec(&picked)?,
+                )
+                .await?,
+            )
+        };
+        update!(mapping {
+            penningmeester_functions: sealed
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::CongressusMappingChanged, id, None).await
+    }
+
+    /// Moves a group mapping to `group`, the group of a new year the page suggested.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` is the penningmeester, a `404` for a mapping of another
+    /// vereniging or none, a `422` for a folder mapping, and a [`KeyError`].
+    pub async fn move_to(actor: &User, id: i64, group: &Source) -> laravel::Result<()> {
+        actor.authorize(RolePolicy::change, ()).await?;
+        let mut mapping = Self::of(actor, id).await?;
+        mapping.group_id.or_abort(422)?;
+        let label = encryption::encrypt(
+            mapping.vereniging_id,
+            &format!("congressus_role_mappings/{id}/label"),
+            group.name.as_bytes(),
+        )
+        .await?;
+        update!(mapping {
+            group_id: Some(group.id),
+            label,
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::CongressusMappingChanged, id, None).await
+    }
+
+    /// Returns the memberships of the mapped group while it runs, or of the current groups in the
+    /// mapped folder and its sub-folders, each with its group's start.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`crate::congressus::CongressusError`] when Congressus does not answer.
+    pub async fn memberships(&self, congressus: &Congressus, today: Date) -> laravel::Result<Vec<Membership>> {
         let groups = match (self.group_id, self.folder_id) {
-            (Some(group), _) => vec![group],
-            (None, Some(folder)) => congressus
-                .groups(Some(folder))
+            (Some(group), _) => congressus
+                .group(group)
                 .await?
-                .items
+                .filter(|group| group.runs_on(today))
                 .into_iter()
-                .map(|group| group.id)
                 .collect(),
+            (None, Some(folder)) => {
+                let folders = congressus.folder_tree(folder).await?;
+                if folders.is_empty() {
+                    Vec::new()
+                } else {
+                    let listed = congressus.groups(&folders).await?.items;
+                    let ids: Vec<i64> = groups::current(&listed, today).iter().map(|group| group.id).collect();
+                    listed.into_iter().filter(|group| ids.contains(&group.id)).collect()
+                }
+            }
             (None, None) => Vec::new(),
         };
         if groups.is_empty() {
             return Ok(Vec::new());
         }
+        let ids: Vec<i64> = groups.iter().map(|group| group.id).collect();
+        let mut memberships = congressus.group_memberships(&ids).await?.items;
+        for membership in &mut memberships {
+            membership.group_start = groups
+                .iter()
+                .find(|group| group.id == membership.group_id)
+                .and_then(|group| group.start);
+        }
 
-        Ok(congressus.group_memberships(&groups).await?.items)
+        Ok(memberships)
     }
 }
 
@@ -262,7 +350,7 @@ impl CongressusRoleProposal {
             .await?;
         let mut proposed = 0;
         for mapping in &mappings {
-            let memberships = mapping.memberships(&congressus).await?;
+            let memberships = mapping.memberships(&congressus, today).await?;
             proposed += Self::propose(&congressus, mapping, &memberships, today).await?;
         }
 
@@ -283,7 +371,7 @@ impl CongressusRoleProposal {
         today: Date,
     ) -> laravel::Result<u64> {
         let vereniging = mapping.vereniging_id;
-        let function = mapping.decrypt_function().await?;
+        let functions = mapping.decrypt_functions().await?;
         let mut proposed = 0;
         for membership in memberships {
             if !membership.runs_on(today) {
@@ -320,10 +408,10 @@ impl CongressusRoleProposal {
             };
             let kind = match mapping.kind {
                 MappedRole::Kascommissie => ProposedRole::Kascommissie,
-                // NOTE: decision 2 on #56 (2026-12-19): the function proposes the penningmeester,
+                // NOTE: decision 2 on #56 (2026-12-19) and #1013: a picked function proposes the penningmeester,
                 // who is a bestuurslid or aspirant-penningmeester first (ARCHITECTURE 4.5).
                 MappedRole::Bestuur
-                    if function.as_deref().is_some_and(|name| membership.has_function(name))
+                    if membership.has_function(&functions)
                         && matches!(held, Some(RoleKind::Bestuur | RoleKind::AspirantPenningmeester)) =>
                 {
                     ProposedRole::Penningmeester
@@ -363,7 +451,7 @@ impl CongressusRoleProposal {
                 membership_id: membership.id,
                 member_id: membership.member_id,
                 kind,
-                starts_on: membership.start,
+                starts_on: membership.group_start.or(membership.start),
                 name: encryption::encrypt(vereniging, &record, member.name.as_bytes()).await?,
                 user_id: user,
                 by_email,

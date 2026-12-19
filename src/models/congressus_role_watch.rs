@@ -79,7 +79,7 @@ impl CongressusRoleWatch {
         let today = today()?;
         let mut ended = Vec::new();
         for mapping in &mappings {
-            let memberships = mapping.memberships(&congressus).await?;
+            let memberships = mapping.memberships(&congressus, today).await?;
             vereniging
                 .scope(async || {
                     CongressusRoleProposal::propose(&congressus, mapping, &memberships, today).await?;
