@@ -89,6 +89,12 @@ impl Iban {
         &self.0
     }
 
+    /// Returns the bank code of a Dutch IBAN, its four capitals after the
+    /// check digits (`INGB`, `RABO`), or `None` for another country.
+    pub fn dutch_bank_code(&self) -> Option<&str> {
+        self.0.strip_prefix("NL")?.get(2..6)
+    }
+
     /// Returns the last four characters.
     pub fn masked(&self) -> MaskedIban {
         MaskedIban::of(&self.0)

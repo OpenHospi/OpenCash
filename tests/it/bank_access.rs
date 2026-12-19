@@ -188,7 +188,8 @@ async fn a_new_data_key_keeps_each_line_once_and_readable(app: Application) -> l
             .await
             .assert_inertia()
             .equals("lines.0.counterparty", "Synthetisch Lid")
-            .equals("accounts.0.iban", grouped(&iban(1)));
+            .equals("accounts.0.iban", grouped(&iban(1)))
+            .equals("accounts.0.bankCode", "TEST");
 
         Ok(())
     })
@@ -263,7 +264,8 @@ async fn the_penningmeester_moves_a_bank_account_to_another_kostenplaats(app: Ap
         .assert_inertia()
         .equals("accounts.0.kostenplaats.value", almanak.to_string())
         .equals("accounts.0.kostenplaats.number", "310")
-        .equals("accounts.0.kostenplaats.name", "Almanakcommissie");
+        .equals("accounts.0.kostenplaats.name", "Almanakcommissie")
+        .equals("accounts.0.bankCode", "TEST");
     put(Some(reis)).await.assert_redirect();
     assert_eq!(bank_owner(a).await?, Some(reis), "moved, not refused");
     put(Some(reis)).await.assert_redirect();

@@ -111,12 +111,13 @@ self_test() {
   fresh() {
     copy="$work/tree"
     rm -rf "$copy"
-    mkdir -p "$copy/docs" "$copy/scripts" "$copy/resources/css" "$copy/docs-site"
+    mkdir -p "$copy/docs" "$copy/scripts" "$copy/resources/css" "$copy/resources/images" "$copy/docs-site"
     cp -R "$root/scripts/vendor" "$root/scripts/checks" "$copy/scripts/"
     cp "$root/package.json" "$copy/package.json"
     cp "$root/docs-site/package.json" "$copy/docs-site/package.json"
     cp -R "$root/docs/specs" "$copy/docs/"
     cp -R "$root/resources/css/vendor" "$copy/resources/css/"
+    cp -R "$root/resources/images/vendor" "$copy/resources/images/"
     cp "$root/$matrix" "$copy/$matrix"
     git -C "$copy" init -q
     git -C "$copy" add -A
@@ -156,6 +157,14 @@ self_test() {
   fresh
   rm "$copy/docs/specs/owasp-cheatsheets/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.md"
   refused "a file removed from a vendored tree"
+
+  fresh
+  printf '\n' >> "$copy/resources/images/vendor/bank-logos/triodos.svg"
+  refused "an altered bank logo"
+
+  fresh
+  printf 'x\n' > "$copy/resources/images/vendor/bank-logos/other.svg"
+  refused "a bank logo no row pins"
 
   fresh
   printf 'x\n' > "$copy/docs/specs/openid-connect-core/notes.txt"
@@ -215,7 +224,7 @@ self_test() {
   refused "a VitePress version the matrix does not pin"
   grep -qF "the VitePress row" "$work/err" || st_fail "the refusal did not name the VitePress row"
 
-  echo "versions: self-test OK (an untouched tree passed; an edited RFC, ASVS chapter or NIST standard, an added or removed vendored file, an unpinned file, a moved pin, a stale digest, a cache-only copy in the tree, a missing PROVENANCE.md, an unlisted tree, a vendor script that is not executable, a tracked cache file, an npm tag, a wide npm range and a VitePress version off the matrix were each refused)."
+  echo "versions: self-test OK (an untouched tree passed; an edited RFC, ASVS chapter, NIST standard or bank logo, an unpinned bank logo, an added or removed vendored file, an unpinned file, a moved pin, a stale digest, a cache-only copy in the tree, a missing PROVENANCE.md, an unlisted tree, a vendor script that is not executable, a tracked cache file, an npm tag, a wide npm range and a VitePress version off the matrix were each refused)."
 }
 
 case "${1:-}" in

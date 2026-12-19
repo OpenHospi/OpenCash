@@ -1,0 +1,13 @@
+Bank trade mark: no licence granted
+
+Each logo under resources/images/vendor/bank-logos/ is a trade mark of the
+bank that publishes it, fetched verbatim from that bank's own site by
+scripts/vendor/bank-logos.sh. No bank grants a licence to it, and none is
+given here: you may not reuse, alter or redistribute the logo on the
+strength of this repository.
+
+OpenCash shows each logo unaltered and only to identify the bank that holds
+a bank account, which Directive (EU) 2015/2436, article 14(1)(c), and the
+Benelux-verdrag inzake de intellectuele eigendom, article 2.23, allow as
+use of a mark to identify or refer to the goods or services of its
+proprietor in accordance with honest practices.
