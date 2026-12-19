@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use laravel::auth::{Authorizable, policy};
 use laravel::db::{self, col};
 use laravel::errors::Status;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -21,7 +21,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    AuditAction, AuditRecord, MollieConnection, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId, today,
+    AuditAction, AuditRecord, MailKind, MollieConnection, Person, Role, RoleKind, User, UserId, Vereniging,
+    VerenigingId, today,
 };
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::exports;
@@ -175,11 +176,13 @@ impl Vereniging {
     ///
     /// Returns the database's error.
     // NOTE: BW 2:19 lid 5: a dissolved vereniging exists while it is liquidated, so everything works
-    // until this day; verwerkersovereenkomst art. 17 lid 3.
+    // until this day; verwerkersovereenkomst art. 17 lid 3: the 90 days of export count from the later
+    // of this day and the day it is recorded, so a late or mistyped date never cuts them short.
     pub async fn liquidated(id: VerenigingId, ended_on: Date, source: &str) -> laravel::Result<()> {
         let vereniging = Self::query().filter(Self::id.eq(id));
         update!(vereniging {
-            liquidation_ended_on: Some(ended_on)
+            liquidation_ended_on: Some(ended_on),
+            liquidation_recorded_on: Some(today()?),
         })
         .await?;
 
@@ -211,14 +214,17 @@ impl Vereniging {
             .transpose()?)
     }
 
-    /// The first day on which a person of the OpenCash team may start the deletion: after the
-    /// 30 days after the end date, or the 90 days after the vereffening ended.
+    /// The first day on which the deletion may start: after the 30 days after the end date, or the
+    /// 90 days after the vereffening ended or was recorded, whichever is later.
     pub fn deletable_from(&self) -> Option<Date> {
         let after = |last: Option<Date>, days: i32| last.and_then(|last| last.checked_add((days + 1).days()).ok());
 
         [
             after(self.leaves_on, READ_ONLY_DAYS),
-            after(self.liquidation_ended_on, LIQUIDATION_DAYS),
+            after(
+                self.liquidation_ended_on.max(self.liquidation_recorded_on),
+                LIQUIDATION_DAYS,
+            ),
         ]
         .into_iter()
         .flatten()
@@ -297,12 +303,14 @@ impl LeavingNotice {
             })
             .await?;
         for (person, locale) in &people {
-            mail::to(person)
-                .send(LeavingMail::new(*locale, &named, self.leaves_on)?)
-                .await?;
+            if let Some(pending) = MailKind::LeavingSet.to(person).await? {
+                pending.send(LeavingMail::new(*locale, &named, self.leaves_on)?).await?;
+            }
         }
-        if let Some(email) = role_address {
-            mail::to(email.as_str())
+        if let Some(email) = role_address
+            && let Some(pending) = MailKind::LeavingSet.to(email.as_str()).await?
+        {
+            pending
                 .send(LeavingMail::new(Locale::default(), &named, self.leaves_on)?)
                 .await?;
         }
@@ -587,7 +595,9 @@ async fn delete_departed(vereniging: VerenigingId, today: Date) -> laravel::Resu
     // NOTE: AVG art. 28 lid 3 onder g: the mail says the backups that still hold the vereniging
     // expire within 35 days.
     for (person, mail) in recipients {
-        mail::to(&person).queue(mail).await?;
+        if let Some(pending) = MailKind::DeletionConfirmed.to(&person).await? {
+            pending.queue(mail).await?;
+        }
     }
 
     Ok(true)

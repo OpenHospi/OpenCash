@@ -1,8 +1,7 @@
 path "transit/keys/vereniging-*" {
-  capabilities = ["update", "delete"]
+  capabilities = ["update"]
   allowed_parameters = {
     "type" = ["aes256-gcm96"]
-    "deletion_allowed" = ["true"]
   }
 }
 path "transit/datakey/wrapped/vereniging-*" {

@@ -124,7 +124,7 @@ pub use mollie_connection::{
 pub use mollie_day::{
     Coding, MollieCoding, MollieCodingId, MollieDayBooking, MollieDayRow, Origin, ProposedRow, WaitingDay,
 };
-pub use mollie_invoice::{MollieInvoice, MollieInvoiceId, ProposedInvoice};
+pub use mollie_invoice::{BankPaid, BankPaidProposal, MollieInvoice, MollieInvoiceId, ProposedInvoice};
 pub use mollie_settlement::{
     MollieSettlement, MollieSettlementBooking, MollieSettlementId, Payouts, ProposedSettlement, SettlementFigures,
     cost_coding, to_cents,

@@ -16,9 +16,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, recurring_bookings};
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, Collectable, Declaratie,
-    InvoiceProposal, LedgerPolicy, MollieInvoice, MollieSettlement, MollieTransaction, Payouts, RecurringBooking, User,
-    VerenigingId, receivables, today,
+    Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
+    Declaratie, InvoiceProposal, LedgerPolicy, MollieInvoice, MollieSettlement, MollieTransaction, Payouts,
+    RecurringBooking, User, VerenigingId, receivables, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -141,6 +141,7 @@ pub async fn lines(
         Some(Collectable::of(vereniging).await?)
     };
     let payouts = Payouts::of(vereniging).await?;
+    let bank_paid = BankPaid::of(vereniging).await?;
     let mut plichtig: HashMap<Date, bool> = HashMap::new();
     let mut lines = Vec::with_capacity(waiting.len());
     for line in waiting {
@@ -169,19 +170,20 @@ pub async fn lines(
         let payout = payouts
             .as_ref()
             .and_then(|payouts| payouts.account_for(line.cents, &details.description));
-        let proposal = match (payout, repayment) {
-            (Some(saldo), _) => Some(json!({
+        let proposal = match (bank_paid.proposal(line.cents, &details.description), payout, repayment) {
+            (Some(invoice), _, _) => Some(json!(invoice)),
+            (None, Some(saldo), _) => Some(json!({
                 "account": saldo,
                 "kostenplaats": null,
                 "subkostenplaats": null,
             })),
-            (None, Some(repayment)) => Some(json!({
+            (None, None, Some(repayment)) => Some(json!({
                 "account": repayment.account,
                 "kostenplaats": null,
                 "subkostenplaats": null,
                 "declaratie": repayment.declaratie,
             })),
-            (None, None) => line
+            (None, None, None) => line
                 .counterparty_index
                 .as_ref()
                 .and_then(|index| proposals.get(index))

@@ -36,6 +36,8 @@ export interface BankLine {
         subkostenplaats: number | null;
         /** The approved declaratie the line repays, which booking it closes. */
         declaratie?: number;
+        /** The number of the Mollie invoice the line pays, whose btw is deducted already. */
+        mollieInvoice?: string;
     } | null;
     /** The due recurring booking the line pays: same bank account, amount and IBAN, within a week of its date. */
     recurring: { id: number; description: string | null; due: string } | null;
@@ -158,6 +160,8 @@ function Form({
     // NOTE: no specification governs this: our own design. The warning only guides the form; the
     // server compares the typed amount with its own and asks for the reason again.
     const differs = btw.typed && btw.cents !== null && proposed !== null && Math.abs(btw.cents - proposed) > 1;
+    const mollieInvoice = percent !== null ? proposal?.mollieInvoice : undefined;
+    const asksReason = differs || mollieInvoice !== undefined;
 
     return (
         <FormDialog
@@ -178,7 +182,7 @@ function Form({
                             : null,
                     btw: percent === null ? null : btw.code,
                     btw_cents: percent !== null && btw.typed ? btw.cents : null,
-                    reason: differs ? data.reason : null,
+                    reason: asksReason ? data.reason : null,
                 }));
                 form.post(`/te-verwerken/${line.id}/boeking`, {
                     preserveScroll: true,
@@ -266,9 +270,17 @@ function Form({
                     </AlertDescription>
                 </Alert>
             )}
-            {(differs || errors.reason !== undefined) && (
+            {mollieInvoice !== undefined && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertDescription>{v.mollieInvoiceBtw(mollieInvoice)}</AlertDescription>
+                </Alert>
+            )}
+            {(asksReason || errors.reason !== undefined) && (
                 <Field data-invalid={error('reason') ? true : undefined}>
-                    <FieldLabel htmlFor={`reason-${line.id}`}>{n.btwReason}</FieldLabel>
+                    <FieldLabel htmlFor={`reason-${line.id}`}>
+                        {mollieInvoice !== undefined ? v.mollieInvoiceReason : n.btwReason}
+                    </FieldLabel>
                     <Textarea
                         id={`reason-${line.id}`}
                         value={form.data.reason}

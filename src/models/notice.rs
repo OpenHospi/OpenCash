@@ -8,13 +8,13 @@
 //! address (docs/ARCHITECTURE.md 4.1 and 4.13).
 
 use laravel::db;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::model;
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
 use crate::http::handlers::language::Locale;
-use crate::models::{AdminNotice, Role, RoleKind, User, Vereniging, VerenigingId};
+use crate::models::{AdminNotice, MailKind, Role, RoleKind, User, Vereniging, VerenigingId};
 
 /// Marks that a notice was handed to the queue for a vereniging, so the next run hands it on once.
 #[model(table = "notice_mailings")]
@@ -148,7 +148,10 @@ impl NoticeMailingJob {
                     if claimed.is_empty() {
                         return Ok(());
                     }
-                    mail::to(email.as_str()).send(notice_mail).await.map(drop)
+                    match MailKind::AdminNotice.to(email.as_str()).await? {
+                        Some(mail) => mail.send(notice_mail).await.map(drop),
+                        None => Ok(()),
+                    }
                 })
                 .await?;
         }

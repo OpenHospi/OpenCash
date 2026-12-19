@@ -11,7 +11,7 @@ mod kept;
 pub use kept::{KeptBy, KeptMail, KeptMailing, Retention};
 
 use laravel::db;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -22,7 +22,7 @@ use serde_json::Value;
 use crate::http::handlers::exports;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, JournalEntryId, Person, Role, RoleKind, User, Vereniging,
+    AuditAction, AuditRecord, Boekjaar, BoekjaarId, JournalEntryId, MailKind, Person, Role, RoleKind, User, Vereniging,
     VerenigingId, XafFile, XafFileId, today,
 };
 
@@ -419,7 +419,9 @@ impl RetentionMailing {
             })
             .await?;
         for (person, mail) in mails {
-            mail::to(&person).send(mail).await?;
+            if let Some(pending) = MailKind::RetentionNotice.to(&person).await? {
+                pending.send(mail).await?;
+            }
         }
 
         Ok(())
