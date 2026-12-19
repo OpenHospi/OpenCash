@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { usePage } from '@inertiajs/react';
-import { MonitorIcon, MoonIcon, PlusIcon, SunIcon, Trash2Icon } from 'lucide-react';
+import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 
-import { type Passkey, PasskeyList } from '@/components/passkey-list';
 import { SettingsLayout } from '@/components/settings-layout';
 import {
     AlertDialog,
@@ -30,11 +29,10 @@ type Section = keyof Messages['settings']['myAccount']['sections'];
 
 type Props =
     | { section: 'profiel'; data: { name: string; email: string } }
-    | { section: 'passkeys'; data: { passkeys: Passkey[] } }
     | { section: 'herstelcodes'; data: { left: number; total: number } }
     | { section: 'weergave' | 'sessies'; data: Record<string, never> };
 
-/** The signed-in person's own settings in the same layout as the vereniging's. */
+/** The signed-in person's own settings without a real page yet, in the layout of the vereniging's. */
 export default function Account(props: Props) {
     const t = useMessages();
     const sections = t.settings.myAccount.sections;
@@ -45,20 +43,9 @@ export default function Account(props: Props) {
             title={t.settings.myAccount.title}
             sections={(Object.keys(sections) as Section[]).map((key) => ({ href: href(key), label: sections[key] }))}
             current={href(props.section)}
-            action={props.section === 'passkeys' && <AddPasskey />}
         >
             <Body {...props} />
         </SettingsLayout>
-    );
-}
-
-function AddPasskey() {
-    const t = useMessages();
-    return (
-        <Button>
-            <PlusIcon data-icon="inline-start" />
-            {t.myAccount.addPasskey}
-        </Button>
     );
 }
 
@@ -91,15 +78,6 @@ function Body(props: Props) {
                     </Field>
                     <FieldDescription id="profile-why">{m.readOnlyWhy}</FieldDescription>
                 </FieldGroup>
-            );
-        case 'passkeys':
-            return (
-                <PasskeyList
-                    passkeys={props.data.passkeys}
-                    actions={() => [
-                        { label: t.common.remove, icon: Trash2Icon, destructive: true, onSelect: () => undefined },
-                    ]}
-                />
             );
         case 'herstelcodes':
             return (

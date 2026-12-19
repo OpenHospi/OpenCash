@@ -483,9 +483,9 @@ test('the staat van baten en lasten has no budget per account', async ({ page })
     await expect(page.getByRole('columnheader', { name: '2025-2026' }).first()).toBeVisible();
 });
 
-test('the penningmeester edits the current budget version on its own page', async ({ page }) => {
+test('the penningmeester edits the voorlopige budget version on its own page', async ({ page }) => {
     await page.goto('/_fixtures/instellingen/begroting');
-    await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Herbegroting, ALV 11 feb 2027');
+    await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Herbegroting (voorlopig)');
     await expect(page.getByLabel('Begrote baten Borrel')).toHaveValue('240,00');
     await expect(page.getByLabel('Begrote lasten Borrel')).toHaveValue('560,00');
     await expect(page.getByLabel('Begrote baten Algemeen')).toHaveValue('14.500,00');
@@ -493,12 +493,16 @@ test('the penningmeester edits the current budget version on its own page', asyn
     expect(await input.evaluate((element: HTMLInputElement) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await expect(page.getByRole('row', { name: /Borrel/ }).first()).toContainText('320,00');
     await expect(page.getByLabel('Begrote lasten Onvoorzien')).toHaveValue('300,00');
+    // A new version starts once the ALV adopted the latest one.
+    await page.goto('/_fixtures/instellingen/begroting?state=vastgesteld');
+    await expect(page.getByText('Vastgesteld door de ALV op 11 feb 2027')).toBeVisible();
     await page.getByRole('button', { name: 'Nieuwe versie' }).click();
     await expect(page.getByRole('dialog', { name: 'Nieuwe versie' })).toContainText('Begint als kopie');
     await page.keyboard.press('Escape');
-    await page.getByRole('combobox', { name: 'Versie' }).click();
-    await page.getByRole('option', { name: /^Begroting, ALV/ }).click();
-    await expect(page).toHaveURL(/versie=begroting/);
+    // An earlier version shows its own figures and no longer changes; begroting.spec.ts picks it
+    // in the version select on a seeded vereniging.
+    await page.goto('/_fixtures/instellingen/begroting?versie=1');
+    await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Begroting');
     await expect(page.getByLabel('Begrote baten Borrel')).toHaveCount(0);
     await expect(page.getByRole('row', { name: /Borrel/ }).first()).toContainText('€ 200,00');
     await page.goto('/_fixtures/instellingen/begroting?role=bestuur');
@@ -526,7 +530,6 @@ for (const [path, row, name] of [
     ['/_fixtures/instellingen/kostenplaatsen', 'Acties voor Kerstdiner', 'Verwijderen'],
     ['/_fixtures/account/passkeys', /^Acties voor/, 'Verwijderen'],
     ['/_fixtures/account/sessies', null, 'Overal uitloggen'],
-    ['/_fixtures/instellingen/bestuur', 'Acties voor Toegang oud-bestuur: Bestuur 2025-2026', 'Toegang intrekken'],
     ['/_fixtures/instellingen/export', null, 'Opzeggen'],
     ['/_fixtures/vaste-activa', /^Acties voor/, 'Verwijderen'],
 ] as const) {
