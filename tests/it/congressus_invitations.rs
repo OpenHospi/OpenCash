@@ -150,6 +150,56 @@ async fn inviting_stores_only_the_chosen_new_members(app: Application) -> larave
     Ok(())
 }
 
+// NOTE: Congressus API v30 OpenAPI, schema `Member`: a nobility title stands directly before the
+// last name it belongs to, with that last name's prefix.
+#[laravel::test]
+async fn a_name_places_each_nobility_title_before_its_own_last_name(app: Application) -> laravel::Result<()> {
+    let _http = congressus_with(page(json!([
+        {
+            "id": 21, "first_name": "Anna", "primary_last_name_prefix": "van", "primary_last_name_main": "Dijk",
+            "secondary_nobility_title": "jkvr.", "secondary_last_name_prefix": "de", "secondary_last_name_main": "Graaf",
+            "email": "anna@example.test",
+        },
+        {
+            "id": 22, "first_name": "Bram", "nobility_title": "jhr.", "primary_last_name_main": "Stoop",
+            "secondary_nobility_title": null, "secondary_last_name_prefix": null, "secondary_last_name_main": null,
+            "email": "bram@example.test",
+        },
+        { "id": 23, "first_name": "Cas", "primary_last_name_main": "Smit", "secondary_last_name_main": "Kok", "email": null },
+    ])));
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    let _queue = queue::fake();
+
+    as_user(app.get(format!("{PAGE}?status=1")), a, &pen)
+        .await
+        .assert_inertia()
+        .equals("members.0.name", "Anna van Dijk jkvr. de Graaf")
+        .equals("members.1.name", "Bram jhr. Stoop")
+        .equals("members.2.name", "Cas Smit Kok");
+
+    invite(&app, a, &pen, &[21, 22])
+        .await
+        .assert_redirect_to(format!("{PAGE}?status=1"));
+    for (email, name) in [
+        ("anna@example.test", "Anna van Dijk jkvr. de Graaf"),
+        ("bram@example.test", "Bram jhr. Stoop"),
+    ] {
+        let user = a
+            .scope(async || {
+                let index = User::index_of_email(a, email).await?;
+                User::query().filter(User::email_index.eq(index)).first().await
+            })
+            .await?
+            .expect("invited");
+        // `person` opens the name sealed under the vereniging's key; the users table refuses a name
+        // that is not sealed.
+        assert_eq!(a.scope(async || user.person().await).await?.name, name);
+    }
+
+    Ok(())
+}
+
 fn tight_limits() -> Application {
     app::testing::configure()
         .with_envs([
