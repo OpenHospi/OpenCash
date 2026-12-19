@@ -9,20 +9,22 @@
   docs.hetzner.com; Sentry's Data Processing Addendum 5.1.0 (May 29,
   2024), its Subprocessors 2.3.0 (June 1, 2026) and the data storage
   location page; Google Cloud's Data Processing Addendum, which covers
-  Google Workspace, and the two Workspace admin help pages
-  `docs/ARCHITECTURE.md` 4.13 cites (data regions, SMTP relay)
+  Google Workspace, the two Workspace admin help pages
+  `docs/ARCHITECTURE.md` 4.13 cites (data regions, SMTP relay) and the
+  page that names the Google entity a customer contracts with
 - What it is read for: the sub-processors of the verwerkersovereenkomst
   (`docs/legal/verwerkersovereenkomst.md`, `docs/ARCHITECTURE.md` 4.13)
   and the hosting design (`docs/research/hosting.md`)
 - Licence: the Hetzner and Sentry pages state "All Rights Reserved" or
-  nothing, and Google's addendum states nothing, so they are cache only.
+  nothing, and Google's addendum and entity page state nothing, so they
+  are cache only.
   The two Workspace help pages are CC BY 4.0 by their footer; they are
   kept in this cache with the terms they are read with.
 - Fetched: 2026-12-18 by `scripts/vendor/cached-pages.sh` into the
   git-ignored `.vendor-cache/processor-terms/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
-- Cache tree digest: `713c88717ca3944532f687a3aca2686b8f24f6195a1f387d67ee9e7a533db348`
+- Cache tree digest: `1a4253d129bc68d1b9016ee814b8716a468b32ac3defc19f694461b003c20d71`
   (the "Processor terms" row; sha256 over the sorted `pin  path` listing)
 
 ## Files
@@ -53,10 +55,12 @@ the sha256 of its bytes.
   <https://docs.sentry.io/organization/data-storage-location/>
 - `google/data-processing-addendum.html` pin `6ee5be970ba9879b71b28dcfeed927651b40fc1992f9dd97ceabcae5d8f734a5` of its first `<article>` (904425 bytes as served)
   <https://cloud.google.com/terms/data-processing-addendum/>
-- `google/choose-a-geographic-location-for-your-data.html` pin `93f5e077cdeee06c3692bda46dd4fce250c802e531d202d02845ee9316ae9563` of its first `<article>` (128897 bytes as served)
+- `google/choose-a-geographic-location-for-your-data.html` pin `93f5e077cdeee06c3692bda46dd4fce250c802e531d202d02845ee9316ae9563` of its first `<article>` (128893 bytes as served)
   <https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data>
-- `google/route-outgoing-smtp-relay-messages-through-google.html` pin `580c1db6e3f92a1f3ef48044a15597e8a257d40aed3089d1dead0edddc3dc9d9` of its first `<article>` (334491 bytes as served)
+- `google/route-outgoing-smtp-relay-messages-through-google.html` pin `580c1db6e3f92a1f3ef48044a15597e8a257d40aed3089d1dead0edddc3dc9d9` of its first `<article>` (334487 bytes as served)
   <https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google>
+- `google/google-entity.html` pin `59d2142de670a109d52ccb043c061894133d8e562a4271dff2eb54c61fc3419e` (617173 bytes as served)
+  <https://cloud.google.com/terms/google-entity>
 
 ## Refresh
 

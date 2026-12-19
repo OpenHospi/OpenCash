@@ -210,3 +210,17 @@ pub struct AdminVereniging {
     /// Whether an order to preserve its data runs, so its retention schedule deletes nothing.
     pub held: bool,
 }
+
+impl AdminVereniging {
+    /// Counts the signups waiting for review, which the dashboard's sidebar shows on every page.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn pending_count() -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::status.eq(VerenigingStatus::Pending))
+            .count()
+            .await
+    }
+}

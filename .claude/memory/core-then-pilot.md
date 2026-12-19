@@ -10,7 +10,8 @@ metadata:
 
 v0.1.0 is the core: sign-in, a vereniging, its boekjaar, chart and
 kostenplaatsen, and balanced encrypted bookings. v0.2.0 is a pilot with two or
-three verenigingen next to their current bookkeeping: bank statements,
+three verenigingen, with no parallel bookkeeping required (#759; a monthly full
+export is advised): bank statements,
 declaraties, budgets, reports, a full export. v0.3.0 holds what waits for the
 pilot: public signup, Mollie, the Congressus API, more banks, extra modules.
 
@@ -24,5 +25,5 @@ quality: what is built is built as for production
 and leave out infrastructure nobody needs.
 Never add infrastructure or a safeguard the owner did not ask for without
 naming its cost. What the pilot teaches goes before what
-`docs/ARCHITECTURE.md` says. Related: [[people-decide-opencash-reminds]],
+`docs/ARCHITECTURE.md` says. Related: [[people-decide-opencash-reminds]], [[simplest-rule-the-law-allows]],
 [[active-milestone-only]].

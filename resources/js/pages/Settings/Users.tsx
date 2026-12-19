@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     CircleAlertIcon,
     InfoIcon,
@@ -13,6 +13,7 @@ import {
     UserPlusIcon,
     UserStarIcon,
     UserXIcon,
+    UsersIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -74,6 +75,8 @@ type Props = {
     hardwareKey: boolean;
     /** Whether the penningmeester skipped an item of Aan de slag, which this page shows again. */
     startSkipped: boolean;
+    /** Whether the user may invite members from the Congressus member list. */
+    congressus: boolean;
     errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
 };
 
@@ -93,7 +96,7 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({ people, invites, me, can, hardwareKey, startSkipped, errors }: Props) {
+export default function Users({ people, invites, me, can, hardwareKey, startSkipped, congressus, errors }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -178,7 +181,23 @@ export default function Users({ people, invites, me, can, hardwareKey, startSkip
             title={t.settings.vereniging.title}
             sections={sections}
             current={users}
-            action={invites.length > 0 && <Invite invites={invites} />}
+            action={
+                (invites.length > 0 || congressus) && (
+                    <div className="flex flex-wrap gap-2">
+                        {congressus && (
+                            <Button
+                                variant="outline"
+                                nativeButton={false}
+                                render={<Link href={`${users}/congressus`} />}
+                            >
+                                <UsersIcon data-icon="inline-start" />
+                                {t.congressusInvite.button}
+                            </Button>
+                        )}
+                        {invites.length > 0 && <Invite invites={invites} />}
+                    </div>
+                )
+            }
         >
             {errors.role && (
                 <Alert variant="destructive">

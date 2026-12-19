@@ -341,6 +341,9 @@ test('the btw report reads like the aangifte and opens the lines behind a figure
 test('the aspirant-penningmeester sees what the penningmeester sees and changes nothing', async ({ page }) => {
     await page.goto('/_fixtures/te-verwerken?role=aspirant');
     await expect(page.getByText('Alleen lezen')).toBeVisible();
+    await expect(page.getByText('Alleen lezen')).toHaveAccessibleDescription(
+        'Je leest mee als aspirant-penningmeester en wijzigt niets.',
+    );
     await expect(page.getByRole('link', { name: /Beoordelen/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Concepten/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Afschrift uploaden' })).toHaveCount(0);
