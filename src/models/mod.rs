@@ -103,9 +103,7 @@ pub use concept::{Concept, ConceptId};
 pub use congressus_collection::{
     Collectable, CollectedInvoice, CollectionProposal, CongressusCollection, CongressusCollectionId,
 };
-pub use congressus_invoice::{
-    CongressusInvoice, CongressusInvoiceId, CongressusSync, Ran, RefusedInvoice, SyncOutcome,
-};
+pub use congressus_invoice::{CongressusInvoice, CongressusInvoiceId, CongressusSync, RefusedInvoice, SyncOutcome};
 pub use congressus_key::CongressusKey;
 pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,

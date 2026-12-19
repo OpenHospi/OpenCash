@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useFormat, useMessages } from '@/lang';
 
-type SyncOutcome = 'synced' | 'expired' | 'refused' | 'no_financial_module' | 'unreachable';
+type SyncOutcome = 'synced' | 'expired' | 'refused' | 'no_financial_module' | 'unreachable' | 'too_long';
 
 /** When the key was saved and how the last invoice sync ended; the key never reaches the page. */
 interface Details {

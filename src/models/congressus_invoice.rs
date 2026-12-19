@@ -4,16 +4,17 @@
 //! The Congressus sale invoices OpenCash keeps for the booking proposal of #58, and the job that
 //! reads them (docs/ARCHITECTURE.md 4.4, "Congressus-API").
 
+use laravel::cache;
 use laravel::db;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
-use laravel::queue::{Attempt, Queueable, job};
+use laravel::queue::{IntoMiddleware, Queueable, job};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::congressus::invoices::{Details, InvoiceStatus, Refused, SaleInvoice};
-use crate::congressus::{Congressus, CongressusError};
+use crate::congressus::{self, Congressus, CongressusError};
 use crate::encryption;
 use crate::models::{
     Boekjaar, BoekjaarState, CongressusKey, JournalEntryId, REDACTED, Vereniging, VerenigingId, today,
@@ -72,6 +73,8 @@ pub enum SyncOutcome {
     NoFinancialModule,
     /// Congressus did not answer, or not in a form OpenCash reads.
     Unreachable,
+    /// The list was longer than OpenCash reads in one run; what was read is kept.
+    TooLong,
 }
 
 /// An invoice the last sync refused, by its Congressus id and the field; nothing personal.
@@ -253,37 +256,28 @@ impl CongressusSync {
     }
 }
 
-// NOTE: Congressus API v30, "Rate limiting": a 429 releases the job until `Retry-After`; an
-// outage retries within the hour, and each page is its own transaction, so a retry books once.
+// NOTE: Congressus API v30, "Rate limiting": the `polite` middleware releases the job on a 429 and
+// after an outage; each page is its own transaction and the next page is stored, so a retry
+// resumes where the outage stopped and books once.
 #[job(
     name = "congressus.sync",
+    queue = "congressus",
     unique_for = 1.hours(),
-    retry_for = 1.hours(),
-    max_errors = 3,
-    backoff = [1.minutes(), 5.minutes()],
-    timeout = 10.minutes(),
+    retry_for = 2.hours(),
+    timeout = 30.minutes(),
 )]
 impl CongressusSync {
     fn unique_id(&self) -> VerenigingId {
         self.vereniging
     }
 
-    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
-        if let Ran::RetryAfter(seconds) = Self::run(self.vereniging).await? {
-            attempt.release(i64::try_from(seconds)?.seconds());
-        }
-
-        Ok(())
+    fn middleware(&self) -> impl IntoMiddleware {
+        congressus::polite
     }
-}
 
-/// What a sync run asks of its job.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ran {
-    /// The run ended and recorded how.
-    Done,
-    /// Congressus is rate-limiting the administration; run again after this many seconds.
-    RetryAfter(u64),
+    async fn handle(self) -> laravel::Result<()> {
+        Self::run(self.vereniging).await
+    }
 }
 
 impl CongressusSync {
@@ -291,9 +285,10 @@ impl CongressusSync {
     ///
     /// # Errors
     ///
-    /// Returns [`CongressusError::Unreachable`], `Failed` or `Unreadable` after recording the
-    /// outage, so the job retries; and the database's or the key service's error.
-    pub async fn run(vereniging: VerenigingId) -> laravel::Result<Ran> {
+    /// Returns [`CongressusError::RateLimited`], and `Unreachable`, `Failed`, `Unreadable` or
+    /// `Gate` after recording the outage, so the job runs again from the page it stopped at; and
+    /// the database's or the key service's error.
+    pub async fn run(vereniging: VerenigingId) -> laravel::Result<()> {
         let Some((api, period)) = vereniging
             .scope(async || {
                 let Some(key) = CongressusKey::of(vereniging).await? else {
@@ -308,23 +303,27 @@ impl CongressusSync {
             })
             .await?
         else {
-            return Ok(Ran::Done);
+            return Ok(());
         };
 
         let outcome = match period {
             Some((from, to)) => read(&api, vereniging, from, to).await?,
-            None => Ok(Vec::new()),
+            None => Ok((Vec::new(), false)),
         };
         let (result, refused) = match outcome {
-            Ok(refused) => (SyncOutcome::Synced, refused),
-            Err(CongressusError::RateLimited(seconds)) => return Ok(Ran::RetryAfter(seconds)),
+            Ok((refused, false)) => (SyncOutcome::Synced, refused),
+            Ok((refused, true)) => (SyncOutcome::TooLong, refused),
+            Err(error @ CongressusError::RateLimited(_)) => return Err(error.into()),
             Err(CongressusError::Expired) => (SyncOutcome::Expired, Vec::new()),
             // NOTE: decided on #58 (2026-12-18): a 403 on `/sale-invoices` with a key that passed
             // its check means the administration has no financial module.
             Err(CongressusError::Refused(403)) => (SyncOutcome::NoFinancialModule, Vec::new()),
             Err(CongressusError::Refused(_)) => (SyncOutcome::Refused, Vec::new()),
             Err(
-                error @ (CongressusError::Unreachable(_) | CongressusError::Failed(_) | CongressusError::Unreadable),
+                error @ (CongressusError::Unreachable(_)
+                | CongressusError::Failed(_)
+                | CongressusError::Unreadable
+                | CongressusError::Gate(_)),
             ) => {
                 vereniging
                     .scope(async || CongressusKey::record_sync(vereniging, SyncOutcome::Unreachable, None).await)
@@ -336,7 +335,7 @@ impl CongressusSync {
             .scope(async || CongressusKey::record_sync(vereniging, result, Some(refused)).await)
             .await?;
 
-        Ok(Ran::Done)
+        Ok(())
     }
 }
 
@@ -352,20 +351,23 @@ async fn open_period(vereniging: VerenigingId) -> laravel::Result<Option<(Date, 
     Ok(from.zip(to))
 }
 
-/// Reads every page from `from` to `to`, keeping each page in its own transaction, and returns the
-/// invoices it refused, or why Congressus gave no page.
+/// Reads every page from `from` to `to`, up to [`congressus::MAX_PAGES`], keeping each page in its
+/// own transaction and storing the next page, so a run after an outage resumes there. Returns the
+/// invoices it refused and whether the list was longer than the cap, or why Congressus gave no
+/// page.
 ///
 /// # Errors
 ///
-/// Returns the database's error or the key service's error.
+/// Returns the database's, the cache's or the key service's error.
 async fn read(
     api: &Congressus,
     vereniging: VerenigingId,
     from: Date,
     to: Date,
-) -> laravel::Result<Result<Vec<RefusedInvoice>, CongressusError>> {
+) -> laravel::Result<Result<(Vec<RefusedInvoice>, bool), CongressusError>> {
+    let resume = format!("congressus:sync:{vereniging}:page");
     let mut refused = Vec::new();
-    let mut page = 1;
+    let mut page: u32 = cache::get(&resume).await?.unwrap_or(1);
     loop {
         let answer = match api.sale_invoices(from, to, page).await {
             Ok(answer) => answer,
@@ -387,9 +389,18 @@ async fn read(
                 Ok(())
             })
             .await?;
-        match (answer.has_next, answer.next_num) {
-            (true, Some(next)) if next > page => page = next,
-            _ => return Ok(Ok(refused)),
+        let next = match (answer.has_next, answer.next_num) {
+            (true, Some(next)) if next > page => next,
+            _ => {
+                cache::forget(&resume).await?;
+                return Ok(Ok((refused, false)));
+            }
+        };
+        if next > congressus::MAX_PAGES {
+            cache::forget(&resume).await?;
+            return Ok(Ok((refused, true)));
         }
+        cache::put(&resume, next, 3.hours()).await?;
+        page = next;
     }
 }

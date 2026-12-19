@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Congressus, CongressusError, Listed, send};
+use super::{Congressus, CongressusError, Listed};
 
 /// Which members a list holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,7 +146,7 @@ impl Congressus {
     /// Returns a [`CongressusError`] when Congressus refuses, does not answer or sends no member.
     // NOTE: Congressus API v30 OpenAPI, `GET /v30/members/{obj_id}`.
     pub async fn member(&self, id: i64) -> Result<Member, CongressusError> {
-        let response = send(self.api().get(format!("/members/{id}"))).await?;
+        let response = self.send(self.api().get(format!("/members/{id}"))).await?;
         let wire: WireMember = serde_json::from_str(&response.text()).map_err(|_| CongressusError::Unreadable)?;
 
         Ok(Member::from(wire))

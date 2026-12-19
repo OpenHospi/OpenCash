@@ -7,7 +7,7 @@
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{Congressus, CongressusError, send};
+use super::{Congressus, CongressusError};
 
 /// The events OpenCash listens to: every change of a member or a group membership.
 pub const SIGNALS: [&str; 2] = ["member", "group_membership"];
@@ -33,12 +33,13 @@ impl Congressus {
     // NOTE: Congressus API v30 OpenAPI, `POST /v30/webhooks`: Congressus calls `url` once before
     // it answers, and a new webhook gets its `signing_secret` in the answer.
     pub async fn create_webhook(&self, url: &str, signal: &str) -> Result<Webhook, CongressusError> {
-        let response = send(
-            self.api()
-                .post("/webhooks")
-                .json(json!({ "url": url, "signal": signal })),
-        )
-        .await?;
+        let response = self
+            .send(
+                self.api()
+                    .post("/webhooks")
+                    .json(json!({ "url": url, "signal": signal })),
+            )
+            .await?;
 
         serde_json::from_str(&response.text()).map_err(|_| CongressusError::Unreadable)
     }
@@ -50,7 +51,7 @@ impl Congressus {
     /// Returns a [`CongressusError`] when Congressus refuses or does not answer.
     // NOTE: Congressus API v30 OpenAPI, `DELETE /v30/webhooks/{obj_id}`.
     pub async fn delete_webhook(&self, id: i64) -> Result<(), CongressusError> {
-        match send(self.api().delete(format!("/webhooks/{id}"))).await {
+        match self.send(self.api().delete(format!("/webhooks/{id}"))).await {
             Ok(_) | Err(CongressusError::Failed(404)) => Ok(()),
             Err(error) => Err(error),
         }
