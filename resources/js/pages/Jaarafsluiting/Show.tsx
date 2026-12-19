@@ -5,6 +5,7 @@ import { Link, router } from '@inertiajs/react';
 import { CalendarClockIcon, ChevronRightIcon, PencilIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { AmountInput } from '@/components/AmountInput';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
@@ -30,6 +31,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { useForm } from '@/lib/form';
 
 type Item =
     | 'kasopname'
@@ -62,14 +64,25 @@ interface Props {
     /** The points nobody ticked. */
     open: number;
     term: { months: number; due: string; extension: { until: string; alvOn: string } | null };
+    bestemming: Bestemming;
     canEdit: boolean;
     errors: Record<string, string>;
+}
+
+/** OpenCash's proposal for the resultaatbestemming, or the booked entry. */
+interface Bestemming {
+    /** The result of the boekjaar, a profit positive. */
+    result: number;
+    lines: { account: number; name: string; added: number; withdrawn: number }[];
+    /** The algemene reserve, which takes the rest; null when the chart has none. */
+    restTo: string | null;
+    entry: number | null;
 }
 
 const PAGE = '/jaarafsluiting';
 
 /** Walks the year end of a boekjaar: the checklist people tick, the term of the jaarstukken and the closing. */
-export default function Show({ boekjaren, boekjaar, checklist, open, term, canEdit, errors }: Props) {
+export default function Show({ boekjaren, boekjaar, checklist, open, term, bestemming, canEdit, errors }: Props) {
     const t = useMessages();
     const j = t.jaarafsluiting;
     const s = t.jaarstukken;
@@ -165,7 +178,121 @@ export default function Show({ boekjaren, boekjaar, checklist, open, term, canEd
                     })}
                 </CardContent>
             </Card>
+            <BestemmingCard
+                boekjaar={boekjaar}
+                bestemming={bestemming}
+                editable={editable}
+                error={error('bestemming')}
+            />
         </Page>
+    );
+}
+
+/**
+ * The resultaatbestemming: per bestemmingsreserve an addition and a withdrawal the penningmeester
+ * may change, booked as one entry on the last day of the boekjaar; the rest goes to the algemene reserve.
+ */
+function BestemmingCard({
+    boekjaar,
+    bestemming,
+    editable,
+    error,
+}: {
+    boekjaar: Props['boekjaar'];
+    bestemming: Bestemming;
+    editable: boolean;
+    error: string | false | undefined;
+}) {
+    const t = useMessages();
+    const j = t.jaarafsluiting;
+    const { money, signed } = useFormat();
+    const form = useForm({
+        added: Object.fromEntries(bestemming.lines.map((line) => [String(line.account), line.added])),
+        withdrawn: Object.fromEntries(bestemming.lines.map((line) => [String(line.account), line.withdrawn])),
+    } as { added: Record<string, number | null>; withdrawn: Record<string, number | null> });
+    const booked = bestemming.entry !== null;
+
+    return (
+        <Card className="max-w-2xl">
+            <CardHeader>
+                <CardTitle>
+                    <h2>{j.bestemming}</h2>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <form
+                    className="flex flex-col gap-4"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        form.post(`${PAGE}/${boekjaar.id}/resultaatbestemming`, { preserveScroll: true });
+                    }}
+                >
+                    <p className="flex justify-between text-sm">
+                        <span>{j.result(boekjaar.label)}</span>
+                        <span className="tabular-nums">{signed(bestemming.result)}</span>
+                    </p>
+                    {booked ? (
+                        <Link href={`/boekingen/${bestemming.entry}`} className="text-sm underline underline-offset-4">
+                            {j.bestemmingBooked}
+                        </Link>
+                    ) : (
+                        <>
+                            {editable ? (
+                                bestemming.lines.map((line) => {
+                                    const key = String(line.account);
+                                    return (
+                                        <div key={key} className="grid gap-3 sm:grid-cols-2">
+                                            <AmountInput
+                                                label={j.kinds.toevoeging(line.name)}
+                                                defaultCents={line.added}
+                                                onCents={(cents) =>
+                                                    form.setData('added', { ...form.data.added, [key]: cents })
+                                                }
+                                            />
+                                            <AmountInput
+                                                label={j.kinds.onttrekking(line.name)}
+                                                defaultCents={line.withdrawn}
+                                                onCents={(cents) =>
+                                                    form.setData('withdrawn', { ...form.data.withdrawn, [key]: cents })
+                                                }
+                                            />
+                                        </div>
+                                    );
+                                })
+                            ) : (
+                                <ul className="flex flex-col gap-1 text-sm">
+                                    {bestemming.lines
+                                        .flatMap((line) => [
+                                            { label: j.kinds.toevoeging(line.name), cents: line.added },
+                                            { label: j.kinds.onttrekking(line.name), cents: line.withdrawn },
+                                        ])
+                                        .filter((line) => line.cents !== 0)
+                                        .map((line) => (
+                                            <li key={line.label} className="flex justify-between">
+                                                <span>{line.label}</span>
+                                                <span className="tabular-nums">{money(line.cents)}</span>
+                                            </li>
+                                        ))}
+                                </ul>
+                            )}
+                            {bestemming.restTo && (
+                                <p className="text-sm text-muted-foreground">{j.rest(bestemming.restTo)}</p>
+                            )}
+                            {error && (
+                                <p role="alert" className="text-sm text-destructive">
+                                    {error}
+                                </p>
+                            )}
+                            {editable && (
+                                <Button type="submit" className="self-start" disabled={form.processing}>
+                                    {j.bestemmingSubmit}
+                                </Button>
+                            )}
+                        </>
+                    )}
+                </form>
+            </CardContent>
+        </Card>
     );
 }
 

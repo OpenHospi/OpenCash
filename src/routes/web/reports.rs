@@ -5,7 +5,7 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::{herziening_ratios, reports};
+use crate::http::handlers::{herziening_ratios, reports, reserves};
 
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
@@ -20,6 +20,9 @@ pub fn routes(route: &mut Router) {
         "/rapporten/staat-van-baten-en-lasten",
         reports::staat_van_baten_en_lasten::show,
     );
+    route.get("/rapporten/reserves", reports::reserves::index);
+    route.put("/rapporten/reserves/{account}", reserves::update);
+    route.post("/rapporten/reserves/{account}/overboeking", reserves::store);
     route.get("/rapporten/kostenplaatsen", reports::kostenplaatsen::index);
     route.get(
         "/rapporten/kostenplaatsen/{kostenplaats}",

@@ -12,7 +12,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{home, journal_entries, te_verwerken};
+use crate::http::handlers::{journal_entries, te_verwerken};
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankStatement, Kostenplaats, KostenplaatsId, LedgerPolicy,
     Registration, RolePolicy, User, today,
@@ -86,7 +86,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     Ok(inertia::render(
         "Settings/Bankrekeningen",
         props! {
-            shell => home::shell(&user).await?,
             accounts,
             ledgerAccounts => choices,
             kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,

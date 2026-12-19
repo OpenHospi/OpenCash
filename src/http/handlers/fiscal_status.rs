@@ -9,7 +9,6 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::home;
 use crate::models::{BoekjaarPolicy, BtwAangifte, BtwStatus, FiscalSwitches, RolePolicy, User, Vereniging, today};
 
 #[laravel::input]
@@ -51,7 +50,6 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     Ok(inertia::render(
         "Settings/Btw",
         props! {
-            shell => home::shell(&user).await?,
             statuses,
             tijdvakken,
             switches => json!({

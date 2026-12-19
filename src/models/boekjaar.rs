@@ -520,15 +520,7 @@ impl ReopenedNotice {
                     .first_or_fail()
                     .await?;
                 let reason = reopening.decrypt_reason().await?;
-                let bestuur = Role::current()
-                    .filter(Role::vereniging_id.eq(vereniging))
-                    .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
-                    .select_column(Role::user_id);
-                let bestuur = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.is_in(bestuur))
-                    .get()
-                    .await?;
+                let bestuur = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
                 let mut people = Vec::with_capacity(bestuur.len());
                 for user in &bestuur {
                     people.push(user.person().await?);

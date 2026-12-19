@@ -9,7 +9,6 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::home;
 use crate::models::{Asset, BoekjaarId, Boekjaren, BtwStatus, HerzieningRatio, LedgerPolicy, ProRata, User};
 
 /// Picks the boekjaar.
@@ -68,7 +67,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Herziening",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             proRata => json!({
                 "taxed": pro_rata.taxed,

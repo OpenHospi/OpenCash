@@ -9,6 +9,7 @@ pub mod export;
 pub mod grootboek;
 pub mod herziening;
 pub mod kostenplaatsen;
+pub mod reserves;
 pub mod saldibalans;
 pub mod staat_van_baten_en_lasten;
 
@@ -16,9 +17,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::language::Locale;
 use crate::models::report::AccountSaldo;
-use crate::models::{
-    AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, User, UserId, VerenigingId,
-};
+use crate::models::{AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, VerenigingId};
 
 /// Picks the boekjaar a report shows, without one the boekjaar that holds today, and the file to
 /// export it to.
@@ -29,7 +28,7 @@ pub struct ReportQuery {
 }
 
 /// Picks the Dutch or the English name of an account for the request's language.
-fn account_name<'a>(locale: Locale, name: &'a str, name_en: &'a str) -> &'a str {
+pub(crate) fn account_name<'a>(locale: Locale, name: &'a str, name_en: &'a str) -> &'a str {
     match locale {
         Locale::Nl => name,
         Locale::En => name_en,
@@ -188,17 +187,9 @@ fn total(groups: &[Group]) -> (i64, Option<i64>) {
 // NOTE: BW 2:48 lid 1: the balans and the staat van baten en lasten "worden ondertekend door de
 // bestuurders en commissarissen".
 async fn bestuurders(vereniging: VerenigingId) -> laravel::Result<Vec<String>> {
-    let ids: Vec<UserId> = Role::current()
-        .filter(Role::vereniging_id.eq(vereniging))
-        .get()
-        .await?
-        .into_iter()
-        .filter(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur))
-        .map(|role| role.user_id)
-        .collect();
-    let users = User::query().filter(User::vereniging_id.eq(vereniging)).get().await?;
-    let mut names = Vec::with_capacity(ids.len());
-    for user in users.iter().filter(|user| ids.contains(&user.id)) {
+    let users = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
+    let mut names = Vec::with_capacity(users.len());
+    for user in &users {
         names.push(user.person().await?.name);
     }
     names.sort();

@@ -13,7 +13,6 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde_json::{Value, json};
 
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
     Account, Asset, AssetError, AssetId, AssetKind, Boekjaar, BoekjaarId, BoekjaarState, Boekjaren, JournalEntry,
@@ -134,7 +133,6 @@ pub async fn index(
     Ok(inertia::render(
         "VasteActiva/Index",
         props! {
-            shell => home::shell(&user).await?,
             canBook => can_book,
             canConfigure => user.can(LedgerPolicy::configure, ()).await?,
             settings => json!({

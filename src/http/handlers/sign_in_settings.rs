@@ -11,7 +11,7 @@ use laravel::url;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::http::handlers::{home, issuer_sign_in};
+use crate::http::handlers::issuer_sign_in;
 use crate::models::{Connection, IntegrationPolicy, Issuer, IssuerError, IssuerKind, RolePolicy, SignInDomain, User};
 use crate::oidc::{self, OidcError};
 
@@ -48,7 +48,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render(
         "Settings/Inloggen",
         props! {
-            shell => home::shell(&user).await?,
             issuer,
             domains,
             redirectUri => url::route(issuer_sign_in::show, ())?,

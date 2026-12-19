@@ -11,8 +11,8 @@ use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use crate::http::handlers::documents;
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{documents, home};
 use crate::models::report;
 use crate::models::{
     Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,
@@ -105,7 +105,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
     Ok(inertia::render(
         "Boekingen/Index",
         props! {
-            shell => home::shell(&user).await?,
             canBook => user.can(LedgerPolicy::book, ()).await?,
             // The beginbalans belongs to the first boekjaar only; later ones carry the saldi over.
             beginbalans => current.follows.is_none(),
@@ -269,7 +268,6 @@ pub async fn show(
     Ok(inertia::render(
         "Boekingen/Show",
         props! {
-            shell => home::shell(&user).await?,
             canCorrect => can_book && !answered,
             canCopy => can_book && !entry.opening,
             kostenplaatsen => if can_book { kostenplaatsen(vereniging).await? } else { Vec::new() },
@@ -393,7 +391,6 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
     Ok(inertia::render(
         "Boekingen/Create",
         props! {
-            shell => home::shell(user).await?,
             accounts,
             moneyAccounts => money,
             kostenplaatsen => kostenplaatsen(vereniging).await?,

@@ -14,7 +14,6 @@ use laravel::validation::invalid;
 use opencash_money::Amount;
 use serde_json::json;
 
-use crate::http::handlers::home;
 use crate::models::{
     Begroting, BegrotingId, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId, LedgerPolicy, RolePolicy, User,
     Vereniging,
@@ -97,7 +96,6 @@ pub async fn index(
     Ok(inertia::render(
         "Settings/Begroting",
         props! {
-            shell => home::shell(&user).await?,
             canViewUsers => user.can(RolePolicy::view, ()).await?,
             boekjaren => boekjaren.props(),
             versions => listed,
