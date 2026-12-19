@@ -15,7 +15,7 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import type { Shell } from '@/components/app-sidebar';
-import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -98,7 +98,7 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                             )}
                         </AlertDescription>
                         {(banner.kind === 'readonly' || banner.kind === 'leaving' || banner.kind === 'suspended') && (
-                            <AlertAction>
+                            <div className="col-start-2 mt-2">
                                 <Button
                                     size="sm"
                                     variant="outline"
@@ -107,7 +107,7 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                                 >
                                     {t.banner.export}
                                 </Button>
-                            </AlertAction>
+                            </div>
                         )}
                     </Alert>
                 )}
