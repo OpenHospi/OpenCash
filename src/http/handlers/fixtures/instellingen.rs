@@ -512,7 +512,8 @@ fn koppelingen(variant: &Variant) -> Page {
 }
 
 /// The real Ponto page with four accounts, one of each status; `?state=bijna` with the bank's
-/// consent ending in 10 days, `?state=vernieuwen` after Ponto refused the refresh token and
+/// consent ending in 10 days, `?state=inlezen` while a read runs, `?state=vernieuwen` after Ponto
+/// refused the refresh token and
 /// `?state=leeg` shows Ponto not connected.
 fn ponto(variant: &Variant) -> Page {
     let renew = variant.state == "vernieuwen";
@@ -524,7 +525,7 @@ fn ponto(variant: &Variant) -> Page {
     let attention = !consent.is_null();
     let details = (variant.state != "leeg").then(|| json!({
         "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
-        "readAt": "2026-12-02T09:00:00Z", "reauthorize": renew,
+        "readAt": "2026-12-02T09:00:00Z", "reading": variant.state == "inlezen", "reauthorize": renew,
         "accounts": [
             { "id": 1, "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
             { "id": 2, "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },

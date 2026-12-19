@@ -22,12 +22,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     user.authorize(IntegrationPolicy::connect, ()).await?;
     PontoConnection::of(user.vereniging_id).await?.or_abort(404)?;
-    PontoRead {
-        vereniging: user.vereniging_id,
-        customer_ip: Some(request.ip().to_string()),
-    }
-    .dispatch()
-    .await?;
+    PontoRead::requested(user.vereniging_id, request.ip().to_string()).await?;
 
     inertia.flash("ponto", "reading");
 

@@ -1,0 +1,1 @@
+- Linking Ponto reads the bank accounts at once, and the Ponto page updates by itself while a read runs.
