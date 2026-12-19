@@ -36,6 +36,8 @@ export interface BankLine {
         subkostenplaats: number | null;
         /** The approved declaratie the line repays, which booking it closes. */
         declaratie?: number;
+        /** The relatie whose open item the line books: the declaratie's member, or the relatie of the IBAN. */
+        relatie?: number | null;
         /** The number of the Mollie invoice the line pays, whose btw is deducted already. */
         mollieInvoice?: string;
     } | null;
@@ -55,14 +57,19 @@ export interface BankLine {
 
 type BtwCode = 'geen' | 'hoog' | 'laag';
 
-/** An account a bank line may book against; `parked` marks Nog te verwerken. */
-export type LedgerAccount = Account & { parked: boolean };
+/** The choice that adds the line's counterparty as a new relatie. */
+const NEW = 'new';
+
+/** An account a bank line may book against; `parked` marks Nog te verwerken, `openItems` an account whose lines name a relatie. */
+export type LedgerAccount = Account & { parked: boolean; openItems?: boolean };
 
 /** What a bank line may book against. */
 export interface BankChoices {
     ledgerAccounts: LedgerAccount[];
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
+    /** The relaties by name; the value is the id. */
+    relaties: Numbered[];
 }
 
 type Props = RowDialog &
@@ -121,6 +128,7 @@ function Form({
     ledgerAccounts,
     kostenplaatsen,
     subkostenplaatsen,
+    relaties,
     children,
     ...dialog
 }: FormProps) {
@@ -132,6 +140,7 @@ function Form({
         account: proposal ? String(proposal.account) : '',
         kostenplaats: proposal?.kostenplaats ? String(proposal.kostenplaats) : '',
         subkostenplaats: proposal?.subkostenplaats ? String(proposal.subkostenplaats) : '',
+        relatie: proposal?.relatie ? String(proposal.relatie) : '',
         description: [line.counterparty, line.description].filter(Boolean).join(' ').slice(0, 500),
         reason: '',
     });
@@ -175,6 +184,8 @@ function Form({
                     account: data.account || null,
                     kostenplaats: data.kostenplaats || null,
                     subkostenplaats: data.subkostenplaats || null,
+                    relatie: chosen?.openItems && data.relatie && data.relatie !== NEW ? data.relatie : null,
+                    new_relatie: chosen?.openItems === true && data.relatie === NEW,
                     document: document ?? null,
                     declaratie:
                         proposal?.declaratie !== undefined && String(proposal.account) === data.account
@@ -199,6 +210,24 @@ function Form({
                 error={error('account') || error('date') || error('document') || error('declaratie') || undefined}
                 onAccount={(account) => form.setData('account', account ? String(account.value) : '')}
             />
+            {chosen?.openItems && (
+                <NumberedSelect
+                    key={chosen.value}
+                    id={`relatie-${line.id}`}
+                    name="relatie"
+                    label={n.relatie}
+                    items={
+                        line.counterparty
+                            ? [...relaties, { value: NEW, number: '', name: v.newRelatie(line.counterparty) }]
+                            : relaties
+                    }
+                    defaultValue={form.data.relatie}
+                    optional
+                    placeholder={n.relatieNone}
+                    onValue={(relatie) => form.setData('relatie', relatie)}
+                />
+            )}
+            {chosen?.openItems && error('relatie') && <FieldError>{error('relatie')}</FieldError>}
             {chosen?.parked && (
                 <Alert>
                     <TriangleAlertIcon />
