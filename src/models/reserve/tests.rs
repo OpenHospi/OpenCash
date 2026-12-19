@@ -20,8 +20,7 @@ fn each_reserve_movement_takes_the_mutatie_code_rgs_has_for_it() {
         ("BEivOvrAlr", Flow::In, Via::Bestemming, Some("BEivOvrAlrAvh")),
         ("BEivOvrAlr", Flow::In, Via::Transfer, Some("BEivOvrAlrOve")),
         ("BEivOreRvh", Flow::Out, Via::Bestemming, Some("BEivOreRvhAll")),
-        ("BEivBerBerTad", Flow::In, Via::Bestemming, None),
-        ("BEivOvrOvr", Flow::In, Via::Transfer, None),
+        ("BLimKas", Flow::In, Via::Transfer, None),
     ] {
         assert_eq!(mutatie(code, flow, via).as_deref(), expected, "{code}");
     }

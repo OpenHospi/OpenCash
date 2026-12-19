@@ -340,20 +340,22 @@ enum Via {
 // BEivBefBefOnt, BEivOvrCorToe and BEivOvrCorOnt, BEivOvrAlrAvh and BEivOreRvhAll (allocatie van
 // het resultaat) and BEivOvrAlrOve and BEivOvrCorOve (overboekingen).
 fn mutatie(rgs_code: &str, flow: Flow, via: Via) -> Option<String> {
-    let suffix = match (rgs_code, via, flow) {
-        ("BEivOvrAlr", Via::Bestemming, _) => "Avh",
-        ("BEivOreRvh", Via::Bestemming, _) => "All",
-        ("BEivOvrAlr" | "BEivOvrCor", Via::Transfer, _) => "Ove",
-        ("BEivBerBer", Via::Bestemming, Flow::In) => "Avh",
-        ("BEivBerBer", Via::Transfer, Flow::In) => "Tad",
-        ("BEivBerBer", _, Flow::Out) => "Oad",
-        ("BEivBefBef", _, Flow::In) => "Dot",
-        ("BEivBefBef" | "BEivOvrCor", _, Flow::Out) => "Ont",
-        ("BEivOvrCor", _, Flow::In) => "Toe",
+    let code = match (rgs_code, via, flow) {
+        ("BEivOvrAlr", Via::Bestemming, _) => "BEivOvrAlrAvh",
+        ("BEivOreRvh", Via::Bestemming, _) => "BEivOreRvhAll",
+        ("BEivOvrAlr", Via::Transfer, _) => "BEivOvrAlrOve",
+        ("BEivOvrCor", Via::Transfer, _) => "BEivOvrCorOve",
+        ("BEivBerBer", Via::Bestemming, Flow::In) => "BEivBerBerAvh",
+        ("BEivBerBer", Via::Transfer, Flow::In) => "BEivBerBerTad",
+        ("BEivBerBer", _, Flow::Out) => "BEivBerBerOad",
+        ("BEivBefBef", _, Flow::In) => "BEivBefBefDot",
+        ("BEivBefBef", _, Flow::Out) => "BEivBefBefOnt",
+        ("BEivOvrCor", Via::Bestemming, Flow::In) => "BEivOvrCorToe",
+        ("BEivOvrCor", Via::Bestemming, Flow::Out) => "BEivOvrCorOnt",
         _ => return None,
     };
 
-    Some(format!("{rgs_code}{suffix}"))
+    Some(code.to_owned())
 }
 
 #[cfg(test)]
