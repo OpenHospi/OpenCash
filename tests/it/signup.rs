@@ -7,7 +7,7 @@
 //! signup limits (docs/ARCHITECTURE.md 4.3 and 4.4).
 
 use app::kvk::KvkCheck;
-use app::models::agreement::{AgreementMail, version_of};
+use app::models::agreement::{AgreementMail, is_concept, version_of};
 use app::models::{
     AgreementAcceptance, AuditAction, AuditRecord, BoardRole, BtwStatus, LegalText, Role, RoleKind, Signup,
     SignupCodeMail, SignupSignIn, TeamSignupMail, User, Vereniging, VerenigingKind, VerenigingStatus,
@@ -450,7 +450,7 @@ async fn a_step_is_reached_only_after_the_steps_before_it(app: Application) -> l
     applicant
         .post(
             "/aanmelden/account",
-            json!({ "name": "Pen", "email": "pen@example.test", "board_role": "voorzitter" }),
+            json!({ "name": "Pen", "email": "pen@example.test", "board_role": "voorzitter", "accepted": true }),
         )
         .await
         .assert_redirect_to("/aanmelden/vereniging");
@@ -939,17 +939,10 @@ async fn an_ipv6_client_counts_as_its_64(app: Application) -> laravel::Result<()
     Ok(())
 }
 
-/// The app that asks to accept the texts while they are a concept.
-fn accepting() -> Application {
-    app::testing::configure()
-        .with_envs([("PROCESSING_AGREEMENT_REQUIRED", "true")])
-        .create()
-}
-
 // NOTE: #759 decision 2, AVG art. 28 lid 9, BW 2:45 and 6:227c: the applicant accepts both texts
 // for the vereniging; each acceptance keeps the version and the hash, and the confirmation with
 // both texts goes to the applicant and the role address.
-#[laravel::test(app = accepting)]
+#[laravel::test]
 async fn the_signup_records_the_acceptance_of_both_texts_and_mails_them(app: Application) -> laravel::Result<()> {
     let _kvk = kvk_answers(found());
     let mut applicant = Applicant::new(&app);
@@ -1005,7 +998,7 @@ async fn the_signup_records_the_acceptance_of_both_texts_and_mails_them(app: App
     Ok(())
 }
 
-#[laravel::test(app = accepting)]
+#[laravel::test]
 async fn the_account_step_refuses_without_the_acceptance(app: Application) -> laravel::Result<()> {
     let mut applicant = Applicant::new(&app);
     applicant.post("/aanmelden/zonder-kvk", json!({})).await;
@@ -1027,10 +1020,10 @@ async fn the_account_step_refuses_without_the_acceptance(app: Application) -> la
     Ok(())
 }
 
-// NOTE: verwerkersovereenkomst, opening note: nobody accepts a concept, so the signup asks
-// nothing and records nothing while the text carries the concept line.
+// NOTE: verwerkersovereenkomst and gebruiksvoorwaarden 1.0: both texts are adopted, so the signup
+// asks to accept them without the configuration switch; a text with the concept line never is.
 #[laravel::test]
-async fn a_concept_text_is_neither_asked_nor_recorded(app: Application) -> laravel::Result<()> {
+async fn the_adopted_texts_are_asked_and_a_concept_never_is(app: Application) -> laravel::Result<()> {
     let _kvk = kvk_answers(found());
     let mut applicant = Applicant::new(&app);
     applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
@@ -1039,20 +1032,15 @@ async fn a_concept_text_is_neither_asked_nor_recorded(app: Application) -> larav
         .get("/aanmelden/account")
         .await
         .assert_inertia()
-        .equals("accepting", false);
-    let code = applicant.account("pen@example.test").await;
-    applicant.confirm(&code).await;
-    let mail = mail::fake();
-    let enrolled = applicant.enrol().await;
-    enrolled.assert_redirect_to("/recovery-codes");
+        .equals("accepting", true);
 
-    let (vereniging, _) = founded(&enrolled).await?;
-    let recorded = vereniging
-        .id
-        .scope(async || AgreementAcceptance::query().count().await)
-        .await?;
-    assert_eq!(recorded, 0);
-    mail.assert_sent_times::<AgreementMail>(0);
+    for text in LegalText::ALL {
+        assert!(!is_concept(text.text()), "{text:?}");
+        assert_eq!(text.version().expect("a version").label, "1.0", "{text:?}");
+    }
+    assert!(is_concept(
+        "> **Concept, nog niet vastgesteld.** Versie van 18 december 2026. Geen jurist."
+    ));
 
     Ok(())
 }

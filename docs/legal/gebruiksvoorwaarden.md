@@ -3,14 +3,14 @@
 
 # Gebruiksvoorwaarden OpenCash
 
-> **Concept, nog niet vastgesteld.** Versie van 18 december 2026. Geen jurist heeft deze tekst nagekeken en niemand kan hem al accepteren.
+> Versie 1.0 van 19 december 2026. Vastgesteld door het bestuur van Stichting OpenHospi op 19 december 2026. Geen jurist heeft deze tekst nagekeken.
 
 Dit zijn de afspraken over het gebruik van OpenCash. Alles over de gegevens van mensen, over stoppen en over het recht dat geldt, staat in de [verwerkersovereenkomst](/juridisch/verwerkersovereenkomst). Deze voorwaarden regelen alleen wat daar niet staat.
 
 ## 1. Wie en wanneer
 
 1. OpenCash is een dienst van Stichting OpenHospi ("wij"). Deze voorwaarden gelden voor de vereniging die OpenCash gebruikt ("jullie").
-2. Het bestuurslid dat bij de aanmelding de verwerkersovereenkomst accepteert, accepteert in dezelfde stap ook deze voorwaarden (verwerkersovereenkomst artikel 2). Jullie zien beide teksten helemaal voordat jullie accepteren, en krijgen ze daarna per mail.
+2. Het bestuurslid dat bij de aanmelding de verwerkersovereenkomst accepteert, accepteert in dezelfde stap ook deze voorwaarden (verwerkersovereenkomst artikel 2). Beide teksten staan helemaal op opencash.nl, gelinkt bij het accepteren, en jullie krijgen ze daarna per mail.
 3. Zeggen deze voorwaarden en de verwerkersovereenkomst iets anders, dan geldt de verwerkersovereenkomst.
 
 ## 2. Gratis
