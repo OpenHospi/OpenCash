@@ -6,11 +6,12 @@ import { DownloadIcon } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { useMessages } from '@/lang';
 
-/** A kept document: its id, the name it was uploaded with and its number of preview pages. */
+/** A kept document: its id, the name it was uploaded with, the address of each preview page and of the file. */
 export interface DocumentFile {
     id: number;
     name: string;
-    pages: number;
+    pages: string[];
+    file: string;
 }
 
 /**
@@ -23,17 +24,17 @@ export function DocumentPreview({ document }: { document: DocumentFile }) {
 
     return (
         <div className="flex flex-col gap-3">
-            {Array.from({ length: document.pages }, (_, index) => index + 1).map((page) => (
+            {document.pages.map((src, index) => (
                 <img
-                    key={page}
-                    src={`/documenten/${document.id}/pagina/${page}`}
-                    alt={document.pages === 1 ? d.preview(document.name) : d.page(document.name, page)}
+                    key={src}
+                    src={src}
+                    alt={document.pages.length === 1 ? d.preview(document.name) : d.page(document.name, index + 1)}
                     loading="lazy"
                     className="w-full rounded-md border bg-white"
                 />
             ))}
             <a
-                href={`/documenten/${document.id}/bestand`}
+                href={document.file}
                 download
                 className={buttonVariants({ variant: 'outline', size: 'sm', className: 'self-start' })}
             >
