@@ -1,0 +1,13 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.agreement_confirmed -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":name", name)|replace(":vereniging", vereniging)|replace(":agreement", agreement)|replace(":terms", terms)|replace(":function", m.functions[function]) }}</p>
+<p>{{ m.keep }}</p>
+{% endblock %}
