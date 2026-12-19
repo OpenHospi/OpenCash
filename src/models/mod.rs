@@ -18,6 +18,7 @@ mod btw_aangifte;
 mod concept;
 mod congressus_invoice;
 mod congressus_key;
+mod congressus_proposal;
 mod declaratie;
 mod document;
 pub mod dormancy;
@@ -75,8 +76,14 @@ pub use boekjaar::{
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
-pub use congressus_invoice::{CongressusInvoice, CongressusSync, Ran, RefusedInvoice, SyncOutcome};
+pub use congressus_invoice::{
+    CongressusInvoice, CongressusInvoiceId, CongressusSync, Ran, RefusedInvoice, SyncOutcome,
+};
 pub use congressus_key::CongressusKey;
+pub use congressus_proposal::{
+    Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
+    Skipping, WriteOff, receivables,
+};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,

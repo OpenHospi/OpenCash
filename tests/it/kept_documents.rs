@@ -39,14 +39,9 @@ async fn saldi(a: VerenigingId) -> laravel::Result<Vec<(i64, i64)>> {
     .await
 }
 
-/// Runs the schedule on the days of the three notices before `kept_until` and on the day after it.
+/// Runs the schedule on the day of the notice before `kept_until` and on the day after it.
 async fn run_through(app: &Application, kept_until: Date) -> laravel::Result<()> {
-    for on in [
-        kept_until.checked_sub(3.months())?,
-        kept_until.checked_sub(1.month())?,
-        kept_until.checked_sub(7.days())?,
-        kept_until.checked_add(1.day())?,
-    ] {
+    for on in [kept_until.checked_sub(3.months())?, kept_until.checked_add(1.day())?] {
         run_on(app, on).await?;
     }
     Ok(())
@@ -206,7 +201,7 @@ async fn only_the_penningmeester_of_the_vereniging_sets_actueel_tot(app: Applica
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.11: a document still current stays after its boekjaar, with its
-// entry, and goes on its own date after the same three notices.
+// entry, and goes on its own date after the same notice.
 #[laravel::test]
 async fn a_current_document_outlasts_its_boekjaar_and_goes_on_its_own_date(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
@@ -219,14 +214,10 @@ async fn a_current_document_outlasts_its_boekjaar_and_goes_on_its_own_date(app: 
         .assert_redirect_back_without_errors();
     let before = saldi(a).await?;
 
-    // In its export year the boekjaar is on no page, its documents neither.
-    app.travel_to(date(2034, 9, 1).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
-    let page = app.get("/documenten").acting_as(&pen).with_session(session(a)).await;
-    let props = page.assert_ok().assert_inertia().page().props.clone();
-    for list in ["inbox", "archive"] {
-        let rows = props[list].as_array().or_abort(500)?;
-        assert!(rows.iter().all(|row| row["id"] != json!(receipt)), "{list}");
-    }
+    // Until it goes the boekjaar is on every page, with its documents.
+    app.travel_to(date(2035, 8, 31).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    sign_in(&app, &pen).await?;
+    assert_eq!(row(&app, &pen, a, first, receipt).await["id"], json!(receipt));
 
     run_through(&app, date(2035, 8, 31)).await?;
     assert!(!boekjaar_exists(a, first).await?, "the boekjaar went");
@@ -252,7 +243,7 @@ async fn a_current_document_outlasts_its_boekjaar_and_goes_on_its_own_date(app: 
     assert_eq!(kept["entry"], json!({ "id": null, "number": "2026-0003" }));
     assert_eq!(kept["kept"], json!({ "until": null, "by": "actueel" }));
 
-    // Current until a day of the second boekjaar: kept until 2035-08-31, then the export year.
+    // Current until a day of the second boekjaar: kept until 2036-08-31.
     current(&app, &pen, a, receipt, json!({ "until": "2028-03-01", "open": false }))
         .await
         .assert_redirect_back_without_errors();
@@ -262,14 +253,14 @@ async fn a_current_document_outlasts_its_boekjaar_and_goes_on_its_own_date(app: 
     assert_eq!(pushed.len(), 1);
     let job = pushed[0].job();
     assert_eq!(
-        (job.entries.as_slice(), job.kept_until),
-        ([expense].as_slice(), date(2036, 8, 31))
+        (job.entries.as_slice(), job.deleted_from),
+        ([expense].as_slice(), date(2036, 9, 1))
     );
     let mail = mail::fake();
     app.job(KeptMailing {
         vereniging: a,
         entries: vec![expense],
-        kept_until: date(2036, 8, 31),
+        deleted_from: date(2036, 9, 1),
     })
     .await
     .assert_succeeded();
@@ -281,7 +272,7 @@ async fn a_current_document_outlasts_its_boekjaar_and_goes_on_its_own_date(app: 
     });
     run_on(&app, date(2036, 7, 31)).await?;
     run_on(&app, date(2036, 8, 24)).await?;
-    assert_eq!(queue.pushed::<KeptMailing>().len(), 3, "three notices");
+    assert_eq!(queue.pushed::<KeptMailing>().len(), 1, "one notice");
     run_on(&app, date(2036, 8, 31)).await?;
     assert!(entry_exists(a, expense).await?, "kept through its last day");
     run_on(&app, date(2036, 9, 1)).await?;
@@ -413,15 +404,15 @@ async fn the_first_notice_lists_documents_that_may_belong_to_an_open_claim(app: 
     app.job(RetentionMailing {
         vereniging: a,
         boekjaar: first,
-        first: true,
         xaf_file: None,
+        deleted_from: date(2035, 9, 1),
     })
     .await
     .assert_succeeded();
     let listed = format!("2026-0004 (D{invoice})");
     mail.assert_sent_where::<RetentionMail>(|notice| notice.text().is_some_and(|text| text.contains(&listed)));
 
-    // A later notice, or a document marked current, lists nothing.
+    // A document marked current is listed no more.
     current(&app, &pen, a, invoice, json!({ "until": "2027-06-30", "open": false }))
         .await
         .assert_redirect_back_without_errors();
@@ -429,8 +420,8 @@ async fn the_first_notice_lists_documents_that_may_belong_to_an_open_claim(app: 
     app.job(RetentionMailing {
         vereniging: a,
         boekjaar: first,
-        first: true,
         xaf_file: None,
+        deleted_from: date(2035, 9, 1),
     })
     .await
     .assert_succeeded();
