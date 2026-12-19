@@ -5,13 +5,17 @@
 //! Kamer van Koophandel under a trusted list, its age, its KvK number and the rechtsvorm it
 //! names. The PDF is read in memory only; what the check keeps is an [`Extract`].
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use jiff::Timestamp;
-use laravel::http::client;
+use laravel::http::client::{Client, reqwest};
 use opencash_pades::{Refusal, Sealed, TrustedList, TrustedListError};
 use serde::{Deserialize, Serialize};
+use url::{Host, Url};
+
+use crate::models::Decoding;
+use crate::outbound::{self, PublicOnly};
 
 /// The vendored Dutch trusted list (`docs/specs/trusted-lists/`), the default trust anchor.
 static DUTCH_TRUSTED_LIST: LazyLock<Result<TrustedList, TrustedListError>> =
@@ -28,6 +32,25 @@ pub const MAX_AGE_DAYS: i32 = 90;
 const CRL_TIMEOUT: Duration = Duration::from_secs(5);
 /// How many CRL addresses the check fetches for one extract.
 const MAX_CRLS: usize = 4;
+/// The most one fetched CRL may hold.
+const MAX_CRL_BYTES: usize = 4 * 1024 * 1024;
+
+// NOTE: OWASP ASVS 5.0 1.3.6 and the OWASP SSRF Prevention Cheat Sheet, "Case 2": a CRL address
+// comes from a certificate in the upload, so only a public address is reached, without a redirect
+// or a proxy from the environment.
+static CRL_CLIENT: LazyLock<Client> = LazyLock::new(|| {
+    Client::new()
+        .timeout(CRL_TIMEOUT)
+        .connect_timeout(CRL_TIMEOUT)
+        .user_agent("OpenCash")
+        .configure_transport(|transport| {
+            transport
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
+                .retry(reqwest::retry::never())
+                .dns_resolver(Arc::new(PublicOnly))
+        })
+});
 
 /// What the check of an extract found. Only [`Outcome::Passed`] moves the application up; every
 /// other outcome sends it to the normal review, never to a rejection.
@@ -117,11 +140,12 @@ impl Anchor {
 }
 
 /// Checks `pdf` as the extract of `kvk_number`, fetching the CRLs it lacks; `uploader` is the
-/// uploader's name.
+/// uploader's name. Each verification holds one of the [`Decoding`] slots.
 ///
 /// # Errors
 ///
-/// Returns the error of a blocking task that did not finish.
+/// Returns a `503` when no decoding slot frees in time, and the error of a blocking task that did
+/// not finish.
 pub async fn check(
     pdf: Vec<u8>,
     anchor: Anchor,
@@ -129,18 +153,24 @@ pub async fn check(
     uploader: &str,
     now: Timestamp,
 ) -> laravel::Result<Extract> {
+    let decoding = laravel::resolve::<Decoding>().await?;
+    let slot = decoding.slot().await?;
     let (anchor, pdf, first) = laravel::task::spawn_blocking(move || {
         let first = anchor.list().map(|list| opencash_pades::verify(&pdf, list, &[], now));
+        drop(slot);
         (anchor, pdf, first)
     })
     .await?;
     let sealed = match first {
         Some(Err(Refusal::RevocationMissing(urls))) => {
             let fetched = fetch_crls(&urls).await;
+            let slot = decoding.slot().await?;
             laravel::task::spawn_blocking(move || {
-                anchor
+                let sealed = anchor
                     .list()
-                    .map(|list| opencash_pades::verify(&pdf, list, &fetched, now))
+                    .map(|list| opencash_pades::verify(&pdf, list, &fetched, now));
+                drop(slot);
+                sealed
             })
             .await?
         }
@@ -161,20 +191,37 @@ pub async fn check(
     })
 }
 
-/// Fetches the CRLs at `urls`, each with a timeout; a CRL that does not come is left out, so its
-/// certificate stays without an answer.
+/// Fetches the CRLs at `urls`, each with a timeout and a size cap; a CRL that does not come, or
+/// whose address is not one [`fetchable`] allows, is left out, so its certificate stays without
+/// an answer.
 async fn fetch_crls(urls: &[String]) -> Vec<Vec<u8>> {
     let mut crls = Vec::new();
-    for url in urls.iter().take(MAX_CRLS) {
+    for url in urls.iter().filter(|url| fetchable(url)).take(MAX_CRLS) {
         // NOTE: RFC 5280 4.2.1.13: a CRL is fetched from the distribution point the certificate
         // names; the certificate is already on a trusted path when it is read.
-        match client::get(url).timeout(CRL_TIMEOUT).await {
-            Ok(response) if response.successful() => crls.push(response.bytes().to_vec()),
+        match outbound::read(CRL_CLIENT.get(url), MAX_CRL_BYTES, CRL_TIMEOUT).await {
+            Ok(answer) if answer.successful() => crls.push(answer.body),
             _ => tracing::warn!(target: "kvk", "a CRL of a KvK extract did not come"),
         }
     }
 
     crls
+}
+
+/// Whether a CRL address is http or https on its default port at a host name, without
+/// credentials.
+// NOTE: RFC 5280 4.2.1.13 allows an HTTP, FTP or LDAP URI; OWASP ASVS 5.0 1.3.6 asks for an
+// allowlist of protocols and ports, so only http and https on 80 and 443 are fetched.
+fn fetchable(address: &str) -> bool {
+    let Ok(url) = Url::parse(address) else {
+        return false;
+    };
+    matches!(
+        (url.scheme(), url.port_or_known_default()),
+        ("http", Some(80)) | ("https", Some(443))
+    ) && matches!(url.host(), Some(Host::Domain(_)))
+        && url.username().is_empty()
+        && url.password().is_none()
 }
 
 fn refused(outcome: Outcome) -> Extract {
@@ -368,3 +415,6 @@ fn plain(letter: char) -> char {
         _ => letter,
     }
 }
+
+#[cfg(test)]
+mod tests;

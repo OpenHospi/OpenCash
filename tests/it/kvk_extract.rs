@@ -27,7 +27,7 @@ use serde_json::Value;
 
 use crate::database::with_own_database;
 use crate::roles::{Cast, as_user};
-use crate::seal::{CA_CRL_URL, STAMPS_CRL_URL, Seal, Sealer, pki};
+use crate::seal::{CA_CRL_URL, LOOPBACK_CRL_URL, STAMPS_CRL_URL, Seal, Sealer, Unit, pki};
 use crate::signup::{found, founded, kvk_answers, signed_up};
 
 const HOME: &str = "/home";
@@ -267,9 +267,12 @@ async fn every_refusal_keeps_the_application_pending_with_its_reason(app: Applic
             Outcome::Unreadable,
         ),
     ];
+    // A minute apart, so the limit of three uploads a minute never refuses one.
     for (seal, outcome) in &cases {
+        app.travel(1.minutes());
         assert_eq!(outcome_of(&app, &cast, seal).await?, *outcome, "{outcome:?}");
     }
+    app.travel(1.minutes());
     upload(&app, &cast, &cast.pen, altered).await.assert_redirect_to(HOME);
     assert_eq!(stored(cast.id).await?.expect("a check").outcome, Outcome::Altered);
 
@@ -325,6 +328,58 @@ async fn a_missing_crl_is_fetched_and_an_outage_shows(app: Application) -> larav
 
     assert_eq!(outcome_of(&app, &cast, &seal).await?, Outcome::Passed);
     http.assert_sent(|request: &Request| request.url() == CA_CRL_URL);
+
+    Ok(())
+}
+
+// NOTE: OWASP ASVS 5.0 1.3.6: a CRL address from the upload is fetched only over http or https
+// on its default port at a host name, so a loopback address is never asked.
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn a_crl_address_at_the_loopback_address_is_never_fetched(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    pending(&cast, "90000035").await?;
+    let seal = Seal {
+        dss: false,
+        unit: Unit::Loopback,
+        ..extract("90000035")
+    };
+    let http = network().with(CA_CRL_URL, client::response().body(pki().seals_crl()));
+
+    assert_eq!(outcome_of(&app, &cast, &seal).await?, Outcome::RevocationUnavailable);
+    http.assert_sent(|request: &Request| request.url() == CA_CRL_URL);
+    assert!(
+        http.sent().iter().all(|request| request.url() != LOOPBACK_CRL_URL),
+        "the loopback CRL was asked"
+    );
+
+    Ok(())
+}
+
+// NOTE: OWASP ASVS 5.0 2.4.1: each upload is a PDF check and may fetch CRLs, so a user uploads at
+// most three a minute; another user keeps their own limit.
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn the_fourth_upload_of_a_user_in_a_minute_is_refused(app: Application) -> laravel::Result<()> {
+    let _http = network();
+    let cast = Cast::new(&app, "A").await?;
+    pending(&cast, "90000043").await?;
+    // A refused extract, so the ask stays open and the policy lets each upload through.
+    let pdf = Seal {
+        lines: vec!["Some text".to_owned()],
+        ..extract("90000043")
+    }
+    .pdf();
+
+    for _ in 0..3 {
+        upload(&app, &cast, &cast.pen, pdf.clone())
+            .await
+            .assert_redirect_to(HOME);
+    }
+    upload(&app, &cast, &cast.pen, pdf.clone()).await.assert_status(429);
+    upload(&app, &cast, &cast.bestuurslid, pdf.clone())
+        .await
+        .assert_redirect_to(HOME);
+    app.travel(1.minutes());
+    upload(&app, &cast, &cast.pen, pdf).await.assert_redirect_to(HOME);
 
     Ok(())
 }
@@ -469,6 +524,8 @@ async fn the_review_queue_reads_the_outcome_and_puts_a_pass_first(app: Applicati
                 .assert_redirect_to(HOME);
             assert_eq!(review().await?.as_deref(), Some("- passed"));
 
+            // The fourth upload waits out the limit of three a minute.
+            app.travel(1.minutes());
             upload(app, &cast, &cast.pen, extract("90000025").pdf())
                 .await
                 .assert_redirect_to(HOME);
@@ -521,7 +578,9 @@ async fn a_passed_extract_mails_the_team_its_metadata_only(app: Application) -> 
     let (vereniging, _) = founded(&signed_in).await?;
     let kvk = vereniging.kvk_number.clone().expect("a KvK number");
     let mail = mail::fake();
+    // A minute apart, so the limit of three uploads a minute never refuses one.
     let send = async |seal: Seal| {
+        app.travel(1.minutes());
         app.post(UPLOAD)
             .attach("file", Attachment::from_data(seal.pdf(), "uittreksel.pdf"))
             .with_cookies_from(&signed_in)

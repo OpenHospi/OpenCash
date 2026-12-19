@@ -34,6 +34,8 @@ pub const KVK_ORGANIZATION_IDENTIFIER: &str = "NTRNL-59581883";
 pub const CA_CRL_URL: &str = "http://crl.example.test/seals.crl";
 /// Where the synthetic time-stamping CA publishes its CRL.
 pub const STAMPS_CRL_URL: &str = "http://crl.example.test/stamps.crl";
+/// A CRL address at the loopback address, which nothing may fetch.
+pub const LOOPBACK_CRL_URL: &str = "http://127.0.0.1/stamps.crl";
 
 const CONTENTS_BYTES: usize = 24 * 1024;
 
@@ -68,6 +70,8 @@ pub struct Pki {
     unit: Leaf,
     /// A time-stamping unit whose certificate names no CRL.
     bare_unit: Leaf,
+    /// A time-stamping unit whose certificate names a CRL at the loopback address.
+    loopback_unit: Leaf,
 }
 
 /// Who seals a fixture.
@@ -94,8 +98,19 @@ pub struct Seal {
     pub dss: bool,
     /// Whether the signature carries a timestamp.
     pub stamped: bool,
-    /// Whether the time-stamping unit's certificate names no CRL.
-    pub bare_unit: bool,
+    /// Which CRL address the time-stamping unit's certificate names.
+    pub unit: Unit,
+}
+
+/// The CRL address of the time-stamping unit of a fixture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unit {
+    /// [`STAMPS_CRL_URL`].
+    Listed,
+    /// None.
+    Bare,
+    /// [`LOOPBACK_CRL_URL`].
+    Loopback,
 }
 
 impl Seal {
@@ -107,7 +122,7 @@ impl Seal {
             sealer: Sealer::Kvk,
             dss: true,
             stamped: true,
-            bare_unit: false,
+            unit: Unit::Listed,
         }
     }
 
@@ -123,7 +138,11 @@ impl Seal {
         let (mut pdf, hole) = unsigned_revision(&self.lines);
         let mut data = pdf[..hole.0].to_vec();
         data.extend_from_slice(&pdf[hole.1..]);
-        let unit = if self.bare_unit { &pki.bare_unit } else { &pki.unit };
+        let unit = match self.unit {
+            Unit::Listed => &pki.unit,
+            Unit::Bare => &pki.bare_unit,
+            Unit::Loopback => &pki.loopback_unit,
+        };
         let cms = pki.sign(leaf, &data, self.stamped.then_some((unit, self.at)));
         let hex: String = cms.iter().map(|byte| format!("{byte:02x}")).collect();
         assert!(
@@ -156,6 +175,7 @@ impl Pki {
         let untrusted = seal_leaf(&stranger, KVK_ORGANIZATION_IDENTIFIER, "Kamer van Koophandel", 104);
         let unit = unit_leaf(&stamps, 201, Some(STAMPS_CRL_URL));
         let bare_unit = unit_leaf(&stamps, 202, None);
+        let loopback_unit = unit_leaf(&stamps, 203, Some(LOOPBACK_CRL_URL));
         Self {
             seals,
             stamps,
@@ -166,6 +186,7 @@ impl Pki {
             untrusted,
             unit,
             bare_unit,
+            loopback_unit,
         }
     }
 
@@ -512,7 +533,8 @@ fn unsigned_revision(lines: &[String]) -> (Vec<u8>, (usize, usize)) {
     (pdf, (start, end))
 }
 
-fn catalog(dss: Option<u32>) -> String {
+/// The catalog of a fixture, with its document security store when given.
+pub fn catalog(dss: Option<u32>) -> String {
     let dss = dss.map(|id| format!("/DSS {id} 0 R")).unwrap_or_default();
     format!("<</Type/Catalog/Pages 2 0 R/AcroForm 6 0 R{dss}>>")
 }
