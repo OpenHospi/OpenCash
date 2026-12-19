@@ -160,7 +160,7 @@ pub use passkey::{
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, PontoStart};
-pub use ponto_consent::{PontoConsent, PontoConsentMail, PontoConsentNotice};
+pub use ponto_consent::PontoConsent;
 pub use ponto_read::PontoRead;
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};

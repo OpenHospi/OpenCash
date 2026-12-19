@@ -4,7 +4,8 @@
 //! The end of the bank's consent for Ponto: the banner from 14 days before, the one mail 7 days
 //! before, and the renewal at Ponto, against a Ponto the HTTP fake plays with synthetic answers.
 
-use app::models::{PontoAccount, PontoConnection, PontoConsentMail, PontoConsentNotice, PontoRead, User, VerenigingId};
+use app::mail::{PontoConsentMail, PontoConsentNotice};
+use app::models::{PontoAccount, PontoConnection, PontoRead, User, VerenigingId};
 use jiff::SignedDuration;
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
