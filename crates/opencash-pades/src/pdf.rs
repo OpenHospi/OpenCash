@@ -8,7 +8,7 @@ use std::collections::HashSet;
 
 use lopdf::{Dictionary, Document, LoadOptions, Object, ObjectId};
 
-use crate::{MAX_DECOMPRESSED, MAX_PAGES, MAX_VALIDATION_BYTES, Refusal};
+use crate::{MAX_DECOMPRESSED, MAX_PAGES, MAX_VALIDATION_BYTES, Refusal, structure};
 
 /// The most DSS certificates or CRLs the verifier reads.
 const MAX_VALIDATION_DATA: usize = 64;
@@ -29,7 +29,7 @@ pub(crate) struct Located<'a> {
 
 /// Finds the one signature of `pdf` and checks that later revisions add validation data only.
 pub(crate) fn locate(pdf: &[u8]) -> Result<Located<'_>, Refusal> {
-    let full = load(pdf).map_err(|_| Refusal::Unreadable)?;
+    let full = load(pdf).ok_or(Refusal::Unreadable)?;
     if full.trailer.has(b"Encrypt") {
         return Err(Refusal::Unreadable);
     }
@@ -72,7 +72,7 @@ pub(crate) fn locate(pdf: &[u8]) -> Result<Located<'_>, Refusal> {
         pdf.get(..first).ok_or(Refusal::Altered)?,
         pdf.get(second..end).ok_or(Refusal::Altered)?,
     ];
-    let revision = load(signed).map_err(|_| Refusal::Altered)?;
+    let revision = load(signed).ok_or(Refusal::Altered)?;
     if !revision.objects.contains_key(id) || !only_validation_data(&revision, &full) {
         return Err(Refusal::Altered);
     }
@@ -101,21 +101,33 @@ pub(crate) fn locate(pdf: &[u8]) -> Result<Located<'_>, Refusal> {
     })
 }
 
-/// Loads a PDF with every stream it decodes on loading held to [`MAX_DECOMPRESSED`].
-fn load(pdf: &[u8]) -> lopdf::Result<Document> {
-    Document::load_mem_with_options(pdf, LoadOptions::with_max_decompressed_size(MAX_DECOMPRESSED))
+/// Loads a PDF of classic cross-reference tables, so loading decodes no stream; the limit of
+/// [`MAX_DECOMPRESSED`] guards a stream the structure check would miss.
+fn load(pdf: &[u8]) -> Option<Document> {
+    if structure::uses_stream_structure(pdf) {
+        return None;
+    }
+    Document::load_mem_with_options(pdf, LoadOptions::with_max_decompressed_size(MAX_DECOMPRESSED)).ok()
 }
 
-/// Returns the text of the pages of a signed revision, with [`MAX_DECOMPRESSED`] shared evenly
-/// over the pages so their content together stays within it.
+/// Returns the text of the pages of a signed revision. lopdf decodes the content of each page and
+/// the encoding of each font a page names within one limit, so [`MAX_DECOMPRESSED`] is shared
+/// evenly over the pages and their fonts to keep them together within it.
 pub(crate) fn text(revision: &Document) -> Result<String, Refusal> {
-    let pages: Vec<u32> = revision.get_pages().into_keys().collect();
+    let pages = revision.get_pages();
     if pages.is_empty() || pages.len() > MAX_PAGES {
         return Err(Refusal::Unreadable);
     }
-    let per_page = MAX_DECOMPRESSED.checked_div(pages.len()).ok_or(Refusal::Unreadable)?;
+    let decoded = pages.values().try_fold(pages.len(), |sum, page| {
+        let fonts = revision.get_page_fonts(*page).map_or(0, |fonts| fonts.len());
+        sum.checked_add(fonts)
+    });
+    let limit = decoded
+        .and_then(|decoded| MAX_DECOMPRESSED.checked_div(decoded))
+        .ok_or(Refusal::Unreadable)?;
+    let numbers: Vec<u32> = pages.into_keys().collect();
     revision
-        .extract_text_with_limit(&pages, per_page)
+        .extract_text_with_limit(&numbers, limit)
         .map_err(|_| Refusal::Unreadable)
 }
 

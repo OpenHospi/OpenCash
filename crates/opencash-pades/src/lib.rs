@@ -10,6 +10,7 @@
 mod path;
 mod pdf;
 mod signature;
+mod structure;
 mod trusted_list;
 
 use jiff::Timestamp;
