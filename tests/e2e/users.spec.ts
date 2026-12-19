@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import {
@@ -14,6 +14,33 @@ import {
     signInAsPenningmeester,
     unknownTwin,
 } from './session';
+
+/**
+ * Invites Noor Lid with `role` from the open users page and returns her invitation link. It goes on
+ * as a person would: it submits once the chosen role shows and its list has closed, and is done when
+ * Noor's row says she is invited.
+ */
+async function inviteNoorAs(page: Page, vereniging: string, role: string) {
+    const since = mailLogEnd();
+    await page.getByRole('button', { name: 'Uitnodigen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
+    await dialog.getByLabel('Naam').fill('Noor Lid');
+    await dialog.getByLabel('E-mailadres').fill('noor@example.test');
+    const roles = dialog.getByRole('combobox', { name: 'Rol' });
+    await roles.click();
+    await page.getByRole('option', { name: role }).click();
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await expect(roles).toContainText(role);
+    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await expect(
+        page
+            .getByRole('row', { name: /Noor Lid/ })
+            .getByText('Uitgenodigd')
+            .filter({ visible: true }),
+    ).toBeVisible();
+    await expect(dialog).toBeHidden();
+    return queuedInvitation(vereniging, since);
+}
 
 test('the penningmeester sees users and roles and cannot leave the vereniging without one', async ({
     page,
@@ -101,21 +128,8 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.goto('/settings/users');
 
-    const inviteNoor = async (role: string) => {
-        const since = mailLogEnd();
-        await page.getByRole('button', { name: 'Uitnodigen' }).click();
-        const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
-        await dialog.getByLabel('Naam').fill('Noor Lid');
-        await dialog.getByLabel('E-mailadres').fill('noor@example.test');
-        await dialog.getByRole('combobox', { name: 'Rol' }).click();
-        await page.getByRole('option', { name: role }).click();
-        await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
-        await expect(dialog).toBeHidden();
-        return queuedInvitation(vereniging, since);
-    };
-
     // Noor signs up as a member without a role, in a browser of her own.
-    const noorsLink = await inviteNoor('Declaratie-indiener');
+    const noorsLink = await inviteNoorAs(page, vereniging, 'Declaratie-indiener');
     const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
     await authenticator(noor, { transport: 'internal' });
     await noor.goto(noorsLink);
@@ -125,7 +139,7 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
 
     // Invited into the bestuur, she signs in with the passkey she has, and holds the role.
-    const roleLink = await inviteNoor('Bestuur');
+    const roleLink = await inviteNoorAs(page, vereniging, 'Bestuur');
     await noor.goto(roleLink);
     await expect(noor).toHaveURL(/\/home$/);
     await page.reload();
@@ -152,20 +166,7 @@ test('an invitation answered with a passkey the server no longer knows is signal
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.goto('/settings/users');
 
-    const inviteNoor = async (role: string) => {
-        const since = mailLogEnd();
-        await page.getByRole('button', { name: 'Uitnodigen' }).click();
-        const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
-        await dialog.getByLabel('Naam').fill('Noor Lid');
-        await dialog.getByLabel('E-mailadres').fill('noor@example.test');
-        await dialog.getByRole('combobox', { name: 'Rol' }).click();
-        await page.getByRole('option', { name: role }).click();
-        await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
-        await expect(dialog).toBeHidden();
-        return queuedInvitation(vereniging, since);
-    };
-
-    const noorsLink = await inviteNoor('Declaratie-indiener');
+    const noorsLink = await inviteNoorAs(page, vereniging, 'Declaratie-indiener');
     const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
     const key = await authenticator(noor, { transport: 'internal' });
     const signals = await recordUnknownSignals(noor);
@@ -180,7 +181,7 @@ test('an invitation answered with a passkey the server no longer knows is signal
     const [enrolled] = await key.credentials();
     const { id: unknown, credential: stale } = unknownTwin(enrolled);
     await key.holdsOnly(stale);
-    await noor.goto(await inviteNoor('Bestuur'));
+    await noor.goto(await inviteNoorAs(page, vereniging, 'Bestuur'));
     await expect(
         noor.getByRole('alert').filter({ hasText: 'OpenCash kent deze passkey niet. Kies een andere passkey.' }),
     ).toBeVisible();
@@ -207,16 +208,7 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.goto('/settings/users');
 
-    const since = mailLogEnd();
-    await page.getByRole('button', { name: 'Uitnodigen' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
-    await dialog.getByLabel('Naam').fill('Noor Lid');
-    await dialog.getByLabel('E-mailadres').fill('noor@example.test');
-    await dialog.getByRole('combobox', { name: 'Rol' }).click();
-    await page.getByRole('option', { name: 'Bestuur' }).click();
-    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
-    await expect(dialog).toBeHidden();
-    const first = await queuedInvitation(vereniging, since);
+    const first = await inviteNoorAs(page, vereniging, 'Bestuur');
 
     const enrol = async (invitation: string) => {
         const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
@@ -281,18 +273,10 @@ test("a bestuurslid proposes to reset the penningmeester's passkeys and withdraw
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.goto('/settings/users');
 
-    const since = mailLogEnd();
-    await page.getByRole('button', { name: 'Uitnodigen' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
-    await dialog.getByLabel('Naam').fill('Noor Lid');
-    await dialog.getByLabel('E-mailadres').fill('noor@example.test');
-    await dialog.getByRole('combobox', { name: 'Rol' }).click();
-    await page.getByRole('option', { name: 'Bestuur' }).click();
-    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
-    await expect(dialog).toBeHidden();
+    const invitation = await inviteNoorAs(page, vereniging, 'Bestuur');
     const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
     await authenticator(noor, { transport: 'internal' });
-    await noor.goto(await queuedInvitation(vereniging, since));
+    await noor.goto(invitation);
     await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await noor.getByRole('button', { name: 'Downloaden' }).click();
     await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
@@ -369,15 +353,7 @@ test('the penningmeester records a bestuurswissel and hands a role account over 
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'bestuurswissel-vastgelegd');
 
-    const since = mailLogEnd();
-    await page.getByRole('button', { name: 'Uitnodigen' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
-    await dialog.getByLabel('Naam').fill('Noor Lid');
-    await dialog.getByLabel('E-mailadres').fill('noor@example.test');
-    await dialog.getByRole('combobox', { name: 'Rol' }).click();
-    await page.getByRole('option', { name: 'Bestuur' }).click();
-    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
-    await expect(dialog).toBeHidden();
+    const noorsInvitation = await inviteNoorAs(page, vereniging, 'Bestuur');
 
     const enrol = async (invitation: string) => {
         const person = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
@@ -389,7 +365,7 @@ test('the penningmeester records a bestuurswissel and hands a role account over 
         await expect(person.getByRole('heading', { level: 1 })).toBeVisible();
         return person;
     };
-    const noor = await enrol(await queuedInvitation(vereniging, since));
+    const noor = await enrol(noorsInvitation);
     await page.reload();
     await expect(warning).toBeHidden();
 
