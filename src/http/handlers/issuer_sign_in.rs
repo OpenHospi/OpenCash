@@ -40,7 +40,8 @@ struct Asked {
     link: bool,
 }
 
-/// A re-authentication the issuer proved, kept in the session until a change uses it.
+/// A re-authentication the issuer proved, kept in the session until a change uses it; `at` is the
+/// token's `auth_time`.
 #[derive(Serialize, Deserialize)]
 struct Reauthenticated {
     user: UserId,
@@ -291,13 +292,11 @@ async fn confirm(
                     if link {
                         issuer.link(&token, &mut user).await?;
                     } else if issuer.signs_in_as(&token, &user).await? {
-                        session.put(
-                            REAUTHENTICATED,
-                            Reauthenticated {
-                                user: user.id,
-                                at: laravel::now().timestamp(),
-                            },
-                        );
+                        let at = token
+                            .auth_time
+                            .and_then(|second| Timestamp::from_second(second).ok())
+                            .ok_or(OidcError::Invalid("auth_time"))?;
+                        session.put(REAUTHENTICATED, Reauthenticated { user: user.id, at });
                     } else {
                         return Err(OidcError::Invalid("sub").into());
                     }
