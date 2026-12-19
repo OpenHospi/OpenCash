@@ -106,6 +106,50 @@ precedence = "override"
 SPDX-FileCopyrightText = "shadcn"
 SPDX-License-Identifier = "MIT"
 
+# Each bank's own logo, verbatim (scripts/vendor/bank-logos.sh); its trade
+# mark, shown only to identify the bank of an account.
+[[annotations]]
+path = "resources/images/vendor/bank-logos/ing.ico"
+precedence = "override"
+SPDX-FileCopyrightText = "ING"
+SPDX-License-Identifier = "LicenseRef-Bank-Trade-Mark"
+
+[[annotations]]
+path = "resources/images/vendor/bank-logos/abn-amro.ico"
+precedence = "override"
+SPDX-FileCopyrightText = "ABN AMRO"
+SPDX-License-Identifier = "LicenseRef-Bank-Trade-Mark"
+
+[[annotations]]
+path = "resources/images/vendor/bank-logos/rabobank.ico"
+precedence = "override"
+SPDX-FileCopyrightText = "Rabobank"
+SPDX-License-Identifier = "LicenseRef-Bank-Trade-Mark"
+
+[[annotations]]
+path = "resources/images/vendor/bank-logos/bunq.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "bunq"
+SPDX-License-Identifier = "LicenseRef-Bank-Trade-Mark"
+
+[[annotations]]
+path = "resources/images/vendor/bank-logos/triodos.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "Triodos Bank"
+SPDX-License-Identifier = "LicenseRef-Bank-Trade-Mark"
+
+[[annotations]]
+path = "resources/images/vendor/bank-logos/asn-bank.png"
+precedence = "override"
+SPDX-FileCopyrightText = "ASN Bank"
+SPDX-License-Identifier = "LicenseRef-Bank-Trade-Mark"
+
+[[annotations]]
+path = "resources/images/vendor/bank-logos/knab.ico"
+precedence = "override"
+SPDX-FileCopyrightText = "Knab"
+SPDX-License-Identifier = "LicenseRef-Bank-Trade-Mark"
+
 # The Developer Certificate of Origin 1.1, verbatim from
 # https://developercertificate.org; its own notice permits verbatim copies only.
 [[annotations]]

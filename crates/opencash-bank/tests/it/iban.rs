@@ -152,3 +152,9 @@ fn the_dutch_rule_matches_the_cached_registry_entry() {
     let example = value("IBAN electronic format example");
     assert_eq!(Iban::parse(example).unwrap().as_str(), example);
 }
+
+#[test]
+fn gives_the_bank_code_of_a_dutch_iban_only() {
+    assert_eq!(Iban::parse(VALID).unwrap().dutch_bank_code(), Some("TEST"));
+    assert_eq!(Iban::parse("DE09000000000000000001").unwrap().dutch_bank_code(), None);
+}
