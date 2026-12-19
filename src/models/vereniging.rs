@@ -287,6 +287,21 @@ async fn next_id() -> laravel::Result<KostenplaatsId> {
 }
 
 impl VerenigingId {
+    /// Locks the vereniging's row until the transaction ends, so the work that counts or numbers
+    /// the rows under it runs one at a time.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a 404 when the vereniging does not exist.
+    pub async fn lock(self) -> laravel::Result<()> {
+        Vereniging::query()
+            .filter(Vereniging::id.eq(self))
+            .lock_for_update()
+            .first_or_fail()
+            .await
+            .map(drop)
+    }
+
     /// Runs a request or a job inside this vereniging, in one transaction.
     ///
     /// Every query on the default connection joins the transaction, and row-level security shows

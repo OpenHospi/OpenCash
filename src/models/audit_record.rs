@@ -314,6 +314,9 @@ pub enum AuditAction {
     RecurringBookingSkipped,
     /// The penningmeester stopped a recurring booking.
     RecurringBookingStopped,
+    /// The penningmeester took a personal-data item out of a posted entry or its document; the
+    /// subject is the redaction.
+    PersonalDataRedacted,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

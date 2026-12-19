@@ -1,0 +1,18 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+
+    The stichting suspended a vereniging, or lifted its suspension; the reason is the bestuur's own.
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t[kind] -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":vereniging", vereniging) }}</p>
+<p><strong>{{ m.reason }}</strong></p>
+<p style="white-space: pre-line">{{ reason }}</p>
+{{ mail.button(t.open, link) }}
+<p>{{ m.reply }}</p>
+{% endblock %}

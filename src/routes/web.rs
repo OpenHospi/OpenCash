@@ -21,9 +21,10 @@ use crate::http::handlers::{
     kostenplaatsen, kostenplaatsgroepen, language, leaving, mollie_authorizations, mollie_connections, mollie_days,
     mollie_openings, mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
     passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
-    recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_choices,
-    sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer,
-    te_verwerken, user_invitations, users, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    recurring_bookings, recurring_skips, redactions, reports, rgs_moves, roles, second_factor, sessions, sign_in,
+    sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen,
+    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vrijwilligersregeling_jaren,
+    xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -153,6 +154,7 @@ pub fn routes(route: &mut Router) {
         route.get("/documenten/{document}/bestand", document_files::show);
         route.get("/documenten/{document}/pagina/{page}", document_pages::show);
         route.post("/boekingen/{entry}/correctie", corrections::store);
+        route.post("/boekingen/{entry}/verwijderingen", redactions::store);
         route.get("/declaraties", declaraties::index);
         // One receipt of at most 10 MB, with room for the form around it.
         route
