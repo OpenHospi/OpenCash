@@ -14,7 +14,6 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::http::handlers::home;
 use crate::models::{
     Bestuurswissel, CongressusKey, Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy,
     PasskeyReset, Person, Role, RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
@@ -155,7 +154,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render(
         "Settings/Users",
         props! {
-            shell => home::shell(&user).await?,
             people,
             invites,
             me => user.id,

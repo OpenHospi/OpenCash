@@ -13,7 +13,6 @@ use laravel::prelude::*;
 use laravel::validation::Sometimes;
 use serde_json::{Value, json};
 
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
     Account, Kostenplaats, KostenplaatsId, Kostenplaatsgroep, LedgerPolicy, RolePolicy, Subkostenplaats,
@@ -150,7 +149,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     Ok(inertia::render(
         "Settings/Kostenplaatsen",
         props! {
-            shell => home::shell(&user).await?,
             canViewUsers => user.can(RolePolicy::view, ()).await?,
             kostenplaatsen,
             groups,

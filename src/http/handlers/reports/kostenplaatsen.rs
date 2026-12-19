@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 
 use super::account_name;
 use super::export::{Cell, Format, Table};
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, Descriptions, Lines};
 use crate::models::{
@@ -306,7 +305,6 @@ pub async fn index(
     Ok(inertia::render(
         "Rapporten/Kostenplaatsen",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             versions => names,
             version => if overview.compare { Some(COMPARE.to_owned()) } else { keys.first().cloned() },
@@ -466,7 +464,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Kostenplaats",
         props! {
-            shell => home::shell(&user).await?,
             kostenplaats => json!({
                 "id": place.id,
                 "number": format!("{:03}", place.number),

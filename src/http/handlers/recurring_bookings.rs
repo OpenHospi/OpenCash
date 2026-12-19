@@ -9,7 +9,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::{home, te_verwerken};
+use crate::http::handlers::te_verwerken;
 use crate::models::{BookingKind, RecurringBooking, RecurringBookingId, Template, User};
 
 /// Lists the recurring bookings by their next date.
@@ -20,10 +20,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         list.push(summary(template).await?);
     }
 
-    Ok(inertia::render(
-        "Boekingen/Terugkerend",
-        props! { shell => home::shell(&user).await?, recurring => list },
-    ))
+    Ok(inertia::render("Boekingen/Terugkerend", props! { recurring => list }))
 }
 
 /// Describes a recurring booking for a list: its form's kind, description and amount, how often,

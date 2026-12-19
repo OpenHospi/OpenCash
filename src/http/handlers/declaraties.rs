@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{home, journal_entries, te_verwerken};
+use crate::http::handlers::{journal_entries, te_verwerken};
 use crate::models::{
     Account, Boekjaar, BtwStatus, Declaratie, DeclaratieId, DeclaratiePolicy, DeclaratieStatus, JournalEntry,
     JournalLine, Kostenplaats, LedgerPolicy, SIMPLIFIED_INVOICE_CENTS, Submission, User, Vereniging,
@@ -48,7 +48,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render(
         "Declaraties/Index",
         props! {
-            shell => home::shell(&user).await?,
             declaraties => rows,
             previous,
             prefill,
@@ -172,7 +171,6 @@ pub async fn show(
     Ok(inertia::render(
         "Declaraties/Show",
         props! {
-            shell => home::shell(&user).await?,
             review,
             declaratie => json!({
                 "id": declaratie.id,

@@ -12,7 +12,6 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::config::mollie::Mollie;
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
     Account, Bookable, CongressusInvoice, CongressusKey, IntegrationPolicy, MollieConnection, MollieConnectionError,
@@ -89,7 +88,6 @@ pub async fn index(
     Ok(inertia::render(
         "Settings/Koppelingen",
         props! {
-            shell => home::shell(&user).await?,
             congressus,
             mollie,
             setup,
