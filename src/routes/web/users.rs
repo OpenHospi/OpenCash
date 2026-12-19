@@ -6,7 +6,7 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    booking_rights, congressus_invitations, congressus_role_syncs, congressus_roles, hardware_key, passkey_resets,
+    booking_rights, congressus_role_syncs, congressus_roles, hardware_key, passkey_resets,
     penningmeester_proposals, penningmeesters, role_proposal_batches, role_proposal_confirmations,
     role_proposal_dismissals, roles, user_invitations, users,
 };
@@ -15,8 +15,6 @@ use crate::http::handlers::{
 pub fn routes(route: &mut Router) {
     route.get("/settings/users", users::index);
     route.post("/settings/users", users::store);
-    route.get("/settings/users/congressus", congressus_invitations::index);
-    route.post("/settings/users/congressus", congressus_invitations::store);
     route.get("/settings/users/congressus-roles", congressus_roles::index);
     route.post("/settings/users/congressus-roles", congressus_roles::store);
     route.post("/settings/users/congressus-roles/sync", congressus_role_syncs::store);

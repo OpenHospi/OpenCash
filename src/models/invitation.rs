@@ -10,7 +10,6 @@ use laravel::time::civil::Date;
 
 use crate::config::invitations::InvitationLimits;
 use crate::mail::SendInvitation;
-use crate::models::boekjaar::today;
 use crate::models::{
     AuditAction, AuditRecord, Grant, Passkey, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
     VerenigingStatus,
@@ -38,20 +37,6 @@ pub struct Invitation {
     pub appointed_on: Option<Date>,
     /// When a passkey accepted it, which uses the link up.
     pub accepted_at: Option<Timestamp>,
-    /// The day its mail goes out, for an invitation from the Congressus member list.
-    #[default]
-    pub mailed_on: Option<Date>,
-}
-
-/// What an invitation from the Congressus member list did.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
-pub struct FromCongressus {
-    /// Invited, with the mail going out today.
-    pub sent: u32,
-    /// Invited, with the mail waiting for a later day.
-    pub waiting: u32,
-    /// Already a user of the vereniging, so not invited again.
-    pub skipped: u32,
 }
 
 /// What the OpenCash team invites someone as at the console.
@@ -153,75 +138,6 @@ impl Invitation {
         Self::issue(Some(actor.id), user.id, offer.columns(), None)
             .await
             .map(drop)
-    }
-
-    /// Invites people from the vereniging's Congressus member list, each with the member id, as
-    /// members who submit declaraties, and mails each on the first day with room under the
-    /// vereniging's daily number. A person already a user of the vereniging is skipped.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `403` when `actor` may not invite members, a [`crate::encryption::KeyError`] and
-    /// the database's and the queue's errors.
-    // NOTE: ASVS 5.0 2.4.1 and the decision on #709 (2026-12-18): the addresses come from the
-    // vereniging's own member administration, so a daily number per vereniging limits the mail,
-    // and the per-user hourly limit of a typed address does not apply.
-    pub async fn send_from_congressus(actor: &User, people: Vec<(i64, Person)>) -> laravel::Result<FromCongressus> {
-        let vereniging = actor.vereniging_id;
-        vereniging.lock().await?;
-        actor
-            .authorize(InvitationPolicy::create, &Invitee { kind: None, user: None })
-            .await?;
-        let per_day = u64::from(laravel::config().section::<InvitationLimits>().from_congressus);
-        let today = today()?;
-        let (mut day, mut used) = (today, Self::mailed(today).await?);
-        let mut done = FromCongressus::default();
-        for (member, person) in people {
-            let index = User::index_of_email(vereniging, &person.email).await?;
-            let known = User::query()
-                .filter(User::vereniging_id.eq(vereniging))
-                .filter(User::email_index.eq(index))
-                .exists()
-                .await?;
-            if known {
-                done.skipped += 1;
-                continue;
-            }
-            while used >= per_day {
-                day = day.tomorrow()?;
-                used = Self::mailed(day).await?;
-            }
-            let mut user = User::register(vereniging, &person.name, &person.email).await?;
-            user.keep_congressus_member(member).await?;
-            let invitation = create!(Invitation {
-                user_id: user.id,
-                sent_by: Some(actor.id),
-                kind: None,
-                appointed_on: None,
-                mailed_on: Some(day),
-            })
-            .await?;
-            AuditRecord::write(Some(actor.id), AuditAction::InvitationSent, invitation.id.into(), None).await?;
-            let job = SendInvitation {
-                vereniging,
-                invitation: invitation.id,
-            };
-            if day == today {
-                job.dispatch().await?;
-                done.sent += 1;
-            } else {
-                job.dispatch().delay(day.in_tz("Europe/Amsterdam")?).await?;
-                done.waiting += 1;
-            }
-            used += 1;
-        }
-
-        Ok(done)
-    }
-
-    /// Counts the invitations from the Congressus member list whose mail goes out on `day`.
-    async fn mailed(day: Date) -> laravel::Result<u64> {
-        Self::query().filter(Self::mailed_on.eq(day)).count().await
     }
 
     /// Sends a user the open latest invitation again, which voids the earlier link.

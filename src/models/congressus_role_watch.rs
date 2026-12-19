@@ -105,11 +105,12 @@ impl CongressusRoleWatch {
 }
 
 // NOTE: Congressus API v30, "Rate limiting" and "Webhooks": calls come in bursts and retry; one
-// queued watch per vereniging takes them all, the `polite` middleware waits out a 429 or an
-// outage, and the daily run retries a failure.
-#[job(name = "congressus.role_watch", queue = "congressus", unique_for = 15.minutes(), retry_for = 2.hours(), timeout = 30.minutes())]
+// queued watch per vereniging takes them all; the debounce keeps the latest dispatch, so a call
+// during a run is never lost; the `polite` middleware waits out a 429 or an outage, and the daily
+// run retries a failure.
+#[job(name = "congressus.role_watch", queue = "congressus", debounce_for = 2.minutes(), max_wait = 15.minutes(), retry_for = 2.hours(), timeout = 30.minutes())]
 impl CongressusRoleWatch {
-    fn unique_id(&self) -> VerenigingId {
+    fn debounce_id(&self) -> VerenigingId {
         self.vereniging
     }
 

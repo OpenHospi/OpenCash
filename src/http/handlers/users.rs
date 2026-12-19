@@ -180,13 +180,13 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             hardwareKey => Vereniging::hardware_key_required(user.vereniging_id).await?,
             tooFew => Role::too_few(user.vereniging_id).await?,
             startSkipped => skipped_start_items(&user).await?,
-            congressus => congressus_invites(&user).await?,
+            congressus => congressus_roles(&user).await?,
         },
     ))
 }
 
-/// Tells whether the user may invite members from the vereniging's Congressus member list.
-async fn congressus_invites(user: &User) -> laravel::Result<bool> {
+/// Tells whether the page links to the roles from Congressus groups.
+async fn congressus_roles(user: &User) -> laravel::Result<bool> {
     if CongressusKey::of(user.vereniging_id).await?.is_none() {
         return Ok(false);
     }

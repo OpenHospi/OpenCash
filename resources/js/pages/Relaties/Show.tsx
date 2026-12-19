@@ -26,7 +26,7 @@ interface Line {
 }
 
 interface Props {
-    relatie: RelatieFields & { inactive: boolean; member: boolean };
+    relatie: RelatieFields & { inactive: boolean; member: boolean; memberNumber: string | null };
     open: Open;
     lines: Line[];
     canConfigure: boolean;
@@ -43,7 +43,13 @@ export default function Show({ relatie, open, lines, canConfigure }: Props) {
         <Page
             title={relatie.name}
             crumbs={[{ label: t.navigation.relaties, href: '/relaties' }]}
-            line={[r.kinds[relatie.kind], relatie.iban].filter(Boolean).join(' · ')}
+            line={[
+                r.kinds[relatie.kind],
+                relatie.memberNumber && r.memberNumber(relatie.memberNumber),
+                relatie.iban,
+            ]
+                .filter(Boolean)
+                .join(' · ')}
             action={
                 canConfigure && (
                     <div className="flex gap-2">

@@ -91,6 +91,12 @@ pub(crate) async fn finish(
 ) -> laravel::Result<Redirect> {
     match outcome {
         Ok((user, due)) => {
+            // NOTE: decision on #995 (owner, 2026-12-19): a member whose access ended signs in with
+            // no factor, a passkey included; ASVS 5.0 16.3.1: the refusal is logged with ids only.
+            if !user.vereniging_id.scope(async || user.admitted().await).await? {
+                tracing::info!(request = %request_id, vereniging = %user.vereniging_id, "a passkey sign-in of a member without access was refused");
+                laravel::validation::invalid!(credential => "noAccess");
+            }
             auth.login(&user).await?;
             SignedIn::start(session, user.vereniging_id);
             SignedIn::hardware_key_due(session, due);

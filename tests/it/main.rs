@@ -26,7 +26,6 @@ mod chart_of_accounts;
 mod concepts;
 mod congressus_collections;
 mod congressus_gate;
-mod congressus_invitations;
 mod congressus_keys;
 mod congressus_live;
 mod congressus_proposals;
