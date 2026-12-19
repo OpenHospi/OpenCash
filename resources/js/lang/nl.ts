@@ -3,6 +3,7 @@
 
 import type { BankTransactionFamily } from '@/lib/bank-transaction-codes';
 import { rubrieken, sections } from '@/lib/btw-rubrieken';
+import { euros } from '@/lib/money';
 
 const nl = {
     site: {
@@ -501,6 +502,10 @@ const nl = {
         boekjaarEnd: 'Kies de laatste dag van een maand, na het begin van het boekjaar.',
         statutenOn: 'Vul de datum van de statutenwijziging in.',
         boekjaarLinesWaiting: 'Er staan nog bankregels van dit boekjaar in Te verwerken. Verwerk die eerst.',
+        mollieDifference: (cents: string) =>
+            `Het Mollie-saldo wijkt ${euros('nl', Number(cents))} af van Mollie op de laatste dag. Geef een reden om toch af te sluiten.`,
+        mollieUnreachable:
+            'Mollie is niet bereikbaar, dus het Mollie-saldo is niet te controleren. Geef een reden om toch af te sluiten.',
         reopenReason: 'Geef een reden om het boekjaar te heropenen.',
         alvOn: 'Kies de datum van de ALV, na het einde van het boekjaar.',
         jaarstukkenMonths: 'Kies 1 tot en met 6 maanden. De statuten mogen de wettelijke termijn alleen korter maken.',
@@ -2127,6 +2132,10 @@ const nl = {
         openingPost: 'Beginsaldo boeken',
         openingAgrees: 'Het Mollie-saldo sluit aan op de boekhouding.',
         openingUnreachable: 'Mollie is niet bereikbaar, dus het beginsaldo is nu niet te lezen.',
+        balance: 'Mollie-saldo',
+        balanceAgrees: 'Het Mollie-saldo sluit aan op Mollie.',
+        balanceDifference: 'Verschil',
+        balanceUnreachable: 'Mollie is niet bereikbaar, dus het saldo is nu niet te vergelijken.',
     },
     exportAndLeave: {
         export: 'Export',

@@ -454,13 +454,13 @@ async fn the_penningmeester_closes_reopens_and_records_the_alv(app: Application)
                 404,
                 "an open year"
             );
-            Boekjaar::close(&pen, id).await?;
+            Boekjaar::close(&pen, id, None).await?;
             assert_eq!(Boekjaar::find_or_fail(id).await?.state, BoekjaarState::Afgesloten);
-            assert_eq!(status(Boekjaar::close(&pen, id).await), 404);
+            assert_eq!(status(Boekjaar::close(&pen, id, None).await), 404);
             assert_eq!(status(Boekjaar::reopen(&pen, id, "  ").await), 422);
             Boekjaar::reopen(&pen, id, "Late bon van de feestcommissie").await?;
             assert_eq!(Boekjaar::find_or_fail(id).await?.state, BoekjaarState::Open);
-            Boekjaar::close(&pen, id).await?;
+            Boekjaar::close(&pen, id, None).await?;
 
             Ok((id, bestuurslid.person().await?.email))
         })
@@ -527,7 +527,7 @@ async fn reopened(pen: &User, reason: &str) -> laravel::Result<ReopenedNotice> {
         .vereniging_id
         .scope(async || {
             let id = Boekjaar::query().first_or_fail().await?.id;
-            Boekjaar::close(pen, id).await?;
+            Boekjaar::close(pen, id, None).await?;
             Boekjaar::reopen(pen, id, reason).await?;
 
             Ok(id)
@@ -612,7 +612,7 @@ async fn a_vastgesteld_boekjaar_is_final_in_the_database(app: Application) -> la
     let id = a
         .scope(async || {
             let id = Boekjaar::query().first_or_fail().await?.id;
-            Boekjaar::close(&pen, id).await?;
+            Boekjaar::close(&pen, id, None).await?;
             Boekjaar::vaststellen(&pen, id, date(2027, 11, 20)).await?;
 
             Ok(id)
@@ -650,7 +650,7 @@ async fn only_the_penningmeester_manages_the_boekjaar(app: Application) -> larav
             ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(&pen, name, grant).await?;
-            assert_eq!(status(Boekjaar::close(&holder, id).await), 403, "{name}");
+            assert_eq!(status(Boekjaar::close(&holder, id, None).await), 403, "{name}");
             assert_eq!(
                 status(Boekjaar::open_next(&holder, Length::TwelveMonths).await),
                 403,
@@ -664,7 +664,7 @@ async fn only_the_penningmeester_manages_the_boekjaar(app: Application) -> larav
             );
         }
         assert_eq!(
-            status(Boekjaar::close(&pen_b, id).await),
+            status(Boekjaar::close(&pen_b, id, None).await),
             403,
             "another vereniging's penningmeester"
         );
@@ -677,7 +677,7 @@ async fn only_the_penningmeester_manages_the_boekjaar(app: Application) -> larav
     b.scope(async || {
         assert!(Vereniging::find(a).await?.is_none());
         assert!(Boekjaar::find(id_a).await?.is_none());
-        assert_eq!(status(Boekjaar::close(&pen_b, id_a).await), 404);
+        assert_eq!(status(Boekjaar::close(&pen_b, id_a, None).await), 404);
         assert_eq!(boekjaren().await?.len(), 1);
 
         Ok(())
@@ -711,7 +711,7 @@ async fn a_closed_boekjaar_keeps_the_rgs_codes_it_closed_with(app: Application) 
                 None,
                 "an open boekjaar follows the account"
             );
-            Boekjaar::close(&pen, boekjaar.id).await?;
+            Boekjaar::close(&pen, boekjaar.id, None).await?;
 
             let mut zaalhuur = Account::query()
                 .filter(Account::number.eq("4000"))

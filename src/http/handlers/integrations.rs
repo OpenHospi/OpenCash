@@ -20,7 +20,8 @@ use crate::models::{
 use crate::mollie;
 
 /// Shows the Congressus API key and whether Mollie is connected, to which organisation and since
-/// when; to the penningmeester also the start of the pull and the opening entry it proposes.
+/// when, and the Mollie-saldo account beside Mollie's balance; to the penningmeester also the
+/// start of the pull and the opening entry it proposes.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     config: Section<Mollie>,
@@ -64,8 +65,10 @@ pub async fn index(
                     setup["profiles"] = profiles(&mut connection).await?;
                 }
             }
+            let balance = reconciliation(&mut connection).await?;
             Some(json!({
                 "organization": connection.organization_name().await?,
+                "balance": balance,
                 "connectedAt": connection.connected_at,
                 "congressusProfile": connection.congressus_profile,
                 "automatic": match connection.automatic().await? {
@@ -95,6 +98,26 @@ pub async fn index(
             canEdit => can_edit,
         },
     ))
+}
+
+/// The Mollie-saldo account beside Mollie's balance now, once the account is chosen; an outage
+/// shows as such, never as a zero difference.
+async fn reconciliation(connection: &mut MollieConnection) -> laravel::Result<Value> {
+    match connection.reconcile(today()?).await {
+        Ok(Some(reconciliation)) => {
+            let difference = reconciliation.difference()?;
+            Ok(json!({
+                "state": if difference == 0 { "agrees" } else { "differs" },
+                "mollie": reconciliation.mollie,
+                "ledger": reconciliation.ledger,
+                "difference": difference,
+            }))
+        }
+        Ok(None) => Ok(Value::Null),
+        // NOTE: .claude/rules/reliability.md: an outage shows as such, never as a zero balance.
+        Err(error) if error.downcast_ref::<MollieConnectionError>().is_some() => Ok(json!({ "state": "unreachable" })),
+        Err(error) => Err(error),
+    }
 }
 
 /// The choices of the penningmeester: the proposed start and the Mollie-saldo accounts until the

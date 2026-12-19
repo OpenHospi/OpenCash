@@ -388,13 +388,24 @@ pub struct BalanceReport {
 
 #[derive(Debug, Deserialize)]
 struct ReportTotals {
-    open: ReportOpen,
+    open: ReportSide,
+    close: ReportSide,
 }
 
 #[derive(Debug, Deserialize)]
-struct ReportOpen {
+struct ReportSide {
     available: ReportAmount,
     pending: ReportAmount,
+}
+
+impl ReportSide {
+    fn cents(&self) -> Result<i64, MollieError> {
+        self.available
+            .amount
+            .cents()?
+            .checked_add(self.pending.amount.cents()?)
+            .ok_or(MollieError::Unreadable("balance report"))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -409,13 +420,50 @@ impl BalanceReport {
     ///
     /// Returns [`MollieError::Unreadable`] for an amount that is not whole euro cents.
     pub fn opening_cents(&self) -> Result<i64, MollieError> {
-        let open = &self.totals.open;
-        open.available
-            .amount
-            .cents()?
-            .checked_add(open.pending.amount.cents()?)
-            .ok_or(MollieError::Unreadable("balance report"))
+        self.totals.open.cents()
     }
+
+    /// Returns the available and the pending amount at the close together, in cents.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MollieError::Unreadable`] for an amount that is not whole euro cents.
+    pub fn closing_cents(&self) -> Result<i64, MollieError> {
+        self.totals.close.cents()
+    }
+}
+
+/// A balance as it stands now (Mollie OpenAPI, schema `entity-balance`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Balance {
+    available_amount: Amount,
+    pending_amount: Amount,
+}
+
+impl Balance {
+    /// Returns the available and the pending amount together, in cents.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MollieError::Unreadable`] for an amount that is not whole euro cents.
+    pub fn cents(&self) -> Result<i64, MollieError> {
+        self.available_amount
+            .cents()?
+            .checked_add(self.pending_amount.cents()?)
+            .ok_or(MollieError::Unreadable("balance"))
+    }
+}
+
+/// Reads the primary balance as it stands now.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operation `get-primary-balance` (scope balances.read): `availableAmount`
+// can be paid out, `pendingAmount` is still on its way; together they are what Mollie holds.
+pub async fn primary_balance(access: &Access) -> Result<Balance, MollieError> {
+    json(access.api().get("/balances/primary"), "balance").await
 }
 
 /// Reads the report of the primary balance for the day `on`, whose opening is the balance at the

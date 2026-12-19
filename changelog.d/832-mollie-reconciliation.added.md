@@ -1,0 +1,1 @@
+- The Mollie card under Koppelingen shows the Mollie-saldo account beside Mollie's own balance, and the difference when they disagree. Closing a boekjaar while they differ at its end, or while Mollie cannot be reached, asks for a reason, which is kept.

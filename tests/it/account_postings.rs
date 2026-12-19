@@ -104,7 +104,7 @@ async fn an_account_is_disabled_only_without_a_balance_in_an_open_boekjaar(app: 
 
         let first = Boekjaar::query().first_or_fail().await?.id;
         Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
-        Boekjaar::close(&pen, first).await
+        Boekjaar::close(&pen, first, None).await
     })
     .await?;
 
