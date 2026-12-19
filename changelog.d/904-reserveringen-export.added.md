@@ -1,0 +1,1 @@
+- The Excel, CSV and PDF export of the kostenplaatsen report now carries the Reserveringen as a table of its own: in Excel its own sheet, in CSV a section after the kostenplaatsen, and in PDF a table under them. It has the same columns as the block on the page.

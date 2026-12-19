@@ -512,7 +512,7 @@ pub async fn booked_reserves(boekjaar: &Boekjaar) -> laravel::Result<HashMap<Acc
                                         AND s.account_id = l.account_id
            CROSS JOIN LATERAL (SELECT coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
            CROSS JOIN LATERAL (SELECT coalesce(
-                   (SELECT m.debit_credit FROM rgs_codes m WHERE m.version = a.rgs_version AND m.code = l.rgs_mutatie),
+                   (SELECT m.debit_credit FROM rgs_codes m WHERE m.version = l.rgs_version AND m.code = l.rgs_mutatie),
                    CASE WHEN l.amount < 0 THEN 'C' ELSE 'D' END) AS side) d
           WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id} AND NOT l.opens
             AND k.rgs_code LIKE 'BEiv%' AND k.rgs_code <> 'BEivOreRvh' AND k.rgs_code NOT LIKE 'BEivOvrAlr%'
