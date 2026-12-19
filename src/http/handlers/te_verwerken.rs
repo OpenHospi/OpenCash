@@ -17,7 +17,7 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, recurring_bookings};
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, Declaratie, InvoiceProposal,
-    LedgerPolicy, MollieTransaction, RecurringBooking, User, VerenigingId, receivables, today,
+    LedgerPolicy, MollieSettlement, MollieTransaction, RecurringBooking, User, VerenigingId, receivables, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -93,6 +93,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             "rows": MollieTransaction::proposal(vereniging, day.on).await?,
         }));
     }
+    let settlements = MollieSettlement::proposals(vereniging).await?;
     Ok(inertia::render(
         "TeVerwerken/Index",
         props! {
@@ -100,6 +101,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             canBook => can_book,
             due,
             mollie,
+            settlements,
             accounts,
             lines => lines(vereniging, &waiting, &names).await?,
             parked => parked(vereniging).await?,
