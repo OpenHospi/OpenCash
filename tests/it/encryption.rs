@@ -529,3 +529,20 @@ fn a_test_run_refuses_an_openbao_it_does_not_throw_away() {
     assert!(!run.status.success());
     assert!(String::from_utf8_lossy(&run.stdout).contains("the tests leave a Transit key per vereniging"));
 }
+
+// NOTE: OWASP ASVS 5.0 15.2.2: an OpenBao answer past the cap is never read whole.
+#[laravel::test]
+async fn an_oversized_key_service_answer_fails_loud(_app: Application) -> laravel::Result<()> {
+    let _http = client::fake().with(
+        "openbao.test/*",
+        client::response().status(200).body(" ".repeat(65 * 1024)),
+    );
+    let error = encryption::renew_token("https://openbao.test", "synthetic")
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.status(), 503, "{error:?}");
+    assert!(matches!(key_error(&error), Some(KeyError::Unreachable(_))), "{error:?}");
+
+    Ok(())
+}

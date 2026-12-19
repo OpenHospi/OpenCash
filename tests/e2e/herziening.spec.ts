@@ -16,6 +16,8 @@ test('the penningmeester sets the deduction ratio of the herziening with a reaso
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
     await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    // Exact: before the save, the history's "Niet btw-plichtig" also holds the words.
+    await expect(page.getByRole('cell', { name: 'Btw-plichtig', exact: true })).toBeVisible();
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
     await page.getByRole('link', { name: 'Beginbalans', exact: true }).click();
