@@ -24,6 +24,10 @@ test('the penningmeester enters, adopts and revises the begroting and reads it a
     const lasten = page.getByLabel('Begrote lasten Algemeen');
     await lasten.fill('100');
     await page.getByLabel('Begrote lasten Onvoorzien').fill('25');
+    // A planned toevoeging goes to a bestemmingsreserve; the algemene reserve takes what is left.
+    const reserves = page.getByRole('table', { name: 'Reserveringen' });
+    await expect(reserves.getByRole('row', { name: /0500/ })).toHaveCount(0);
+    await page.getByLabel('Toevoeging aan Bestemmingsreserve lustrum').fill('1500');
     const saved = page.waitForResponse((response) => response.url().includes('/settings/begroting'));
     await page.getByRole('button', { name: 'Opslaan' }).first().click();
     await saved;
@@ -59,11 +63,17 @@ test('the penningmeester enters, adopts and revises the begroting and reads it a
     await page.getByRole('dialog').getByLabel('Naam').fill('Herbegroting');
     await page.getByRole('dialog').getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByLabel('Begrote lasten Algemeen')).toHaveValue('100,00');
+    await expect(page.getByLabel('Toevoeging aan Bestemmingsreserve lustrum')).toHaveValue('1.500,00');
 
     await page.goto('/rapporten/kostenplaatsen');
     const table = page.getByRole('table', { name: /^Begroting / });
     await expect(table.getByRole('columnheader', { name: 'Herbegroting', exact: true })).toBeVisible();
     await expect(table.getByRole('row', { name: /^Onvoorzien/ })).toContainText('€ 25,00');
+    await expect(
+        page.getByRole('table', { name: 'Reserveringen' }).getByRole('row', {
+            name: /Toevoeging aan Bestemmingsreserve lustrum/,
+        }),
+    ).toContainText('€ 1.500,00');
     await page.getByRole('combobox', { name: 'Versie' }).click();
     await page.getByRole('option', { name: 'Begroting naast herbegroting' }).click();
     await expect(page).toHaveURL(/versie=vergelijken/);

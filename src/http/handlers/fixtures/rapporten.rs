@@ -308,6 +308,7 @@ pub async fn show(
                     kostenplaatsen => data["rows"].take(),
                     onvoorzien => data["onvoorzien"].take(),
                     total => data["total"].take(),
+                    reserveringen => data["reserveringen"].take(),
                 },
             )
         }

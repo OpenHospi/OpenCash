@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The begroting of a boekjaar: begrote baten and lasten per kostenplaats, plus Onvoorzien, in
-//! versions dated by the ALV (docs/ARCHITECTURE.md 4.5).
+//! The begroting of a boekjaar: begrote baten and lasten per kostenplaats, plus Onvoorzien, and
+//! the planned toevoeging and onttrekking per reserve, in versions dated by the ALV
+//! (docs/ARCHITECTURE.md 4.5).
 
 use std::collections::HashMap;
 
@@ -18,8 +19,8 @@ use serde::Serialize;
 use crate::encryption;
 use crate::models::report;
 use crate::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy, User, Vereniging,
-    VerenigingId,
+    AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy,
+    NamedReserve, User, Vereniging, VerenigingId, reserve_accounts,
 };
 
 super::id! {
@@ -52,6 +53,14 @@ pub struct BudgetLine {
     pub kostenplaats_id: KostenplaatsId,
     pub baten: i64,
     pub lasten: i64,
+}
+
+/// The planned toevoeging to and onttrekking from one reserve in a version, in cents.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, db::FromRow)]
+pub struct ReserveLine {
+    pub account_id: AccountId,
+    pub toevoeging: i64,
+    pub onttrekking: i64,
 }
 
 /// How far a kostenplaats has booked its begrote lasten: past the vereniging's threshold, or over
@@ -303,6 +312,13 @@ impl Begroting {
             )
             .statement()
             .await?;
+            db::query!(
+                "INSERT INTO begroting_reserves (vereniging_id, begroting_id, account_id, toevoeging, onttrekking)
+                 SELECT vereniging_id, {id}, account_id, toevoeging, onttrekking FROM begroting_reserves
+                  WHERE vereniging_id = {vereniging} AND begroting_id = {before}"
+            )
+            .statement()
+            .await?;
         }
         AuditRecord::write(Some(actor.id), AuditAction::BegrotingAdded, id.into(), None).await?;
         if let Some(on) = adopted_on {
@@ -325,18 +341,20 @@ impl Begroting {
             .await
     }
 
-    /// Sets the begrote baten and lasten of the kostenplaatsen given, and Onvoorzien; the others
-    /// keep theirs.
+    /// Sets the begrote baten and lasten of the kostenplaatsen given, the planned toevoeging and
+    /// onttrekking of the reserves given, and Onvoorzien; the others keep theirs.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a validation error on `begroting`
-    /// once the ALV adopted this version, which the database refuses as well, and on
-    /// `kostenplaatsen` for a kostenplaats of another vereniging.
+    /// once the ALV adopted this version, which the database refuses as well, on `kostenplaatsen`
+    /// for a kostenplaats of another vereniging, and on `reserves` for an account that is no
+    /// reserve of the vereniging.
     pub async fn set(
         &mut self,
         actor: &User,
         lines: &HashMap<KostenplaatsId, (Amount, Amount)>,
+        reserves: &HashMap<AccountId, (Amount, Amount)>,
         onvoorzien: Amount,
     ) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
@@ -349,6 +367,25 @@ impl Begroting {
             .await?;
         if usize::try_from(known).ok() != Some(ids.len()) {
             invalid!(kostenplaatsen => "kostenplaatsUnknown");
+        }
+        let known: Vec<AccountId> = Self::reserves(vereniging)
+            .await?
+            .iter()
+            .map(|account| account.id)
+            .collect();
+        if reserves.keys().any(|account| !known.contains(account)) {
+            invalid!(reserves => "reserveUnknown");
+        }
+        for (&account, &(toevoeging, onttrekking)) in reserves {
+            let (toevoeging, onttrekking) = (toevoeging.get(), onttrekking.get());
+            db::query!(
+                "INSERT INTO begroting_reserves (vereniging_id, begroting_id, account_id, toevoeging, onttrekking)
+                 VALUES ({vereniging}, {id}, {account}, {toevoeging}, {onttrekking})
+                 ON CONFLICT (begroting_id, account_id)
+                 DO UPDATE SET toevoeging = excluded.toevoeging, onttrekking = excluded.onttrekking"
+            )
+            .statement()
+            .await?;
         }
         for (&kostenplaats, &(baten, lasten)) in lines {
             let (baten, lasten) = (baten.get(), lasten.get());
@@ -399,6 +436,37 @@ impl Begroting {
         .collect())
     }
 
+    /// Returns the planned toevoeging and onttrekking per reserve of this version.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn reserve_lines(&self) -> laravel::Result<HashMap<AccountId, ReserveLine>> {
+        let (vereniging, id) = (self.vereniging_id, self.id);
+        Ok(db::query!(
+            "SELECT account_id, toevoeging, onttrekking FROM begroting_reserves
+              WHERE vereniging_id = {vereniging} AND begroting_id = {id}"
+        )
+        .select_as::<ReserveLine>()
+        .await?
+        .into_iter()
+        .map(|line| (line.account_id, line))
+        .collect())
+    }
+
+    /// Lists the reserves of `vereniging` a begroting plans for, by number: every reserve account
+    /// but the algemene reserve, which takes what is left of the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a key error when a name does not decrypt.
+    // NOTE: decision on #859 (2026-12-19); the database refuses another account as well.
+    pub async fn reserves(vereniging: VerenigingId) -> laravel::Result<Vec<NamedReserve>> {
+        let mut reserves = reserve_accounts(vereniging).await?;
+        reserves.retain(|reserve| !reserve.rgs_code.starts_with("BEivOvrAlr"));
+        Ok(reserves)
+    }
+
     /// Decrypts the name of the version, such as "Herbegroting H-ALV".
     ///
     /// # Errors
@@ -420,4 +488,47 @@ impl Begroting {
 
         Ok(())
     }
+}
+
+/// What the resultaatbestemming of `boekjaar` booked per reserve, as toevoeging and onttrekking in
+/// cents: the lines on a reserve of the entries with a line on the account of the result (RGS
+/// `BEivOreRvh`). The beginbalans stays out.
+///
+/// # Errors
+///
+/// Returns the database's error.
+// NOTE: decision on #859 (2026-12-19): the side RGS gives a line's mutatiecode (Avh, Tad, Toe, Dot
+// credit; Oad, Ont, Vrv debit) says which; a line without one goes by its own side. A correction
+// keeps its line's mutatiecode, so it nets out within the same kind.
+pub async fn booked_reserves(boekjaar: &Boekjaar) -> laravel::Result<HashMap<AccountId, (i64, i64)>> {
+    let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
+    let rows = db::query!(
+        "SELECT l.account_id,
+                coalesce(sum(-l.amount) FILTER (WHERE side = 'C'), 0)::bigint AS toevoeging,
+                coalesce(sum(l.amount) FILTER (WHERE side = 'D'), 0)::bigint AS onttrekking
+           FROM ledger_lines l
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
+                                        AND s.account_id = l.account_id
+           CROSS JOIN LATERAL (SELECT coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
+           CROSS JOIN LATERAL (SELECT coalesce(
+                   (SELECT m.debit_credit FROM rgs_codes m WHERE m.version = a.rgs_version AND m.code = l.rgs_mutatie),
+                   CASE WHEN l.amount < 0 THEN 'C' ELSE 'D' END) AS side) d
+          WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id} AND NOT l.opens
+            AND k.rgs_code LIKE 'BEiv%' AND k.rgs_code <> 'BEivOreRvh' AND k.rgs_code NOT LIKE 'BEivOvrAlr%'
+            AND EXISTS (SELECT FROM ledger_lines r
+                          JOIN accounts ra ON ra.vereniging_id = r.vereniging_id AND ra.id = r.account_id
+                          LEFT JOIN boekjaar_accounts rs ON rs.vereniging_id = r.vereniging_id AND rs.boekjaar_id = {id}
+                                                        AND rs.account_id = r.account_id
+                         WHERE r.vereniging_id = l.vereniging_id AND r.entry_key = l.entry_key
+                           AND coalesce(rs.rgs_code, ra.rgs_code) = 'BEivOreRvh')
+          GROUP BY l.account_id"
+    )
+    .select_as::<ReserveLine>()
+    .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.account_id, (row.toevoeging, row.onttrekking)))
+        .collect())
 }

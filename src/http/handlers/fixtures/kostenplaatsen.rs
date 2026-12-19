@@ -409,6 +409,9 @@ pub fn report(variant: &Variant, version: &str) -> Value {
         "total": total,
         "rows": rows,
         "onvoorzien": budget_row(versions, onvoorzien, 0, 0),
+        "reserveringen": [
+            { "kind": "toevoeging", "reserve": "Bestemmingsreserve lustrum", "budgets": versions.iter().map(|&key| (key.to_owned(), json!(150000))).collect::<serde_json::Map<_, _>>(), "booked": 0 },
+        ],
     })
 }
 

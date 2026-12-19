@@ -464,6 +464,9 @@ test('the budget report groups the kostenplaatsen and compares the budget versio
     await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('Over budget');
     await expect(table.getByText('Over budget').first()).toHaveClass(/sr-only/);
     await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('212,40');
+    await expect(page.getByRole('table', { name: 'Reserveringen' })).toContainText(
+        'Toevoeging aan Bestemmingsreserve lustrum',
+    );
     await page.goto('/_fixtures/rapporten/kostenplaatsen?versie=vergelijken');
     await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Begroting naast herbegroting');
     await expect(table.getByRole('columnheader', { name: 'Herbegroting (H-ALV)' })).toBeVisible();
