@@ -357,6 +357,8 @@ async fn the_admin_user_reaches_only_the_definer_triggers_of_its_decisions(_app:
             // Writes each decision to the vereniging's own notice and sets its status (#745, #556).
             "admin_audit_records_decide",
             "admin_audit_records_lift",
+            // Records a bezwaar against a rejection and decides it (#840).
+            "admin_audit_records_object",
             "admin_audit_records_suspend",
             "admin_audit_records_takeover",
         ]

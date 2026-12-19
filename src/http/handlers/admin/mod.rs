@@ -9,6 +9,8 @@ pub mod approvals;
 pub mod google;
 pub mod holds;
 pub mod notices;
+pub mod objection_decisions;
+pub mod objections;
 pub mod questions;
 pub mod rejections;
 pub mod sign_in;

@@ -34,8 +34,9 @@ REVOKE ALL ON FUNCTION verenigingen_to_delete(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION verenigingen_to_delete(date) TO opencash;
 
 -- 30 days read-only after the end date, 90 after a vereffening ended or after the day that was
--- recorded, whichever is later; the day after them it goes. The lock comes first, so a hold that
--- an admin inserts meanwhile (hold_waits_for_exit_deletion) is seen or waits for the commit.
+-- recorded, whichever is later; the day after them it goes, unless a hold or a bezwaar runs. The
+-- lock comes first, so a hold or a bezwaar that an admin inserts meanwhile
+-- (hold_waits_for_exit_deletion) is seen or waits for the commit.
 CREATE FUNCTION start_exit_deletion(today date) RETURNS text
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
@@ -54,7 +55,7 @@ BEGIN
     IF least(leaving.leaves_on + 31, greatest(leaving.liquidation_ended_on, leaving.liquidation_recorded_on) + 91) IS NULL
        OR least(leaving.leaves_on + 31, greatest(leaving.liquidation_ended_on, leaving.liquidation_recorded_on) + 91) > today THEN
         RETURN 'not_due';
-    ELSIF vereniging_held(v) THEN
+    ELSIF vereniging_held(v) OR objection_received_on(v) IS NOT NULL THEN
         RETURN 'held';
     END IF;
     PERFORM set_config('opencash.exit_deletion', 'on', true);
@@ -81,7 +82,7 @@ BEGIN
     RETURN NEW;
 END $$;
 CREATE TRIGGER hold_waits_for_exit_deletion BEFORE INSERT ON admin_audit_records
-    FOR EACH ROW WHEN (NEW.action = 'hold_started') EXECUTE FUNCTION hold_waits_for_exit_deletion();
+    FOR EACH ROW WHEN (NEW.action IN ('hold_started', 'objection_received')) EXECUTE FUNCTION hold_waits_for_exit_deletion();
 
 CREATE FUNCTION erase_vereniging(tables text[]) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -95,8 +96,8 @@ BEGIN
     PERFORM set_config('opencash.exit_deletion', '', true);
     IF NOT gone THEN
         RAISE EXCEPTION 'the key of vereniging % is not deleted', v USING ERRCODE = 'check_violation';
-    ELSIF vereniging_held(v) THEN
-        RAISE EXCEPTION 'an order to preserve the data of vereniging % runs', v USING ERRCODE = 'check_violation';
+    ELSIF vereniging_held(v) OR objection_received_on(v) IS NOT NULL THEN
+        RAISE EXCEPTION 'an order to preserve the data of vereniging % or its bezwaar runs', v USING ERRCODE = 'check_violation';
     END IF;
     FOREACH t IN ARRAY tables LOOP
         IF t LIKE 'admin\\_%' OR NOT EXISTS (SELECT FROM information_schema.columns c
