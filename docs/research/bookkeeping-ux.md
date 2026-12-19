@@ -9,7 +9,7 @@ Research date 2026-12-16. Sources are official help centres, product pages and A
 
 The owner's doubt is justified. Across the 15 products studied, a manual journal ("memoriaal", "journal entry") is never the main way to record a transaction. Every product leads with the bank: imported bank lines are processed one by one and linked to an invoice, a receipt, a declaratie or straight to an account. The memoriaal is a secondary form, often hidden, and several vendors tell users they usually do not need it. The general ledger is almost never a top-level screen; users reach the lines of an account by clicking a figure in the balans or the resultatenrekening, or from the chart of accounts. A screen called "Nieuwe boeking" with debit/credit lines as the first thing a student penningmeester meets runs against the industry pattern.
 
-OpenCash's core (v0.1.0) has no bank import yet, so the memoriaal is the only way in for now. The recommendation (section 9) is to keep the journal form as the expert path, and to give non-accountants a "geld in / geld uit" form that writes the same balanced journal entry, until "Te verwerken" bank lines arrive in the pilot.
+OpenCash's core (v0.1.0) has no bank import yet, so the memoriaal is the only way in for now. The recommendation (section 9) is to keep the journal form as the expert path, and to give non-accountants a "geld in / geld uit" form that writes the same balanced journal entry, until "Te verwerken" bank lines arrive in v0.2.0.
 
 ## Sources that could not be read
 
@@ -226,7 +226,7 @@ Name sections after the work, put setup in settings, keep the ledger behind the 
 ```
 Overzicht            home: 3 figures and the to-do counts
 Boekingen            list of all bookings (the journal), with "Nieuw" (split button)
-  Te verwerken       pilot: bank lines from camt.053 upload (badge with count)
+  Te verwerken       v0.2.0: bank lines from camt.053 upload (badge with count)
 Declaraties          when built; members' claims to approve and pay
 Rapporten
   Balans
@@ -246,7 +246,7 @@ Instellingen         (organisation)
 ### The booking flow
 
 1. **Two front doors, one journal entry.** "Nieuw" offers **Geld uit**, **Geld in** and **Memoriaal**.
-   - *Geld uit / Geld in* is the non-accountant's form: date, bank or kas account (Betaald van / Ontvangen op), then one or more lines with category (the account combobox, filtered to Lasten for geld uit, Baten for geld in), commissie, btw code when btw-plichtig, amount, and a document. OpenCash writes the balancing bank or kas line itself. This is the form Conscribo, Moneybird and FreeAgent put first, and it is what the pilot's "Te verwerken" bank lines will open prefilled, so the form is built once and reused.
+   - *Geld uit / Geld in* is the non-accountant's form: date, bank or kas account (Betaald van / Ontvangen op), then one or more lines with category (the account combobox, filtered to Lasten for geld uit, Baten for geld in), commissie, btw code when btw-plichtig, amount, and a document. OpenCash writes the balancing bank or kas line itself. This is the form Conscribo, Moneybird and FreeAgent put first, and it is what v0.2.0's "Te verwerken" bank lines will open prefilled, so the form is built once and reused.
    - *Memoriaal* is the expert form for corrections, accruals, depreciation, opening balances, the resultaatbestemming and year-end. Keep it, but behind the split button, as Moneybird and e-Boekhouden do.
 2. **The memoriaal form** follows the industry standard in every detail:
    - Header: date, omschrijving (required), boekstuk/document upload.
@@ -255,7 +255,7 @@ Instellingen         (organisation)
    - Prefill the balancing amount on a new line (QBO, Akaunting).
    - One-line hint via tooltip only, per `ui-less-text.md`.
 3. **Draft or not:** a booking posts on Boeken. A draft state is only needed if a reviewer must approve (Xero, ERPNext); that is a requirement question for the owner, not an engineering default.
-4. **Bank and kas lines in a memoriaal:** Xero refuses them and asks for a clearing account. OpenCash has no bank import in the core, so it must allow them now; in the pilot, decide whether a memoriaal on the bank should warn when a bank line exists for it (owner question).
+4. **Bank and kas lines in a memoriaal:** Xero refuses them and asks for a clearing account. OpenCash has no bank import in the core, so it must allow them now; with bank import (v0.2.0), decide whether a memoriaal on the bank should warn when a bank line exists for it (owner question).
 
 ### The ledger view (an account's page)
 
@@ -272,7 +272,7 @@ Instellingen         (organisation)
 
 ### Home
 
-Three figures: **Saldo bank en kas**, **Resultaat dit boekjaar** (baten minus lasten), and **Budget commissies** (spent vs begroot). Below them, to-do counts that link to the work: "12 bankregels te verwerken" (pilot), "3 declaraties te beoordelen", "2 documenten zonder boeking". This is Moneybird's layout plus Xero's Tasks widget, with no explanatory text.
+Three figures: **Saldo bank en kas**, **Resultaat dit boekjaar** (baten minus lasten), and **Budget commissies** (spent vs begroot). Below them, to-do counts that link to the work: "12 bankregels te verwerken" (v0.2.0), "3 declaraties te beoordelen", "2 documenten zonder boeking". This is Moneybird's layout plus Xero's Tasks widget, with no explanatory text.
 
 ### Why this pattern
 
@@ -283,7 +283,7 @@ Three figures: **Saldo bank en kas**, **Resultaat dit boekjaar** (baten minus la
 
 ## Questions for the owner (requirements, not engineering)
 
-1. Should the core ship the Geld in / Geld uit form beside the memoriaal, or only the memoriaal until bank import in the pilot?
+1. Should the core ship the Geld in / Geld uit form beside the memoriaal, or only the memoriaal until bank import in v0.2.0?
 2. Does a booking need a draft and an approval step (a second bestuurslid or the kascommissie), or does it post at once?
 3. Title of the result report in the UI: "Staat van baten en lasten" (legal) or "Exploitatie" (common usage), with the other in a tooltip?
 4. Should a memoriaal on a bank or kas account warn once bank import exists?

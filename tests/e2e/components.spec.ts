@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { expectPopoverClosed } from './popover';
+import { screenshot } from './session';
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/_fixtures/components');
@@ -163,9 +164,31 @@ test('the form submits the amount in whole cents', async ({ page }) => {
     expect((await request).postDataJSON()).toEqual({ date: firstOfThisMonth(), account: kas, amount: '125000' });
 });
 
+test('an amount field tidies what it can read', async ({ page }) => {
+    const amount = page.getByRole('textbox', { name: 'Bedrag' });
+    await amount.pressSequentially('1.222,0220');
+    await expect(amount).toHaveValue('1.222,02');
+
+    await amount.fill('');
+    await amount.evaluate((field) => {
+        const data = new DataTransfer();
+        data.setData('text', '1,005');
+        field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await amount.blur();
+    await expect(amount).toHaveValue('1,01');
+
+    await amount.fill('');
+    await amount.pressSequentially('12.5');
+    await amount.blur();
+    await expect(amount).toHaveValue('12,50');
+    await expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+    await screenshot(page, test.info(), 'bedrag-opgeschoond');
+});
+
 test('a refused amount says what to fix', async ({ page }) => {
     const amount = page.getByRole('textbox', { name: 'Bedrag' });
-    await amount.fill('12.50');
+    await amount.fill('1.2.5');
     await amount.blur();
     await expect(page.getByText('Vul een bedrag in euro in, zoals 12,50 of 1.250,00.')).toBeVisible();
     await expect(amount).toHaveAttribute('aria-invalid', 'true');

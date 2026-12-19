@@ -178,7 +178,7 @@ A job carries only the vereniging id and the Ponto account id, never decrypted d
 
 - **One Ponto line, one bank line:** a unique index on `(vereniging_id, ponto_transaction_id)` where the source is Ponto. The import upserts: a new id inserts; a known id with a newer `updatedAt` updates the line while it is unprocessed. A line already processed in Te verwerken is never changed (posted entries are immutable); the line gets a warning "De bank heeft deze regel gewijzigd na verwerking" with the old and new values, and the penningmeester corrects with a new entry if needed (`people-decide-opencash-reminds.md`).
 - **Ponto and uploads on the same account.** Moneybird's answer is to let the user choose the period: "Kies alleen de periode die je mist, zo voorkom je dubbele transacties" (<https://www.moneybird.nl/helpcenter/nl/articles/208068-bankkoppeling-via-ponto>). OpenCash does the same with a fixed rule, no heuristics: when the penningmeester links a Ponto account to an OpenCash bank account, OpenCash sets a **start date** (default: the day after the last uploaded statement of that account; the penningmeester may move it). Ponto lines before the start date are not imported. An upload for that account imports only lines before the start date; its lines on or after it are listed as "Al via Ponto" and skipped, and its closing balance is still checked against the ledger. This keeps the line key of #21 unchanged and needs no cross-source matching.
-- **Why not match line by line.** Ponto exposes `internalReference` (the bank's reference) and `endToEndId`. Whether `internalReference` equals the camt.053 `AcctSvcrRef` of the same bank is not documented by Ponto, and the sandbox has only fake banks (PC-Services, "Sandbox"). OpenCash stores `internalReference` in the line's bank-reference field, so a later comparison against a real upload in the pilot can show whether the two agree; until then the start date decides.
+- **Why not match line by line.** Ponto exposes `internalReference` (the bank's reference) and `endToEndId`. Whether `internalReference` equals the camt.053 `AcctSvcrRef` of the same bank is not documented by Ponto, and the sandbox has only fake banks (PC-Services, "Sandbox"). OpenCash stores `internalReference` in the line's bank-reference field, so a later comparison against a real upload can show whether the two agree; until then the start date decides.
 
 ### 3.6 Te verwerken
 
@@ -246,7 +246,7 @@ Proposal for the owner: accept 1 and 2 as recorded deviations for the Isabel leg
    `PONTO_CLIENT_ID`, `PONTO_CLIENT_SECRET`, `PONTO_APPLICATION_ID`, `PONTO_CERTIFICATE_PATH`, `PONTO_PRIVATE_KEY_PATH`, `PONTO_PRIVATE_KEY_PASSPHRASE`, `PONTO_API_URL=https://api.ibanity.com`, `PONTO_AUTHORIZATION_URL=https://sandbox-authorization.myponto.com/oauth2/auth`. The implementing change adds them to `.env.example` with empty values.
 8. Tell us only: "done", and the paying model the portal showed when Ponto Connect was activated, if it asked.
 
-### 5.2 Live, before the pilot
+### 5.2 Live, before go-live
 
 1. In the team space, create a **live application** and request access to Ponto Connect; the team form asks for company details, and "Our staff will quickly get in touch with you to explain the activation procedure" (Hub-GoLive, PC-GoLive). Isabel publishes no review checklist; what it asks of an integrator is only known after that contact. The API Hub terms bind the stichting as developer (<https://apihub.isabel.eu/terms-and-conditions/v3.0>, effective 1 May 2022); Ponto Connect also has "Special Terms and Conditions for Ponto Connect Partner Service" (named in PC-Services), which were not found publicly.
 2. In that contact: choose the **Customer Paying Model**; ask the current end-user price per account per month; ask whether account-information calls must be HTTP-signed in live (2.2); ask about hybrid post-quantum TLS on `api.ibanity.com` and the authorization hosts; ask for a DPA or the role split under the AVG.
@@ -282,6 +282,6 @@ To verify in the sandbox (engineering):
 8. Whether `updated-transactions` also lists created transactions.
 9. Synchronization spacing: 5 minutes (migration guide) or 30 minutes (API reference).
 
-To verify in the pilot (real bank): whether `internalReference` equals camt.053 `AcctSvcrRef` for each bank (3.5), and how far back Ponto returns history on first link.
+To verify with a real bank account: whether `internalReference` equals camt.053 `AcctSvcrRef` for each bank (3.5), and how far back Ponto returns history on first link.
 
 To vendor: the Ponto Connect v2 API reference and services pages, the Hub security and webhook pages, and Ponto's terms v5.0, under `docs/specs/` with a fetch script and `PROVENANCE.md` (`vendored-inputs.md`). The pages are a JavaScript app, so the script needs to fetch the rendered text or the OpenAPI file the reference links to ("OpenAPI" in PC-API's language menu); the licence is not stated, so cache only.
