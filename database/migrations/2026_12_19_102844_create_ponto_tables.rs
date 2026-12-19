@@ -9,6 +9,24 @@ CREATE POLICY vereniging ON ponto_connections USING (vereniging_id = current_ver
 ALTER TABLE ponto_accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON ponto_accounts USING (vereniging_id = current_vereniging());
 
+-- The scheduled read reaches an active vereniging only, up to its end date and the end of its
+-- vereffening, as the Mollie pull does.
+CREATE POLICY ponto_read ON ponto_connections FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.ponto_read', true) = 'on');
+CREATE POLICY ponto_read ON verenigingen FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.ponto_read', true) = 'on');
+CREATE FUNCTION verenigingen_with_ponto(today date) RETURNS SETOF bigint
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+    PERFORM set_config('opencash.ponto_read', 'on', true);
+    RETURN QUERY SELECT c.vereniging_id FROM ponto_connections c JOIN verenigingen v ON v.id = c.vereniging_id
+        WHERE v.status = 'active' AND NOT coalesce(least(v.leaves_on, v.liquidation_ended_on) < today, false)
+        ORDER BY c.vereniging_id;
+    PERFORM set_config('opencash.ponto_read', '', true);
+END $$;
+REVOKE ALL ON FUNCTION verenigingen_with_ponto(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION verenigingen_with_ponto(date) TO opencash;
+
 -- The schema builder sets every column of a composite key to NULL; an account that leaves the
 -- register of the vereniging leaves only its link.
 ALTER TABLE ponto_accounts ADD CONSTRAINT ponto_accounts_bank_account_foreign
@@ -35,6 +53,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("organization_name");
             table.foreign_id("connected_by").references("users");
             table.timestamp_tz("connected_at").use_current();
+            // When OpenCash last read every account through, and whether Ponto refused the refresh
+            // token so the penningmeester renews the consent at Ponto.
+            table.timestamp_tz("read_at").nullable();
+            table.boolean("reauthorize").default(false);
             table.unique(["vereniging_id"]);
             table.unique(["organization_id"]);
         })
@@ -60,6 +82,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("bank_account_id").nullable();
             table.timestamp_tz("authorization_expires_at").nullable();
             table.boolean("deprecated").default(false);
+            // The first day OpenCash reads, set when the account links to a bank account; uploads
+            // for the IBAN keep to the days before it.
+            table.date("starts_on").nullable();
+            // Ponto's booked balance and when Ponto took it from the bank, to set against the ledger.
+            table.big_integer("current_balance_cents").nullable();
+            table.timestamp_tz("balance_at").nullable();
             table.unique(["vereniging_id", "ponto_account_id"]);
             table.check("ponto_accounts_currency_check", db::raw!("currency ~ '^[A-Z][A-Z][A-Z]$'"));
             table.check(
@@ -69,7 +97,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // Only a euro account with an IBAN takes the place of a registered bank account.
             table.check(
                 "ponto_accounts_bank_account_check",
-                db::raw!("bank_account_id IS NULL OR (currency = 'EUR' AND iban IS NOT NULL)"),
+                db::raw!("bank_account_id IS NULL OR (currency = 'EUR' AND iban IS NOT NULL AND starts_on IS NOT NULL)"),
             );
         })
         .await?;
