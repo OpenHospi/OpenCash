@@ -33,6 +33,10 @@ BEGIN
     NEW.hash := audit_hash(previous.hash, NEW);
     RETURN NEW;
 END $$;
+-- A definer function runs with its owner's rights, so nobody calls it; the trigger fires it
+-- whatever the inserting user may execute (PostgreSQL 18 documentation, CREATE FUNCTION, \"Writing
+-- SECURITY DEFINER Functions Safely\", and CREATE TRIGGER; OWASP ASVS 5.0 8.4.1).
+REVOKE EXECUTE ON FUNCTION audit_records_chain() FROM PUBLIC;
 
 CREATE FUNCTION audit_records_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN

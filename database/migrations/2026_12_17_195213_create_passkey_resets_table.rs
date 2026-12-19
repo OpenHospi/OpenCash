@@ -5,11 +5,42 @@ use laravel::db::{self, Transaction};
 
 // A reset of another user's passkeys (ASVS 5.0 6.5.6, 6.4.6; decision on #443). The penningmeester
 // resets at once; a penningmeester's own reset is proposed by one bestuurslid and confirmed by a
-// second, so a user has one open proposal at most. The builder has no partial index or policy.
+// second. A proposal ends confirmed, withdrawn by its proposer or expired after 7 days, and only an
+// open one blocks a new proposal for the same user. The builder has no partial index or policy.
 const RULES: &str = "
-CREATE UNIQUE INDEX passkey_resets_open ON passkey_resets (vereniging_id, user_id) WHERE confirmed_at IS NULL;
+CREATE UNIQUE INDEX passkey_resets_open ON passkey_resets (vereniging_id, user_id)
+    WHERE confirmed_at IS NULL AND withdrawn_at IS NULL AND expired_at IS NULL;
 ALTER TABLE passkey_resets ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON passkey_resets USING (vereniging_id = current_vereniging());
+";
+
+// The scheduled expiry finds the verenigingen with an open proposal proposed before a moment, then
+// expires each one inside that vereniging's own scope. The function runs as its owner, whose policy
+// shows every proposal only while the function's own setting is on, and returns ids alone. An
+// infinite or missing moment is a bug in the caller, refused loudly; the app's clock is injected
+// (tests travel), so the database does not compare the moment with its own now().
+// NOTE: PostgreSQL 18 documentation, CREATE FUNCTION (SECURITY DEFINER) and 5.9 "Row Security
+// Policies" (a policy applies only to the roles it names).
+const EXPIRY: &str = "
+CREATE POLICY expiry ON passkey_resets FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.passkey_reset_expiry', true) = 'on');
+
+CREATE FUNCTION verenigingen_with_open_passkey_resets(proposed_before timestamptz) RETURNS SETOF bigint
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+    IF proposed_before IS NULL OR NOT isfinite(proposed_before) THEN
+        RAISE EXCEPTION 'the cutoff % is no finite moment', proposed_before
+            USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    PERFORM set_config('opencash.passkey_reset_expiry', 'on', true);
+    RETURN QUERY SELECT DISTINCT vereniging_id FROM passkey_resets
+        WHERE confirmed_at IS NULL AND withdrawn_at IS NULL AND expired_at IS NULL
+            AND proposed_at < proposed_before;
+    PERFORM set_config('opencash.passkey_reset_expiry', '', true);
+END $$;
+
+REVOKE ALL ON FUNCTION verenigingen_with_open_passkey_resets(timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION verenigingen_with_open_passkey_resets(timestamptz) TO opencash;
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -25,6 +56,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp_tz("proposed_at").use_current();
             table.foreign_id("confirmed_by").nullable();
             table.timestamp_tz("confirmed_at").nullable();
+            table.timestamp_tz("withdrawn_at").nullable();
+            table.timestamp_tz("expired_at").nullable();
             table
                 .foreign(["vereniging_id", "user_id"])
                 .references("users", ["vereniging_id", "id"]);
@@ -42,9 +75,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "passkey_resets_other_check",
                 db::raw!("user_id <> proposed_by AND user_id IS DISTINCT FROM confirmed_by"),
             );
+            table.check(
+                "passkey_resets_ended_check",
+                db::raw!("num_nonnulls(confirmed_at, withdrawn_at, expired_at) <= 1"),
+            );
         })
         .await?;
     tx.query(RULES).unprepared().await?;
+    tx.query(EXPIRY).unprepared().await?;
 
     Ok(())
 }

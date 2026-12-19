@@ -24,10 +24,5 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check("btw_codes_rubriek_check", db::raw!("rubriek ~ '^[1-5][a-e]$'"));
         })
         .await?;
-    tx.query(RULES).unprepared().await?;
-    tx.schema()
-        .alter("journal_lines", |table| {
-            table.foreign(["btw_code"]).references("btw_codes", ["code"]);
-        })
-        .await
+    tx.query(RULES).unprepared().await.map(drop)
 }

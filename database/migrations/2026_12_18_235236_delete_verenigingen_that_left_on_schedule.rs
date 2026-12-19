@@ -15,7 +15,6 @@ const EXIT: &str = "
 CREATE POLICY exit_deletion ON admin_audit_records TO opencash_owner
     USING (current_setting('opencash.exit_deletion', true) = 'on')
     WITH CHECK (current_setting('opencash.exit_deletion', true) = 'on' AND action = 'key_deleted');
-ALTER POLICY admin ON admin_audit_records WITH CHECK (role <> 'schedule');
 
 -- The run finds the verenigingen whose days passed; each is checked again in its own scope.
 CREATE POLICY exit_due ON verenigingen FOR SELECT TO opencash_owner

@@ -22,9 +22,9 @@ BEGIN
     RETURN NEW;
 END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON payment_files
-    FOR EACH ROW EXECUTE FUNCTION payment_files_kept();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION payment_files_kept();
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON payment_file_declaraties
-    FOR EACH ROW EXECUTE FUNCTION payment_files_kept();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION payment_files_kept();
 
 ALTER TABLE payment_files ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON payment_files USING (vereniging_id = current_vereniging());

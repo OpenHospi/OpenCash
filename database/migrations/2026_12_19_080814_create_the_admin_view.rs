@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::db::Transaction;
+
+// The metadata the admin user reads about every vereniging, its signup, its KvK extract and its
+// hold, defined once after every table it reads. The view runs as its owner, whose policies on
+// these tables show every row only while the admin user's own connection reads through the view:
+// that user has no privilege on the tables, so the view's columns and counts are all it gets.
+// NOTE: docs/ARCHITECTURE.md 4.1, 4.3, 4.11 and 4.14; PostgreSQL 18 documentation, CREATE VIEW (a
+// view checks the privileges and row security policies of its owner) and 9.27 (session_user is
+// the user that connected).
+const VIEW: &str = "
+CREATE POLICY admin_metadata ON verenigingen FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
+CREATE POLICY admin_metadata ON users FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
+CREATE POLICY admin_metadata ON journal_entries FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
+CREATE POLICY admin_metadata ON documents FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
+CREATE POLICY admin_metadata ON signups FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
+CREATE POLICY admin_metadata ON kvk_extracts FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
+
+-- A vereniging is on its way out once it set its end date, its vereffening ended, or it was
+-- rejected; the newest hold record says whether a preservation order runs.
+CREATE VIEW admin_verenigingen WITH (security_barrier) AS
+    SELECT v.id, v.name, v.status,
+        (SELECT count(*) FROM users u WHERE u.vereniging_id = v.id) AS users,
+        (SELECT count(*) FROM journal_entries e WHERE e.vereniging_id = v.id) AS journal_entries,
+        (SELECT count(*) FROM documents d WHERE d.vereniging_id = v.id) AS documents,
+        (v.leaves_on IS NOT NULL OR v.liquidation_ended_on IS NOT NULL
+            OR v.status = 'rejected' OR v.suspended_from IS NOT DISTINCT FROM 'rejected') AS leaving,
+        s.submitted_at, coalesce(v.kvk_number, s.kvk_number) AS kvk_number, s.kvk_check, s.city,
+        s.sign_in, s.email_domain, s.board_role, s.about, s.link,
+        CASE WHEN k.outcome = 'passed' AND k.uploader_is_bestuurder THEN true
+            WHEN s.vereniging_id IS NOT NULL THEN false END AS fast_lane,
+        s.kind, s.btw_plichtig,
+        coalesce((SELECT h.action = 'hold_started' FROM admin_audit_records h
+                   WHERE h.vereniging_id = v.id AND h.action IN ('hold_started', 'hold_lifted')
+                   ORDER BY h.seq DESC LIMIT 1), false) AS held,
+        k.outcome AS kvk_extract
+    FROM verenigingen v LEFT JOIN signups s ON s.vereniging_id = v.id
+        LEFT JOIN kvk_extracts k ON k.vereniging_id = v.id;
+
+-- The default privileges give the app's user every new view; this one is the admin user's alone.
+REVOKE ALL ON admin_verenigingen FROM opencash;
+GRANT SELECT ON admin_verenigingen TO opencash_admin;
+";
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    // The schema builder has no views or policies.
+    tx.query(VIEW).unprepared().await?;
+
+    Ok(())
+}
