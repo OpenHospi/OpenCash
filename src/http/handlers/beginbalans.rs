@@ -30,8 +30,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
     let mut documents = Vec::new();
     if let Some(entry) = &entry {
         for document in Document::of_entry(entry).await? {
-            documents
-                .push(json!({ "id": document.id, "name": document.decrypt_name().await?, "pages": document.pages }));
+            documents.push(document.shown().await?);
         }
     }
     let mut asset_lines = Vec::new();

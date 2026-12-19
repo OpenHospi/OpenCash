@@ -10,6 +10,7 @@ pub mod members;
 pub mod money;
 pub mod proposal;
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use laravel::errors::Status;
@@ -20,7 +21,8 @@ use crate::outbound::{Answer, Api, Unanswered};
 // NOTE: Congressus API v30 OpenAPI (docs/specs/congressus-api), `servers` and "Authentication": a
 // bearer token against the v30 base. A page of 100 invoices is well under a megabyte.
 const API: Api = Api {
-    base: "https://api.congressus.nl/v30",
+    base: Cow::Borrowed("https://api.congressus.nl/v30"),
+    client: None,
     wait: Duration::from_secs(10),
     max_bytes: 8 * 1024 * 1024,
     within: Duration::from_secs(30),

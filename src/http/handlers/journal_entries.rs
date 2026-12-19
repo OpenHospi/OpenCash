@@ -245,13 +245,10 @@ pub async fn show(
     let answered = entry.reverses.is_some() || reversed_by.is_some() || corrected_by.is_some();
     let mut documents = Vec::new();
     for document in Document::of_entry(&entry).await? {
-        documents.push(json!({
-            "id": document.id,
-            "name": document.decrypt_name().await?,
-            "pages": document.pages,
-            "filePages": document.file_pages,
-            "counterparty": document.counterparty.is_some(),
-        }));
+        let mut shown = document.shown().await?;
+        shown["filePages"] = json!(document.file_pages);
+        shown["counterparty"] = json!(document.counterparty.is_some());
+        documents.push(shown);
     }
     let mut unlinked = Vec::new();
     if can_book {
@@ -323,7 +320,7 @@ pub async fn create(
         Some(id) => {
             let document = Document::of(&user, id).await?;
             (document.journal_entry_id.is_none()).then_some(()).or_abort(404)?;
-            json!({ "id": document.id, "name": document.decrypt_name().await?, "pages": document.pages })
+            document.shown().await?
         }
         None => Value::Null,
     };

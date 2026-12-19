@@ -115,7 +115,9 @@ pub async fn read(request: PendingRequest, max: usize, within: Duration) -> Resu
 /// Each provider keeps its own mapping of an error status to its own error.
 pub struct Api {
     /// The base URL the paths of [`Api::request`] are relative to.
-    pub base: &'static str,
+    pub base: Cow<'static, str>,
+    /// The API's own client, such as one with a TLS client certificate; `None` uses the shared one.
+    pub client: Option<Client>,
     /// How long OpenCash waits for the answer to start, and for each part of it.
     pub wait: Duration,
     /// The most one answer may hold.
@@ -128,7 +130,13 @@ impl Api {
     /// Returns a request against the base that asks for JSON; callers add the credentials, the
     /// method and the path, such as `.get("/organizations/me")`.
     pub fn request(&self) -> PendingRequest {
-        client::base_url(self.base).accept_json().timeout(self.wait)
+        let base = self.base.as_ref();
+        match &self.client {
+            Some(client) => client.base_url(base),
+            None => client::base_url(base),
+        }
+        .accept_json()
+        .timeout(self.wait)
     }
 
     /// Sends `request` and reads its answer within the API's caps, whatever its status.

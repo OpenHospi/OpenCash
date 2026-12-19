@@ -4,6 +4,7 @@
 //! Mollie Connect: the OAuth flow through which a vereniging connects its own Mollie account, and
 //! the calls OpenCash makes on its behalf (`docs/ARCHITECTURE.md` 5.1).
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -23,7 +24,8 @@ const AUTHORIZE: &str = "https://my.mollie.com/oauth2/authorize";
 const TOKENS: &str = "https://api.mollie.com/oauth2/tokens";
 /// The API; a page of 250 payments is well under a megabyte.
 const API: Api = Api {
-    base: "https://api.mollie.com/v2",
+    base: Cow::Borrowed("https://api.mollie.com/v2"),
+    client: None,
     wait: Duration::from_secs(10),
     max_bytes: 8 * 1024 * 1024,
     within: Duration::from_secs(30),

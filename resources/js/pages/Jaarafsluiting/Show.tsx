@@ -10,6 +10,7 @@ import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { fieldsOf } from '@/components/make-asset-dialog';
+import { ExportMenu } from '@/components/export-menu';
 import { Page } from '@/components/page';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -25,7 +26,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -184,6 +185,17 @@ export default function Show({ boekjaren, boekjaar, checklist, open, term, beste
                 editable={editable}
                 error={error('bestemming')}
             />
+            <Card className="max-w-2xl">
+                <CardHeader>
+                    <CardTitle>
+                        <h2>{t.navigation.jaarstukken}</h2>
+                    </CardTitle>
+                    <CardDescription>{s.sign}</CardDescription>
+                    <CardAction>
+                        <ExportMenu href={`/jaarafsluiting/jaarstukken?boekjaar=${boekjaar.id}`} />
+                    </CardAction>
+                </CardHeader>
+            </Card>
         </Page>
     );
 }

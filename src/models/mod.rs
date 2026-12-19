@@ -46,6 +46,7 @@ mod mollie_webhook;
 pub mod notice;
 mod passkey;
 mod payment_file;
+mod ponto_connection;
 mod recurring_booking;
 mod redaction;
 pub mod report;
@@ -72,8 +73,8 @@ pub use admin::{
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
-    HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,
-    RatioError, Ratios, Reconciled, Registered,
+    GroupMovement, HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata,
+    ProposedLine, RatioBasis, RatioError, Ratios, Reconciled, Registered,
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
@@ -152,6 +153,7 @@ pub use passkey::{
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
+pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError};
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
 pub use reserve::{

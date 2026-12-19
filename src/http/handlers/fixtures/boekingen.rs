@@ -7,7 +7,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, accounts, kostenplaatsen, numbered, shell, subkostenplaatsen, writes};
+use super::{KOSTENPLAATSEN, SUBKOSTENPLAATSEN, Variant, accounts, kostenplaatsen, numbered, shell, writes};
 
 /// The boekjaren of the list's select, the current one first.
 const BOEKJAREN: [(u32, &str); 3] = [(3, "2026-2027"), (2, "2025-2026"), (1, "2024-2025")];
@@ -101,62 +101,150 @@ pub async fn recurring(Query(variant): Query<Variant>) -> laravel::Result<Page> 
 }
 
 /// One line of a posted entry: the account, its kostenplaats, debit and credit.
-fn posted(number: &str, name: &str, kostenplaats: Option<&str>, debit: i64, credit: i64) -> Value {
-    json!({ "number": number, "name": name, "kostenplaats": kostenplaats.map(numbered), "debit": debit, "credit": credit })
+fn posted(id: u32, number: &str, name: &str, kostenplaats: Option<&str>, debit: i64, credit: i64) -> Value {
+    json!({
+        "id": id, "number": number, "name": name, "kostenplaats": kostenplaats.map(numbered),
+        "subkostenplaats": null, "debit": debit, "credit": credit, "asset": null,
+    })
 }
 
-/// Shows one posted entry as a page: who posted it and when, its lines, its document, and the
-/// link to its correction or its original.
+/// Another entry this one is tied to, by its id and its number.
+fn linked(number: &str) -> Value {
+    json!({ "id": number[5..].parse::<u32>().ok(), "number": number })
+}
+
+/// A document of an entry, drawn by the synthetic receipt `receipt`.
+fn document(id: u32, name: &str, receipt: &str) -> Value {
+    let src = format!("/_fixtures/bon/{receipt}");
+    json!({ "id": id, "name": name, "pages": [src], "file": src, "filePages": 1, "counterparty": true })
+}
+
+/// Shows one posted entry as a page: who posted it and when, its lines, its documents, and the
+/// link to its correction or its original; `?role=kascommissie` reads it and changes nothing.
 pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let entry = match number.as_str() {
-        "2026-0021" => json!({
-            "total": 24500, "number": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak",
-            "postedBy": "Sam de Penningmeester", "postedAt": "2026-09-30T14:12:00Z",
-            "lines": [posted("4300", "Drukwerk", Some("Algemeen"), 24500, 0), posted("1100", "Bank", None, 0, 24500)],
-            "document": "factuur-2026-118.pdf", "correctedBy": "2026-0025", "reversedBy": "2026-0024",
-        }),
-        "2026-0024" => json!({
-            "total": 24500, "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak",
-            "postedBy": "Sam de Penningmeester", "postedAt": "2026-10-03T09:40:00Z",
-            "reason": "Verkeerde kostenplaats en bedrag.", "reverses": "2026-0021",
-            "lines": [posted("4300", "Drukwerk", Some("Algemeen"), 0, 24500), posted("1100", "Bank", None, 24500, 0)],
-            "document": null,
-        }),
-        "2026-0025" => json!({
-            "total": 25400, "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak",
-            "postedBy": "Sam de Penningmeester", "postedAt": "2026-10-03T09:40:00Z",
-            "reason": "Verkeerde kostenplaats en bedrag.", "corrects": "2026-0021",
-            "lines": [posted("4300", "Drukwerk", Some("Almanakcommissie"), 25400, 0), posted("1100", "Bank", None, 0, 25400)],
-            "document": "factuur-2026-118.pdf",
-        }),
-        "2026-0026" => {
-            let mut asset = posted("0100", "Inventaris", Some("100 Algemeen"), 120000, 0);
-            asset["asset"] =
-                json!({ "line": 1, "date": "2026-10-05", "cost": 120000, "kostenplaats": "Algemeen", "id": null });
-            json!({
-                "total": 120000, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie",
-                "postedBy": "Sam de Penningmeester", "postedAt": "2026-10-05T11:20:00Z",
-                "lines": [asset, posted("1100", "Bank", None, 0, 120000)],
-                "document": "factuur-2026-131.pdf",
-            })
+    let entry = |number: &str, date: &str, description: &str, at: &str, total: i64| {
+        json!({
+            "id": number[5..].parse::<u32>().ok(), "number": number, "date": date, "description": description,
+            "postedBy": "Sam de Penningmeester", "postedAt": at, "automatic": null, "reason": null,
+            "reverses": null, "reversedBy": null, "corrects": null, "correctedBy": null, "total": total,
+        })
+    };
+    let (mut entry, lines, documents) = match number.as_str() {
+        "2026-0021" => {
+            let mut entry = entry(
+                "2026-0021",
+                "2026-09-30",
+                "Drukwerk almanak",
+                "2026-09-30T14:12:00Z",
+                24500,
+            );
+            entry["reason"] = json!("Verkeerde kostenplaats en bedrag.");
+            entry["reversedBy"] = linked("2026-0024");
+            entry["correctedBy"] = linked("2026-0025");
+            (
+                entry,
+                json!([
+                    posted(1, "4300", "Drukwerk", Some("Algemeen"), 24500, 0),
+                    posted(2, "1100", "Bank", None, 0, 24500)
+                ]),
+                json!([document(1, "factuur-2026-118.pdf", "papierhandel")]),
+            )
         }
-        "2026-0023" => json!({
-            "total": 312500, "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober",
-            "postedBy": "OpenCash automatisch", "postedAt": "2026-10-02T06:00:00Z", "rule": "Congressus-incassobatch, aangezet door Sam de Penningmeester",
-            "lines": [posted("1100", "Bank", None, 312500, 0), posted("1200", "Debiteuren", None, 0, 312500)],
-            "document": "afschrift-2026-10-02.xml",
-        }),
+        "2026-0024" => {
+            let mut entry = entry(
+                "2026-0024",
+                "2026-10-03",
+                "Tegenboeking drukwerk almanak",
+                "2026-10-03T09:40:00Z",
+                24500,
+            );
+            entry["reason"] = json!("Verkeerde kostenplaats en bedrag.");
+            entry["reverses"] = linked("2026-0021");
+            (
+                entry,
+                json!([
+                    posted(3, "4300", "Drukwerk", Some("Algemeen"), 0, 24500),
+                    posted(4, "1100", "Bank", None, 24500, 0)
+                ]),
+                json!([]),
+            )
+        }
+        "2026-0025" => {
+            let mut entry = entry(
+                "2026-0025",
+                "2026-10-03",
+                "Drukwerk almanak",
+                "2026-10-03T09:40:00Z",
+                25400,
+            );
+            entry["reason"] = json!("Verkeerde kostenplaats en bedrag.");
+            entry["corrects"] = linked("2026-0021");
+            (
+                entry,
+                json!([
+                    posted(5, "4300", "Drukwerk", Some("Almanakcommissie"), 25400, 0),
+                    posted(6, "1100", "Bank", None, 0, 25400)
+                ]),
+                json!([document(1, "factuur-2026-118.pdf", "papierhandel")]),
+            )
+        }
+        "2026-0026" => {
+            let mut asset = posted(7, "0100", "Inventaris", Some("Algemeen"), 120000, 0);
+            asset["asset"] = json!({ "id": null, "date": "2026-10-05", "cost": 120000, "kostenplaats": "Algemeen" });
+            (
+                entry(
+                    "2026-0026",
+                    "2026-10-05",
+                    "Geluidsinstallatie",
+                    "2026-10-05T11:20:00Z",
+                    120000,
+                ),
+                json!([asset, posted(8, "1100", "Bank", None, 0, 120000)]),
+                json!([document(2, "factuur-2026-131.pdf", "papierhandel")]),
+            )
+        }
+        "2026-0023" => (
+            entry(
+                "2026-0023",
+                "2026-10-02",
+                "Contributie oktober",
+                "2026-10-02T06:00:00Z",
+                312500,
+            ),
+            json!([
+                posted(9, "1100", "Bank", None, 312500, 0),
+                posted(10, "1200", "Debiteuren", None, 0, 312500)
+            ]),
+            json!([]),
+        ),
         _ => return Err(laravel::abort(404)),
     };
+    entry["lines"] = lines;
+    let books = writes(&variant.role);
+    let answered = ["reverses", "reversedBy", "correctedBy"]
+        .iter()
+        .any(|link| !entry[*link].is_null());
     Ok(inertia::render(
-        "Fixtures/Boeking",
-        props! { shell => shell(&variant), "canBook" => writes(&variant.role), entry, kostenplaatsen => kostenplaatsen() },
+        "Boekingen/Show",
+        props! {
+            shell => shell(&variant),
+            canCorrect => books && !answered,
+            canCopy => books,
+            canAddDocument => books,
+            canRedact => books,
+            redacted => json!([]),
+            entry,
+            documents,
+            unlinked => if books { json!([{ "value": "4", "label": "bon-supermarkt.jpg" }]) } else { json!([]) },
+            kostenplaatsen => if books { kostenplaatsen() } else { json!([]) },
+            assetLife => 5,
+        },
     ))
 }
 
-/// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`balanced`,
-/// `unbalanced`, `closed`), the entry a correction starts from, a concept to go on with, and a
-/// document to book from.
+/// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`split`, `verschil`,
+/// `closed`), the entry a correction starts from, a concept to go on with, a document to book
+/// from, and whether the vereniging is btw-plichtig (`?btw=nee`).
 #[laravel::query]
 pub struct NewQuery {
     #[default]
@@ -173,99 +261,164 @@ pub struct NewQuery {
     btw: String,
 }
 
+/// A line of a form to start from: the account by number, the kostenplaats and subkostenplaats by
+/// number, the amount with its btw tariff, or a debit and a credit.
+struct Start<'a> {
+    account: &'a str,
+    kostenplaats: Option<&'a str>,
+    subkostenplaats: Option<&'a str>,
+    btw: Option<&'a str>,
+    cents: Option<i64>,
+    debit: Option<i64>,
+    credit: Option<i64>,
+}
+
+const LINE: Start = Start {
+    account: "",
+    kostenplaats: None,
+    subkostenplaats: None,
+    btw: None,
+    cents: None,
+    debit: None,
+    credit: None,
+};
+
 /// Shows the form for a new booking: money out, money in, a transfer between own accounts, or a
-/// memoriaal of debet and credit lines.
-pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let correction = (query.correctie == "2026-0021").then(|| {
-        json!({ "corrects": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak",
-                "from": "1100", "document": "factuur-2026-118.pdf" })
-    });
+/// memoriaal of debet and credit lines. The ids of the kostenplaatsen are their numbers, and those
+/// of the subkostenplaatsen their numbers without the dot.
+pub async fn create(
+    Query(query): Query<NewQuery>,
+    Query(variant): Query<Variant>,
+    request: Request,
+) -> laravel::Result<Page> {
+    if query.state == "closed" {
+        let errors: inertia::ValidationErrors = [("date", "boekjaarClosed")].into_iter().collect();
+        request.inertia().or_abort(500)?.with_errors(errors);
+    }
+    let accounts = accounts(4)?;
+    let id = |number: &str| {
+        accounts
+            .iter()
+            .find(|account| account["number"] == number)
+            .map_or(Value::Null, |account| account["value"].clone())
+    };
+    let draft = |kind: &str, date: Option<&str>, description: Option<&str>, from: Option<&str>, lines: &[Start]| {
+        json!({
+            "kind": kind, "date": date, "description": description, "from": from.map(id), "to": null, "cents": null,
+            "lines": lines.iter().map(|line| json!({
+                "account": if line.account.is_empty() { Value::Null } else { id(line.account) },
+                "kostenplaats": line.kostenplaats.and_then(|number| number.parse::<u32>().ok()),
+                "subkostenplaats": line.subkostenplaats.and_then(|number| number.replace('.', "").parse::<u32>().ok()),
+                "cents": line.cents, "btw": line.btw, "btw_cents": null, "debit": line.debit, "credit": line.credit,
+            })).collect::<Vec<_>>(),
+        })
+    };
+    let split = |second: i64| {
+        [
+            Start {
+                account: "4010",
+                kostenplaats: Some("310"),
+                subkostenplaats: Some("310.01"),
+                btw: Some("laag"),
+                cents: Some(2245),
+                ..LINE
+            },
+            Start {
+                account: "4040",
+                kostenplaats: Some("310"),
+                subkostenplaats: Some("310.01"),
+                btw: Some("hoog"),
+                cents: Some(second),
+                ..LINE
+            },
+        ]
+    };
     let kind = match query.soort.as_str() {
         "in" | "overboeking" | "memoriaal" => query.soort.as_str(),
-        _ if query.concept == "c1" => "memoriaal",
         _ => "uit",
     };
-    let line = |account: &str, kostenplaats: Option<&str>, debit: i64, credit: i64| json!({ "account": account, "kostenplaats": kostenplaats, "debit": debit, "credit": credit });
-    let (date, lines) = match (query.state.as_str(), query.concept.as_str()) {
-        ("balanced", _) | ("closed", _) => (
-            if query.state == "closed" {
-                "2026-08-15"
-            } else {
-                "2026-10-03"
-            },
-            json!([
-                line("4300", Some("Almanakcommissie"), 25400, 0),
-                line("1100", None, 0, 25400)
-            ]),
+    let copy = match query.state.as_str() {
+        "split" if kind == "uit" => draft(kind, None, None, None, &split(1250)),
+        "verschil" => draft(kind, None, None, None, &split(1050)),
+        "closed" => draft(
+            kind,
+            Some("2026-08-15"),
+            Some("Drukwerk almanak"),
+            Some("1100"),
+            &[Start {
+                account: "4300",
+                kostenplaats: Some("340"),
+                btw: Some("hoog"),
+                cents: Some(25400),
+                ..LINE
+            }],
         ),
-        ("unbalanced", _) => (
-            "2026-10-03",
-            json!([
-                line("4300", Some("Almanakcommissie"), 25400, 0),
-                line("1100", None, 0, 24500)
-            ]),
-        ),
-        (_, "c1") => (
-            "2026-09-30",
-            json!([line("1240", None, 60000, 0), line("4200", Some("Algemeen"), 0, 60000)]),
-        ),
-        _ => ("", json!([])),
-    };
-    let description = match (lines.as_array().is_some_and(|l| !l.is_empty()), query.concept.as_str()) {
-        (_, "c1") => "Vooruitbetaalde zaalhuur",
-        (true, _) => "Drukwerk almanak",
-        _ => "",
-    };
-    let concept = match query.concept.as_str() {
-        "c2" => {
-            json!({ "id": "c2", "date": "2026-10-04", "description": "Taart bestuurswissel", "from": "1000" })
-        }
-        "c1" => json!({ "id": "c1" }),
+        _ if kind != "uit" => draft(kind, None, None, None, &[]),
         _ => Value::Null,
     };
-    let document =
-        (query.document == "d1").then(|| json!({ "name": "bon-supermarkt.jpg", "date": "2026-10-04", "cents": 3495 }));
-    let split = |account: &str, kostenplaats: &str, btw: &str, cents: i64| json!({ "account": account, "kostenplaats": kostenplaats, "subkostenplaats": (kostenplaats == "Activiteitencommissie").then_some("Gala"), "btw": btw, "cents": cents });
-    let lines_money = match (query.state.as_str(), query.correctie.as_str(), query.concept.as_str()) {
-        ("split", _, _) => json!([
-            split("4010", "Activiteitencommissie", "laag", 2245),
-            split("4040", "Activiteitencommissie", "hoog", 1250)
-        ]),
-        ("verschil", _, _) => json!([
-            split("4010", "Activiteitencommissie", "laag", 2245),
-            split("4040", "Activiteitencommissie", "hoog", 1050)
-        ]),
-        (_, "2026-0021", _) => json!([split("4300", "Algemeen", "hoog", 24500)]),
-        (_, _, "c2") => json!([split("4010", "Algemeen", "laag", 3495)]),
-        _ if query.document == "d1" => json!([split("4010", "Algemeen", "laag", 3495)]),
-        _ => json!([{ "account": "", "kostenplaats": "Algemeen", "btw": "hoog", "cents": null }]),
+    let correction = (query.correctie == "2026-0021").then(|| {
+        json!({
+            "id": 21,
+            "number": "2026-0021",
+            "form": draft("memoriaal", Some("2026-09-30"), Some("Drukwerk almanak"), None, &[
+                Start { account: "4300", kostenplaats: Some("100"), debit: Some(24500), credit: Some(0), ..LINE },
+                Start { account: "1100", debit: Some(0), credit: Some(24500), ..LINE },
+            ]),
+        })
+    });
+    let concept = match query.concept.as_str() {
+        "c1" => {
+            json!({ "id": 1, "form": draft("memoriaal", Some("2026-09-30"), Some("Vooruitbetaalde zaalhuur"), None, &[
+            Start { account: "1240", debit: Some(60000), credit: Some(0), ..LINE },
+            Start { account: "4200", kostenplaats: Some("100"), debit: Some(0), credit: Some(60000), ..LINE },
+        ]) })
+        }
+        "c2" => {
+            json!({ "id": 2, "form": draft("uit", Some("2026-10-04"), Some("Taart bestuurswissel"), Some("1000"), &[
+            Start { account: "4010", kostenplaats: Some("100"), btw: Some("laag"), cents: Some(3495), ..LINE },
+        ]) })
+        }
+        _ => Value::Null,
     };
-    let errors = if query.state == "closed" {
-        json!({ "date": "boekjaarClosed" })
-    } else {
-        json!({})
-    };
+    let document = (query.document == "d1").then(|| {
+        json!({ "id": 4, "name": "bon-supermarkt.jpg", "pages": ["/_fixtures/bon/supermarkt"], "file": "/_fixtures/bon/supermarkt" })
+    });
+    let kostenplaatsen: Vec<Value> = KOSTENPLAATSEN
+        .iter()
+        .map(|&(number, name)| json!({ "value": number, "number": number, "name": name }))
+        .collect();
+    let subkostenplaatsen = (variant.subkostenplaatsen != "uit").then(|| {
+        let mut map = serde_json::Map::new();
+        for &(kostenplaats, number, name) in &SUBKOSTENPLAATSEN {
+            let Some(&(parent, _)) = KOSTENPLAATSEN.iter().find(|place| place.1 == kostenplaats) else {
+                continue;
+            };
+            if let Value::Array(list) = map.entry(parent).or_insert_with(|| json!([])) {
+                list.push(json!({ "value": number.replace('.', ""), "number": number, "name": name }));
+            }
+        }
+        map
+    });
     Ok(inertia::render(
-        "Fixtures/NieuweBoeking",
+        "Boekingen/Create",
         props! {
             shell => shell(&variant),
-            kind,
-            accounts => accounts(4)?,
-            "moneyAccounts" => json!([
-                { "number": "1100", "name": "Bank" },
-                { "number": "1000", "name": "Kas" },
-                { "number": "1101", "name": "Bank Almanakcommissie" },
-            ]),
-            kostenplaatsen => kostenplaatsen(),
-            subkostenplaatsen => subkostenplaatsen(&variant),
+            moneyAccounts => ["1100", "1000"].map(|number| {
+                let account = accounts.iter().find(|account| account["number"] == number);
+                json!({ "value": id(number), "number": number, "name": account.map(|account| account["name"].clone()) })
+            }),
+            accounts,
+            kostenplaatsen,
+            subkostenplaatsen,
             btw => query.btw != "nee",
+            tarieven => json!({ "hoog": 21, "laag": 9 }),
+            budgets => json!({}),
             today => "2026-10-05",
-            lines => lines_money,
-            memoriaal => json!({ "date": date, "description": description, "lines": lines }),
-            correction,
             concept,
+            correction,
             document,
-            errors,
+            recurring => Value::Null,
+            copy,
         },
     ))
 }

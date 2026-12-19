@@ -689,3 +689,69 @@ async fn the_herziening_report_is_only_for_a_btw_ondernemer(app: Application) ->
 
     Ok(())
 }
+
+// NOTE: BW 2:368 lid 1: the book value at the start, plus what was bought, minus the book value of
+// what left and the depreciation, is the book value at the end; lid 2 onder b the cumulative.
+#[laravel::test]
+async fn the_overview_of_the_vaste_activa_closes_per_group(app: Application) -> laravel::Result<()> {
+    let (a, pen, _) = with_asset(&app).await?;
+    let (asset, bank) = a
+        .scope(async || {
+            let lines = vec![
+                line(account("0100").await?, Side::Debit, 150_000),
+                line(account("0500").await?, Side::Credit, 150_000),
+            ];
+            JournalEntry::post(
+                &pen,
+                SOURCE,
+                NewEntry::new(date(2026, 9, 1), "Beginbalans".to_owned(), lines)?.opening(),
+            )
+            .await?;
+            result_account(&pen).await?;
+            Ok((Asset::query().first_or_fail().await?.id, account("1100").await?))
+        })
+        .await?;
+    app.post(format!("/vaste-activa/{asset}/afvoering"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .from("/vaste-activa")
+        .json(json!({ "date": "2026-12-15", "proceeds": 100_000, "account": bank.to_string() }))
+        .await
+        .assert_redirect_back_without_errors();
+
+    a.scope(async || {
+        let boekjaar = Boekjaar::query().first_or_fail().await?;
+        let overview = Asset::overview(&boekjaar).await?;
+        let figures: Vec<_> = overview
+            .iter()
+            .map(|group| {
+                (
+                    group.group.as_str(),
+                    group.number.as_str(),
+                    group.name.as_str(),
+                    [
+                        group.begin,
+                        group.bought,
+                        group.disposed,
+                        group.depreciated,
+                        group.end,
+                        group.cumulative,
+                    ],
+                )
+            })
+            .collect();
+        // 1 500 at the start, 1 200 bought, sold at a book value of 1 100 after 100 written off.
+        assert_eq!(
+            figures,
+            [(
+                "BMvaBei",
+                "0100",
+                "Inventaris",
+                [150_000, 120_000, 110_000, 10_000, 150_000, 0]
+            )]
+        );
+
+        Ok(())
+    })
+    .await
+}
