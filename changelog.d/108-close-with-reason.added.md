@@ -1,0 +1,1 @@
+- Closing a boekjaar while year-end points on the Jaarafsluiting page are not ticked asks a reason, as a Mollie difference does. OpenCash keeps the reason encrypted with the number of open points, and the audit log records it. The points never block the close.

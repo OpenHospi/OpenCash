@@ -508,6 +508,8 @@ const en: Messages = {
             `The Mollie balance in the books differs ${euros('en', Number(cents))} from Mollie on the last day. Give a reason to close anyway.`,
         mollieUnreachable:
             'Mollie cannot be reached, so the Mollie balance cannot be checked. Give a reason to close anyway.',
+        yearEndOpen: (open: string) =>
+            `${open} ${open === '1' ? 'point is' : 'points are'} still open. Give a reason to close anyway.`,
         reopenReason: 'Give a reason to reopen the financial year.',
         alvOn: 'Pick the date of the ALV, after the end of the financial year.',
         jaarstukkenMonths: 'Pick 1 to 6 months. The statutes may only shorten the legal term.',
@@ -772,7 +774,6 @@ const en: Messages = {
         close: 'Close financial year',
         closeTitle: (year: string) => `Close financial year ${year}?`,
         closeLine: 'After that this financial year takes no new entries.',
-        closeOpen: (open: number) => `${open} ${open === 1 ? 'point is' : 'points are'} still open.`,
         closeReason: (open: number) =>
             `${open} ${open === 1 ? 'point is' : 'points are'} still open. Why close anyway?`,
         go: 'Open',

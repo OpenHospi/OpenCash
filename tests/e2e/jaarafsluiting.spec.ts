@@ -33,7 +33,7 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
 
     await page.getByRole('button', { name: 'Boekjaar afsluiten' }).click();
     const close = page.getByRole('alertdialog');
-    await expect(close.getByText('4 punten staan nog open.')).toBeVisible();
+    await expect(close.getByRole('textbox', { name: '4 punten staan nog open. Waarom toch afsluiten?' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'jaarafsluiting-afsluiten');
     await close.getByRole('button', { name: 'Annuleren' }).click();

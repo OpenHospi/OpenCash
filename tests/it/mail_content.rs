@@ -22,6 +22,7 @@ use laravel::time::civil::date;
 
 use super::declaraties::{last, submit};
 use super::verenigingen::{member, vereniging};
+use super::year_end::close_ticked;
 
 const VERENIGING: &str = "Synthetische Vereniging";
 /// The sign-in link `vereniging:create` makes from [`VERENIGING`].
@@ -73,7 +74,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
                 .first_or_fail()
                 .await?;
             let id = Boekjaar::query().first_or_fail().await?.id;
-            Boekjaar::close(&pen, id, None).await?;
+            close_ticked(&pen, id).await?;
             Boekjaar::reopen(&pen, id, REASON).await?;
             Ok((invitation.id, id))
         })

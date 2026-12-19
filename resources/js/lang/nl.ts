@@ -513,6 +513,8 @@ const nl = {
             `Het Mollie-saldo wijkt ${euros('nl', Number(cents))} af van Mollie op de laatste dag. Geef een reden om toch af te sluiten.`,
         mollieUnreachable:
             'Mollie is niet bereikbaar, dus het Mollie-saldo is niet te controleren. Geef een reden om toch af te sluiten.',
+        yearEndOpen: (open: string) =>
+            `${open} ${open === '1' ? 'punt staat' : 'punten staan'} nog open. Geef een reden om toch af te sluiten.`,
         reopenReason: 'Geef een reden om het boekjaar te heropenen.',
         alvOn: 'Kies de datum van de ALV, na het einde van het boekjaar.',
         jaarstukkenMonths: 'Kies 1 tot en met 6 maanden. De statuten mogen de wettelijke termijn alleen korter maken.',
@@ -778,7 +780,6 @@ const nl = {
         close: 'Boekjaar afsluiten',
         closeTitle: (year: string) => `Boekjaar ${year} afsluiten?`,
         closeLine: 'Daarna neemt dit boekjaar geen nieuwe boekingen aan.',
-        closeOpen: (open: number) => `${open} ${open === 1 ? 'punt staat' : 'punten staan'} nog open.`,
         closeReason: (open: number) =>
             `${open} ${open === 1 ? 'punt staat' : 'punten staan'} nog open. Waarom toch afsluiten?`,
         go: 'Openen',

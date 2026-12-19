@@ -21,6 +21,7 @@ use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
 use super::verenigingen::{give_role, member, vereniging};
+use super::year_end::close_ticked;
 
 const SOURCE: &str = "reports-test";
 
@@ -1652,7 +1653,7 @@ async fn a_closed_boekjaar_reports_with_the_rgs_codes_it_closed_with(app: Applic
     let books = books(&pen, a).await?;
     let (bank, drukwerk) = a
         .scope(async || {
-            Boekjaar::close(&pen, books.first, None).await?;
+            close_ticked(&pen, books.first).await?;
             Ok((account("1100").await?, account("4300").await?))
         })
         .await?;

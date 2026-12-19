@@ -9,7 +9,8 @@ use laravel::validation::invalid;
 
 use crate::models::{BankError, Boekjaar, BoekjaarId, BoekjaarPolicy, User};
 
-/// Why the penningmeester closes a boekjaar despite a Mollie difference; asked only then.
+/// Why the penningmeester closes a boekjaar despite a Mollie difference or open year-end points;
+/// asked only then.
 #[laravel::input]
 #[validate(authorize(BoekjaarPolicy::manage))]
 pub struct BoekjaarClosing {
