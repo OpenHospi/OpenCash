@@ -10,7 +10,8 @@ use std::sync::{Arc, Mutex};
 
 use app::config::services::OpenBao;
 use app::congressus::webhooks::signed;
-use app::models::{CongressusRoleWatch, CongressusWebhook, EndedMail, RoleKind, VerenigingId};
+use app::mail::EndedMail;
+use app::models::{CongressusRoleWatch, CongressusWebhook, RoleKind, VerenigingId};
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
 use laravel::mail;

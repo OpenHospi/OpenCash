@@ -113,7 +113,7 @@ pub use congressus_role::{
     CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposalError, ProposalOutcome,
     ProposedRole,
 };
-pub use congressus_role_watch::{CongressusRoleWatch, EndedMail};
+pub use congressus_role_watch::CongressusRoleWatch;
 pub use congressus_webhook::{CongressusWebhook, WebhookError};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratiePolicy, DeclaratieStatus, Payee,

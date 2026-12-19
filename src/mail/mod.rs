@@ -6,6 +6,7 @@
 
 mod agreement;
 mod boekjaar;
+mod congressus_role;
 mod decision;
 mod declaratie;
 mod dormancy;
@@ -22,6 +23,7 @@ mod takeover;
 
 pub use agreement::{AgreementMail, AgreementMailing};
 pub use boekjaar::{Reopened, ReopenedMail, ReopenedNotice};
+pub use congressus_role::{EndedMail, RoleEndedNotice};
 pub use decision::{DecisionMail, DecisionMailing, TeamAnswerMail, TeamAnswerNotice};
 pub use declaratie::{DeclaratieMail, DeclaratieNotice};
 pub use dormancy::{DormancyMail, DormancyMailing};

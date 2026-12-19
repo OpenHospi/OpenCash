@@ -19,7 +19,6 @@ use laravel::url;
 use crate::congressus::Congressus;
 use crate::congressus::webhooks::{self, SIGNALS};
 use crate::encryption;
-use crate::http::handlers::congressus_webhooks;
 use crate::models::{CongressusRoleWatch, VerenigingId, today};
 
 /// Why a webhook could not be registered.
@@ -90,7 +89,9 @@ impl CongressusWebhook {
                     .await
                 })
                 .await?;
-            let url = url::route(congressus_webhooks::store, token.as_str())?;
+            // NOTE: the path of the `congressus_webhooks::store` route in src/routes/api.rs; the
+            // webhook tests post to the registered URL, so a moved route fails them.
+            let url = url::to(&format!("/api/webhooks/congressus/{token}"));
             let created = match congressus.create_webhook(&url, signal).await {
                 Ok(created) => created,
                 Err(error) => {

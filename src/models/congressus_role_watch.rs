@@ -6,15 +6,11 @@
 //! runs daily and whenever a signed webhook call says something changed.
 
 use laravel::db;
-use laravel::mail::Mailable;
 use laravel::queue::{Queueable, job};
-use laravel::url;
-use serde_json::Value;
 
-use crate::http::handlers::congressus_roles;
+use crate::mail::RoleEndedNotice;
 use crate::models::{
-    CongressusKey, CongressusRoleMapping, CongressusRoleProposal, CongressusWebhook, Locale, MailKind, Role, RoleKind,
-    Vereniging, VerenigingId, today,
+    CongressusKey, CongressusRoleMapping, CongressusRoleProposal, CongressusWebhook, Vereniging, VerenigingId, today,
 };
 
 /// The job that watches one vereniging's mapped groups. It waits on the queue with the
@@ -44,7 +40,7 @@ impl CongressusRoleWatch {
     }
 
     /// Registers the webhooks, proposes the roles of running memberships and records every
-    /// membership behind a confirmed role that ended, with one mail to the penningmeester.
+    /// membership behind a confirmed role that ended, and queues one mail to the penningmeester.
     ///
     /// # Errors
     ///
@@ -96,34 +92,13 @@ impl CongressusRoleWatch {
             return Ok(());
         }
 
-        let (people, mail) = vereniging
-            .scope(async || {
-                let mut names = Vec::with_capacity(ended.len());
-                for proposal in &ended {
-                    names.push(proposal.decrypt_name().await?);
-                }
-                names.sort_unstable();
-                names.dedup();
-                let penningmeester = Role::holders(vereniging, &[RoleKind::Penningmeester]).await?;
-                let mut people = Vec::with_capacity(penningmeester.len());
-                for user in &penningmeester {
-                    people.push(user.person().await?);
-                }
-                let vereniging = Vereniging::find_or_fail(vereniging).await?;
-                let mail = EndedMail::new(
-                    Locale::default(),
-                    &vereniging.name,
-                    names,
-                    url::route(congressus_roles::index, ())?,
-                )?;
-
-                Ok((people, mail))
-            })
-            .await?;
-        match MailKind::CongressusRoleEnded(vereniging).to(&people).await? {
-            Some(pending) => pending.send(mail).await.map(drop),
-            None => Ok(()),
+        RoleEndedNotice {
+            vereniging,
+            proposals: ended.iter().map(|proposal| proposal.id).collect(),
         }
+        .dispatch()
+        .await
+        .map(drop)
     }
 }
 
@@ -137,38 +112,5 @@ impl CongressusRoleWatch {
 
     async fn handle(self) -> laravel::Result<()> {
         Self::run(self.vereniging).await
-    }
-}
-
-/// The e-mail that tells the penningmeester whose membership behind a confirmed role ended.
-#[derive(Debug, Mailable)]
-#[mail(subject = "{subject}", view = "mail.congressus-role-ended")]
-pub struct EndedMail {
-    subject: String,
-    t: Value,
-    why: String,
-    locale: Locale,
-    names: Vec<String>,
-    link: String,
-}
-
-impl EndedMail {
-    /// Writes the notice of the members in `names` of `vereniging`, shown at `link`, in `locale`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, vereniging: &str, names: Vec<String>, link: String) -> laravel::Result<Self> {
-        let (t, subject) = crate::mail::strings(locale, "congressus_role_ended")?;
-        let why = crate::mail::why(&t, "congressus_role_ended")?.replace(":vereniging", vereniging);
-
-        Ok(Self {
-            subject,
-            t,
-            why,
-            locale,
-            names,
-            link,
-        })
     }
 }
