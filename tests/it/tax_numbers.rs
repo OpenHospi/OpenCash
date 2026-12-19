@@ -117,6 +117,11 @@ async fn an_outage_says_vies_is_unreachable_and_keeps_the_btw_id(app: Applicatio
         concurrent.into(),
         client::failed_connection(),
         client::response().status(200).body("<html>maintenance</html>").into(),
+        // A valid answer over the cap is unread (ASVS 5.0 15.2.2).
+        client::response()
+            .status(200)
+            .body(format!("{}{}", " ".repeat(65 * 1024), known(true)))
+            .into(),
     ] {
         let _http = vies(answer);
         assert_eq!(save(&app, a.id, &a.pen, "NL123456789B01").await, "unreachable");
