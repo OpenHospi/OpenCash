@@ -203,8 +203,6 @@ const en: Messages = {
             security: ['A security problem', 'Report it privately, never in a public issue.'],
         },
         legal: {
-            draft: 'Draft',
-            draftNote: 'This text has not been adopted yet.',
             table: 'Table',
             onlyIn: { nl: 'This text is only available in Dutch.', en: 'This text is only available in English.' },
         },

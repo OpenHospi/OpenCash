@@ -207,8 +207,6 @@ const nl = {
             security: ['Een beveiligingsprobleem', 'Meld het privé, nooit in een openbaar issue.'],
         },
         legal: {
-            draft: 'Concept',
-            draftNote: 'Deze tekst is nog niet vastgesteld.',
             table: 'Tabel',
             onlyIn: { nl: 'Deze tekst is er alleen in het Nederlands.', en: 'Deze tekst is er alleen in het Engels.' },
         },

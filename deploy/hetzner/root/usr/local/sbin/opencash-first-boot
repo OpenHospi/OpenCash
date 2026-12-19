@@ -152,6 +152,9 @@ ln -sf /etc/nginx/sites-available/opencash /etc/nginx/sites-enabled/opencash
 nginx -t
 systemctl reload nginx
 
+# The journal keeps at most a year (/etc/systemd/journald.conf.d/opencash.conf).
+systemctl restart systemd-journald
+
 ufw default deny incoming
 ufw default allow outgoing
 ufw limit 22/tcp
