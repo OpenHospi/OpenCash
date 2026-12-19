@@ -25,7 +25,7 @@ test('the overview shows the figures, the commissies and the last entries the se
     await expect(page.getByRole('rowheader', { name: 'Algemeen Commissie' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page.getByRole('link', { name: 'Nieuwe boeking' }).first().click();
     await page
         .getByRole('combobox', { name: /Categorie/ })
         .first()
@@ -82,7 +82,7 @@ test('each role reads the overview it may: the kascommissie its own view, and on
             await expect(page.getByText('Nog geen boekingen')).toHaveCount(0);
         } else if (role === 'penningmeester') {
             await expect(page.getByText('Nog geen boekingen')).toBeVisible();
-            await page.getByRole('button', { name: 'Nieuwe boeking' }).click();
+            await page.getByRole('link', { name: 'Nieuwe boeking' }).click();
             await page
                 .getByRole('combobox', { name: /Categorie/ })
                 .first()
@@ -102,12 +102,12 @@ test('each role reads the overview it may: the kascommissie its own view, and on
             await expect(page.getByRole('rowheader', { name: /4010/ })).toBeVisible();
             await expect(page.getByRole('link', { name: 'Contributie openen' })).toBeVisible();
             await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Nieuwe boeking' })).toHaveCount(0);
+            await expect(page.getByRole('link', { name: 'Nieuwe boeking' })).toHaveCount(0);
             await expect(page.getByRole('heading', { name: 'Te doen' })).toHaveCount(0);
         } else {
             await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toBeVisible();
             await expect(page.getByRole('cell', { name: 'Taart bestuurswissel' })).toBeVisible();
-            await expect(page.getByRole('button', { name: 'Nieuwe boeking' })).toHaveCount(0);
+            await expect(page.getByRole('link', { name: 'Nieuwe boeking' })).toHaveCount(0);
         }
         await expectNoAxeViolations(page);
         await screenshot(page, testInfo, `overzicht-${role}`);

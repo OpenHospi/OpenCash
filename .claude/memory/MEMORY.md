@@ -112,7 +112,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [verify-versions-live](verify-versions-live.md): Verify every crate and npm version, and every claim about a tool's capabilities, against a live source before pinning or writing it down
 - [worker-cap-ten](worker-cap-ten.md): Up to 10 implementation workers may run at once, each on disjoint files
 - [worker-scratch-subfolders](worker-scratch-subfolders.md): Each worker writes scratch files under its own subfolder of the session scratchpad, checks a file is its own before publishing it, and re-reads every PR body after setting it
-- [worker-wait-loops](worker-wait-loops.md): Never poll with a pgrep -f whose pattern the loop contains; run long commands in the background; push a finished branch; stop a process by PID, never pkill
+- [worker-wait-loops](worker-wait-loops.md): Never poll with a pgrep -f whose pattern the loop contains; every wait loop has a time limit; run long commands in the background; push a finished branch; stop a process by PID, never pkill
 - [workers-never-idle-on-merge-queue](workers-never-idle-on-merge-queue.md): A worker whose PR waits on checks or a queue starts its next independent issue in a fresh worktree instead of waiting
 - [workers-on-opus-only](workers-on-opus-only.md): Every subagent runs on Opus, research, planning and review included; never Fable, Sonnet or Haiku as a worker model
 - [workers-own-every-open-pr](workers-own-every-open-pr.md): Every worker drives every PR it opened to merge; the orchestrator checks every open PR after each merge and hand-back, a red main first

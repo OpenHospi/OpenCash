@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::config::admin::AdminDashboard;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::sign_in;
-use crate::models::{LedgerPolicy, MailKind, Role, RoleKind, User, Vereniging, VerenigingId, today};
+use crate::models::{LedgerPolicy, MailKind, RoleKind, User, Vereniging, VerenigingId, today};
 
 /// Why a suspended vereniging refuses a change.
 #[derive(Debug, thiserror::Error, Status)]
@@ -224,21 +224,10 @@ impl DecisionMailing {
                 let Some(notice) = DecisionNotice::find(self.notice).await? else {
                     return Ok(None);
                 };
-                let holders = Role::current()
-                    .filter(Role::vereniging_id.eq(vereniging))
-                    .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
-                    .select_column(Role::user_id);
-                let users = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.is_in(holders))
-                    .get()
-                    .await?;
-                let mut people = Vec::with_capacity(users.len());
-                for user in &users {
-                    people.push((user.person().await?, user.language().await?));
-                }
                 let found = Vereniging::find_or_fail(vereniging).await?;
-                let role_address = found.decrypt_role_address().await?;
+                let recipients = found
+                    .notice_recipients(&[RoleKind::Penningmeester, RoleKind::Bestuur])
+                    .await?;
                 let until = found
                     .deletable_from()
                     .filter(|_| notice.kind == DecisionKind::Rejected)
@@ -246,26 +235,19 @@ impl DecisionMailing {
                     .transpose()?
                     .map(|until| until.strftime("%Y-%m-%d").to_string());
 
-                Ok(Some((notice, people, found.name, role_address, until)))
+                Ok(Some((notice, recipients, found.name, until)))
             })
             .await?;
         // A vereniging deleted since gets nothing.
-        let Some((notice, people, named, role_address, until)) = found else {
+        let Some((notice, recipients, named, until)) = found else {
             return Ok(());
         };
-        for (person, locale) in &people {
-            if let Some(pending) = MailKind::DecisionNotice.to(person).await? {
+        for recipient in recipients {
+            if let Some(pending) = MailKind::DecisionNotice.to(recipient.address).await? {
                 pending
-                    .send(DecisionMail::new(*locale, &named, &notice, until.as_deref())?)
+                    .send(DecisionMail::new(recipient.locale, &named, &notice, until.as_deref())?)
                     .await?;
             }
-        }
-        if let Some(email) = role_address
-            && let Some(pending) = MailKind::DecisionNotice.to(email.as_str()).await?
-        {
-            pending
-                .send(DecisionMail::new(Locale::default(), &named, &notice, until.as_deref())?)
-                .await?;
         }
 
         Ok(())

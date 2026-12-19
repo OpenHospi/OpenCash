@@ -205,8 +205,6 @@ const en: Messages = {
             security: ['A security problem', 'Report it privately, never in a public issue.'],
         },
         legal: {
-            draft: 'Draft',
-            draftNote: 'This text has not been adopted yet.',
             table: 'Table',
             onlyIn: { nl: 'This text is only available in Dutch.', en: 'This text is only available in English.' },
         },
@@ -1145,6 +1143,7 @@ const en: Messages = {
         },
         privacy: 'Stichting OpenHospi uses your name, e-mail address and role to check your signup.',
         privacyMore: 'Full privacy statement',
+        objection: 'You may object to this use of your data: e-mail',
         terms: 'Terms of use',
         agreement: 'Processing agreement',
         passkeyLine: 'You sign in with this passkey. Then your administration is ready.',

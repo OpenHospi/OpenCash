@@ -9,7 +9,7 @@ import { type BudgetData, BudgetReport, type BudgetVersion, VersionSelect } from
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -202,17 +202,14 @@ function ReportBody(props: Props) {
             return (
                 <>
                     {props.filter && (
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            className="self-start"
-                            nativeButton={false}
+                        <Link
+                            href="/_fixtures/rapporten/saldibalans"
                             aria-label={t.rapporten.clearFilter(t.rapporten.filters[props.filter])}
-                            render={<Link href="/_fixtures/rapporten/saldibalans" />}
+                            className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'self-start' })}
                         >
                             {t.rapporten.filters[props.filter]}
                             <XIcon data-icon="inline-end" />
-                        </Button>
+                        </Link>
                     )}
                     <Card>
                         <CardContent>

@@ -35,7 +35,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -185,14 +185,10 @@ export default function Users({ people, invites, me, can, hardwareKey, startSkip
                 (invites.length > 0 || congressus) && (
                     <div className="flex flex-wrap gap-2">
                         {congressus && (
-                            <Button
-                                variant="outline"
-                                nativeButton={false}
-                                render={<Link href={`${users}/congressus`} />}
-                            >
+                            <Link href={`${users}/congressus`} className={buttonVariants({ variant: 'outline' })}>
                                 <UsersIcon data-icon="inline-start" />
                                 {t.congressusInvite.button}
-                            </Button>
+                            </Link>
                         )}
                         {invites.length > 0 && <Invite invites={invites} />}
                     </div>

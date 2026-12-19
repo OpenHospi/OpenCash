@@ -7,7 +7,7 @@ import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { type DragEvent, type ReactNode, useEffect, useState } from 'react';
 
 import { AuthFrame } from '@/components/auth-frame';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -74,9 +74,9 @@ function Footer({ back, label, processing }: { back: string; label?: string; pro
 
     return (
         <CardFooter className="justify-between gap-2">
-            <Button variant="ghost" nativeButton={false} render={<Link href={back} />}>
+            <Link href={back} className={buttonVariants({ variant: 'ghost' })}>
                 {s.back}
-            </Button>
+            </Link>
             <Button type="submit" disabled={processing}>
                 {processing && <Spinner data-icon="inline-start" />}
                 {label ?? s.next}
@@ -173,6 +173,15 @@ function ApplicantStep({ applicant }: { applicant: Extract<Props, { page: 'appli
                                 className="text-foreground underline underline-offset-4"
                             >
                                 {s.privacyMore}
+                            </a>
+                        </p>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            {s.objection}{' '}
+                            <a
+                                href="mailto:privacy@opencash.nl"
+                                className="text-foreground underline underline-offset-4"
+                            >
+                                privacy@opencash.nl
                             </a>
                         </p>
                     </CardContent>

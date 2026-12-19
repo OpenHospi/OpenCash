@@ -137,26 +137,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             );
         })
         .await?;
-    tx.schema()
-        .alter("admin_audit_records", |table| {
-            table.drop_check("admin_audit_records_action_check");
-            table.check(
-                "admin_audit_records_action_check",
-                db::raw!(
-                    "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
-                                'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted', 'vereniging_approved',
-                                'question_asked', 'vereniging_rejected', 'takeover_approved', 'takeover_refused')"
-                ),
-            );
-            // NOTE: decision on #557 (2026-12-18): only the stichting's bestuur lets a new bestuur in.
-            table.check(
-                "admin_audit_records_takeover_check",
-                db::raw!(
-                    "action NOT IN ('takeover_approved', 'takeover_refused') OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
-                ),
-            );
-        })
-        .await?;
     // The schema builder has no row-level security, policies, functions, triggers, partial
     // indexes or grants.
     tx.query(RULES).unprepared().await.map(drop)

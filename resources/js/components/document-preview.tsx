@@ -3,7 +3,7 @@
 
 import { DownloadIcon } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { useMessages } from '@/lang';
 
 /** A kept document: its id, the name it was uploaded with and its number of preview pages. */
@@ -32,16 +32,14 @@ export function DocumentPreview({ document }: { document: DocumentFile }) {
                     className="w-full rounded-md border bg-white"
                 />
             ))}
-            <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                nativeButton={false}
-                render={<a href={`/documenten/${document.id}/bestand`} download />}
+            <a
+                href={`/documenten/${document.id}/bestand`}
+                download
+                className={buttonVariants({ variant: 'outline', size: 'sm', className: 'self-start' })}
             >
                 <DownloadIcon data-icon="inline-start" />
                 {d.download}
-            </Button>
+            </a>
         </div>
     );
 }

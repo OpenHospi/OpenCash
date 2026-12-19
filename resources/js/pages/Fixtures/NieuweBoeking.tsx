@@ -12,7 +12,7 @@ import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
 import { Page } from '@/components/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -165,9 +165,9 @@ function Actions({ correcting, disabled = false }: { correcting: boolean; disabl
                     {t.boekingen.saveConcept}
                 </Button>
             )}
-            <Button variant="ghost" nativeButton={false} render={<Link href="/_fixtures/boekingen" />}>
+            <Link href="/_fixtures/boekingen" className={buttonVariants({ variant: 'ghost' })}>
                 {t.common.cancel}
-            </Button>
+            </Link>
         </div>
     );
 }

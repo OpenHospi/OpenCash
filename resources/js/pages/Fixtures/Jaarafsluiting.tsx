@@ -19,7 +19,7 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -144,27 +144,22 @@ export default function Jaarafsluiting({
                                 </Field>
                                 {check.count !== undefined && <Badge variant="outline">{j.open(check.count)}</Badge>}
                                 {check.href && (
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        nativeButton={false}
-                                        render={
-                                            <Link href={check.href} aria-label={`${j.go}: ${s.checks[check.key]}`} />
-                                        }
+                                    <Link
+                                        href={check.href}
+                                        aria-label={`${j.go}: ${s.checks[check.key]}`}
+                                        className={buttonVariants({ variant: 'ghost', size: 'icon' })}
                                     >
                                         <ChevronRightIcon />
-                                    </Button>
+                                    </Link>
                                 )}
                             </div>
                         ))}
-                        <Button
-                            variant="link"
-                            className="self-start px-0"
-                            nativeButton={false}
-                            render={<Link href="/_fixtures/beginbalans" />}
+                        <Link
+                            href="/_fixtures/beginbalans"
+                            className={buttonVariants({ variant: 'link', className: 'self-start px-0' })}
                         >
                             {t.navigation.beginbalans}
-                        </Button>
+                        </Link>
                     </CardContent>
                 </Card>
                 <Card>
@@ -192,24 +187,20 @@ export default function Jaarafsluiting({
                         </ItemGroup>
                         {canBook && (
                             <div className="flex flex-wrap gap-2">
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    nativeButton={false}
-                                    render={<Link href="/_fixtures/boekingen/nieuw?soort=memoriaal" />}
+                                <Link
+                                    href="/_fixtures/boekingen/nieuw?soort=memoriaal"
+                                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
                                 >
                                     <PlusIcon data-icon="inline-start" />
                                     {j.addOntvangen}
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    nativeButton={false}
-                                    render={<Link href="/_fixtures/boekingen/nieuw?soort=memoriaal" />}
+                                </Link>
+                                <Link
+                                    href="/_fixtures/boekingen/nieuw?soort=memoriaal"
+                                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
                                 >
                                     <PlusIcon data-icon="inline-start" />
                                     {j.addBetalen}
-                                </Button>
+                                </Link>
                             </div>
                         )}
                     </CardContent>

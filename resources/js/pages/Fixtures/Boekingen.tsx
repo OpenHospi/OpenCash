@@ -8,7 +8,7 @@ import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -57,10 +57,10 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
     const format = useFormat();
     const [year = ''] = boekjaren;
     const newEntry = (
-        <Button nativeButton={false} render={<Link href="/_fixtures/boekingen/nieuw" />}>
+        <Link href="/_fixtures/boekingen/nieuw" className={buttonVariants()}>
             <PlusIcon data-icon="inline-start" />
             {t.boekingen.new}
-        </Button>
+        </Link>
     );
 
     return (

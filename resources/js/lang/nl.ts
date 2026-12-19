@@ -208,8 +208,6 @@ const nl = {
             security: ['Een beveiligingsprobleem', 'Meld het privé, nooit in een openbaar issue.'],
         },
         legal: {
-            draft: 'Concept',
-            draftNote: 'Deze tekst is nog niet vastgesteld.',
             table: 'Tabel',
             onlyIn: { nl: 'Deze tekst is er alleen in het Nederlands.', en: 'Deze tekst is er alleen in het Engels.' },
         },
@@ -1150,6 +1148,7 @@ const nl = {
         },
         privacy: 'Stichting OpenHospi gebruikt je naam, e-mailadres en rol om je aanmelding te controleren.',
         privacyMore: 'Volledige privacyverklaring',
+        objection: 'Je mag bezwaar maken tegen dit gebruik van je gegevens: mail',
         terms: 'Gebruiksvoorwaarden',
         agreement: 'Verwerkersovereenkomst',
         passkeyLine: 'Met deze passkey log je in. Daarna staat jullie administratie klaar.',

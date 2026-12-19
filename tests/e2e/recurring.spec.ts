@@ -11,7 +11,7 @@ test('Herhalen saves a booking that waits in Te verwerken until it is booked', a
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first().click();
     const category = page.getByRole('combobox', { name: /Categorie/ }).first();
     await category.fill('4300');
     await page.getByRole('option', { name: /4300/ }).click();
@@ -45,7 +45,7 @@ test('Herhalen saves a booking that waits in Te verwerken until it is booked', a
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken-terugkerend');
 
-    await page.getByRole('button', { name: 'Boeken: Huur opslag' }).click();
+    await page.getByRole('link', { name: 'Boeken: Huur opslag' }).click();
     await expect(page.getByLabel('Omschrijving')).toHaveValue('Huur opslag');
     await expect(page.getByRole('button', { name: 'Herhalen' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Boeken' }).click();
@@ -61,7 +61,7 @@ test('Herhalen saves a booking that waits in Te verwerken until it is booked', a
     // Kopiëren opens the form filled in with the entry's lines, as a memoriaal of today.
     await page.getByRole('link', { name: 'Boekingen' }).first().click();
     await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
-    await page.getByRole('button', { name: 'Kopiëren' }).click();
+    await page.getByRole('link', { name: 'Kopiëren' }).click();
     await expect(page.getByRole('tab', { name: 'Memoriaal', selected: true })).toBeVisible();
     await expect(page.getByLabel('Omschrijving')).toHaveValue('Huur opslag');
     await expect(page.getByText('In balans')).toBeVisible();
