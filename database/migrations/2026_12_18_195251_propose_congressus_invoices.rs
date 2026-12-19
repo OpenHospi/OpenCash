@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::db::{self, Transaction};
+
+// The schema builder has no row-level security, no NULLS NOT DISTINCT and no triggers.
+const RULES: &str = "
+ALTER TABLE congressus_revenue_accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON congressus_revenue_accounts USING (vereniging_id = current_vereniging());
+-- One account per invoice type, a type Congressus leaves empty included, and percentage.
+ALTER TABLE congressus_revenue_accounts ADD CONSTRAINT congressus_revenue_accounts_key
+    UNIQUE NULLS NOT DISTINCT (vereniging_id, invoice_type, vat_percentage);
+
+-- A booked invoice goes with its entry; an invoice left unbooked goes with its boekjaar.
+CREATE FUNCTION congressus_invoices_erase() RETURNS trigger LANGUAGE plpgsql
+    SET search_path = public, pg_temp AS $$
+BEGIN
+    DELETE FROM congressus_invoices i
+     WHERE i.vereniging_id = NEW.vereniging_id AND i.invoice_date <= NEW.ends_on;
+    RETURN NULL;
+END $$;
+CREATE TRIGGER congressus_invoices_erase AFTER UPDATE OF erased_on ON boekjaren
+    FOR EACH ROW WHEN (OLD.erased_on IS NULL AND NEW.erased_on IS NOT NULL)
+    EXECUTE FUNCTION congressus_invoices_erase();
+";
+
+// What became of each Congressus sale invoice in Te verwerken, and the revenue account the
+// penningmeester remembered per invoice type and btw percentage (docs/ARCHITECTURE.md 4.4, #58).
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .alter("congressus_invoices", |table| {
+            table.foreign_id("journal_entry_id").nullable();
+            table.foreign_id("write_off_entry_id").nullable();
+            table.timestamp_tz("skipped_at").nullable();
+            table.unique(["vereniging_id", "journal_entry_id"]);
+            table.unique(["vereniging_id", "write_off_entry_id"]);
+            table
+                .foreign(["vereniging_id", "journal_entry_id"])
+                .references("journal_entries", ["vereniging_id", "id"])
+                .cascade_on_delete();
+            table
+                .foreign(["vereniging_id", "write_off_entry_id"])
+                .references("journal_entries", ["vereniging_id", "id"])
+                .cascade_on_delete();
+            table.check(
+                "congressus_invoices_skipped_check",
+                db::raw!("skipped_at IS NULL OR journal_entry_id IS NULL"),
+            );
+            table.check(
+                "congressus_invoices_write_off_check",
+                db::raw!("write_off_entry_id IS NULL OR journal_entry_id IS NOT NULL"),
+            );
+        })
+        .await?;
+    tx.schema()
+        .create("congressus_revenue_accounts", |table| {
+            table.id();
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.text("invoice_type").nullable();
+            // Ten-thousandths of a percent, as Congressus states it.
+            table.big_integer("vat_percentage");
+            table.foreign_id("account_id");
+            table
+                .foreign(["vereniging_id", "account_id"])
+                .references("accounts", ["vereniging_id", "id"]);
+            table.check(
+                "congressus_revenue_accounts_type_check",
+                db::raw!(
+                    "invoice_type IN ('event_participation', 'webshop', 'contribution', 'planning', 'rental', 'donation')"
+                ),
+            );
+            table.check(
+                "congressus_revenue_accounts_percentage_check",
+                db::raw!("vat_percentage >= 0"),
+            );
+        })
+        .await?;
+    tx.query(RULES).unprepared().await?;
+
+    Ok(())
+}

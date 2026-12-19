@@ -14,7 +14,7 @@ export const screens: Screen[] = [
     { slug: 'overzicht', path: '/_fixtures/home' },
     { slug: 'overzicht-leeg', path: '/_fixtures/home?state=empty' },
     ...roles.map((role) => ({ slug: `overzicht-${role}`, path: `/_fixtures/home?role=${role}` })),
-    ...['suspended', 'pending', 'readonly', 'dormant', 'leaving'].map((banner) => ({
+    ...['suspended', 'pending', 'readonly', 'leaving'].map((banner) => ({
         slug: `banner-${banner}`,
         path: `/_fixtures/home?banner=${banner}`,
     })),

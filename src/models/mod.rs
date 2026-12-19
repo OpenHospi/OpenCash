@@ -5,6 +5,7 @@
 mod aan_de_slag;
 mod account;
 mod admin;
+pub mod agreement;
 pub mod asset;
 mod audit_record;
 mod bank;
@@ -17,6 +18,7 @@ mod btw_aangifte;
 mod concept;
 mod congressus_invoice;
 mod congressus_key;
+mod congressus_proposal;
 mod declaratie;
 mod document;
 pub mod dormancy;
@@ -51,6 +53,7 @@ pub mod xaf_switch;
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminRole, AdminVereniging};
+pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
     HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,
@@ -73,8 +76,14 @@ pub use boekjaar::{
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
-pub use congressus_invoice::{CongressusInvoice, CongressusSync, Ran, RefusedInvoice, SyncOutcome};
+pub use congressus_invoice::{
+    CongressusInvoice, CongressusInvoiceId, CongressusSync, Ran, RefusedInvoice, SyncOutcome,
+};
 pub use congressus_key::CongressusKey;
+pub use congressus_proposal::{
+    Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
+    Skipping, WriteOff, receivables,
+};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,

@@ -6,13 +6,13 @@
 use laravel::config::Section;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
-use laravel::validation::ValidRequest;
+use laravel::validation::{ValidRequest, invalid};
 use serde_json::json;
 
 use super::{Account, Page, SIGNUP, reached, redirect_to, refuse_past_the_limits, send_code};
 use crate::config::signup::SignupLimits;
 use crate::http::handlers::language::Locale;
-use crate::models::{BoardRole, Person};
+use crate::models::{BoardRole, Person, agreement};
 
 /// The applicant.
 #[laravel::input]
@@ -25,6 +25,10 @@ pub struct Applicant {
     email: String,
     #[validate(required.message("boardRole"))]
     board_role: BoardRole,
+    /// The applicant declares the authority to represent the vereniging and accepts the
+    /// verwerkersovereenkomst and the gebruiksvoorwaarden for it.
+    #[serde(default)]
+    accepted: bool,
 }
 
 /// Shows the fields of the applicant, filled from the signup.
@@ -39,7 +43,12 @@ pub async fn show(session: Session) -> laravel::Result<Response> {
 
     Ok(inertia::render(
         "Auth/Signup",
-        props! { page => "account", step => Page::Account.step(), account => account },
+        props! {
+            page => "account",
+            step => Page::Account.step(),
+            account => account,
+            accepting => agreement::required(),
+        },
     )
     .into_response())
 }
@@ -52,6 +61,11 @@ pub async fn store(
     input: ValidRequest<Applicant>,
 ) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
+    // NOTE: AVG art. 28 lid 9 and BW 2:45: the applicant accepts both texts for the vereniging,
+    // declaring the authority to represent it (#759, decision 2).
+    if agreement::required() && !input.accepted {
+        invalid!(accepted => "agreementAccepted");
+    }
     let mut applying = match reached(&session, Page::Account) {
         Ok(applying) => applying,
         Err(redirect) => return Ok(redirect),

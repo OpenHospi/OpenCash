@@ -7,6 +7,7 @@
 pub mod invoices;
 pub mod members;
 pub mod money;
+pub mod proposal;
 
 use laravel::errors::Status;
 use laravel::http::client::{self, PendingRequest, Response};
