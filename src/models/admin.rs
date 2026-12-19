@@ -18,8 +18,10 @@ pub enum AdminRole {
     /// Reads the review queue and the metadata of each vereniging.
     Support,
     /// Reads what support reads, and takes the decisions of the stichting's bestuur: suspending a
-    /// vereniging, lifting its suspension and starting its deletion.
+    /// vereniging, lifting its suspension and recording a preservation order.
     Bestuur,
+    /// The scheduled exit deletion; never a person who signs in.
+    Schedule,
 }
 
 impl AdminRole {
@@ -65,14 +67,14 @@ pub enum AdminAction {
     /// The bestuur lifted a suspension, with a reason; the database returns the vereniging to the
     /// status it had before the suspension in the same transaction.
     SuspensionLifted,
-    /// The bestuur started the deletion of a vereniging, after checking that no preservation order
-    /// runs (`docs/ARCHITECTURE.md` 4.11 and 4.14).
-    DeletionStarted,
     /// The bestuur recorded that an order to preserve the vereniging's data runs; the retention
     /// schedule deletes nothing of it until the hold is lifted (`docs/ARCHITECTURE.md` 4.14).
     HoldStarted,
     /// The bestuur recorded that the order to preserve the vereniging's data ended.
     HoldLifted,
+    /// The scheduled exit deletion destroyed the key of a vereniging that left; its rows follow in
+    /// the same run (`docs/ARCHITECTURE.md` 4.11).
+    KeyDeleted,
 }
 
 /// One link in the admin audit chain. The database numbers and hashes it on insert and refuses to

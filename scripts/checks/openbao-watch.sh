@@ -2,9 +2,10 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
 # Runs opencash-bao-watch from deploy/hetzner/root/ on synthetic OpenBao audit
-# lines: the app's and the backup's own requests pass; a refusal, a root or
-# unknown token, generate-root and any other sys/ path fail the run; a new
-# vereniging key, and nothing else, leaves the marker that starts a backup.
+# lines: the app's and the backup's own requests pass; a refusal, a deleted
+# key, a root or unknown token, generate-root and any other sys/ path fail the
+# run; a new vereniging key, and nothing else, leaves the marker that starts a
+# backup.
 # It also checks that a second run reports nothing new, that a line written
 # later is read once, that a half-written line waits for its newline, and
 # that after a rotation the rest of the old log and the new log are both
@@ -87,7 +88,8 @@ rm -f "$NEW_KEY_FILE"
   both null update transit/decrypt/vereniging-7 "$denied"
   both '["root"]' list transit/keys/
   both '["root"]' update sys/generate-root-token/attempt
-  both '["opencash-key-delete"]' delete transit/keys/vereniging-7
+  both "$app" update transit/keys/vereniging-7/config
+  both "$app" delete transit/keys/vereniging-7
   both "$app" update sys/mounts/transit
   both "$backup" read sys/raw/core
 } >>"$AUDIT_LOG"
@@ -96,7 +98,7 @@ expect "unusual use" 1 \
   "refused, unknown token: transit/decrypt/vereniging-7 []" \
   "unknown token: transit/keys/ [root]" \
   "unknown token, sys/ path: sys/generate-root-token/attempt [root]" \
-  "unknown token: transit/keys/vereniging-7 [opencash-key-delete]" \
+  "key deleted: transit/keys/vereniging-7 [opencash-app]" \
   "sys/ path: sys/mounts/transit [opencash-app]" \
   "sys/ path: sys/raw/core [opencash-backup]"
 [[ ! -f $NEW_KEY_FILE ]] || fail "a deleted or read key left the marker"

@@ -10,7 +10,6 @@ import { FormDialog } from '@/components/form-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { AdminLayout } from '@/layouts/AdminLayout';
@@ -21,11 +20,10 @@ interface Props {
     base: string;
     admin: AdminPerson;
     vereniging: AdminVereniging;
-    deletionStartedAt: string | null;
 }
 
 /** The metadata of one vereniging, with the decisions of the stichting's bestuur for that role. */
-export default function Vereniging({ base, admin, vereniging, deletionStartedAt }: Props) {
+export default function Vereniging({ base, admin, vereniging }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
@@ -55,9 +53,7 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
         ] satisfies [string, string | null][]
     ).filter((fact): fact is [string, string] => fact[1] !== null);
     const pending = vereniging.status === 'pending';
-    const notes = [deletionStartedAt && a.deletionStarted(date(deletionStartedAt)), vereniging.held && a.held].filter(
-        (note) => typeof note === 'string',
-    );
+    const notes = [vereniging.held && a.held].filter((note) => typeof note === 'string');
 
     return (
         <AdminLayout
@@ -109,9 +105,6 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
                                         )
                                     )}
                                     <Hold name={vereniging.name} href={`${href}/hold`} held={vereniging.held} />
-                                    {vereniging.leaving && !vereniging.held && !deletionStartedAt && (
-                                        <StartDeletion name={vereniging.name} href={`${href}/deletion`} />
-                                    )}
                                 </div>
                             )}
                         </CardContent>
@@ -162,47 +155,6 @@ function Hold({ name, href, held }: { name: string; href: string; held: boolean 
             disabled={form.processing}
             onSubmit={() => form.submit(held ? 'delete' : 'post', href, { onSuccess: () => setOpen(false) })}
         />
-    );
-}
-
-/** Starts the deletion once the person ticks that no preservation order runs (ARCHITECTURE 4.11, 4.14). */
-function StartDeletion({ name, href }: { name: string; href: string }) {
-    const t = useMessages();
-    const a = t.admin;
-    const [open, setOpen] = useState(false);
-    const form = useForm({ no_preservation_order: false });
-    const error = form.errors.no_preservation_order && validationMessage(t, form.errors.no_preservation_order);
-
-    return (
-        <FormDialog
-            open={open}
-            onOpenChange={(opening) => {
-                if (opening) {
-                    form.reset();
-                    form.clearErrors();
-                }
-                setOpen(opening);
-            }}
-            trigger={<Button variant="destructive">{a.deletion}</Button>}
-            title={a.deletionTitle(name)}
-            submit={a.deletion}
-            disabled={!form.data.no_preservation_order || form.processing}
-            onSubmit={() => form.post(href, { onSuccess: () => setOpen(false) })}
-        >
-            <Field orientation="horizontal" data-invalid={error ? true : undefined}>
-                <Checkbox
-                    id="no-preservation-order"
-                    checked={form.data.no_preservation_order}
-                    onCheckedChange={(value) => form.setData('no_preservation_order', value === true)}
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? 'no-preservation-order-error' : undefined}
-                />
-                <FieldLabel htmlFor="no-preservation-order" className="font-normal">
-                    {a.noPreservationOrder}
-                </FieldLabel>
-            </Field>
-            <FieldError id="no-preservation-order-error">{error}</FieldError>
-        </FormDialog>
     );
 }
 

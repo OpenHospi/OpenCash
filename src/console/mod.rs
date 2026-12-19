@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 mod create_vereniging;
-mod delete_vereniging;
 mod index_sign_in;
 mod keys;
+mod liquidated;
 mod verify_audit_chain;
 
 use laravel::config::Section;
@@ -14,7 +14,9 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
-use crate::models::{CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, dormancy, retention};
+use crate::models::{
+    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, Vereniging, dormancy, retention,
+};
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -51,6 +53,13 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(retention::run)
         .name("boekjaar-retention")
+        .daily()
+        .without_overlapping_for(1.hours());
+    // NOTE: decision 4 on #759: a vereniging that left goes once its read-only days passed, unless a
+    // hold runs; a capped run fails, so its unit mails the team.
+    schedule
+        .call(Vereniging::delete_departed)
+        .name("vereniging-exit-deletion")
         .daily()
         .without_overlapping_for(1.hours());
     // NOTE: docs/ARCHITECTURE.md 4.5: a rejected declaratie loses its receipt and IBAN 12 months on.
