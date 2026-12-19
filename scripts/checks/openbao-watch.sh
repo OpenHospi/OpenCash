@@ -95,6 +95,7 @@ rm -f "$NEW_KEY_FILE"
   both null update transit/decrypt/vereniging-7 "$denied"
   both '["root"]' list transit/keys/
   both '["root"]' update sys/generate-root-token/attempt
+  both null update sys/generate-root/attempt
   both "$deletion" update transit/keys/vereniging-7/config
   both "$deletion" delete transit/keys/vereniging-7
   both "$app" update sys/mounts/transit
@@ -105,6 +106,7 @@ expect "unusual use" 1 \
   "refused, unknown token: transit/decrypt/vereniging-7 []" \
   "unknown token: transit/keys/ [root]" \
   "unknown token, sys/ path: sys/generate-root-token/attempt [root]" \
+  "unknown token, sys/ path: sys/generate-root/attempt []" \
   "key deleted: transit/keys/vereniging-7 [opencash-key-delete]" \
   "sys/ path: sys/mounts/transit [opencash-app]" \
   "sys/ path: sys/raw/core [opencash-backup]"
