@@ -1855,6 +1855,12 @@ const en: Messages = {
         add: 'Map',
         remove: 'Unmap',
         sync: 'Fetch now',
+        confirmAll: 'Confirm all',
+        confirmedAll: (confirmed: number, open: number) =>
+            `${confirmed === 1 ? '1 proposal' : `${confirmed} proposals`} confirmed.` +
+            (open === 0
+                ? ''
+                : ` ${open === 1 ? '1 proposal' : `${open} proposals`} could not be confirmed at once; confirm ${open === 1 ? 'it' : 'them'} one by one.`),
         proposed: (count: number) => (count === 1 ? '1 new proposal.' : `${count} new proposals.`),
         proposals: 'Proposals',
         noProposals: 'No open proposals.',

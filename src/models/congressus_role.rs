@@ -18,8 +18,8 @@ use crate::congressus::Congressus;
 use crate::congressus::groups::Membership;
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AuditAction, AuditRecord, CongressusKey, Grant, Invitation, InvitationError, Person, Role, RoleKind, RolePolicy,
-    User, UserId, VerenigingId, today,
+    AuditAction, AuditRecord, CongressusKey, Grant, Invitation, InvitationError, Person, Role, RoleError, RoleKind,
+    RolePolicy, User, UserId, VerenigingId, today,
 };
 
 /// The role a mapped group proposes for its members; the penningmeester follows from a function.
@@ -473,6 +473,48 @@ impl CongressusRoleProposal {
         .await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::CongressusRoleConfirmed, proposal.id, None).await
+    }
+
+    /// Confirms every open proposal `actor` may decide, each in its own savepoint: the
+    /// penningmeester's for a holder of [`RolePolicy::appoint`] other than the one proposed, the
+    /// bestuur and kascommissie roles for a holder of [`RolePolicy::change`]. A kascommissie role
+    /// takes the start of its membership. Returns how many were confirmed and how many stay open
+    /// because [`Self::confirm`] refused them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may decide some proposal, a refusal of Congressus, and the
+    /// database's error.
+    // NOTE: owner rule of 2026-12-19 (#935): one action for what the confirming person may
+    // decide; a refusal of one proposal leaves it open and never stops the others.
+    pub async fn confirm_all(actor: &User) -> laravel::Result<(u64, u64)> {
+        let appoints = actor.can(RolePolicy::appoint, ()).await?;
+        let changes = actor.can(RolePolicy::change, ()).await?;
+        (appoints || changes).then_some(()).or_abort(403)?;
+        let (mut confirmed, mut open) = (0, 0);
+        for proposal in Self::open_of(actor.vereniging_id).await? {
+            let decides = match proposal.kind {
+                ProposedRole::Penningmeester => appoints && proposal.user_id != Some(actor.id),
+                ProposedRole::Bestuur | ProposedRole::Kascommissie => changes,
+            };
+            if !decides {
+                continue;
+            }
+            match db::transaction(async |_| Self::confirm(actor, proposal.id, None).await).await {
+                Ok(()) => confirmed += 1,
+                Err(error) if Self::refused(&error) => open += 1,
+                Err(error) => return Err(error),
+            }
+        }
+
+        Ok((confirmed, open))
+    }
+
+    /// Whether [`Self::confirm`] refused the proposal itself, so it stays open for a person.
+    fn refused(error: &laravel::Error) -> bool {
+        error.downcast_ref::<ProposalError>().is_some()
+            || error.downcast_ref::<InvitationError>().is_some()
+            || error.downcast_ref::<RoleError>().is_some()
     }
 
     /// Dismisses a proposal, which the next sync does not make again.

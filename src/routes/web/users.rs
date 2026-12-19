@@ -7,8 +7,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     bestuurswissels, booking_rights, congressus_invitations, congressus_role_syncs, congressus_roles, hardware_key,
-    passkey_resets, penningmeester_proposals, penningmeesters, role_proposal_confirmations, role_proposal_dismissals,
-    roles, user_invitations, users,
+    passkey_resets, penningmeester_proposals, penningmeesters, role_proposal_batches, role_proposal_confirmations,
+    role_proposal_dismissals, roles, user_invitations, users,
 };
 
 /// Registers the routes of this area.
@@ -21,6 +21,10 @@ pub fn routes(route: &mut Router) {
     route.post("/settings/users/congressus-roles", congressus_roles::store);
     route.post("/settings/users/congressus-roles/sync", congressus_role_syncs::store);
     route.delete("/settings/users/congressus-roles/{mapping}", congressus_roles::destroy);
+    route.post(
+        "/settings/users/role-proposals/confirmation",
+        role_proposal_batches::store,
+    );
     route.post(
         "/settings/users/role-proposals/{proposal}/confirmation",
         role_proposal_confirmations::store,

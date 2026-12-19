@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { router, usePage } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, RefreshCwIcon } from 'lucide-react';
+import { CheckCheckIcon, CircleAlertIcon, CircleCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { DatePicker } from '@/components/DatePicker';
@@ -79,7 +79,9 @@ export default function CongressusRoles({
 }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
-    const proposed = usePage().flash.proposed as number | undefined;
+    const flash = usePage().flash;
+    const proposed = flash.proposed as number | undefined;
+    const confirmed = flash.confirmed as number | undefined;
     const problem = error ?? errors.sync ?? errors.proposal ?? errors.source ?? errors.function;
     const decides = (proposal: Proposal) => (proposal.kind === 'penningmeester' ? canAppoint : canMap);
 
@@ -112,6 +114,14 @@ export default function CongressusRoles({
                     <AlertDescription>{validationMessage(t, problem)}</AlertDescription>
                 </Alert>
             )}
+            {confirmed !== undefined && (
+                <Alert>
+                    <CircleCheckIcon />
+                    <AlertDescription>
+                        {t.congressusRoles.confirmedAll(confirmed, (flash.open as number | undefined) ?? 0)}
+                    </AlertDescription>
+                </Alert>
+            )}
             {proposed !== undefined && (
                 <Alert>
                     <CircleCheckIcon />
@@ -121,7 +131,18 @@ export default function CongressusRoles({
 
             <Table>
                 <TableCaption className="text-left text-base font-medium text-foreground caption-top">
-                    {t.congressusRoles.proposals}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        {t.congressusRoles.proposals}
+                        {proposals.filter(decides).length > 1 && (
+                            <Button
+                                size="sm"
+                                onClick={() => router.post('/settings/users/role-proposals/confirmation')}
+                            >
+                                <CheckCheckIcon data-icon="inline-start" />
+                                {t.congressusRoles.confirmAll}
+                            </Button>
+                        )}
+                    </div>
                 </TableCaption>
                 <TableHeader>
                     <TableRow>

@@ -111,6 +111,7 @@ pub mod reserves;
 pub mod resultaatbestemmingen;
 pub mod review_answers;
 pub mod rgs_moves;
+pub mod role_proposal_batches;
 pub mod role_proposal_confirmations;
 pub mod role_proposal_dismissals;
 pub mod roles;

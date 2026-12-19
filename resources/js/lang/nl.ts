@@ -1843,6 +1843,12 @@ const nl = {
         add: 'Koppelen',
         remove: 'Ontkoppelen',
         sync: 'Nu ophalen',
+        confirmAll: 'Alles bevestigen',
+        confirmedAll: (confirmed: number, open: number) =>
+            `${confirmed === 1 ? '1 voorstel' : `${confirmed} voorstellen`} bevestigd.` +
+            (open === 0
+                ? ''
+                : ` ${open === 1 ? '1 voorstel kan' : `${open} voorstellen kunnen`} niet in één keer; bevestig ${open === 1 ? 'het' : 'ze'} los.`),
         proposed: (count: number) => (count === 1 ? '1 nieuw voorstel.' : `${count} nieuwe voorstellen.`),
         proposals: 'Voorstellen',
         noProposals: 'Geen open voorstellen.',

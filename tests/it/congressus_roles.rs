@@ -507,3 +507,91 @@ async fn an_unreachable_congressus_proposes_nothing(app: Application) -> laravel
 
     Ok(())
 }
+
+const ALL: &str = "/settings/users/role-proposals/confirmation";
+
+/// Confirms all as `actor` and returns how many were confirmed and how many stay open.
+async fn confirm_all(app: &Application, cast: &Cast, actor: &User) -> (Value, Value) {
+    let done = as_user(app.post(ALL), cast.id, actor).await;
+    done.assert_redirect_to(PAGE);
+    let page = as_user(app.get(PAGE).with_cookies_from(&done), cast.id, actor).await;
+    let flash = page.assert_inertia().page().flash.clone();
+    (flash["confirmed"].clone(), flash["open"].clone())
+}
+
+// NOTE: owner rule of 2026-12-19 (#935): the penningmeester confirms what they may decide in one
+// action; a refusal of one proposal leaves it open, and each confirmation has its own audit record.
+#[laravel::test]
+async fn the_penningmeester_confirms_all_and_a_refused_one_stays_open(app: Application) -> laravel::Result<()> {
+    on_18_december(&app)?;
+    let _http = congressus();
+    let cast = Cast::new(&app, "A").await?;
+    mapped(&app, &cast).await;
+    let queue = queue::fake();
+
+    assert_eq!(confirm_all(&app, &cast, &cast.pen).await, (json!(4), json!(1)));
+    assert_eq!(cast.kind(&cast.aspirant).await?, Some(RoleKind::Bestuur));
+    assert_eq!(cast.kind(&cast.bestuurslid).await?, Some(RoleKind::Penningmeester));
+    assert_eq!(cast.kind(&cast.lid).await?, None, "the role waits for the invitation");
+    cast.id
+        .scope(async || {
+            let kascommissie = Invitation::query()
+                .filter(Invitation::accepted_at.is_null() & Invitation::kind.eq(RoleKind::Kascommissie))
+                .first_or_fail()
+                .await?;
+            assert_eq!(
+                kascommissie.appointed_on,
+                Some(date(2026, 9, 1)),
+                "the membership's start"
+            );
+            Ok(())
+        })
+        .await?;
+    assert!(queue.pushed::<SendInvitation>().len() >= 2);
+    assert_eq!(actions(cast.id, AuditAction::CongressusRoleConfirmed).await?, 4);
+    let left = proposals(&as_user(app.get(PAGE), cast.id, &cast.pen).await);
+    assert_eq!(left.len(), 1);
+    assert_eq!(
+        (&left[0]["name"], &left[0]["kind"]),
+        (&json!("Bestuurslid Synthetisch"), &json!("kascommissie"))
+    );
+
+    Ok(())
+}
+
+// NOTE: decision 1 on #56 (2026-12-19): a bestuurslid other than the one proposed confirms the
+// penningmeester, so confirming all leaves out the own proposal.
+#[laravel::test]
+async fn confirming_all_leaves_out_the_own_appointment_and_what_the_role_may_not_decide(
+    app: Application,
+) -> laravel::Result<()> {
+    on_18_december(&app)?;
+    let _http = congressus();
+    let cast = Cast::new(&app, "A").await?;
+    mapped(&app, &cast).await;
+
+    assert_eq!(confirm_all(&app, &cast, &cast.bestuurslid).await, (json!(0), json!(0)));
+    assert_eq!(cast.kind(&cast.bestuurslid).await?, Some(RoleKind::Bestuur));
+    for actor in [&cast.aspirant, &cast.kascommissie, &cast.lid] {
+        as_user(app.post(ALL), cast.id, actor).await.assert_forbidden();
+    }
+    assert_eq!(proposals(&as_user(app.get(PAGE), cast.id, &cast.pen).await).len(), 5);
+    assert_eq!(actions(cast.id, AuditAction::CongressusRoleConfirmed).await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn confirming_all_never_reaches_another_vereniging(app: Application) -> laravel::Result<()> {
+    on_18_december(&app)?;
+    let _http = congressus();
+    let cast = Cast::new(&app, "A").await?;
+    mapped(&app, &cast).await;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+
+    as_user(app.post(ALL), b, &pen_b).await.assert_redirect_to(PAGE);
+    assert_eq!(proposals(&as_user(app.get(PAGE), cast.id, &cast.pen).await).len(), 5);
+    assert_eq!(cast.kind(&cast.bestuurslid).await?, Some(RoleKind::Bestuur));
+
+    Ok(())
+}
