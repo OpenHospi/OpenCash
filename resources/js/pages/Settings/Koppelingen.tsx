@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { CheckIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -30,6 +30,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { Form } from '@/lib/form';
 
 interface Opening {
     state: 'proposed' | 'agrees' | 'unreachable';

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { PlusIcon, SettingsIcon, Trash2Icon, UserPenIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -32,6 +32,7 @@ import {
 } from '@/components/vrijwilligersregeling';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { useForm } from '@/lib/form';
 
 type Grond = keyof Messages['personen']['gronden'];
 

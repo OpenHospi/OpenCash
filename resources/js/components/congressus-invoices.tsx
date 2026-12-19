@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { NotebookPenIcon, SkipForwardIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -17,6 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 /** The part of an invoice proposal at one btw percentage, as the server computes it in cents. */
 interface Rate {

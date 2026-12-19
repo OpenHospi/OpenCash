@@ -27,8 +27,8 @@ super::id! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum VerenigingStatus {
-    /// Waits for the review: everything inside works, and one invitation for a second
-    /// bestuurslid may leave.
+    /// Waits for the review: everything inside works, and invitations to the bestuur roles may
+    /// leave.
     Pending,
     Active,
     Rejected,

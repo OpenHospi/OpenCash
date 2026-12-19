@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { CheckIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
@@ -19,6 +19,7 @@ import { AdminLayout } from '@/layouts/AdminLayout';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 import type { AdminVereniging } from './Verenigingen';
+import { useForm } from '@/lib/form';
 
 interface Props {
     base: string;

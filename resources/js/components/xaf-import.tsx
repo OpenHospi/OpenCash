@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { TriangleAlertIcon, UploadIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 const XAF = '/beginbalans/xaf';
 /** The value of the choice for a new account in the account select. */
