@@ -289,6 +289,9 @@ pub enum AuditAction {
     CongressusKeySaved,
     /// The penningmeester removed the Congressus API key; the subject is the key's row.
     CongressusKeyRemoved,
+    /// A bestuurslid uploaded the KvK extract and OpenCash checked it; the subject is the
+    /// extract's row, which keeps what the check found.
+    KvkExtractChecked,
     /// The penningmeester chose the day the Mollie pull starts and the Mollie-saldo account; the
     /// subject is the connection.
     MollieStartChosen,

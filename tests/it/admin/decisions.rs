@@ -51,6 +51,7 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
                 "journal_entries",
                 "kind",
                 "kvk_check",
+                "kvk_extract",
                 "kvk_number",
                 "leaving",
                 "link",
