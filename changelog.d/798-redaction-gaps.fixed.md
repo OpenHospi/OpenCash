@@ -1,0 +1,1 @@
+- Taking the description out of a booking made from a declaratie works, and takes it out of the declaratie too. Any page of a PDF can be taken out, also past the twenty pages the preview shows.

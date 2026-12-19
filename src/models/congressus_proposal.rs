@@ -26,8 +26,8 @@ use crate::rules::{BtwTarief, BtwTariefKind};
 
 // NOTE: RGS 3.9 and the default chart (docs/research/default-chart-of-accounts.md): the accounts
 // decisions 2, 3 and 5 on #58 name, found by their RGS code, the lowest number first.
-const DEBITEUREN: &str = "BVorDebHad";
-const DEBITEUREN_LEDEN: &str = "BVorOvrLek";
+pub(crate) const DEBITEUREN: &str = "BVorDebHad";
+pub(crate) const DEBITEUREN_LEDEN: &str = "BVorOvrLek";
 const CONTRIBUTIE: &str = "WOvbSgbBvlBvl";
 const DONATIES: &str = "WOvbSgbBvdBvd";
 const ONINBAAR: &str = "WBedVkkAdd";

@@ -36,7 +36,7 @@ interface MollieRow {
     cents: number;
     description: string | null;
     coding: Coding | null;
-    origin: 'rule' | 'last' | 'original' | null;
+    origin: 'rule' | 'last' | 'original' | 'congressus' | null;
     /** A refund or chargeback of a booked payment, which takes that payment's coding. */
     fixed: boolean;
 }

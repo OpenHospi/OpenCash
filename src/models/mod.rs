@@ -119,7 +119,7 @@ pub use leaving::{
     TENANT_TABLES,
 };
 pub use mollie_connection::{
-    MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
+    MollieCongressusProfile, MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
 };
 pub use mollie_day::{
     Coding, MollieCoding, MollieCodingId, MollieDayBooking, MollieDayRow, Origin, ProposedRow, WaitingDay,

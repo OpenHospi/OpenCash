@@ -27,7 +27,7 @@ use crate::retention::{Books, boekjaar_exists, books, post, run_on};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 
-const TE_VERWERKEN: &str = "/te-verwerken";
+pub(crate) const TE_VERWERKEN: &str = "/te-verwerken";
 
 fn day_url(on: &str) -> String {
     format!("/te-verwerken/mollie/{on}")
@@ -64,7 +64,7 @@ pub(crate) async fn account(vereniging: VerenigingId, number: &str) -> laravel::
 }
 
 /// Stores a movement as the pull does; `recognition` stands for the blind index of its key.
-async fn movement(
+pub(crate) async fn movement(
     vereniging: VerenigingId,
     kind: &str,
     payment: &str,
@@ -108,7 +108,7 @@ async fn stored(vereniging: VerenigingId, id: MollieTransactionId) -> laravel::R
 }
 
 /// The lines of the entry `id` was booked with, as account number, cents and btw code, sorted.
-async fn booked(
+pub(crate) async fn booked(
     vereniging: VerenigingId,
     id: MollieTransactionId,
 ) -> laravel::Result<Vec<(String, i64, Option<String>)>> {
@@ -141,15 +141,21 @@ async fn actions(vereniging: VerenigingId, action: AuditAction) -> laravel::Resu
         .await
 }
 
-fn line(number: &str, cents: i64, btw: Option<&str>) -> (String, i64, Option<String>) {
+pub(crate) fn line(number: &str, cents: i64, btw: Option<&str>) -> (String, i64, Option<String>) {
     (number.to_owned(), cents, btw.map(str::to_owned))
 }
 
-async fn confirm(app: &Application, vereniging: VerenigingId, pen: &User, on: &str, rows: Value) -> TestResponse {
+pub(crate) async fn confirm(
+    app: &Application,
+    vereniging: VerenigingId,
+    pen: &User,
+    on: &str,
+    rows: Value,
+) -> TestResponse {
     as_user(app.post(day_url(on)).json(json!({ "rows": rows })), vereniging, pen).await
 }
 
-fn mollie_prop(page: &TestResponse) -> Value {
+pub(crate) fn mollie_prop(page: &TestResponse) -> Value {
     page.assert_inertia().prop("mollie").cloned().unwrap_or_default()
 }
 
