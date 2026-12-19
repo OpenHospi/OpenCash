@@ -153,7 +153,7 @@ async fn the_page_shows_mollies_balance_beside_the_books(app: Application) -> la
             balance(&page),
             json!({ "state": "differs", "mollie": 1500, "ledger": 1000, "difference": 500 })
         );
-        http.assert_sent(|request: &Request| request.url().starts_with("https://api.mollie.com/v2/balances/primary?"));
+        http.assert_sent(|request: &Request| request.url() == "https://api.mollie.com/v2/balances/primary");
         // The bestuur and the aspirant-penningmeester read the books, so they see it too.
         for reader in [&cast.bestuurslid, &cast.aspirant] {
             let page = as_user(app.get(SETTINGS), cast.id, reader).await;
