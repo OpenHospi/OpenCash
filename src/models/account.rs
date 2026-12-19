@@ -11,7 +11,7 @@ use laravel::time::civil::Date;
 use laravel::validation::{Sometimes, invalid};
 use serde::{Deserialize, Serialize};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, KostenplaatsId, LedgerPolicy, User, Vereniging, VerenigingId};
 
 super::id! {
@@ -181,7 +181,7 @@ impl Account {
     /// # Errors
     ///
     /// Returns the database's error, the parser's when the default list is malformed, and a
-    /// [`KeyError`].
+    /// [`KeyError`](encryption::KeyError).
     pub async fn create_default(vereniging: VerenigingId) -> laravel::Result<()> {
         let defaults =
             csv::Reader::from_reader(include_str!("../../docs/research/default-chart-of-accounts.csv").as_bytes())
@@ -263,7 +263,7 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns the database's error, and a [`KeyError`] when a name does not decrypt.
+    /// Returns the database's error, and a [`KeyError`](encryption::KeyError) when a name does not decrypt.
     pub async fn bookable(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
         listed(vereniging, on, false).await
     }
@@ -273,7 +273,7 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns the database's error, and a [`KeyError`] when a name does not decrypt.
+    /// Returns the database's error, and a [`KeyError`](encryption::KeyError) when a name does not decrypt.
     pub async fn chart(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
         listed(vereniging, on, true).await
     }
@@ -293,7 +293,7 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when a name does not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when a name does not decrypt.
     pub async fn names(&self) -> laravel::Result<(String, String)> {
         decrypt_names(self.vereniging_id, self.id, &self.name, &self.name_en).await
     }
@@ -670,7 +670,7 @@ impl Vereniging {
 ///
 /// # Errors
 ///
-/// Returns a [`KeyError`] when a name does not decrypt.
+/// Returns a [`KeyError`](encryption::KeyError) when a name does not decrypt.
 pub async fn decrypt_names(
     vereniging: VerenigingId,
     id: AccountId,
@@ -678,15 +678,14 @@ pub async fn decrypt_names(
     name_en: &[u8],
 ) -> laravel::Result<(String, String)> {
     let open = async |column: &str, ciphertext: &[u8]| -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(vereniging, &format!("accounts/{id}/{column}"), ciphertext).await?;
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(vereniging, &encryption::record("accounts", id, column), ciphertext).await
     };
 
     Ok((open("name", name).await?, open("name_en", name_en).await?))
 }
 
 async fn encrypt_name(vereniging: VerenigingId, id: AccountId, column: &str, name: &str) -> laravel::Result<Vec<u8>> {
-    encryption::encrypt(vereniging, &format!("accounts/{id}/{column}"), name.as_bytes()).await
+    encryption::encrypt(vereniging, &encryption::record("accounts", id, column), name.as_bytes()).await
 }
 
 // The id comes first, because it is bound into the ciphertext.

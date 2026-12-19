@@ -1,1 +1,0 @@
-- The verwerkersovereenkomst and the gebruiksvoorwaarden are adopted as version 1.0. The bestuurslid who signs a vereniging up now accepts both for the vereniging, and gets them by e-mail.

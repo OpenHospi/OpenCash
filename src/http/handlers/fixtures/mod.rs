@@ -139,6 +139,7 @@ fn shell(variant: &Variant) -> Value {
             "canAnswer": true,
         } }),
         "rejected" => json!({ "kind": "rejected", "reason": "not_a_vereniging", "date": "2026-11-12" }),
+        "objection" => json!({ "kind": "objection", "reason": "not_a_vereniging", "date": "2026-10-20" }),
         "readonly" => json!({ "kind": "readonly", "date": "2026-11-12" }),
         "suspended" => {
             json!({ "kind": "suspended", "reason": "Er ging spam via OpenCash uit naar adressen buiten de vereniging." })

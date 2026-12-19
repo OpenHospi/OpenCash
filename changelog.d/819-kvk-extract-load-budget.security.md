@@ -1,1 +1,0 @@
-- A KvK extract that uses object streams or cross-reference streams is refused before it is read, so one upload cannot make the server unpack many of them; the page text and its fonts share one fixed budget.

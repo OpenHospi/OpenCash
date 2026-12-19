@@ -124,16 +124,22 @@ impl Concept {
     ///
     /// Returns a [`KeyError`] when the form does not decrypt for this concept.
     pub async fn draft(&self) -> laravel::Result<Draft> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id), &self.form).await?;
+        let plaintext = encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("concepts", self.id, "form"),
+            &self.form,
+        )
+        .await?;
 
         serde_json::from_slice(&plaintext).map_err(|_| KeyError::Undecryptable.into())
     }
 }
 
 async fn seal(vereniging: VerenigingId, id: ConceptId, draft: &Draft) -> laravel::Result<Vec<u8>> {
-    encryption::encrypt(vereniging, &record(id), &serde_json::to_vec(draft)?).await
-}
-
-fn record(id: ConceptId) -> String {
-    format!("concepts/{id}/form")
+    encryption::encrypt(
+        vereniging,
+        &encryption::record("concepts", id, "form"),
+        &serde_json::to_vec(draft)?,
+    )
+    .await
 }

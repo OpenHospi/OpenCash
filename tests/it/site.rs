@@ -5,7 +5,7 @@
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 
-const PAGES: [(&str, &str, &str); 10] = [
+const PAGES: [(&str, &str, &str); 13] = [
     ("/functies", "Site/Features", "Functies"),
     ("/veiligheid", "Site/Security", "Veiligheid en privacy"),
     ("/over", "Site/About", "Over OpenCash"),
@@ -18,6 +18,17 @@ const PAGES: [(&str, &str, &str); 10] = [
     ),
     ("/juridisch/gebruiksvoorwaarden", "Site/Legal", "Gebruiksvoorwaarden"),
     ("/juridisch/export", "Site/Legal", "Export en overstappen"),
+    ("/juridisch/model-dpia", "Site/Legal", "Model-DPIA"),
+    (
+        "/juridisch/model-privacyverklaring",
+        "Site/Legal",
+        "Modelparagraaf privacyverklaring",
+    ),
+    (
+        "/juridisch/model-register",
+        "Site/Legal",
+        "Model-register van verwerkingen",
+    ),
     ("/juridisch/toegankelijkheid", "Site/Legal", "Toegankelijkheid"),
     ("/juridisch/kwetsbaarheid-melden", "Site/Legal", "Kwetsbaarheid melden"),
 ];
@@ -133,6 +144,25 @@ async fn a_legal_page_renders_the_repository_text_with_its_language(app: Applica
         .await
         .assert_inertia()
         .equals("text.lang", "nl");
+    // The models are for a Dutch bestuur, so an English reader gets them in Dutch too.
+    for (path, text) in [
+        ("/juridisch/model-dpia", include_str!("../../docs/legal/model-dpia.md")),
+        (
+            "/juridisch/model-privacyverklaring",
+            include_str!("../../docs/legal/model-privacyverklaring.md"),
+        ),
+        (
+            "/juridisch/model-register",
+            include_str!("../../docs/legal/model-register.md"),
+        ),
+    ] {
+        app.get(path)
+            .with_cookies_from(&chosen)
+            .await
+            .assert_inertia()
+            .equals("text.lang", "nl")
+            .satisfies("text.markdown", |markdown: String| markdown == text);
+    }
 
     app.get("/juridisch/kwetsbaarheid-melden")
         .await

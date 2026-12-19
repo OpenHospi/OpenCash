@@ -374,11 +374,13 @@ impl JournalEntry {
         let Some(reason) = &self.reason else {
             return Ok(None);
         };
-        let plaintext = encryption::decrypt(self.vereniging_id, &reason_record(self.id), reason).await?;
-
-        String::from_utf8(plaintext)
-            .map(Some)
-            .map_err(|_| encryption::KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("journal_entries", self.id, "reason"),
+            reason,
+        )
+        .await
+        .map(Some)
     }
 
     /// Decrypts the description.
@@ -388,10 +390,8 @@ impl JournalEntry {
     /// Returns a [`KeyError`](crate::encryption::KeyError) when the description does not decrypt
     /// for this entry.
     pub async fn decrypt_description(&self) -> laravel::Result<String> {
-        let record = format!("journal_entries/{}/description", self.id);
-        let plaintext = encryption::decrypt(self.vereniging_id, &record, &self.description).await?;
-
-        String::from_utf8(plaintext).map_err(|_| encryption::KeyError::Undecryptable.into())
+        let record = encryption::record("journal_entries", self.id, "description");
+        encryption::decrypt_text(self.vereniging_id, &record, &self.description).await
     }
 
     /// Reads the entry back into a memoriaal form dated `date`, its lines as posted, for a
@@ -443,7 +443,7 @@ impl JournalEntry {
             .scalar::<JournalEntryId>()
             .await?
             .or_abort(500)?;
-        let record = format!("journal_entries/{id}/description");
+        let record = encryption::record("journal_entries", id, "description");
         let booked_on = entry.booked_on;
         let (reverses, corrects, reason, action) = match link {
             Link::None => (None, None, entry.reason.as_deref(), AuditAction::JournalEntryPosted),
@@ -453,7 +453,14 @@ impl JournalEntry {
             }
         };
         let reason = match reason {
-            Some(reason) => Some(encryption::encrypt(vereniging, &reason_record(id), reason.as_bytes()).await?),
+            Some(reason) => Some(
+                encryption::encrypt(
+                    vereniging,
+                    &encryption::record("journal_entries", id, "reason"),
+                    reason.as_bytes(),
+                )
+                .await?,
+            ),
             None => None,
         };
         let posted = create!(JournalEntry {
@@ -539,8 +546,4 @@ async fn reversal_lines(vereniging: VerenigingId, original: JournalEntryId) -> l
         })
         .collect::<Result<Vec<_>, Overflow>>()
         .map_err(|error| PostingError::from(error).into())
-}
-
-fn reason_record(id: JournalEntryId) -> String {
-    format!("journal_entries/{id}/reason")
 }

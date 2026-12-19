@@ -1,1 +1,0 @@
-- Te verwerken shows each Mollie settlement with its revenue, the costs Mollie withheld and what it paid out. The penningmeester books the costs against the Mollie balance in one step, on the last cost account used or Mollie-kosten.

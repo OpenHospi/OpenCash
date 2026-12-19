@@ -10,6 +10,78 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-19
+
+### Added
+
+- The penningmeester sets a deadline for declaraties under Instellingen > Declaraties, in days after the expense date (60 by default). A member who hands in a declaratie past it, or for an expense in a closed boekjaar, gives the reason and is never refused; the penningmeester sees "Te laat ingediend" with that reason when approving (#437).
+- Someone who signs in with a passkey can link their account at the association's sign-in provider from Mijn account, and then sign in either way (#480).
+- The penningmeester saves the vereniging's Congressus API key under Instellingen, Koppelingen. OpenCash checks the key with Congressus before it stores it, keeps it encrypted and never shows it again; an expired key is refused with the step to extend it. The key can be replaced or removed (#55).
+- The bestuurslid who signs the vereniging up declares the authority to represent it and accepts the verwerkersovereenkomst and the gebruiksvoorwaarden in the signup. OpenCash records the version and a hash of each text, and mails both texts to that bestuurslid and the role address. The question appears once the texts are no longer a concept (#555).
+- The OpenCash team approves, questions or rejects a new vereniging from the review queue, and the bestuur gets a mail of each decision. The penningmeester answers a question from the banner, and the team gets a mail when an answer arrives. A rejected vereniging reads and exports its administration for 30 days, with the reason in the banner and the mail (#556).
+- A new bestuur that reaches no role holder can request the administration with a signed KvK extract naming them. Every role holder gets an e-mail and can object in OpenCash for 14 days; after that the OpenCash team approves or refuses, and an approval sends the normal invitation as penningmeester (#557).
+- Every Congressus sale invoice OpenCash reads waits in Te verwerken as a booking proposal: the receivable, the btw per rate and the revenue, on Contributie or Donaties or the account the penningmeester remembers per invoice type and rate. A credit invoice books the other way round, an uncollectible one gets a proposal to write it off, and Overslaan takes invoices that were booked by hand out at once. Te verwerken warns when the receivables in the ledger differ from what Congressus still has open (#58).
+- The closed financial year read in from the previous package (XAF) is deleted on or after its own date, eight years after its end, after the same notice as a financial year. The XAF of the first financial year in OpenCash goes with that year (#594).
+- When nobody with a role signs in for 24 months, the penningmeester, the bestuur, the kascommissie and the role address get one notice that names the vereniging and the last sign-in; the Mollie connection ends and the Congressus sync stops, and everything else keeps working. One sign-in by a role holder starts Congressus again; the retention periods run on and nothing is deleted early (#642).
+- OpenCash has short gebruiksvoorwaarden under /juridisch/gebruiksvoorwaarden, next to the verwerkersovereenkomst: the vereniging checks its own figures and files its own aangiftes, a free volunteer service promises no availability, and the rules for fair use. The signup and the site footer link to them (#675).
+- With a Congressus API key, OpenCash reads the sale invoices of the open boekjaren every day, or when the penningmeester clicks Nu ophalen under Koppelingen. The koppeling shows how many invoices were read and when, says when the key has expired or the administration has no financial module, and names an invoice Congressus sent in a form OpenCash refuses (#697).
+- A bank line that collects Congressus invoices by direct debit, named by invoice number or end-to-end id or as a batch of one day's direct debits, is proposed in Te verwerken and booked against the receivable with one click. A storno opens the invoice again. A line that differs from its invoices shows the difference and is booked by hand (#698).
+- After connecting Mollie, the penningmeester chooses under Settings, Integrations the day OpenCash reads the Mollie balance from, and the ledger account of the Mollie balance. OpenCash proposes the first day of the current financial year, or the switch date when it is later, and asks for a reason when the penningmeester starts later. It then shows Mollie's balance at the end of the day before beside the books and books the difference once, against the account the penningmeester picks (#705).
+- Te verwerken shows each day with Mollie payments as one proposal that opens to its payments, refunds and chargebacks. Each payment gets the account remembered for its payment link or website and description, or the account chosen last time. The penningmeester can change it and tick Remember, and confirms the day as one entry against the Mollie balance. A refund or chargeback books on its payment's account and btw in its own day (#706).
+- The penningmeester and the bestuur invite members from the Congressus member list, by member status or saved filter, in one go (#709).
+- The OpenCash team gets a mail at its own address for every new signup, with the vereniging's name, plaats, soort, KvK check and a button to it in the admin dashboard. Every OpenCash mail now follows dark mode in mail clients that support it (#722).
+- The OpenCash team gets a short mail when the KvK extract of a vereniging awaiting review passes (#726).
+- A bestuurslid or the penningmeester of a vereniging awaiting review can upload a digitally sealed KvK extract from the banner or the overview. OpenCash checks the KvK seal, the date, the KvK number and the rechtsvorm in memory and keeps only the result, never the file. A valid extract of a vereniging moves the signup to the front of the review; any other result shows one reason on the card and the signup goes to the normal review (#726).
+- The Aanmeldingen item in the admin sidebar shows how many signups wait for review. Screen readers now hear the full sentence behind the "Alleen metadata" and "Alleen lezen" badges (#734).
+- The bestuur of the stichting mails a notice from the admin dashboard to the bestuur, the penningmeester and the general address of one vereniging or of every vereniging. The admin log records who sent it and to which vereniging, never an address (#743).
+- The penningmeester can take a personal-data item out of a posted entry with Gegevens verwijderen: the description, the reason, the file name or counterparty of a document, or one page of a document, with the reason why. The text becomes "[verwijderd]" and the page a blank page of its size; amounts, accounts and dates stay, and the audit log records the removal without what it held (#744).
+- The full export of a boekjaar now holds every declaratie of the year, open and rejected ones too, with its decision and the docref of its receipt (`declaraties.csv`), and the register of payments to people with its payees (`ontvangers.csv`, `ontvanger-jaren.csv`, `betalingen-aan-personen.csv`, `vrijwilligersregeling.csv`) (#746).
+- Te verwerken shows each Mollie settlement with its revenue, the costs Mollie withheld and what it paid out. The penningmeester books the costs against the Mollie balance in one step, on the last cost account used or Mollie-kosten (#769).
+- Mark the Mollie website profile Congressus uses under Koppelingen; with a Congressus API key, its payments are proposed on Debiteuren and never booked as income (#770).
+- A btw-plichtige vereniging deducts the btw on Mollie's monthly invoice in the tijdvak of the invoice, from Te verwerken. The bank line of a Mollie payout proposes the Mollie balance, and Te verwerken lists the Mollie movements OpenCash does not book until the penningmeester marks them handled (#782).
+- A bank line that pays a Mollie invoice is proposed on the costs without btw, and booking it with btw asks for a reason, because the invoice's btw is deducted already (#806).
+- The report Herziening btw proposes the boekjaar's deduction ratio from the ledger: the omzet with a right to deduction against all omzet, rounded up to a whole percent (Uitvoeringsbeschikking OB 1968 art. 11 and 12; besluit "Omzetbelasting, aftrek van omzetbelasting" §3.3.4.2). The penningmeester marks the accounts of exempt omzet in the chart of accounts, then confirms the proposal or sets another percentage with a reason. Onroerende zaken take the werkelijk gebruik the penningmeester enters (art. 11 lid 4) (#87).
+
+### Changed
+
+- The verwerkersovereenkomst and the gebruiksvoorwaarden are adopted as version 1.0. The bestuurslid who signs a vereniging up now accepts both for the vereniging, and gets them by e-mail (#114).
+- The privacy statement and its balancing test are adopted as version 1.0: they now cover a takeover by a new board, say who on the team sees what, and give the retention of every log as it is built. The signup form and the takeover request state the right to object on a line of its own, and the server keeps its service logs at most a year (`deploy/hetzner/README.md`) (#115).
+- The privacy statement names the stichting's postal address, says that one administrator can reach the keys only when the law obliges, that deleted data stays at most 35 days in backups, and that a demand from the police may have to stay confidential (#118).
+- While the OpenCash team reviews a new association, it can invite its whole board, not only one board member. Mail about declaraties and a reopened boekjaar waits for the approval; invitations, sign-in codes and security notices still go out (#558).
+- One sign-in screen for everyone: sign in with a passkey at once, or type your e-mail address and OpenCash sends you to your vereniging's sign-in, your passkey, or a choice when you have an account at two verenigingen. An unknown address is told to ask the penningmeester for an invitation. A vereniging no longer has a sign-in page of its own, and account recovery starts at /recovery (#708).
+- Signing in through Congressus or another issuer no longer makes an account. A member joins through an invitation: its page offers "Inloggen met Congressus" next to the passkey, and that sign-in links the member's account at the issuer, whatever its e-mail address (#709).
+- The admin dashboard has the app's sidebar layout: Verenigingen and Aanmeldingen are separate pages in the sidebar, the admin's e-mail address, role and sign-out sit in the menu at the bottom, the lists show an empty state, and a vereniging's metadata and signup are shown as cards (#721).
+- The draft verwerkersovereenkomst on opencash.nl now matches what OpenCash does: a data breach notice covers accounts too, e-mail can name a description and amount, Google and Sentry are listed with their address and contact, and the owner's choices on ending the agreement and on misuse are in it. The export page lists the XAF audit file, and the privacy statement states the longer answer period of AVG art. 12 lid 3 (#742).
+- A vereniging the stichting suspends now reads and exports only, shows the reason in a banner on every page, and its bestuur, penningmeester and general address get a mail with the reason when the suspension starts and when it ends (#745).
+- A vereniging that left OpenCash is deleted by itself once its 30 read-only days (90 after a vereffening) have passed, unless an order to preserve its data runs. The key goes first, and the confirmation goes at once and says the backups expire within 35 days. The admin dashboard no longer has a "Verwijderen starten" step (#760).
+- The bestuur gets one notice three months before a financial year, a kept document or an old XAF is deleted, saying it goes on or after a date, and a financial year stays on every page until it is deleted (#761).
+- One bestuurslid sets the date the vereniging leaves OpenCash, and the bestuur and the role address get an e-mail about it; any bestuurslid can withdraw it until that day. Others only hear of a passkey change when it concerns a penningmeester's passkeys (#762).
+- A sign-in through Congressus no longer moves a signup up the review queue; only a signed KvK extract that names the uploader as bestuurder does (#790).
+
+### Removed
+
+- A vereniging no longer has a sign-in link of its own under `/v/`. Everyone signs in on the one sign-in screen, and an invitation link works without naming the vereniging (#709).
+
+### Fixed
+
+- Every page now says when the vereniging leaves, and after the end date until when it is read-only, with a button to the export (#714).
+- The upload button for a bank statement stays disabled while the file is being read, so a second click sends nothing twice (#792).
+- Taking the description out of a booking made from a declaratie works, and takes it out of the declaratie too. Any page of a PDF can be taken out, also past the twenty pages the preview shows (#798).
+- On a narrow phone the page title in the admin header shortens with an ellipsis and no longer runs under the "Alleen metadata" badge (#803).
+- The Congressus buttons under Koppelingen wrap inside their card on a phone (#807).
+- A redaction of a booking's description now also takes the text out of the Mollie movement and the Congressus invoice it booked, and a blanked PDF page leaves no text in the form, the tags or the metadata of the file (#810).
+- A blanked PDF page also removes the files and scripts embedded in the document, and the history read in from the package before OpenCash now changes only under a new data key (#813).
+- Screen readers now announce the export and KvK-extract actions in the banner as links, because they open another page (#824).
+- Screen readers now announce every button that opens another page as a link, such as Nieuwe boeking, Corrigeren, Kopiëren, Beginbalans and the steps of the signup (#827).
+- The banner of a vereniging that waits for review now says the bestuur can be invited, not one bestuurslid (#841).
+- A field's error now goes away as soon as you change that field; the errors of the other fields stay until you submit again (#843).
+
+### Security
+
+- A KvK extract upload is checked within a fixed memory budget, one at a time per decode slot, and at most three times a minute per user; a CRL it names is fetched only over http or https from a public host name, without redirects and within a size cap. Every answer of Mollie and Congressus is read within a size cap too (#808).
+- The key of a vereniging that left is deleted by its own service with its own OpenBao token, which the app cannot read; a preservation order waits for a deletion that runs, a vereffening recorded late still gets its 90 days of export, and Mollie and Congressus are no longer read for a suspended vereniging or one past its end date. The server needs a new OpenBao policy, token, system user and timer (`deploy/hetzner/README.md`, step 7) (#809).
+- A KvK extract that uses object streams or cross-reference streams is refused before it is read, so one upload cannot make the server unpack many of them; the page text and its fonts share one fixed budget (#819).
+
 ## [0.1.3] - 2026-12-18
 
 ### Added
@@ -259,7 +331,8 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/OpenHospi/OpenCash/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/OpenHospi/OpenCash/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/OpenHospi/OpenCash/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/OpenHospi/OpenCash/compare/v0.1.0...v0.1.1

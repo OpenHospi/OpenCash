@@ -1,1 +1,0 @@
-- A redaction of a booking's description now also takes the text out of the Mollie movement and the Congressus invoice it booked, and a blanked PDF page leaves no text in the form, the tags or the metadata of the file.
