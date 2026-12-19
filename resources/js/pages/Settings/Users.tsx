@@ -8,6 +8,7 @@ import {
     InfoIcon,
     KeyRoundIcon,
     MailIcon,
+    ShieldCheckIcon,
     Undo2Icon,
     UserCheckIcon,
     UserCogIcon,
@@ -229,6 +230,12 @@ export default function Users({
                             <Link href={`${users}/congressus`} className={buttonVariants({ variant: 'outline' })}>
                                 <UsersIcon data-icon="inline-start" />
                                 {t.congressusInvite.button}
+                            </Link>
+                        )}
+                        {congressus && (
+                            <Link href={`${users}/congressus-roles`} className={buttonVariants({ variant: 'outline' })}>
+                                <ShieldCheckIcon data-icon="inline-start" />
+                                {t.congressusRoles.button}
                             </Link>
                         )}
                         {invites.length > 0 && <Invite invites={invites} />}

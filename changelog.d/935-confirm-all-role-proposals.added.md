@@ -1,0 +1,1 @@
+- "Alles bevestigen" on Rollen uit Congressus confirms every open proposal you may decide at once; one that cannot be confirmed stays open, and the page says how many.
