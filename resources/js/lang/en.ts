@@ -291,6 +291,7 @@ const en: Messages = {
         btwAccount: 'Turn on the btw account in the chart of accounts.',
         btwAmount: 'Enter a btw amount of € 0.00 or more, below the amount incl. btw.',
         btwReason: 'Give a reason for the different btw amount.',
+        mollieInvoiceBtw: 'Give a reason: the btw of this Mollie invoice is deducted already.',
         unbalanced: 'Debit and credit are not equal.',
         language: 'Choose Nederlands or English.',
         email: 'Enter your e-mail address, such as name@example.org.',
@@ -1519,6 +1520,9 @@ const en: Messages = {
         gap: 'The statement does not follow on from the previous one.',
         parked: (amount: string) => `${amount} is on Suspense.`,
         parkedWarning: 'Suspense is a transit account. Book the line properly later.',
+        mollieInvoiceBtw: (reference: string) =>
+            `The btw of Mollie invoice ${reference} is deducted at the invoice date already.`,
+        mollieInvoiceReason: 'Why with btw anyway?',
         unknownCounterparty: 'Unknown counterparty',
         line: 'Bank line',
         invoices: 'Congressus invoices',

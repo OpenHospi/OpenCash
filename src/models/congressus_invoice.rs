@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use crate::congressus::invoices::{Details, InvoiceStatus, Refused, SaleInvoice};
 use crate::congressus::{Congressus, CongressusError};
 use crate::encryption;
-use crate::models::{Boekjaar, BoekjaarState, CongressusKey, JournalEntryId, REDACTED, Vereniging, VerenigingId};
+use crate::models::{
+    Boekjaar, BoekjaarState, CongressusKey, JournalEntryId, REDACTED, Vereniging, VerenigingId, today,
+};
 
 super::id! {
     /// Identifies a Congressus sale invoice OpenCash keeps.
@@ -216,13 +218,15 @@ pub struct CongressusSync {
 }
 
 impl CongressusSync {
-    /// Queues a sync for every approved vereniging with a Congressus key.
+    /// Queues a sync for every approved vereniging with a Congressus key that has not reached its
+    /// read-only days.
     ///
     /// # Errors
     ///
     /// Returns the database's or the queue's error.
     pub async fn dispatch_all() -> laravel::Result<()> {
-        let due = db::query!("SELECT verenigingen_with_congressus_key()")
+        let today = today()?;
+        let due = db::query!("SELECT verenigingen_with_congressus_key({today})")
             .select_as::<VerenigingId>()
             .await?;
         for vereniging in due {

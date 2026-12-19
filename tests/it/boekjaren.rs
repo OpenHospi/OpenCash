@@ -12,7 +12,6 @@ use opencash_money::{Amount, Side, Signed};
 use serde_json::json;
 
 use laravel::db;
-use laravel::http::client;
 
 use crate::database::{unique_id, with_own_database};
 use crate::verenigingen::{accepted, give_role};
@@ -107,16 +106,15 @@ async fn twelve_months_end_the_day_before_the_same_day_a_year_later(app: Applica
 
 // NOTE: ODB OB aangifte rules 1029331 and 1029337: a btw tijdvak runs from the 1st to the last
 // day of a month, so setup refuses a first boekjaar that does not end with a month or a next one
-// that would not start on the 1st (#276). Each refusal comes after the key was made, so the person
-// who ran it deletes that key with a one-off token, and no key stays behind.
+// that would not start on the 1st (#276). Each refusal comes after the key was made; the app's token
+// cannot delete a key (#809), so the key stays, wraps nothing, and the command says so.
 #[laravel::test]
-async fn setup_refuses_a_boekjaar_out_of_month_and_leaves_no_key(app: Application) -> laravel::Result<()> {
+async fn setup_refuses_a_boekjaar_out_of_month_and_creates_no_vereniging(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "setup_refuses_a_boekjaar_out_of_month", 1, &[], async |own| {
         let start = unique_id();
         db::query!("SELECT setval('verenigingen_id_seq', {start})")
             .statement()
             .await?;
-        let bao = own.config().section::<app::config::services::OpenBao>().clone();
         for (failed, args) in (start + 1..).zip([
             vec!["2027-02-28"],
             vec!["2026-11-14"],
@@ -125,11 +123,15 @@ async fn setup_refuses_a_boekjaar_out_of_month_and_leaves_no_key(app: Applicatio
         ]) {
             let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
             command.extend_from_slice(&args);
-            own.command_args(command).await.assert_failed();
-            let key = client::get(format!("{}/v1/transit/keys/vereniging-{failed}", bao.address))
-                .token(&bao.token)
-                .await?;
-            assert_eq!(key.status().as_u16(), 404, "{args:?} leaves no key behind");
+            own.command_args(command)
+                .await
+                .assert_failed()
+                .assert_error_output_contains(&format!("The key `vereniging-{failed}` stays in OpenBao"));
+            let id = VerenigingId::from(failed);
+            assert!(
+                id.scope(async || Vereniging::find(id).await).await?.is_none(),
+                "{args:?} creates no vereniging"
+            );
         }
 
         Ok(())
