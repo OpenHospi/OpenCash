@@ -28,7 +28,7 @@ use super::verenigingen::vereniging;
 pub(crate) const DECLARATIES: &str = "/declaraties";
 
 /// A small synthetic photo of a receipt.
-fn photo() -> Vec<u8> {
+pub(crate) fn photo() -> Vec<u8> {
     let image = RgbImage::from_fn(60, 90, |x, _| {
         if x % 2 == 0 {
             Rgb([250, 250, 245])
@@ -55,13 +55,15 @@ pub(crate) async fn submit(app: &Application, a: VerenigingId, user: &User, cent
             ("description", "Boodschappen borrel"),
             ("iban", iban.as_str()),
             ("holder", "Synthetisch Lid"),
+            // The expense lies more than 60 days back, so it comes with a reason.
+            ("late_reason", "Bon pas later gevonden"),
         ])
         .attach("receipt", Attachment::from_data(photo(), "bon.png"))
         .await
 }
 
 /// The page prop `name`, or null.
-fn prop(response: &TestResponse, name: &str) -> Value {
+pub(crate) fn prop(response: &TestResponse, name: &str) -> Value {
     response.assert_inertia().prop(name).cloned().unwrap_or(Value::Null)
 }
 
@@ -323,6 +325,7 @@ async fn the_last_iban_is_reused_only_on_request(app: Application) -> laravel::R
             ("cents", "800"),
             ("description", "Taxi"),
             ("reuse", "1"),
+            ("late_reason", "Bon pas later gevonden"),
         ])
         .attach("receipt", Attachment::from_data(photo(), "bon.png"))
         .await
@@ -772,6 +775,7 @@ async fn whoever_reads_every_declaratie_lists_the_boekjaar_by_status(app: Applic
             ("description", "Voor het boekjaar"),
             ("iban", iban(7).as_str()),
             ("holder", "Synthetisch Lid"),
+            ("late_reason", "Bon pas later gevonden"),
         ])
         .attach("receipt", Attachment::from_data(photo(), "bon.png"))
         .await
