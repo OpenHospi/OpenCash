@@ -492,6 +492,8 @@ const en: Messages = {
         boekjaarLinesWaiting: 'Bank lines of this financial year still wait in To process. Process them first.',
         reopenReason: 'Give a reason to reopen the financial year.',
         alvOn: 'Pick the date of the ALV, after the end of the financial year.',
+        jaarstukkenMonths: 'Pick 1 to 6 months. The statutes may only shorten the legal term.',
+        extensionNotLater: (date: string) => `An extension runs past ${date}.`,
         name: 'Enter a name of at most 200 characters.',
         kvk: 'Enter a KvK number of 8 digits.',
         about: 'Describe the vereniging in at most 500 characters.',
@@ -752,6 +754,7 @@ const en: Messages = {
         close: 'Close financial year',
         closeTitle: (year: string) => `Close financial year ${year}?`,
         closeLine: 'After that this financial year takes no new entries.',
+        closeOpen: (open: number) => `${open} ${open === 1 ? 'point is' : 'points are'} still open.`,
         closeReason: (open: number) =>
             `${open} ${open === 1 ? 'point is' : 'points are'} still open. Why close anyway?`,
         go: 'Open',
@@ -769,6 +772,23 @@ const en: Messages = {
         rest: (reserve: string) => `Rest to ${reserve}`,
         bestemmingSubmit: 'Book the appropriation',
         amount: 'Amount',
+        due: (date: string) => `Annual accounts at the ALV by ${date}`,
+        dueWhy: (months: number) =>
+            months === 6
+                ? 'Six months after the financial year (BW 2:48 lid 1), unless the ALV extends it.'
+                : `${months} ${months === 1 ? 'month' : 'months'} after the financial year under the statutes, unless the ALV extends it.`,
+        extended: (alv: string) => `Extended by the ALV of ${alv}`,
+        term: 'Term',
+        termTitle: 'Term of the annual accounts',
+        months: 'Months after the financial year under the statutes',
+        extend: 'Record an extension',
+        extendTitle: 'Extension by the ALV',
+        until: 'Extended until',
+        alvOn: 'Date of the ALV',
+        teVerwerken: (n: number) => `${n} in To process`,
+        debiteuren: (amount: string) => `Balance ${amount}`,
+        closed: 'This financial year is closed.',
+        tick: (item: string) => `Tick ${item}`,
     },
     reserves: {
         decided: (date: string) => `Decided by the general meeting on ${date}`,

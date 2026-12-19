@@ -128,10 +128,10 @@ pub async fn discover(entered: &str) -> Result<Discovery, OidcError> {
         .trim_end_matches('/');
     issuer_url(base)?;
 
-    let mut document: Document = fetch::json(fetch::get(&format!("{base}{WELL_KNOWN}"))).await?;
+    let mut document: Document = fetch::json(fetch::CLIENT.get(format!("{base}{WELL_KNOWN}"))).await?;
     if document.issuer != base {
         issuer_url(&document.issuer)?;
-        let again: Document = fetch::json(fetch::get(&format!("{}{WELL_KNOWN}", document.issuer)))
+        let again: Document = fetch::json(fetch::CLIENT.get(format!("{}{WELL_KNOWN}", document.issuer)))
             .await
             .map_err(|_| OidcError::IssuerMismatch)?;
         if again.issuer != document.issuer {
@@ -382,7 +382,9 @@ fn token_request(token_endpoint: &str, client_id: &str, secret: &str) -> Result<
     endpoint(token_endpoint)?;
     let encode = |value: &str| url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
 
-    Ok(fetch::post(token_endpoint).basic_auth(encode(client_id), encode(secret)))
+    Ok(fetch::CLIENT
+        .post(token_endpoint)
+        .basic_auth(encode(client_id), encode(secret)))
 }
 
 /// The claims of an ID token OpenCash reads, after its signature and claims were checked.
@@ -426,7 +428,7 @@ const MAX_AGE: i64 = 600;
 // `iat` and `nonce`; RFC 8725 section 3.1 for the algorithm.
 pub async fn verify(jwks_uri: &str, id_token: &str, expected: &Expected<'_>) -> Result<IdToken, OidcError> {
     endpoint(jwks_uri)?;
-    let jwks: jwt::Jwks = fetch::json(fetch::get(jwks_uri)).await?;
+    let jwks: jwt::Jwks = fetch::json(fetch::CLIENT.get(jwks_uri)).await?;
     let claims = jwt::verify(id_token, &jwks, expected.algorithms)?;
 
     claims_of(&claims, expected)
@@ -507,7 +509,7 @@ pub struct UserInfo {
 // NOTE: OIDC Core 1.0 section 5.3.4: the `sub` of the userinfo must equal the ID token's.
 pub async fn userinfo(userinfo_endpoint: &str, access_token: &str, subject: &str) -> Result<UserInfo, OidcError> {
     endpoint(userinfo_endpoint)?;
-    let claims: Value = fetch::json(fetch::get(userinfo_endpoint).token(access_token)).await?;
+    let claims: Value = fetch::json(fetch::CLIENT.get(userinfo_endpoint).token(access_token)).await?;
     if claims["sub"] != subject {
         return Err(OidcError::Invalid("userinfo sub"));
     }
