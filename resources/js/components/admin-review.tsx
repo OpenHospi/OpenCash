@@ -19,6 +19,7 @@ type Reason = keyof Messages['admin']['reasons'];
 /** A question of the review with the penningmeester's answer. */
 export interface AdminQuestion {
     record_id: number;
+    vereniging_id: number;
     created_at: string;
     question: string;
     answer: string | null;
