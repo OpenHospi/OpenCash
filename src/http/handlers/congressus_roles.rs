@@ -42,6 +42,16 @@ struct ProposalRow {
     by_email: bool,
 }
 
+/// A confirmed role whose membership in Congressus ended, as the page lists it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EndedRow {
+    id: i64,
+    name: String,
+    kind: ProposedRole,
+    ended_on: Option<Date>,
+}
+
 /// The groups and folders the penningmeester can map.
 #[derive(Serialize)]
 struct Sources {
@@ -82,6 +92,15 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             by_email: proposal.by_email,
         });
     }
+    let mut ended = Vec::new();
+    for proposal in CongressusRoleProposal::ended_of(vereniging).await? {
+        ended.push(EndedRow {
+            id: proposal.id,
+            name: proposal.decrypt_name().await?,
+            kind: proposal.kind,
+            ended_on: proposal.ended_on,
+        });
+    }
     let (sources, error) = match (&key, can_map) {
         (Some(key), true) => {
             let congressus = key.api().await?;
@@ -109,6 +128,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             canAppoint => can_appoint,
             mappings,
             proposals,
+            ended,
             sources,
             error,
         },

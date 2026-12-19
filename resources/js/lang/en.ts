@@ -1831,6 +1831,8 @@ const en: Messages = {
         confirm: 'Confirm',
         dismiss: 'Dismiss',
         appointedOn: 'Appointed by the ALV on',
+        ended: (name: string, role: string, date: string) =>
+            `${name} left the group in Congressus on ${date}. The ${role} role stays until you change it.`,
         notConnected: 'Connect Congressus under Integrations first.',
     },
     congressusInvite: {
