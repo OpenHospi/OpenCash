@@ -122,7 +122,7 @@ impl Invitation {
     /// [`InvitationError::Taken`] when the address is a role holder's or a signed-up member's
     /// without a role to offer, and a key error when the data key cannot be unwrapped.
     pub async fn send(actor: &User, person: &Person, grant: Option<Grant>) -> laravel::Result<()> {
-        lock_vereniging(actor.vereniging_id).await?;
+        actor.vereniging_id.lock().await?;
         throttle(actor).await?;
         let index = User::index_of_email(actor.vereniging_id, &person.email).await?;
         let existing = User::query()
@@ -174,7 +174,7 @@ impl Invitation {
     // and the per-user hourly limit of a typed address does not apply.
     pub async fn send_from_congressus(actor: &User, people: Vec<Person>) -> laravel::Result<FromCongressus> {
         let vereniging = actor.vereniging_id;
-        lock_vereniging(vereniging).await?;
+        vereniging.lock().await?;
         actor
             .authorize(InvitationPolicy::create, &Invitee { kind: None, user: None })
             .await?;
@@ -237,7 +237,7 @@ impl Invitation {
     /// when the user is not in the vereniging or was never invited, and
     /// [`InvitationError::Accepted`] when a passkey accepted the latest invitation.
     pub async fn resend(actor: &User, user: UserId) -> laravel::Result<Self> {
-        lock_vereniging(actor.vereniging_id).await?;
+        actor.vereniging_id.lock().await?;
         throttle(actor).await?;
         let latest = Self::query()
             .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::user_id.eq(user))
@@ -364,16 +364,6 @@ impl Invitation {
 
         Ok(invitation)
     }
-}
-
-/// Locks the vereniging's row, so its invitations are sent and counted one at a time.
-async fn lock_vereniging(id: VerenigingId) -> laravel::Result<()> {
-    Vereniging::query()
-        .filter(Vereniging::id.eq(id))
-        .lock_for_update()
-        .first_or_fail()
-        .await
-        .map(drop)
 }
 
 /// Counts an invitation against the limits of its sender and its vereniging, before anything
