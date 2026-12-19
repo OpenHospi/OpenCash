@@ -10,8 +10,57 @@ use laravel::prelude::*;
 
 use super::{Variant, accounts, kostenplaatsen, numbered, shell, subkostenplaatsen, writes};
 
-/// Shows the bank lines that wait for a booking, with the bank balance against the ledger.
+/// Shows the bank lines that wait for a booking, with the bank balance against the ledger, and the
+/// Congressus sale invoices that wait as proposals.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let mut ledger = accounts(4)?;
+    for account in &mut ledger {
+        account["parked"] = json!(false);
+    }
+    let id = |number: &str| {
+        ledger
+            .iter()
+            .find(|account| account["number"] == number)
+            .map_or(Value::Null, |account| account["value"].clone())
+    };
+    let invoice = |id: u32, number: &str, addressee: &str, cents: i64, receivable: Value, rates: Value| {
+        json!({ "id": id, "congressusId": 5100 + id, "number": number, "addressee": addressee, "status": "open",
+                "date": "2026-10-01", "receivable": cents, "receivableAccount": receivable, "rates": rates,
+                "blocked": null, "writeOff": null })
+    };
+    let mut blocked = invoice(4, "2026-0431", "J. Bakker", 3000, id("1210"), json!([]));
+    blocked["blocked"] = json!("pricesDisagree");
+    let mut uncollectible = invoice(5, "2026-0207", "K. Smit", 4500, id("1210"), json!([]));
+    uncollectible["status"] = json!("uncollectible");
+    uncollectible["writeOff"] = json!(4500);
+    let invoices = json!([
+        invoice(
+            1,
+            "2026-0412",
+            "J. de Vries",
+            4500,
+            id("1210"),
+            json!([{ "percentage": 0, "btw": 0, "revenue": 4500, "account": id("8000") }])
+        ),
+        invoice(
+            2,
+            "2026-0418",
+            "Voorbeeld BV",
+            1210,
+            id("1200"),
+            json!([{ "percentage": 21, "btw": 210, "revenue": 1000, "account": null }])
+        ),
+        invoice(
+            3,
+            "2026-0420",
+            "J. de Vries",
+            -4500,
+            id("1210"),
+            json!([{ "percentage": 0, "btw": 0, "revenue": -4500, "account": id("8000") }])
+        ),
+        blocked,
+        uncollectible,
+    ]);
     Ok(inertia::render(
         "Fixtures/TeVerwerken",
         props! {
@@ -28,6 +77,11 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
                 { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "kostenplaats": null, "subkostenplaats": null } },
                 { "id": 5, "date": "2026-09-30", "counterparty": "Studievereniging Voorbeeld", "description": "Sponsoring almanak", "cents": 15000, "proposal": null, "possibleDuplicate": true },
             ]),
+            invoices,
+            receivables => json!({ "ledger": 13210, "congressus": 10210 }),
+            "ledgerAccounts" => ledger,
+            kostenplaatsen => kostenplaatsen(),
+            subkostenplaatsen => subkostenplaatsen(&variant),
         },
     ))
 }
@@ -75,6 +129,8 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             accounts => json!([]),
             lines => json!([]),
             parked => 0,
+            invoices => json!([]),
+            receivables => Value::Null,
             ledgerAccounts => ledger,
             kostenplaatsen => kostenplaatsen(),
             subkostenplaatsen => subkostenplaatsen(&variant),
