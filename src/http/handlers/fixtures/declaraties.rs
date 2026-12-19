@@ -8,7 +8,10 @@ use serde_json::{Value, json};
 
 use laravel::prelude::*;
 
-use super::{Variant, accounts, kostenplaatsen, numbered, shell, subkostenplaatsen, writes};
+use super::{
+    Variant, account_id, accounts, bank_lines, kostenplaats_ids, kostenplaatsen, numbered, shell, subkostenplaats_ids,
+    subkostenplaatsen, writes,
+};
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger, and the
 /// Congressus sale invoices that wait as proposals.
@@ -17,12 +20,7 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
     for account in &mut ledger {
         account["parked"] = json!(false);
     }
-    let id = |number: &str| {
-        ledger
-            .iter()
-            .find(|account| account["number"] == number)
-            .map_or(Value::Null, |account| account["value"].clone())
-    };
+    let id = |number: &str| account_id(&ledger, number);
     let invoice = |id: u32, number: &str, addressee: &str, cents: i64, receivable: Value, rates: Value| {
         json!({ "id": id, "congressusId": 5100 + id, "number": number, "addressee": addressee, "status": "open",
                 "date": "2026-10-01", "receivable": cents, "receivableAccount": receivable, "rates": rates,
@@ -62,30 +60,29 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
         uncollectible,
     ]);
     Ok(inertia::render(
-        "Fixtures/TeVerwerken",
+        "TeVerwerken/Index",
         props! {
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
+            due => json!([]),
+            mollie => json!([]),
+            settlements => json!([]),
+            "mollieInvoices" => json!([]),
+            "mollieRefused" => json!([]),
+            "automaticStill" => Value::Null,
             accounts => json!([
-                { "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "statement": "2026-09-30", "bank": 1234567, "ledger": 1209567, "difference": 25000 },
-                { "name": "Bank Almanakcommissie", "iban": "NL61 TEST 0001 2345 67", "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0 },
+                { "id": 1, "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "open": 7,
+                  "figures": { "statement": "2026-09-30", "bank": 1234567, "ledger": 1209567, "difference": 25000, "gap": false } },
+                { "id": 2, "name": "Bank Almanakcommissie", "iban": "NL61 TEST 0001 2345 67", "open": 0,
+                  "figures": { "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0, "gap": false } },
             ]),
-            lines => json!([
-                { "id": 1, "date": "2026-09-29", "counterparty": "Drukkerij Voorbeeld", "description": "Factuur 2026-118", "cents": -24500, "proposal": { "account": "4300 Drukwerk", "kostenplaats": numbered("Almanakcommissie"), "subkostenplaats": null } },
-                { "id": 2, "date": "2026-09-29", "counterparty": "J. de Vries", "description": "Contributie 2026-2027", "cents": 2500, "proposal": { "account": "8000 Contributie", "kostenplaats": numbered("Algemeen"), "subkostenplaats": null } },
-                { "id": 3, "date": "2026-09-30", "counterparty": "Voorbeeld Catering", "description": "Borrel 26-09", "cents": -18750, "proposal": { "account": "4010 Eten en drinken", "kostenplaats": numbered("Borrel"), "subkostenplaats": (variant.subkostenplaatsen != "uit").then(|| numbered("Borrel november")) } },
-                { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "kostenplaats": null, "subkostenplaats": null } },
-                { "id": 5, "date": "2026-09-30", "counterparty": "Studievereniging Voorbeeld", "description": "Sponsoring almanak", "cents": 15000, "proposal": null, "possibleDuplicate": true },
-                { "id": 6, "date": "2026-10-02", "counterparty": "Studievereniging Voorbeeld", "description": "SEPA incasso batch", "cents": 5710, "proposal": null,
-                  "congressus": { "storno": false, "invoices": [{ "number": "2026-0412", "cents": 4500 }, { "number": "2026-0418", "cents": 1210 }], "difference": 0 } },
-                { "id": 7, "date": "2026-10-03", "counterparty": "J. Bakker", "description": "Storno 2026-0412 MD06", "cents": -4000, "proposal": null,
-                  "congressus": { "storno": true, "invoices": [{ "number": "2026-0412", "cents": 4500 }], "difference": -500 } },
-            ]),
+            lines => bank_lines(&ledger, &variant),
+            parked => 0,
             invoices,
             receivables => json!({ "ledger": 13210, "congressus": 10210 }),
             "ledgerAccounts" => ledger,
-            kostenplaatsen => kostenplaatsen(),
-            subkostenplaatsen => subkostenplaatsen(&variant),
+            kostenplaatsen => kostenplaats_ids(),
+            subkostenplaatsen => subkostenplaats_ids(&variant),
         },
     ))
 }
@@ -96,12 +93,7 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
 /// `?state=stilgezet` automatic booking stands still.
 pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let mut ledger = accounts(4)?;
-    let id = |number: &str| {
-        ledger
-            .iter()
-            .find(|account| account["number"] == number)
-            .map_or(Value::Null, |account| account["value"].clone())
-    };
+    let id = |number: &str| account_id(&ledger, number);
     let coding = |number: &str, btw: Option<&str>| json!({ "account": id(number), "kostenplaats": null, "subkostenplaats": null, "btw": btw });
     let gala = coding("8100", None);
     let days = json!([

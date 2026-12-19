@@ -8,28 +8,73 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, kostenplaatsen, numbered, shell, writes};
+use super::{
+    KOSTENPLAATSEN, Variant, accounts, bank_lines, kostenplaats_ids, kostenplaatsen, numbered, shell,
+    subkostenplaats_ids, writes,
+};
 
-/// Shows the inbox of documents without an entry, with a suggested bank line, and the archive of
-/// every document (docs/ARCHITECTURE.md 4.10).
+/// Shows the inbox of documents without an entry, one with a proposed bank line, and the archive
+/// of the boekjaar (docs/ARCHITECTURE.md 4.10).
 pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let receipt = |name: &str| format!("/_fixtures/bon/{name}");
+    let archived = |id: u32,
+                    name: &str,
+                    date: &str,
+                    cents: Option<i64>,
+                    counterparty: &str,
+                    kostenplaats: Option<&str>,
+                    entry: &str| {
+        json!({
+            "id": id, "name": name, "file": receipt("papierhandel"), "date": date, "cents": cents,
+            "counterparty": counterparty, "kostenplaats": kostenplaats.map(numbered),
+            "entry": { "id": entry[5..].parse::<u32>().ok(), "number": entry },
+            "kept": { "until": "2034-08-31", "by": "boekjaar" }, "current": { "until": null, "open": false },
+        })
+    };
+    let penningmeester = writes(&variant.role);
+    let bank = if penningmeester {
+        let ledger: Vec<Value> = accounts(4)?
+            .into_iter()
+            .map(|mut account| {
+                account["parked"] = json!(false);
+                account
+            })
+            .collect();
+        let mut lines = bank_lines(&ledger, &variant);
+        lines.push(json!({
+            "id": 8, "account": "Bank", "date": "2026-10-05", "counterparty": "Supermarkt Fictief", "iban": null,
+            "description": "Supermarkt Fictief 1234", "code": null, "cents": -3495, "proposal": null, "recurring": null,
+            "congressus": null, "tarieven": { "hoog": 21, "laag": 9 }, "possibleDuplicate": false,
+        }));
+        json!({
+            "lines": lines,
+            "ledgerAccounts": ledger,
+            "kostenplaatsen": kostenplaats_ids(),
+            "subkostenplaatsen": subkostenplaats_ids(&variant),
+        })
+    } else {
+        Value::Null
+    };
     Ok(inertia::render(
-        "Fixtures/Documenten",
+        "Documenten/Index",
         props! {
             shell => shell(&variant),
-            "canBook" => writes(&variant.role),
-            boekjaren => ["2026-2027", "2025-2026"],
+            "canBook" => penningmeester,
+            boekjaren => json!([{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }]),
+            boekjaar => 3,
+            kostenplaatsen => KOSTENPLAATSEN.map(|(number, name)| json!({ "value": number, "label": format!("{number} {name}") })),
+            filters => json!({ "status": null, "kostenplaats": null, "van": null, "tot": null, "bedrag": null, "zoek": null, "tegenpartij": null }),
             inbox => json!([
-                { "id": "d1", "name": "bon-supermarkt.jpg", "date": "2026-10-04", "cents": 3495, "counterparty": "Supermarkt Fictief",
-                  "suggestion": { "date": "2026-10-05", "description": "Supermarkt Fictief 1234", "cents": -3495 } },
-                { "id": "d2", "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "cents": 60000, "counterparty": "Zaalverhuur Voorbeeld",
-                  "suggestion": null },
+                { "id": 4, "name": "bon-supermarkt.jpg", "date": "2026-10-04", "preview": receipt("supermarkt"), "file": receipt("supermarkt"),
+                  "cents": 3495, "datedOn": "2026-10-04", "counterparty": "Supermarkt Fictief", "proposal": if penningmeester { json!(8) } else { Value::Null } },
+                { "id": 5, "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "preview": receipt("papierhandel"), "file": receipt("papierhandel"),
+                  "cents": 60000, "datedOn": null, "counterparty": "Zaalverhuur Voorbeeld", "proposal": null },
             ]),
             archive => json!([
-                { "id": "d3", "name": "factuur-2026-118.pdf", "date": "2026-10-03", "cents": 25400, "counterparty": "Drukkerij Voorbeeld", "kostenplaats": numbered("Almanakcommissie"), "entry": "2026-0025" },
-                { "id": "d4", "name": "afschrift-2026-10-02.xml", "date": "2026-10-02", "cents": null, "counterparty": "Bank", "kostenplaats": null, "entry": "2026-0023" },
-                { "id": "d5", "name": "bon-busreis-gent.pdf", "date": "2026-09-28", "cents": 145000, "counterparty": "Touringcar Voorbeeld", "kostenplaats": numbered("Reiscommissie"), "entry": "2026-0020" },
+                archived(1, "factuur-2026-118.pdf", "2026-10-03", Some(25400), "Drukkerij Voorbeeld", Some("Almanakcommissie"), "2026-0025"),
+                archived(3, "bon-busreis-gent.pdf", "2026-09-28", Some(145000), "Touringcar Voorbeeld", Some("Reiscommissie"), "2026-0020"),
             ]),
+            bank,
         },
     ))
 }
