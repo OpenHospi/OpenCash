@@ -102,6 +102,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         PasskeyChange::Recovered,
         PasskeyChange::ResetProposed,
         PasskeyChange::Reset,
+        PasskeyChange::IssuerLinked,
     ] {
         for recipient in [lid.id, pen.id] {
             app.job(PasskeyNotice {
@@ -173,7 +174,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         InvitationMail => 1, [VERENIGING, MEMBER, &sign_in];
         DeclaratieMail => 1, [VERENIGING, DESCRIPTION, "€ 43,21", "/declaraties/"];
         ReopenedMail => 1, [VERENIGING, "Pen", REASON, "/settings/boekjaren"];
-        PasskeyChangedMail => 10, [VERENIGING, MEMBER];
+        PasskeyChangedMail => 12, [VERENIGING, MEMBER];
         HardwareKeyMail => 2, [VERENIGING];
         UnknownDeviceMail => 1, [VERENIGING];
         FailedSecondFactorMail => 1, [VERENIGING];

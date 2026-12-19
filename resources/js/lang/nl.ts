@@ -2019,6 +2019,10 @@ const nl = {
         themes: { system: 'Systeem', light: 'Licht', dark: 'Donker' },
         endAllLine: 'Log uit op elk apparaat, ook hier.',
         endOthers: 'Andere sessies beëindigen',
+        issuerLink: 'Inloggen via je vereniging',
+        issuerLinkButton: 'Koppelen',
+        issuerLinked: 'Gekoppeld',
+        issuerLinkWhy: 'Daarna kun je ook zo inloggen.',
         endOthersLine: 'Je passkeys zijn gewijzigd. Log ook uit op je andere apparaten.',
     },
     amount: {

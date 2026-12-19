@@ -17,7 +17,7 @@ use crate::http::handlers::{
     current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
     declaratie_rejections, declaratie_settings, declaraties, document_currents, document_details, document_files,
     document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home,
-    iban_prefill, integrations, invitation_issuer, invitations, issuer_reauthentications, issuer_sign_in,
+    iban_prefill, integrations, invitation_issuer, invitations, issuer_links, issuer_reauthentications, issuer_sign_in,
     journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, kvk_extracts, language, leaving,
     mollie_authorizations, mollie_congressus_profiles, mollie_connections, mollie_days, mollie_invoices,
     mollie_movements, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers, ontvanger_gegevens,
@@ -218,6 +218,9 @@ pub fn routes(route: &mut Router) {
             .middleware(throttle_sign_in);
         route
             .post("/account/passkeys/issuer", issuer_reauthentications::store)
+            .middleware(throttle_sign_in);
+        route
+            .post("/account/issuer", issuer_links::store)
             .middleware(throttle_sign_in);
         route.get("/sign-in/second-factor", second_factor::show);
         route
