@@ -27,6 +27,7 @@ mod concepts;
 mod congressus_collections;
 mod congressus_invitations;
 mod congressus_keys;
+mod congressus_live;
 mod congressus_proposals;
 mod congressus_roles;
 mod congressus_sync;
