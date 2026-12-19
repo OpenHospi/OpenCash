@@ -103,7 +103,8 @@ pub async fn recurring(Query(variant): Query<Variant>) -> laravel::Result<Page> 
 /// One line of a posted entry: the account, its kostenplaats, debit and credit.
 fn posted(id: u32, number: &str, name: &str, kostenplaats: Option<&str>, debit: i64, credit: i64) -> Value {
     json!({
-        "id": id, "number": number, "name": name, "kostenplaats": kostenplaats.map(numbered),
+        "id": id, "account": number.parse::<u32>().ok(), "number": number, "name": name,
+        "kostenplaats": kostenplaats.map(numbered),
         "subkostenplaats": null, "debit": debit, "credit": credit, "asset": null,
     })
 }
@@ -124,8 +125,8 @@ fn document(id: u32, name: &str, receipt: &str) -> Value {
 pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let entry = |number: &str, date: &str, description: &str, at: &str, total: i64| {
         json!({
-            "id": number[5..].parse::<u32>().ok(), "number": number, "date": date, "description": description,
-            "postedBy": "Sam de Penningmeester", "postedAt": at, "automatic": null, "reason": null,
+            "id": number[5..].parse::<u32>().ok(), "number": number, "boekjaar": BOEKJAREN[0].0,
+            "date": date, "description": description, "postedBy": "Sam de Penningmeester", "postedAt": at, "automatic": null, "reason": null,
             "reverses": null, "reversedBy": null, "corrects": null, "correctedBy": null, "total": total,
         })
     };

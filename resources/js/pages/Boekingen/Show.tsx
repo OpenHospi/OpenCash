@@ -4,6 +4,7 @@
 import { Link } from '@inertiajs/react';
 import { CopyIcon, FileTextIcon, InfoIcon, PackagePlusIcon, Undo2Icon } from 'lucide-react';
 
+import { AccountLink } from '@/components/account-link';
 import { AddDocument } from '@/components/add-document';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
 import { MakeAssetDialog } from '@/components/make-asset-dialog';
@@ -35,6 +36,7 @@ interface Linked {
 interface Entry {
     id: number;
     number: string;
+    boekjaar: number;
     date: string;
     description: string;
     postedBy: string;
@@ -49,6 +51,8 @@ interface Entry {
     correctedBy: Linked | null;
     lines: {
         id: number;
+        /** The ledger account of the line. */
+        account: number;
         number: string;
         name: string;
         kostenplaats: string | null;
@@ -220,10 +224,11 @@ export default function Show({
                                 {entry.lines.map((line) => (
                                     <TableRow key={line.id}>
                                         <TableHead scope="row" className="font-normal whitespace-normal">
-                                            <span className="text-xs text-muted-foreground tabular-nums">
-                                                {line.number}
-                                            </span>{' '}
-                                            {line.name}
+                                            <AccountLink
+                                                number={line.number}
+                                                name={line.name}
+                                                href={`/rapporten/grootboek/${line.account}?boekjaar=${entry.boekjaar}`}
+                                            />
                                             {line.asset && (
                                                 <div className="mt-1">
                                                     {line.asset.id !== null ? (
@@ -303,7 +308,12 @@ export default function Show({
                                 </EmptyHeader>
                             </Empty>
                         ) : (
-                            documents.map((document) => <DocumentPreview key={document.id} document={document} />)
+                            documents.map((document) => (
+                                <div key={document.id} className="flex flex-col gap-2">
+                                    <p className="text-sm font-medium wrap-anywhere">{document.name}</p>
+                                    <DocumentPreview document={document} />
+                                </div>
+                            ))
                         )}
                     </CardContent>
                 </Card>

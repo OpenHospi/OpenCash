@@ -129,6 +129,9 @@ async fn corrigeren_posts_the_reversal_and_the_corrected_entry_with_the_reason(
         })
         .await?;
 
+    let boekjaar = a
+        .scope(async || Ok(JournalEntry::query().first_or_fail().await?.boekjaar_id))
+        .await?;
     app.get(format!("/boekingen/{original}"))
         .acting_as(&pen)
         .with_session(session(a))
@@ -142,6 +145,8 @@ async fn corrigeren_posts_the_reversal_and_the_corrected_entry_with_the_reason(
         .equals("entry.reason", Value::Null)
         .equals("entry.reversedBy.number", "2026-0002")
         .equals("entry.correctedBy.number", "2026-0003")
+        .equals("entry.boekjaar", json!(boekjaar))
+        .equals("entry.lines.0.account", print.parse::<i64>().expect("account id"))
         .equals("entry.lines.0.debit", 24500)
         .equals("entry.lines.1.credit", 24500)
         .equals("entry.total", 24500)
