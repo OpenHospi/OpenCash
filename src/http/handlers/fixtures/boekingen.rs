@@ -286,7 +286,15 @@ const LINE: Start = Start {
 /// Shows the form for a new booking: money out, money in, a transfer between own accounts, or a
 /// memoriaal of debet and credit lines. The ids of the kostenplaatsen are their numbers, and those
 /// of the subkostenplaatsen their numbers without the dot.
-pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
+pub async fn create(
+    Query(query): Query<NewQuery>,
+    Query(variant): Query<Variant>,
+    request: Request,
+) -> laravel::Result<Page> {
+    if query.state == "closed" {
+        let errors: inertia::ValidationErrors = [("date", "boekjaarClosed")].into_iter().collect();
+        request.inertia().or_abort(500)?.with_errors(errors);
+    }
     let accounts = accounts(4)?;
     let id = |number: &str| {
         accounts
@@ -395,7 +403,6 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
         "Boekingen/Create",
         props! {
             shell => shell(&variant),
-            errors => if query.state == "closed" { json!({ "date": "boekjaarClosed" }) } else { json!({}) },
             moneyAccounts => ["1100", "1000"].map(|number| {
                 let account = accounts.iter().find(|account| account["number"] == number);
                 json!({ "value": id(number), "number": number, "name": account.map(|account| account["name"].clone()) })
