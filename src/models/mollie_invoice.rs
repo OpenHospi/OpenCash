@@ -1,0 +1,252 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::db;
+use laravel::model::{model, update};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use laravel::validation::invalid;
+use serde::Serialize;
+
+use crate::models::{
+    Account, AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, BtwStatus, Categories,
+    JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieSettlementBooking, SubkostenplaatsId, User,
+    VerenigingId, cost_coding,
+};
+use crate::mollie;
+
+super::id! {
+    /// Identifies a Mollie invoice of a vereniging.
+    MollieInvoiceId
+}
+
+/// The RGS code of the voorbelasting, Te vorderen btw.
+const VOORBELASTING: &str = "BSchBepBoo";
+
+/// Mollie's monthly invoice of the costs it withheld from the settlements (`docs/ARCHITECTURE.md`
+/// 5.1), whose btw the vereniging deducts in the tijdvak of the invoice.
+#[model(table = "mollie_invoices")]
+pub struct MollieInvoice {
+    pub id: MollieInvoiceId,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    /// The invoice's id at Mollie, which books it once.
+    pub mollie_id: String,
+    /// The invoice number, such as `2024.10000`.
+    pub reference: String,
+    pub issued_on: Date,
+    pub vat_cents: i64,
+    pub gross_cents: i64,
+    #[default]
+    pub journal_entry_id: Option<JournalEntryId>,
+    #[default]
+    pub account_id: Option<AccountId>,
+    #[default]
+    pub kostenplaats_id: Option<KostenplaatsId>,
+    #[default]
+    pub subkostenplaats_id: Option<SubkostenplaatsId>,
+    #[default]
+    pub booked_at: Option<Timestamp>,
+    #[default]
+    pub created_at: Timestamp,
+}
+
+/// A waiting invoice as Te verwerken shows it, with the cost account its btw leaves.
+#[derive(Debug, Serialize)]
+pub struct ProposedInvoice {
+    pub id: MollieInvoiceId,
+    pub on: Date,
+    pub reference: String,
+    pub btw: i64,
+    pub gross: i64,
+    pub account: Option<AccountId>,
+    pub kostenplaats: Option<KostenplaatsId>,
+    pub subkostenplaats: Option<SubkostenplaatsId>,
+}
+
+impl MollieInvoice {
+    /// Stores an invoice once; an invoice already stored stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`mollie::MollieError::Unreadable`] for an amount or date Mollie sent wrong, and the
+    /// database's error.
+    pub async fn store(vereniging: VerenigingId, invoice: &mollie::Invoice) -> laravel::Result<()> {
+        let issued: Date = invoice
+            .issued_at
+            .parse()
+            .map_err(|_| mollie::MollieError::Unreadable("issuedAt"))?;
+        let (id, reference) = (&invoice.id, &invoice.reference);
+        let vat = invoice.vat_amount.cents()?;
+        let gross = invoice.gross_amount.cents()?;
+        db::query!(
+            "INSERT INTO mollie_invoices (vereniging_id, mollie_id, reference, issued_on, vat_cents, gross_cents)
+             VALUES ({vereniging}, {id}, {reference}, {issued}, {vat}, {gross})
+             ON CONFLICT (vereniging_id, mollie_id) DO NOTHING"
+        )
+        .statement()
+        .await?;
+
+        Ok(())
+    }
+
+    /// Says whether the invoice `id` is stored for `vereniging`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn known(vereniging: VerenigingId, id: &str) -> laravel::Result<bool> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::mollie_id.eq(id))
+            .exists()
+            .await
+    }
+
+    /// Returns the invoices of `vereniging` whose btw waits to be deducted, oldest first: those with
+    /// btw issued while the vereniging was btw-plichtig, each with the cost account Mollie's costs
+    /// are proposed on.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn proposals(vereniging: VerenigingId) -> laravel::Result<Vec<ProposedInvoice>> {
+        let waiting = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::booked_at.is_null() & Self::vat_cents.ne(0))
+            .order_by(Self::issued_on.asc())
+            .order_by(Self::id.asc())
+            .get()
+            .await?;
+        let mut proposals = Vec::with_capacity(waiting.len());
+        if waiting.is_empty() {
+            return Ok(proposals);
+        }
+        let (account, kostenplaats, subkostenplaats) = cost_coding(vereniging).await?;
+        for invoice in waiting {
+            if !BtwStatus::plichtig_on(vereniging, invoice.issued_on).await? {
+                continue;
+            }
+            proposals.push(ProposedInvoice {
+                id: invoice.id,
+                on: invoice.issued_on,
+                reference: invoice.reference,
+                btw: invoice.vat_cents,
+                gross: invoice.gross_cents,
+                account,
+                kostenplaats,
+                subkostenplaats,
+            });
+        }
+
+        Ok(proposals)
+    }
+
+    /// Moves the btw of invoice `id` from the cost account `form` names to the voorbelasting, on the
+    /// invoice's date, with an audit record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` books the ledger, a `404` for another vereniging's invoice or
+    /// one without btw to deduct, a validation error on `account` for an invoice already booked,
+    /// without a voorbelasting account or for a refused booking, and the database's error.
+    // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the deduction is the btw "in rekening gebracht" on
+    // the invoice, in the tijdvak of the invoice; the settlements booked Mollie's costs with it.
+    pub async fn confirm(
+        actor: &User,
+        source: &str,
+        id: MollieInvoiceId,
+        form: MollieSettlementBooking,
+        description: String,
+    ) -> laravel::Result<JournalEntry> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mut invoice = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id) & Self::vat_cents.ne(0))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+        if invoice.booked_at.is_some() {
+            invalid!(account => "mollieInvoiceBooked");
+        }
+        BtwStatus::plichtig_on(vereniging, invoice.issued_on)
+            .await?
+            .then_some(())
+            .or_abort(404)?;
+        let Some(voorbelasting) = Account::bookable(vereniging, invoice.issued_on)
+            .await?
+            .into_iter()
+            .filter(|account| account.rgs_code == VOORBELASTING)
+            .min_by(|a, b| a.number.cmp(&b.number))
+        else {
+            invalid!(account => "btwAccount");
+        };
+        if form.account == voorbelasting.id {
+            invalid!(account => "account");
+        }
+        let btw = invoice.vat_cents.checked_abs().or_abort(500)?;
+        // A credit invoice gives the btw back: the voorbelasting goes down again.
+        let (debit, credit) = if invoice.vat_cents > 0 {
+            (Some(btw), None)
+        } else {
+            (None, Some(btw))
+        };
+        let booking = Booking {
+            kind: BookingKind::Memoriaal,
+            date: invoice.issued_on,
+            description,
+            from: None,
+            to: None,
+            cents: None,
+            lines: vec![
+                BookingLine {
+                    account: voorbelasting.id,
+                    kostenplaats: None,
+                    subkostenplaats: None,
+                    cents: None,
+                    debit,
+                    credit,
+                    btw: None,
+                    btw_cents: None,
+                    rubriek: Some("5b".to_owned()),
+                    rgs_mutatie: None,
+                },
+                BookingLine {
+                    account: form.account,
+                    kostenplaats: form.kostenplaats,
+                    subkostenplaats: form.subkostenplaats,
+                    cents: None,
+                    debit: credit,
+                    credit: debit,
+                    btw: None,
+                    btw_cents: None,
+                    rubriek: None,
+                    rgs_mutatie: None,
+                },
+            ],
+            concept: None,
+            recurring: None,
+            reason: None,
+            document: None,
+            files: None,
+        };
+        let posted = JournalEntry::post(actor, source, booking.entry(vereniging, Categories::Either).await?).await?;
+        update!(invoice {
+            journal_entry_id: Some(posted.id),
+            account_id: Some(form.account),
+            kostenplaats_id: form.kostenplaats,
+            subkostenplaats_id: form.subkostenplaats,
+            booked_at: Some(laravel::now().timestamp())
+        })
+        .await?;
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::MollieInvoiceBooked,
+            invoice.id.into(),
+            Some(source),
+        )
+        .await?;
+
+        Ok(posted)
+    }
+}

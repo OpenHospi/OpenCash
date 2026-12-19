@@ -49,7 +49,7 @@ test('a settlement shows its costs and books them on the proposed account', asyn
     await expect(page.getByText(/kosten €\s3,15 · uitbetaald €\s39,75/)).toBeVisible();
     await page.getByRole('button', { name: /Kosten van de uitbetaling van 30 sep 2026 boeken/ }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(/Btw: €\s0,55/)).toBeVisible();
+    await expect(dialog.getByText(/Kosten: €\s3,15/)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Kosten boeken' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'mollie-uitbetaling-boeken');
@@ -59,4 +59,31 @@ test('the aspirant-penningmeester reads a settlement and books nothing', async (
     await page.goto('/_fixtures/te-verwerken/mollie?role=aspirant');
     await expect(page.getByText('Uitbetaling van 30 sep 2026')).toBeVisible();
     await expect(page.getByRole('button', { name: /Kosten van de uitbetaling/ })).toHaveCount(0);
+});
+
+test('an invoice of Mollie deducts its btw on the proposed account', async ({ page }, testInfo) => {
+    await page.goto('/_fixtures/te-verwerken/mollie');
+    await expect(page.getByRole('heading', { name: 'Mollie-facturen' })).toBeVisible();
+    await expect(page.getByText(/Kosten €\s3,15 · btw €\s0,55/)).toBeVisible();
+    await page.getByRole('button', { name: 'Btw van factuur 2026.10001 boeken' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(/Btw: €\s0,55/)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Btw aftrekken' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'mollie-factuur-btw');
+});
+
+test('a Mollie movement OpenCash does not book waits until it is handled', async ({ page }) => {
+    await page.goto('/_fixtures/te-verwerken/mollie');
+    await expect(page.getByText('Deze Mollie-bewegingen boekt OpenCash niet. Boek ze zelf.')).toBeVisible();
+    await expect(page.getByText('topup')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Afgehandeld' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('the aspirant-penningmeester reads Mollie invoices and handles nothing', async ({ page }) => {
+    await page.goto('/_fixtures/te-verwerken/mollie?role=aspirant');
+    await expect(page.getByText('Factuur 2026.10001 van 1 okt 2026')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Btw van factuur/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Afgehandeld' })).toHaveCount(0);
 });

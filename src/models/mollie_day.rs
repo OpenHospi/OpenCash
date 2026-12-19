@@ -23,13 +23,14 @@ use crate::rules::BtwTariefKind;
 /// The kinds of movement the daily proposal books: a payment, and what reverses or restores one.
 // NOTE: Mollie OpenAPI, schema `balance-transaction-type`; transfers, fees and the other kinds
 // belong to the settlement that carries them.
-pub const PROPOSED: [&str; 6] = [
+pub const PROPOSED: [&str; 7] = [
     "payment",
     "refund",
     "returned-refund",
     "chargeback",
     "chargeback-reversal",
     "failed-payment",
+    "unauthorized-direct-debit",
 ];
 
 super::id! {

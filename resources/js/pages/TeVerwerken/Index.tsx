@@ -18,6 +18,12 @@ import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/
 import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
 import { FormDialog } from '@/components/form-dialog';
 import { type MollieDay, MollieDays } from '@/components/mollie-days';
+import {
+    type MollieInvoice,
+    MollieInvoices,
+    MollieRefused,
+    type MollieRefusedMovement,
+} from '@/components/mollie-invoices';
 import { type MollieSettlement, MollieSettlements } from '@/components/mollie-settlements';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
@@ -50,6 +56,10 @@ interface Props {
     /** The days of Mollie payments that wait for their proposal. */
     mollie: MollieDay[];
     settlements: MollieSettlement[];
+    /** Mollie's invoices whose btw waits to be deducted. */
+    mollieInvoices: MollieInvoice[];
+    /** The Mollie movements OpenCash does not book, until marked handled. */
+    mollieRefused: MollieRefusedMovement[];
     accounts: BankAccount[];
     lines: BankLine[];
     parked: number;
@@ -73,6 +83,8 @@ export default function TeVerwerken({
     parked,
     mollie,
     settlements,
+    mollieInvoices,
+    mollieRefused,
     invoices,
     receivables,
     ...choices
@@ -100,6 +112,8 @@ export default function TeVerwerken({
                 <CongressusInvoices invoices={invoices} receivables={receivables} canBook={canBook} {...choices} />
             )}
             {settlements.length > 0 && <MollieSettlements settlements={settlements} canBook={canBook} {...choices} />}
+            {mollieInvoices.length > 0 && <MollieInvoices invoices={mollieInvoices} canBook={canBook} {...choices} />}
+            {mollieRefused.length > 0 && <MollieRefused movements={mollieRefused} canBook={canBook} />}
             {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{v.noAccounts}</p>
             ) : (
