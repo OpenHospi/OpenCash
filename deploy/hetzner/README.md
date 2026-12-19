@@ -231,7 +231,12 @@ again after every change to Sentry's terms.
    bao token revoke -self
    ```
 
-   Keep the recovery key offline with the unseal key. Put the first token in
+   Keep the recovery key offline with the unseal key. A later root token
+   comes from `sudo opencash-bao-root`, which makes one from the recovery key,
+   runs a command or a shell with it and revokes it
+   (`docs/operations/openbao.md`, "A new root token").
+
+   Put the first token in
    `OPENBAO_TOKEN` of `/etc/opencash/app.env`, the second in `BAO_TOKEN`
    of `/etc/opencash/backup/backup.env` and the third in
    `OPENBAO_DELETION_TOKEN` of `/etc/opencash/key-deletion.env`. A periodic
@@ -422,7 +427,7 @@ again after every change to Sentry's terms.
 | PostgreSQL password of `opencash_owner`, which owns the database | first boot | `/etc/opencash/migrate.env` (600, root) |
 | `APP_KEY` | first boot | `/etc/opencash/app.env` |
 | OpenBao unseal key | first boot | `/etc/openbao/unseal/unseal-1.key` (600, `openbao`), two offline copies |
-| OpenBao recovery key and root token | step 7 | offline; the root token is revoked |
+| OpenBao recovery key and root token | step 7 | offline; the root token is revoked, a temporary one comes from `opencash-bao-root` |
 | OpenBao app, backup and deletion tokens | step 7 | `app.env`, `backup.env`, `key-deletion.env` (600, root) |
 | Backup passphrase | first boot | `/etc/opencash/backup/passphrase` (600, root), two offline copies |
 | S3 credentials `opencash-backup` | step 10 | `backup.env` |

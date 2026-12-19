@@ -64,56 +64,47 @@ pub struct Disposal {
 /// depreciation and book value the server computes; the total meets the balance account
 /// (docs/ARCHITECTURE.md 4.9).
 pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    // Id, name, purchase date, cost, years, depreciated, kostenplaats and the line it came from.
+    // Id, name, purchase date, cost, years, depreciated and kostenplaats; each made of the beginbalans.
     let assets = [
-        (
-            1,
-            "Tap-installatie",
-            "2024-09-15",
-            180000,
-            5,
-            72000,
-            "100 Algemeen",
-            "/_fixtures/beginbalans",
-        ),
-        (
-            2,
-            "Beamer",
-            "2025-02-01",
-            65000,
-            3,
-            23000,
-            "310 Activiteitencommissie",
-            "/_fixtures/beginbalans",
-        ),
+        (1, "Tap-installatie", "2024-09-15", 180000, 5, 72000, "Algemeen"),
+        (2, "Beamer", "2025-02-01", 65000, 3, 23000, "Activiteitencommissie"),
     ];
     let rows: Vec<Value> = assets
         .iter()
-        .map(|&(id, name, purchased, cost, years, depreciated, kostenplaats, source)| {
+        .map(|&(id, name, purchased, cost, years, depreciated, kostenplaats)| {
             json!({
-                "id": id, "name": name, "purchased": purchased, "cost": cost, "years": years, "residual": 0,
-                "depreciated": depreciated, "bookValue": cost - depreciated, "kostenplaats": kostenplaats,
-                "links": { "cost": source, "depreciated": "/_fixtures/rekening?nummer=4700", "bookValue": "/_fixtures/rekening?nummer=0100" },
+                "id": id, "name": name, "kind": "roerende_zaak", "purchased": purchased, "cost": cost, "years": years,
+                "residual": 0, "depreciated": depreciated, "bookValue": cost - depreciated,
+                "kostenplaats": numbered(kostenplaats), "account": 100, "entry": 1,
             })
         })
         .collect();
-    let cost: i64 = assets.iter().map(|asset| asset.3).sum();
-    let depreciated: i64 = assets.iter().map(|asset| asset.5).sum();
+    let book_value: i64 = assets.iter().map(|asset| asset.3 - asset.5).sum();
     let preview = assets.iter().find(|asset| asset.0 == disposal.afvoeren).map(|asset| {
         let book_value = asset.3 - asset.5;
-        let result = disposal.opbrengst - book_value;
-        let kind = match result.signum() { 1 => "gain", -1 => "loss", _ => "none" };
-        json!({ "id": asset.0, "bookValue": book_value, "proceeds": disposal.opbrengst, "kind": kind, "cents": result.abs() })
+        json!({ "id": asset.0, "bookValue": book_value, "proceeds": disposal.opbrengst, "cents": disposal.opbrengst - book_value })
     });
+    let can_book = writes(&variant.role);
     Ok(inertia::render(
-        "Fixtures/VasteActiva",
+        "VasteActiva/Index",
         props! {
             shell => shell(&variant),
-            "canBook" => writes(&variant.role),
-            threshold => 45000,
+            canBook => can_book,
+            canConfigure => can_book,
+            settings => json!({ "activeringsgrens": 45000, "afschrijvingstermijn": 5 }),
             assets => rows,
-            total => json!({ "cost": cost, "depreciated": depreciated, "bookValue": cost - depreciated, "ledger": cost - depreciated, "account": "0100 Inventaris", "matches": true }),
-            pending => json!([{ "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "cents": 120000 }]),
+            groups => json!([{ "group": "BMva", "accounts": ["0100 Inventaris"], "register": book_value, "ledger": book_value, "matches": true }]),
+            pending => json!([{ "entry": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "cents": 120000 }]),
+            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 }),
+            depreciation => json!({
+                "boekjaar": 3, "label": "2026-2027", "date": "2027-08-31", "open": true,
+                "lines": [
+                    { "asset": "Tap-installatie", "kostenplaats": numbered("Algemeen"), "cents": 36000 },
+                    { "asset": "Beamer", "kostenplaats": numbered("Activiteitencommissie"), "cents": 21667 },
+                ],
+                "total": 57667, "booked": null,
+            }),
+            accounts => if can_book { json!([{ "value": "1100", "label": "1100 Bank" }, { "value": "1000", "label": "1000 Kas" }]) } else { json!([]) },
             disposal => preview,
         },
     ))

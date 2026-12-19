@@ -1,0 +1,1 @@
+- Connecting Mollie now subscribes to Mollie's payment and balance webhooks, so a new payment reaches Te verwerken sooner than the 15-minute pull. A call counts only with a valid Mollie signature, and disconnecting removes the subscription.

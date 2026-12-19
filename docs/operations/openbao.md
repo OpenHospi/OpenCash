@@ -128,8 +128,37 @@ bao token create -policy=opencash-key-delete -no-default-policy -orphan -period=
 With a static seal, `init` hands out recovery keys instead of unseal keys
 (five shares by default). One share matches the decision of no Shamir
 scheme; it goes offline with the unseal key. Revoke the root token once the
-policies exist (`bao token revoke -self`); a new one needs the recovery key
-(`bao operator generate-root`).
+policies exist (`bao token revoke -self`).
+
+### A new root token
+
+A new root token needs the recovery key. Since OpenBao 2.6.0 `bao operator
+generate-root` calls the authenticated `/sys/generate-root-token`, which
+needs a token, and since 2.5.3 the listener's
+`disable_unauthed_generate_root_endpoints` defaults to true, which turns the
+unauthenticated `/sys/generate-root` off (OpenBao docs, `operator
+generate-root` and the tcp listener parameters). With every root token
+revoked, only the legacy endpoints are left, and the generate-root API page
+advises turning them on only for the time a new root token takes.
+
+`sudo opencash-bao-root [command ...]` does this on the server, in a
+terminal (`ssh -t opencash sudo opencash-bao-root`):
+
+1. It turns `disable_unauthed_generate_root_endpoints` off in the tcp
+   listener and restarts OpenBao, which the static seal unseals.
+2. It asks for the recovery key without echo, makes the root token through
+   `/sys/generate-root` and decodes it itself (base64 of the token XOR the
+   one-time password; the 2.7 CLI's `-decode` calls the authenticated
+   status endpoint first).
+3. It puts the configuration back and restarts OpenBao at once, and again
+   on every exit.
+4. It revokes every other root token, which a failed earlier run can leave.
+5. It runs the command with the token in `BAO_TOKEN`, or opens a shell, and
+   revokes the token when that ends.
+
+It prints no token and no key. `opencash-bao-watch` alerts on every request
+of the root token, the script's own lookup included, so a run always mails
+`ALERT_TO`.
 
 ### The app's token
 

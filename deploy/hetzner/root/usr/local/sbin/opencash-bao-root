@@ -1,0 +1,99 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Makes a temporary OpenBao root token from the recovery key, runs one command
+# with it (or opens a root shell), and revokes it at the end.
+# NOTE: OpenBao docs, tcp listener: since 2.5.3 `disable_unauthed_generate_root_endpoints`
+# defaults to true; `bao operator generate-root` uses the authenticated
+# /sys/generate-root-token since 2.6.0, which needs the token that no longer
+# exists. The generate-root API page advises turning the legacy endpoints on
+# only for the short time a new root token takes, so this script turns them on,
+# restarts OpenBao (the static seal unseals it), makes the token and restores
+# the configuration at once, and on every exit.
+# It reads the recovery key without echo and never prints a token or a key.
+# opencash-bao-watch alerts on the root token's use.
+# Usage: sudo opencash-bao-root [command ...]
+set -euo pipefail
+umask 077
+fail() {
+  echo "opencash-bao-root: $*" >&2
+  exit 1
+}
+((EUID == 0)) || fail "run it with sudo"
+[[ -t 0 ]] || fail "run it in a terminal: ssh -t opencash sudo opencash-bao-root"
+# shellcheck source=/dev/null
+source /etc/profile.d/openbao.sh
+conf=/etc/openbao/openbao.hcl
+saved="$(mktemp /etc/openbao/openbao.hcl.XXXXXX)"
+cp -p "$conf" "$saved"
+
+unsealed() {
+  for _ in $(seq 60); do
+    bao status -format=json 2>/dev/null | jq -e '.sealed == false' >/dev/null && return 0
+    sleep 1
+  done
+  fail "OpenBao did not come back unsealed"
+}
+api() {
+  curl -sS --fail-with-body --cacert "$BAO_CACERT" -X "$1" "$BAO_ADDR/v1/sys/generate-root/$2" "${@:3}"
+}
+restore() {
+  [[ -f $saved ]] || return 0
+  cmp -s "$saved" "$conf" || {
+    cp -p "$saved" "$conf"
+    systemctl restart openbao
+    unsealed
+    echo "opencash-bao-root: the legacy generate-root endpoints are off again"
+  }
+  rm -f "$saved"
+}
+cleanup() {
+  if [[ -n ${BAO_TOKEN:-} ]]; then
+    bao token revoke -self >/dev/null 2>&1 || echo "opencash-bao-root: revoke the root token by hand" >&2
+  fi
+  unset BAO_TOKEN
+  [[ ! -f $saved ]] || api DELETE attempt >/dev/null 2>&1 || true
+  restore
+}
+trap cleanup EXIT
+
+awk '{ print } /^listener "tcp" \{/ { print "  disable_unauthed_generate_root_endpoints = false" }' "$saved" >"$conf"
+grep -q '^  disable_unauthed_generate_root_endpoints = false$' "$conf" || fail "no tcp listener in $conf"
+systemctl restart openbao
+unsealed
+
+api DELETE attempt >/dev/null 2>&1 || true
+init="$(api PUT attempt -d '{}')"
+read -rsp "Recovery key: " recovery
+echo
+encoded="$(jq -n --arg key "$recovery" --arg nonce "$(jq -r .nonce <<<"$init")" '{$key, $nonce}' |
+  api PUT update -d @- | jq -r '.encoded_token // empty')" || true
+unset recovery
+[[ -n $encoded ]] || fail "no root token: check the recovery key"
+# NOTE: OpenBao API, /sys/generate-root-token: the token's bytes are XORed with the OTP and
+# returned as base64. The 2.7 CLI's -decode asks the authenticated endpoint first, so decode here.
+BAO_TOKEN="$(E="$encoded" O="$(jq -r .otp <<<"$init")" python3 -I -c '
+import base64, os
+e, o = os.environ["E"], os.environ["O"]
+raw = base64.b64decode(e + "=" * (-len(e) % 4))
+print(bytes(a ^ b for a, b in zip(raw, o.encode())).decode())')"
+export BAO_TOKEN
+unset encoded init
+restore
+
+own="$(bao token lookup -format=json | jq -r 'select(.data.policies == ["root"]) | .data.accessor')"
+[[ -n $own ]] || fail "the decoded token is not a root token"
+# A failed earlier run can leave a root token nobody holds.
+while IFS= read -r accessor; do
+  [[ $accessor != "$own" ]] || continue
+  bao token lookup -format=json -accessor "$accessor" 2>/dev/null | jq -e '.data.policies == ["root"]' >/dev/null || continue
+  bao token revoke -accessor "$accessor" >/dev/null
+  echo "opencash-bao-root: revoked a root token left by an earlier run"
+done < <(bao list -format=json auth/token/accessors | jq -r '.[]')
+
+if (($#)); then
+  "$@"
+else
+  echo "opencash-bao-root: a shell with the root token in BAO_TOKEN; exit revokes it"
+  bash -i
+fi
