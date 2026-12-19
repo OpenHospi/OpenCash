@@ -4,45 +4,28 @@
 //! Reads a customer's issuer over https only, never at a private, loopback, link-local or metadata
 //! address, with a timeout and a size cap.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 use std::time::Duration;
 
-use laravel::http::client::{Client, PendingRequest, reqwest};
+use laravel::http::client::{Client, PendingRequest};
 use laravel::prelude::*;
 use serde::de::DeserializeOwned;
 
 use super::OidcError;
-use crate::outbound::{self, PublicOnly};
+use crate::outbound;
 
 /// The most an issuer's answer may hold; a discovery document or a JWKS is a few kilobytes.
 const MAX_BYTES: usize = 64 * 1024;
 /// The longest an issuer's answer may take to arrive whole.
 const ANSWER_TIME: Duration = Duration::from_secs(5);
 
-// NOTE: OWASP SSRF Prevention Cheat Sheet, "Case 2": no redirect is followed and no proxy from the
-// environment is used.
-static CLIENT: LazyLock<Client> = LazyLock::new(|| {
-    Client::new()
+/// The client of every call to an issuer, over https only.
+pub(super) static CLIENT: LazyLock<Client> = LazyLock::new(|| {
+    outbound::public_client()
         .timeout(5.seconds())
         .connect_timeout(3.seconds())
-        .user_agent("OpenCash")
-        .configure_transport(|transport| {
-            transport
-                .https_only(true)
-                .no_proxy()
-                .redirect(reqwest::redirect::Policy::none())
-                .retry(reqwest::retry::never())
-                .dns_resolver(Arc::new(PublicOnly))
-        })
+        .configure_transport(|transport| transport.https_only(true))
 });
-
-pub(super) fn get(url: &str) -> PendingRequest {
-    CLIENT.get(url)
-}
-
-pub(super) fn post(url: &str) -> PendingRequest {
-    CLIENT.post(url)
-}
 
 /// Sends the request and reads a JSON answer of a successful status, within the size cap.
 pub(super) async fn json<T: DeserializeOwned>(request: PendingRequest) -> Result<T, OidcError> {
