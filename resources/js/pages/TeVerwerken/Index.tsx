@@ -422,6 +422,7 @@ function Upload() {
             title={v.uploadTitle}
             line={v.uploadLine}
             submit={v.upload}
+            disabled={form.processing}
             onSubmit={() => form.post(TE_VERWERKEN, { onSuccess: () => setOpen(false) })}
         >
             <Field data-invalid={form.errors.file ? true : undefined}>

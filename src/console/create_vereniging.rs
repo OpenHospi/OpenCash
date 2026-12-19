@@ -45,20 +45,9 @@ async fn create_vereniging(
         .await;
     if let Err(error) = founded {
         console.error(format!("Vereniging `{id}` was not created: {error}"));
-        // NOTE: deploy/hetzner/opencash-key-delete.hcl: the app's token never deletes a key, so the
-        // person who ran this gives a one-off token for the key of the id that failed; unattended,
-        // nobody can, and the founding error stays the one to report.
-        match console
-            .password(format!(
-                "The one-off OpenBao token that may delete the key `vereniging-{id}`"
-            ))
-            .required(true)
-            .await
-        {
-            Ok(token) => encryption::delete_key(id, &token).await?,
-            Err(_) => console.warn(format!(
-                "The key `vereniging-{id}` stays in OpenBao until a one-off token deletes it."
-            )),
+        // The key holds nothing yet, and the founding error stays the one to report.
+        if let Err(kept) = encryption::delete_key(id).await {
+            console.warn(format!("The key `vereniging-{id}` stays in OpenBao: {kept}"));
         }
         return Err(error);
     }

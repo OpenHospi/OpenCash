@@ -78,7 +78,7 @@ labels:
     description: "Member administration through Congressus."
   - name: integration:kvk
     color: "bfd4f2"
-    description: "The KvK check at onboarding (free.bedrijfsdata.nl, later OpenKvK)."
+    description: "The KvK check at onboarding (free.bedrijfsdata.nl and the signed KvK extract)."
   - name: landing
     color: "fbca04"
     description: "The public website at opencash.nl."

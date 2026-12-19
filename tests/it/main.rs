@@ -31,6 +31,7 @@ mod congressus_sync;
 mod content_security_policy;
 mod corrections;
 mod database;
+mod declaratie_deadline;
 mod declaratie_retention;
 mod declaraties;
 mod deletion;

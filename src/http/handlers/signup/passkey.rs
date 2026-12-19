@@ -100,8 +100,8 @@ pub async fn store(
     let founded = id
         .scope(async || Signup::found(application, &credential, proposed_name(&request)).await)
         .await;
-    // NOTE: deploy/hetzner/opencash-key-delete.hcl: the app's token deletes no key, so a founding
-    // that fails leaves its empty Transit key, which holds no data.
+    // NOTE: decision on #760 (2026-12-19): no handler deletes a key, so a founding that fails leaves
+    // its empty Transit key, which holds no data.
     let (user, codes) = match founded {
         Ok(founded) => founded,
         Err(error) if laravel::db::is_unique_violation(&error) => {

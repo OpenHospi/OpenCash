@@ -95,6 +95,9 @@ pub enum AuditAction {
     /// The penningmeester set or cleared the floor of the algemene reserve; the subject is the
     /// vereniging.
     BufferFloorSet,
+    /// The penningmeester set the days after the expense within which a declaratie is on time; the
+    /// subject is the vereniging.
+    DeclaratieDeadlineSet,
     /// A journal entry was posted; the subject is the entry.
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.
