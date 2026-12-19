@@ -34,7 +34,7 @@ fn day_url(on: &str) -> String {
 }
 
 /// Connects Mollie for `vereniging` and starts the pull on 1 September 2026 on account 2010.
-async fn started(app: &Application, vereniging: VerenigingId, pen: &User) -> laravel::Result<AccountId> {
+pub(crate) async fn started(app: &Application, vereniging: VerenigingId, pen: &User) -> laravel::Result<AccountId> {
     app.travel_to(date(2026, 12, 18).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
     let _http = mollie(tokens(GRANTED));
     connect(app, vereniging, pen).await;
@@ -51,7 +51,7 @@ async fn started(app: &Application, vereniging: VerenigingId, pen: &User) -> lar
     Ok(saldo)
 }
 
-async fn account(vereniging: VerenigingId, number: &str) -> laravel::Result<AccountId> {
+pub(crate) async fn account(vereniging: VerenigingId, number: &str) -> laravel::Result<AccountId> {
     vereniging
         .scope(async || {
             Ok(Account::query()

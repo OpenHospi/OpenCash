@@ -314,6 +314,9 @@ pub enum AuditAction {
     /// The penningmeester kept the coding of a Mollie recognition key with Onthouden; the subject
     /// is the coding.
     MollieCodingRemembered,
+    /// The penningmeester booked the costs Mollie withheld from a settlement; the subject is the
+    /// settlement.
+    MollieSettlementBooked,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.
