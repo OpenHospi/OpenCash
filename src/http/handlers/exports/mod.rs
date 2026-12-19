@@ -18,20 +18,10 @@ use crate::models::{
     AuditAction, AuditRecord, BoekjaarId, Boekjaren, LeavePolicy, LedgerPolicy, RolePolicy, User, Vereniging, today,
 };
 
-/// Picks the boekjaar to export.
-#[laravel::query]
-pub struct ExportQuery {
-    boekjaar: Option<BoekjaarId>,
-}
-
-/// Shows the boekjaren to export, without one asked the one that holds today, and the end date of a
-/// vereniging that leaves.
-pub async fn index(
-    Authenticated(user): Authenticated<User>,
-    Query(query): Query<ExportQuery>,
-) -> laravel::Result<Page> {
+/// Shows the export of the boekjaar the top bar shows, and the end date of a vereniging that
+/// leaves.
+pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
-    let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
     let today = today()?;
     let read_only_until = vereniging.read_only_until(today)?;
@@ -39,7 +29,6 @@ pub async fn index(
     Ok(inertia::render(
         "Settings/Export",
         props! {
-            boekjaren => boekjaren.props(),
             canExport => user.can(LedgerPolicy::export, ()).await?,
             leaving => serde_json::json!({
                 "leavesOn": vereniging.leaves_on,

@@ -15,6 +15,7 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import type { Shell } from '@/components/app-sidebar';
+import { BoekjaarMenu, BoekjaarNotice } from '@/components/boekjaar-menu';
 import { HintBadge } from '@/components/hint';
 import { ReviewAnswer } from '@/components/review-answer';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -36,7 +37,7 @@ interface Props {
     action?: ReactNode;
     /** At most one short line under the title. */
     line?: ReactNode;
-    /** The selects that pick what the page shows (boekjaar, version), in one row under the title. */
+    /** The selects that pick what the page shows (a version, a tijdvak), in one row under the title. */
     filters?: ReactNode;
     children: ReactNode;
 }
@@ -46,7 +47,7 @@ interface Props {
 export function Page({ title, crumbs = [], action, line, filters, children }: Props) {
     const t = useMessages();
     const { date } = useFormat();
-    const { banner, readOnly } = usePage<{ shell: Shell }>().props.shell;
+    const { banner, readOnly, boekjaar } = usePage<{ shell: Shell }>().props.shell;
     const bannerText =
         banner &&
         (banner.kind === 'suspended'
@@ -101,8 +102,10 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                         </BreadcrumbItem>
                     </BreadcrumbList>
                 </Breadcrumb>
+                {boekjaar && <BoekjaarMenu choice={boekjaar} />}
             </header>
             <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 *:min-w-0 md:p-6">
+                {boekjaar && <BoekjaarNotice choice={boekjaar} />}
                 {banner && (
                     <Alert>
                         <InfoIcon />

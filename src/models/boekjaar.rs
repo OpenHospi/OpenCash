@@ -288,6 +288,9 @@ impl Boekjaar {
     }
 }
 
+/// The session key, and the request's context key, of the boekjaar the user chose in the top bar.
+pub const CHOSEN_BOEKJAAR: &str = "boekjaar";
+
 /// The boekjaren of a vereniging, the newest first, and the one a page shows.
 #[derive(Debug)]
 pub struct Boekjaren {
@@ -296,14 +299,28 @@ pub struct Boekjaren {
 }
 
 impl Boekjaren {
-    /// Loads the boekjaren of `vereniging` that are not deleted, and picks `asked`, else the one that
-    /// holds today in the Netherlands, else the newest.
+    /// Loads the boekjaren of `vereniging` that are not deleted, and picks `asked`, else the one the
+    /// user chose in the top bar, else the current one.
     ///
     /// # Errors
     ///
-    /// Returns a `404` for a boekjaar of another vereniging or a vereniging without boekjaren.
+    /// Returns a `404` when `asked` is a boekjaar of another vereniging, and when the vereniging has
+    /// no boekjaren.
     pub async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
-        Self::pick(Self::all(vereniging).await?, asked, today()?)
+        let all = Self::all(vereniging).await?;
+        // A choice the session kept may name a boekjaar deleted since; the current one shows then.
+        let chosen =
+            laravel::context::get_hidden::<BoekjaarId>(CHOSEN_BOEKJAAR).filter(|id| all.iter().any(|b| b.id == *id));
+        Self::pick(all, asked.or(chosen), today()?)
+    }
+
+    /// Loads the boekjaren of `vereniging` and picks the current one, whatever the user chose.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a vereniging without boekjaren.
+    pub async fn current(vereniging: VerenigingId) -> laravel::Result<Self> {
+        Self::pick(Self::all(vereniging).await?, None, today()?)
     }
 
     async fn all(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
@@ -318,14 +335,18 @@ impl Boekjaren {
     fn pick(all: Vec<Boekjaar>, asked: Option<BoekjaarId>, today: Date) -> laravel::Result<Self> {
         let shown = match asked {
             Some(id) => all.iter().position(|boekjaar| boekjaar.id == id),
-            None => all
-                .iter()
-                .position(|boekjaar| boekjaar.starts_on <= today && today <= boekjaar.ends_on)
-                .or((!all.is_empty()).then_some(0)),
+            None => Self::current_of(&all, today),
         }
         .or_abort(404)?;
 
         Ok(Self { all, shown })
+    }
+
+    /// The place of the boekjaar that holds `today`, else of the newest.
+    fn current_of(all: &[Boekjaar], today: Date) -> Option<usize> {
+        all.iter()
+            .position(|boekjaar| boekjaar.starts_on <= today && today <= boekjaar.ends_on)
+            .or((!all.is_empty()).then_some(0))
     }
 
     /// Returns the boekjaar the page shows.
@@ -338,12 +359,25 @@ impl Boekjaren {
         self.all.swap_remove(self.shown)
     }
 
-    /// The props of the boekjaar select: every boekjaar by id and label, and the one shown.
-    pub fn props(&self) -> Value {
-        serde_json::json!({
-            "list": self.all.iter().map(|boekjaar| serde_json::json!({ "id": boekjaar.id, "label": boekjaar.label() })).collect::<Vec<_>>(),
+    /// The props of the boekjaar menu in the top bar: every boekjaar by id and label, whether it is
+    /// closed, the one shown and the current one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the time zone database lacks Europe/Amsterdam.
+    pub fn props(&self) -> laravel::Result<Value> {
+        let current = Self::current_of(&self.all, today()?)
+            .and_then(|place| self.all.get(place))
+            .map(|boekjaar| boekjaar.id);
+        Ok(serde_json::json!({
+            "list": self.all.iter().map(|boekjaar| serde_json::json!({
+                "id": boekjaar.id,
+                "label": boekjaar.label(),
+                "closed": boekjaar.state != BoekjaarState::Open,
+            })).collect::<Vec<_>>(),
             "shown": self.shown().id,
-        })
+            "current": current,
+        }))
     }
 }
 

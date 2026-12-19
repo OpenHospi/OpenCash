@@ -689,6 +689,12 @@ const nl = {
         document: 'Document',
         reason: 'Reden',
     },
+    boekjaarMenu: {
+        closed: 'afgesloten',
+        viewing: (year: string) => `Je bekijkt boekjaar ${year}`,
+        viewingClosed: (year: string) => `Je bekijkt boekjaar ${year}, dat is afgesloten`,
+        toCurrent: 'Naar het huidige boekjaar',
+    },
     banner: {
         pending:
             'Jullie aanmelding wordt gecontroleerd. Tot dan kunnen jullie het bestuur uitnodigen; andere e-mail en koppelingen wachten. Bij een afwijzing hebben jullie 30 dagen voor export en bezwaar.',

@@ -684,6 +684,12 @@ const en: Messages = {
         document: 'Document',
         reason: 'Reason',
     },
+    boekjaarMenu: {
+        closed: 'closed',
+        viewing: (year: string) => `You are viewing financial year ${year}`,
+        viewingClosed: (year: string) => `You are viewing financial year ${year}, which is closed`,
+        toCurrent: 'Go to the current financial year',
+    },
     banner: {
         pending:
             'Your sign-up is being checked. Until then you can invite your board; other e-mail and integrations wait. If it is rejected, you have 30 days to export and appeal.',

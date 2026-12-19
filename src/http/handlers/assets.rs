@@ -156,7 +156,6 @@ pub async fn index(
                 "matches": group.matches(),
             })).collect::<Vec<Value>>(),
             pending,
-            boekjaren => boekjaren.props(),
             depreciation => json!({
                 "boekjaar": proposal.boekjaar.id,
                 "label": proposal.boekjaar.label(),

@@ -4,13 +4,12 @@
 import { router } from '@inertiajs/react';
 
 import { type BudgetData, BudgetReport, type BudgetVersion, VersionSelect } from '@/components/budget-report';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { ExportMenu } from '@/components/export-menu';
 import { Page } from '@/components/page';
 import { useMessages } from '@/lang';
 
 interface Props {
-    boekjaren: Boekjaren;
     /** Every version of the begroting of the boekjaar; `adoptedOn` is null while it is voorlopig. */
     versions: (BudgetVersion & { adoptedOn: string | null })[];
     /** The version picked, `vergelijken` for all side by side, or null without a begroting. */
@@ -25,7 +24,6 @@ interface Props {
 
 /** The begroting against the realisatie per kostenplaats in the boekjaar, as the server computed them. */
 export default function Kostenplaatsen({
-    boekjaren,
     versions,
     version,
     shown,
@@ -34,9 +32,10 @@ export default function Kostenplaatsen({
     total,
     reserveringen,
 }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
-    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
-    const query = `boekjaar=${boekjaren.shown}${version ? `&versie=${version}` : ''}`;
+    const year = chosen.label;
+    const query = `boekjaar=${chosen.id}${version ? `&versie=${version}` : ''}`;
     const columns = shown.flatMap((key) => versions.filter((item) => item.key === key));
 
     return (
@@ -45,18 +44,13 @@ export default function Kostenplaatsen({
             crumbs={[{ label: t.navigation.rapporten }]}
             action={<ExportMenu href={`/rapporten/kostenplaatsen?${query}`} />}
             filters={
-                <>
-                    <BoekjaarSelect boekjaren={boekjaren} href="/rapporten/kostenplaatsen" />
-                    {version && (
-                        <VersionSelect
-                            versions={versions}
-                            value={version}
-                            onChange={(versie) =>
-                                router.get('/rapporten/kostenplaatsen', { boekjaar: boekjaren.shown, versie })
-                            }
-                        />
-                    )}
-                </>
+                version && (
+                    <VersionSelect
+                        versions={versions}
+                        value={version}
+                        onChange={(versie) => router.get('/rapporten/kostenplaatsen', { boekjaar: chosen.id, versie })}
+                    />
+                )
             }
         >
             <BudgetReport

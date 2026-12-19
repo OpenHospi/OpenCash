@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::decision::SuspensionError;
 use crate::models::{
-    LeaveError, ONE_FACTOR, SESSION_LIFETIME, SecondFactor, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
-    today,
+    BoekjaarId, CHOSEN_BOEKJAAR, LeaveError, ONE_FACTOR, SESSION_LIFETIME, SecondFactor, User, UserId, Vereniging,
+    VerenigingId, VerenigingStatus, today,
 };
 
 /// How long a signed-in session may sit idle.
@@ -20,6 +20,12 @@ use crate::models::{
 const IDLE: SignedDuration = SignedDuration::from_mins(30);
 
 pub(super) const SIGNED_IN: &str = "signed_in";
+
+/// The boekjaar a link opens.
+#[laravel::query]
+struct Choice {
+    boekjaar: Option<BoekjaarId>,
+}
 
 const HARDWARE_KEY_DUE: &str = "hardware_key_due";
 
@@ -184,6 +190,13 @@ pub async fn scope_to_vereniging(
                 session.put("signed_in.seen", now);
                 if let Some(user) = session.get::<UserId>(ONE_FACTOR) {
                     laravel::context::add_hidden(ONE_FACTOR, user);
+                }
+                // A link that opens a given boekjaar sets the choice the top bar shows for the session.
+                if let Some(boekjaar) = request.query::<Choice>().await?.boekjaar {
+                    session.put(CHOSEN_BOEKJAAR, boekjaar);
+                }
+                if let Some(boekjaar) = session.get::<BoekjaarId>(CHOSEN_BOEKJAAR) {
+                    laravel::context::add_hidden(CHOSEN_BOEKJAAR, boekjaar);
                 }
             } else {
                 auth.logout().await?;

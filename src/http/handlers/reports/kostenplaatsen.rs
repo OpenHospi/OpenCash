@@ -419,7 +419,6 @@ pub async fn index(
     Ok(inertia::render(
         "Rapporten/Kostenplaatsen",
         props! {
-            boekjaren => boekjaren.props(),
             versions => names,
             version => if overview.compare { Some(COMPARE.to_owned()) } else { keys.first().cloned() },
             shown => keys,
@@ -586,7 +585,6 @@ pub async fn show(
                 "commissie": place.is_commissie,
                 "active": place.active,
             }),
-            boekjaren => boekjaren.props(),
             totals => json!({
                 "baten": totals.as_ref().map_or(0, |totals| totals.baten),
                 "lasten": totals.as_ref().map_or(0, |totals| totals.lasten),

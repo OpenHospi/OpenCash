@@ -60,3 +60,41 @@ test('the penningmeester opens the next boekjaar, closes and reopens one', async
     await expect(adopt.getByText('Kies de datum van de ALV, na het einde van het boekjaar.')).toBeVisible();
     await expectNoAxeViolations(page);
 });
+
+test('one boekjaar holds on every page, a switch keeps the filter and the notice leads back', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Boekjaren' }).click();
+    await page.getByRole('button', { name: 'Volgend boekjaar openen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Volgend boekjaar openen' }).click();
+    await expect(page.getByRole('table', { name: 'Boekjaren' }).locator('tbody tr')).toHaveCount(2);
+
+    await page.goto('/rapporten/saldibalans?rekeningen=debiteuren');
+    const menu = page.locator('header').getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ });
+    const current = (await menu.textContent()) ?? '';
+    await menu.click();
+    const next = page.getByRole('menuitemradio', { checked: false });
+    const label = ((await next.textContent()) ?? '').trim();
+    await expectNoAxeViolations(page);
+    await next.click();
+
+    await expect(menu).toHaveText(label);
+    await expect(page).toHaveURL(/rekeningen=debiteuren/);
+    const notice = page.getByText(`Je bekijkt boekjaar ${label}`);
+    await expect(notice).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'boekjaar-gekozen');
+
+    // The choice holds for the session on a page the link did not name it on.
+    await page.getByRole('link', { name: 'Boekingen', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
+    await expect(menu).toHaveText(label);
+    await expect(notice).toBeVisible();
+
+    await page.getByRole('button', { name: 'Naar het huidige boekjaar' }).click();
+    await expect(menu).toHaveText(current);
+    await expect(notice).toHaveCount(0);
+});

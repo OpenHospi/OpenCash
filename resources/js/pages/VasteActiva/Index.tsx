@@ -6,7 +6,6 @@ import { ArchiveXIcon, CircleAlertIcon, CircleCheckIcon, SettingsIcon, Trash2Ico
 import { useRef, useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { fieldsOf } from '@/components/make-asset-dialog';
@@ -98,7 +97,6 @@ interface Props {
     assets: Asset[];
     groups: Group[];
     pending: Pending[];
-    boekjaren: Boekjaren;
     depreciation: Depreciation;
     accounts: { value: string; label: string }[];
     disposal: Disposal | null;
@@ -115,7 +113,6 @@ export default function VasteActivaIndex({
     assets,
     groups,
     pending,
-    boekjaren,
     depreciation,
     accounts,
     disposal,
@@ -132,7 +129,6 @@ export default function VasteActivaIndex({
             title={t.navigation.vasteActiva}
             line={settings.activeringsgrens === null ? v.noThreshold : v.threshold(money(settings.activeringsgrens))}
             action={canConfigure && <Settings settings={settings} errors={errors} />}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href={REGISTER} />}
         >
             {error('asset') && (
                 <p role="alert" className="text-sm text-destructive">

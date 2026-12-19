@@ -12,7 +12,7 @@ test('the landing page is Dutch by default and switches to English with the keyb
     await expect(page.getByText('Gratis boekhouding voor verenigingen met commissies.')).toBeVisible();
     await expectNoAxeViolations(page);
 
-    const trigger = page.getByRole('banner').getByRole('button', { name: 'Taal kiezen, NL' });
+    const trigger = page.locator('header').getByRole('button', { name: 'Taal kiezen, NL' });
     await trigger.focus();
     await page.keyboard.press('Enter');
     const dutch = page.getByRole('menuitemradio', { name: 'Nederlands' });
@@ -27,7 +27,7 @@ test('the landing page is Dutch by default and switches to English with the keyb
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByText('Free bookkeeping for associations with committees.')).toBeVisible();
     await expect(page).toHaveTitle('OpenCash: free bookkeeping for associations');
-    await expect(page.getByRole('banner').getByRole('button', { name: 'Choose language, EN' })).toBeFocused();
+    await expect(page.locator('header').getByRole('button', { name: 'Choose language, EN' })).toBeFocused();
     await expectNoAxeViolations(page);
 
     await page.reload();
@@ -49,9 +49,9 @@ test('a refused language shows the server message in the page language', async (
     // The menu offers only the languages there are, so the request is changed on its way out.
     await page.route('**/language', (route) => route.continue({ postData: JSON.stringify({ locale: 'de' }) }));
     await page.goto('/');
-    await page.getByRole('banner').getByRole('button', { name: 'Taal kiezen, NL' }).click();
+    await page.locator('header').getByRole('button', { name: 'Taal kiezen, NL' }).click();
     await page.getByRole('menuitemradio', { name: 'English' }).click();
-    await expect(page.getByRole('banner').getByRole('alert')).toHaveText('Kies Nederlands of English.');
+    await expect(page.locator('header').getByRole('alert')).toHaveText('Kies Nederlands of English.');
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     await expectNoAxeViolations(page);
 });

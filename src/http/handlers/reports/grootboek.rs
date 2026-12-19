@@ -68,11 +68,7 @@ pub async fn index(
         .filter(|group| group["lines"].as_array().is_some_and(|lines| !lines.is_empty()))
         .collect();
 
-    Ok(inertia::render(
-        "Rapporten/Grootboek",
-        props! { boekjaren => boekjaren.props(), groups, prior },
-    )
-    .into_response())
+    Ok(inertia::render("Rapporten/Grootboek", props! { groups, prior }).into_response())
 }
 
 /// Picks the boekjaar, the file to export to, and the lines an account page shows: a month of the
@@ -202,7 +198,6 @@ pub async fn show(
                 "name": account_name(locale, &name, &name_en),
                 "kind": kind,
             }),
-            boekjaren => boekjaren.props(),
             begin => json!({ "date": selection.from, "saldo": begin }),
             end => json!({ "date": selection.to, "saldo": end }),
             lines => rows,

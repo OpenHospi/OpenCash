@@ -6,7 +6,7 @@ import { XIcon } from 'lucide-react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -22,7 +22,6 @@ import {
 import { useFormat, useMessages } from '@/lang';
 
 interface Props {
-    boekjaren: Boekjaren;
     rows: {
         id: number;
         number: string;
@@ -43,22 +42,22 @@ interface Props {
 }
 
 /** The saldo of every account at the end of the boekjaar, with the totals the server computed. */
-export default function Saldibalans({ boekjaren, rows, total, prior, filter }: Props) {
+export default function Saldibalans({ rows, total, prior, filter }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const { money } = useFormat();
-    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
+    const year = chosen.label;
     const amount = (cents: number) => (cents ? money(cents) : '');
 
     return (
         <Page
             title={t.navigation.saldibalans}
             crumbs={[{ label: t.navigation.rapporten }]}
-            action={<ExportMenu href={`/rapporten/saldibalans?boekjaar=${boekjaren.shown}`} />}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/saldibalans" />}
+            action={<ExportMenu href={`/rapporten/saldibalans?boekjaar=${chosen.id}`} />}
         >
             {filter && (
                 <Link
-                    href={`/rapporten/saldibalans?boekjaar=${boekjaren.shown}`}
+                    href={`/rapporten/saldibalans?boekjaar=${chosen.id}`}
                     aria-label={t.rapporten.clearFilter(t.rapporten.filters[filter])}
                     className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'self-start' })}
                 >
@@ -94,7 +93,7 @@ export default function Saldibalans({ boekjaren, rows, total, prior, filter }: P
                                     <AccountLink
                                         number={row.number}
                                         name={row.name}
-                                        href={`/rapporten/grootboek/${row.id}?boekjaar=${boekjaren.shown}`}
+                                        href={`/rapporten/grootboek/${row.id}?boekjaar=${chosen.id}`}
                                     />
                                     {row.unappropriated !== null && (
                                         <div className="text-xs text-muted-foreground">

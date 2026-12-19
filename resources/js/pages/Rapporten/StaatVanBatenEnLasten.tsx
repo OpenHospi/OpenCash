@@ -3,7 +3,7 @@
 
 import { AccountLink } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import { PriorHeading, type Prior, type ReportGroup, ReportGroups } from '@/components/report-groups';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +11,6 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from '
 import { useFormat, useMessages } from '@/lang';
 
 interface Props {
-    boekjaren: Boekjaren;
     baten: ReportGroup[];
     lasten: ReportGroup[];
     totals: {
@@ -26,23 +25,23 @@ interface Props {
 }
 
 /** The baten and the lasten of the boekjaar per account under their RGS category, their totals, the result and the resultaatbestemming, as the server computed them. */
-export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals, prior, bestemming }: Props) {
+export default function StaatVanBatenEnLasten({ baten, lasten, totals, prior, bestemming }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const { money } = useFormat();
-    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
+    const year = chosen.label;
 
     return (
         <Page
             title={t.navigation.resultaat}
             crumbs={[{ label: t.navigation.rapporten }]}
-            action={<ExportMenu href={`/rapporten/staat-van-baten-en-lasten?boekjaar=${boekjaren.shown}`} />}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/staat-van-baten-en-lasten" />}
+            action={<ExportMenu href={`/rapporten/staat-van-baten-en-lasten?boekjaar=${chosen.id}`} />}
         >
             <div className="grid gap-6 xl:grid-cols-2">
                 <ReportGroups
                     title={t.rapporten.baten}
                     year={year}
-                    boekjaar={boekjaren.shown}
+                    boekjaar={chosen.id}
                     groups={baten}
                     total={totals.baten}
                     prior={prior}
@@ -51,7 +50,7 @@ export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals
                 <ReportGroups
                     title={t.rapporten.lasten}
                     year={year}
-                    boekjaar={boekjaren.shown}
+                    boekjaar={chosen.id}
                     groups={lasten}
                     total={totals.lasten}
                     prior={prior}
@@ -91,7 +90,7 @@ export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals
                                                 <AccountLink
                                                     number={line.number}
                                                     name={line.name}
-                                                    href={`/rapporten/grootboek/${line.id}?boekjaar=${boekjaren.shown}`}
+                                                    href={`/rapporten/grootboek/${line.id}?boekjaar=${chosen.id}`}
                                                 />
                                             </TableHead>
                                             <TableCell className="text-right tabular-nums">
