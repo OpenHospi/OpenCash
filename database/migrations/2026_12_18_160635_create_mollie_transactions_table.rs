@@ -11,17 +11,23 @@ CREATE POLICY vereniging ON mollie_transactions USING (vereniging_id = current_v
 
 CREATE POLICY mollie_pull ON mollie_connections FOR SELECT TO opencash_owner
     USING (current_setting('opencash.mollie_pull', true) = 'on');
+CREATE POLICY mollie_pull ON verenigingen FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.mollie_pull', true) = 'on');
 
-CREATE FUNCTION verenigingen_with_mollie() RETURNS SETOF bigint
+-- The pull reaches an active vereniging only, up to its end date and the end of its vereffening:
+-- a suspended one or one that reads only writes nothing new.
+CREATE FUNCTION verenigingen_with_mollie(today date) RETURNS SETOF bigint
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
     PERFORM set_config('opencash.mollie_pull', 'on', true);
-    RETURN QUERY SELECT vereniging_id FROM mollie_connections ORDER BY vereniging_id;
+    RETURN QUERY SELECT c.vereniging_id FROM mollie_connections c JOIN verenigingen v ON v.id = c.vereniging_id
+        WHERE v.status = 'active' AND NOT coalesce(least(v.leaves_on, v.liquidation_ended_on) < today, false)
+        ORDER BY c.vereniging_id;
     PERFORM set_config('opencash.mollie_pull', '', true);
 END $$;
 
-REVOKE ALL ON FUNCTION verenigingen_with_mollie() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION verenigingen_with_mollie() TO opencash;
+REVOKE ALL ON FUNCTION verenigingen_with_mollie(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION verenigingen_with_mollie(date) TO opencash;
 ";
 
 // Every movement on the vereniging's Mollie balance, as the scheduled pull reads it from the

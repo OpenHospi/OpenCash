@@ -302,6 +302,7 @@ const nl = {
         btwAccount: 'Zet de rekening voor btw aan in het rekeningschema.',
         btwAmount: 'Vul een btw-bedrag in van € 0,00 of meer, lager dan het bedrag incl. btw.',
         btwReason: 'Geef een reden voor het afwijkende btw-bedrag.',
+        mollieInvoiceBtw: 'Geef een reden: de btw van deze Mollie-factuur is al afgetrokken.',
         unbalanced: 'Debet en credit zijn niet gelijk.',
         language: 'Kies Nederlands of English.',
         email: 'Vul je e-mailadres in, zoals naam@voorbeeld.nl.',
@@ -1541,6 +1542,9 @@ const nl = {
         gap: 'Het afschrift sluit niet aan op het vorige.',
         parked: (amount: string) => `${amount} staat op Nog te verwerken.`,
         parkedWarning: 'Nog te verwerken is een tussenrekening. Boek de regel later alsnog goed.',
+        mollieInvoiceBtw: (reference: string) =>
+            `De btw van Mollie-factuur ${reference} is al afgetrokken op de factuurdatum.`,
+        mollieInvoiceReason: 'Waarom toch met btw?',
         unknownCounterparty: 'Onbekende tegenpartij',
         line: 'Bankregel',
         invoices: 'Congressus-facturen',

@@ -40,8 +40,15 @@ async fn liquidated(own: &Application) -> laravel::Result<VerenigingId> {
         .await?
         .expect("a vereniging");
     let ended = today()?.checked_sub(100.days())?;
-    gone.scope(async || Vereniging::liquidated(gone, ended, "vereffenaar").await)
-        .await?;
+    gone.scope(async || {
+        Vereniging::liquidated(gone, ended, "vereffenaar").await?;
+        // Recorded on the day it ended, so the 90 days count from then.
+        db::query!("UPDATE verenigingen SET liquidation_recorded_on = liquidation_ended_on WHERE id = {gone}")
+            .statement()
+            .await
+            .map(drop)
+    })
+    .await?;
 
     Ok(gone)
 }
@@ -385,6 +392,62 @@ async fn failed_jobs_are_pruned_after_a_week(app: Application) {
     listed
         .assert_successful()
         .assert_output_contains("queue:flush --hours=168");
+}
+
+// NOTE: #809: the app's scheduler holds no token that deletes a key, so the exit deletion runs only
+// from key-deletion.service, as its own user.
+#[laravel::test]
+async fn the_app_scheduler_never_runs_the_exit_deletion(app: Application) {
+    app.command("schedule:list -v")
+        .await
+        .assert_successful()
+        .assert_output_missing("exit-deletion")
+        .assert_output_missing("delete-departed");
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.14 and #809: a hold takes the exit deletion's lock, so it waits for a
+// deletion that runs and one that starts after it sees the hold.
+#[laravel::test]
+async fn a_hold_takes_the_lock_of_the_exit_deletion(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "a_hold_takes_the_exit_lock", 2, &[], async |_own| {
+        let (before, after) = db::using_connection(ADMIN_CONNECTION, async {
+            db::transaction(async |tx| {
+                let before = db::query!(
+                    tx,
+                    "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()
+                     AND (classid::bigint << 32 | objid::bigint) = hashtextextended('exit_deletion', 0)"
+                )
+                .scalar::<i64>()
+                .await?;
+                db::query!(
+                    tx,
+                    "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                     VALUES ('synthetic-sub', 'bestuur', 'hold_started', 1)"
+                )
+                .statement()
+                .await?;
+                let after = db::query!(
+                    tx,
+                    "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()
+                     AND (classid::bigint << 32 | objid::bigint) = hashtextextended('exit_deletion', 0)"
+                )
+                .scalar::<i64>()
+                .await?;
+                Ok((before, after))
+            })
+            .await
+        })
+        .await?;
+        assert_eq!(before, Some(0));
+        assert_eq!(
+            after,
+            Some(1),
+            "the hold holds the exit deletion's lock until it commits"
+        );
+
+        Ok(())
+    })
+    .await
 }
 
 // NOTE: decision on #760 (2026-12-19): at most three keys a day, so an app that runs amok cannot
