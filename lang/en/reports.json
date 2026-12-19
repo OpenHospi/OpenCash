@@ -49,6 +49,8 @@
     "afschrijvingen": "Depreciation",
     "boekwaardeEind": "Book value at end",
     "cumulatief": "Accumulated depreciation",
+    "grondslagen": "Accounting policies",
+    "grondslagenDefault": "Assets and liabilities are valued at historical cost, fixed assets less depreciation. Receivables and debts are valued at nominal value.",
     "kinds": {
         "bezitting": "Asset",
         "schuld": "Liability",

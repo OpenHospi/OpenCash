@@ -33,7 +33,7 @@ use crate::verenigingen::vereniging;
 
 const CLIENT_ID: &str = "00000000-0000-4000-8000-00000000c11d";
 const CLIENT_SECRET: &str = "synthetic-client-secret";
-const APPLICATION_ID: &str = "00000000-0000-4000-8000-0000000a9901";
+pub(crate) const APPLICATION_ID: &str = "00000000-0000-4000-8000-0000000a9901";
 pub(crate) const ORGANIZATION: &str = "00000000-0000-4000-8000-000000000a01";
 pub(crate) const OTHER_ORGANIZATION: &str = "00000000-0000-4000-8000-000000000b02";
 pub(crate) const ACCOUNT: &str = "00000000-0000-4000-8000-0000000acc01";

@@ -87,8 +87,11 @@ interface Props {
     concept: { id: number; form: Draft } | null;
     /** The entry being corrected, with its lines as a memoriaal. */
     correction: { id: number; number: string; form: Draft } | null;
-    /** The document still to link that the booking is made from, shown beside the form. */
-    document: DocumentFile | null;
+    /**
+     * The document still to link that the booking is made from, shown beside the form, with the date
+     * and the amount in cents its uploader typed.
+     */
+    document: (DocumentFile & { date: string | null; cents: number | null }) | null;
     /** The recurring booking whose due booking the form books, dated on its due date. */
     recurring: { id: number; form: Draft } | null;
     /** The form of an entry to copy, as a memoriaal dated today. */
@@ -101,6 +104,30 @@ const CONCEPTEN = '/boekingen/concepten';
 /** Turns an id of the server into the value a select submits. */
 const field = (id: number | null | undefined) => (id === null || id === undefined ? undefined : String(id));
 
+/** Starts a booking of `kind` from a document on its typed date, with one line of its typed amount. */
+const fromDocument = (document: Props['document'], kind: Kind): Draft | null =>
+    document && {
+        kind,
+        date: document.date,
+        description: null,
+        from: null,
+        to: null,
+        cents: document.cents,
+        lines:
+            document.cents === null || kind === 'memoriaal' || kind === 'overboeking'
+                ? []
+                : [
+                      {
+                          account: null,
+                          kostenplaats: null,
+                          subkostenplaats: null,
+                          cents: document.cents,
+                          debit: null,
+                          credit: null,
+                      },
+                  ],
+    };
+
 /** Books money out, money in, a transfer between own accounts, or a memoriaal (docs/ARCHITECTURE.md 4.12). */
 export default function Create(props: Props) {
     const t = useMessages();
@@ -111,7 +138,8 @@ export default function Create(props: Props) {
     const [adding, setAdding] = useState<string | null>(null);
     const kinds = Object.keys(n.kinds) as Kind[];
     const withNew = { ...props, onNewSubkostenplaats: setAdding };
-    const startOf = (option: Kind) => (start?.kind === option ? start : null);
+    const startOf = (option: Kind) =>
+        start ? (start.kind === option ? start : null) : fromDocument(props.document, option);
     const { correction } = props;
 
     if (correction) {
@@ -493,6 +521,7 @@ function Money({
     tarieven,
     budgets,
     today,
+    document,
     start,
     errors,
     onNewSubkostenplaats,
@@ -524,9 +553,12 @@ function Money({
             : [{ ...untyped, key: 0, account: '', kostenplaats: first, cents: null, btw: initialBtw }],
     );
     const next = useRef(rows.length);
-    // NOTE: no specification governs this: our own design. The total only guides the form in whole
-    // cents; the server adds the lines again before it posts (docs/ARCHITECTURE.md 4.12).
+    // NOTE: no specification governs this: our own design. The total and what it misses of the
+    // document only guide the form in whole cents; the server adds the lines again before it posts
+    // (docs/ARCHITECTURE.md 4.12).
     const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
+    const documentCents = document?.cents ?? null;
+    const missing = documentCents === null ? null : documentCents - total;
     const update = (key: number, change: Partial<MoneyRow>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
     // A new amount or tariff shows a new proposal, unless the line keeps an amount typed from the invoice.
@@ -561,7 +593,7 @@ function Money({
                 key,
                 account: '',
                 kostenplaats: current.at(-1)?.kostenplaats ?? first,
-                cents: null,
+                cents: missing !== null && missing > 0 ? missing : null,
                 btw: current.at(-1)?.btw ?? initialBtw,
             },
         ]);
@@ -718,7 +750,28 @@ function Money({
                     <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right tabular-nums">
                         <dt className="text-muted-foreground">{n.total}</dt>
                         <dd className="font-semibold">{money(total)}</dd>
+                        {documentCents !== null && (
+                            <>
+                                <dt className="text-muted-foreground">{n.documentTotal}</dt>
+                                <dd>{money(documentCents)}</dd>
+                            </>
+                        )}
                     </dl>
+                    {missing !== null && (
+                        <p aria-live="polite" className="flex items-center gap-1.5 text-sm">
+                            {missing === 0 ? (
+                                <>
+                                    <CircleCheckIcon className="size-4" aria-hidden />
+                                    {n.documentMatches}
+                                </>
+                            ) : (
+                                <>
+                                    <CircleAlertIcon className="size-4 text-destructive" aria-hidden />
+                                    {n.documentDiffers(money(Math.abs(missing)))}
+                                </>
+                            )}
+                        </p>
+                    )}
                     {error('lines') && <p className="text-sm text-destructive">{error('lines')}</p>}
                 </LineFooter>
             </fieldset>

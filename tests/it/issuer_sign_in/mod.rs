@@ -158,7 +158,7 @@ impl Idp {
 }
 
 /// Reads the modulus and exponent of a PKCS #1 RSAPublicKey (RFC 8017 appendix A.1.1) in DER.
-fn components(der: &[u8]) -> (&[u8], &[u8]) {
+pub(crate) fn components(der: &[u8]) -> (&[u8], &[u8]) {
     // A DER length: short form, or 0x81 / 0x82 and one or two bytes.
     fn length(bytes: &[u8]) -> (usize, usize) {
         match bytes[0] {

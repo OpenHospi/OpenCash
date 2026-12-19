@@ -50,6 +50,9 @@ pub enum AuditAction {
     /// The penningmeester recorded that the ALV extended the term of the jaarstukken; the subject
     /// is the boekjaar.
     JaarstukkenTermExtended,
+    /// The penningmeester wrote the grondslagen of the toelichting, or went back to OpenCash's
+    /// sentence; the subject is the vereniging.
+    GrondslagenSet,
     /// The penningmeester recorded or changed the purpose and decision of a reserve; the subject
     /// is its account.
     ReserveSet,

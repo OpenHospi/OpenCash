@@ -48,6 +48,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // NOTE: BW 2:48 lid 1 gives the bestuur six months after the boekjaar for the
             // jaarstukken; the statuten may shorten that, never lengthen it (BW 2:25).
             table.small_integer("jaarstukken_months").default(6);
+            // NOTE: BW 2:384 lid 1 (#961): the grondslagen of the toelichting the penningmeester wrote,
+            // encrypted under the vereniging's key as `verenigingen/<id>/grondslagen`; none keeps
+            // OpenCash's default sentence.
+            table.binary("grondslagen").nullable();
             // NOTE: Verordening (EU) 2023/2854 art. 25 and BW 2:19 lid 5, 2:24 (docs/ARCHITECTURE.md
             // 4.11): the bestuur picks the last day everything works; the OpenCash team records the
             // day a vereffening ended, and the day it records that, from which the 90 days of

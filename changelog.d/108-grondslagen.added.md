@@ -1,0 +1,1 @@
+- The jaarstukken now open their toelichting with the grondslagen: a sentence OpenCash proposes and the penningmeester may rewrite on the Jaarafsluiting page.
