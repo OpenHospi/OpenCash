@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use crate::models::account::decrypt_names;
 use crate::models::report;
-use crate::models::{AccountId, Boekjaar, BoekjaarId, VerenigingId};
+use crate::models::{AccountId, Boekjaar, BoekjaarId, BoekjaarState, VerenigingId};
 
 /// The RGS code of the algemene reserve, where a release goes and the rest of the result.
 pub(super) const ALGEMENE_RESERVE: &str = "BEivOvrAlr";
@@ -141,8 +141,8 @@ async fn boekjaren(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
         .await
 }
 
-/// The movement of one reserve account in every boekjaar from the first with a balance or a line,
-/// the oldest first; a deleted boekjaar only adds to the begin of the next.
+/// The movement of one reserve account in every boekjaar from the first with a line, and in every
+/// open boekjaar, the oldest first; a deleted boekjaar only adds to the begin of the next.
 ///
 /// # Errors
 ///
@@ -171,7 +171,8 @@ pub async fn movements(
                 .and_then(|end| end.checked_add(moved))
                 .or_abort(500)?;
             balance = end;
-            let started = !rows.is_empty() || flow.is_some();
+            // An open boekjaar always shows, so a reserve without lines still has a row.
+            let started = !rows.is_empty() || flow.is_some() || year.state == BoekjaarState::Open;
             if year.erased_on.is_none() && started {
                 rows.push((
                     year.clone(),
