@@ -66,7 +66,7 @@ interface Props {
         start: { on: string; account: string | null } | null;
         congressusProfile: string | null;
         /** Who turned on booking the proposals without a click, and when; null while it is off. */
-        automatic: { by: string; at: string } | null;
+        automatic: { by: string; at: string; standsStill: boolean } | null;
     } | null;
     setup: Setup;
     mollieAvailable: boolean;
@@ -172,7 +172,10 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
     );
 }
 
-/** Books Mollie's proposals without a click; off by default, and only the penningmeester switches it. */
+/**
+ * Books Mollie's proposals without a click; off by default, and only the penningmeester switches it.
+ * A setting whose penningmeester lost the role stands still until a penningmeester turns it on.
+ */
 function AutomaticSwitch({
     automatic,
     canEdit,
@@ -185,27 +188,35 @@ function AutomaticSwitch({
     const format = useFormat();
 
     return (
-        <Field orientation="horizontal">
-            <Switch
-                id="mollie-automatic"
-                checked={automatic !== null}
-                disabled={!canEdit}
-                onCheckedChange={(on) => router.post(`${MOLLIE}/automatic`, { on }, { preserveScroll: true })}
-            />
-            <div className="flex flex-col">
-                <div className="flex items-center gap-1">
-                    <FieldLabel htmlFor="mollie-automatic" className="font-normal">
-                        {k.automatic}
-                    </FieldLabel>
-                    <Hint text={k.automaticWhy} />
+        <div className="flex flex-col gap-4">
+            {automatic?.standsStill && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertDescription>{k.automaticStill(automatic.by)}</AlertDescription>
+                </Alert>
+            )}
+            <Field orientation="horizontal">
+                <Switch
+                    id="mollie-automatic"
+                    checked={automatic !== null && !automatic.standsStill}
+                    disabled={!canEdit}
+                    onCheckedChange={(on) => router.post(`${MOLLIE}/automatic`, { on }, { preserveScroll: true })}
+                />
+                <div className="flex flex-col">
+                    <div className="flex items-center gap-1">
+                        <FieldLabel htmlFor="mollie-automatic" className="font-normal">
+                            {k.automatic}
+                        </FieldLabel>
+                        <Hint text={k.automaticWhy} />
+                    </div>
+                    {automatic && !automatic.standsStill && (
+                        <p className="text-sm text-muted-foreground">
+                            {k.automaticOn(automatic.by, format.date(automatic.at))}
+                        </p>
+                    )}
                 </div>
-                {automatic && (
-                    <p className="text-sm text-muted-foreground">
-                        {k.automaticOn(automatic.by, format.date(automatic.at))}
-                    </p>
-                )}
-            </div>
-        </Field>
+            </Field>
+        </div>
     );
 }
 

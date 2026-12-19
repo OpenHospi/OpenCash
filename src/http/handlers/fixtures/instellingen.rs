@@ -227,7 +227,8 @@ fn bankrekeningen(variant: &Variant) -> Page {
 
 /// The real Koppelingen with Mollie connected: the start to choose, then the opening entry it
 /// proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening booked with the
-/// Congressus profile marked and automatic booking on (`geboekt`).
+/// Congressus profile marked and automatic booking on (`geboekt`), or standing still because who
+/// turned it on is no penningmeester any more (`stilgezet`).
 fn mollie(variant: &Variant) -> Page {
     let start = json!({ "on": "2026-09-01", "account": "2010 Mollie-saldo" });
     let (start, setup) = match variant.state.as_str() {
@@ -245,7 +246,7 @@ fn mollie(variant: &Variant) -> Page {
             start,
             json!({ "opening": { "state": "unreachable" }, "profiles": "unreachable" }),
         ),
-        "geboekt" => (
+        "geboekt" | "stilgezet" => (
             start,
             json!({ "profiles": [
                 { "id": "pfl_Synthetic01", "name": "Synthetische webshop" },
@@ -272,8 +273,9 @@ fn mollie(variant: &Variant) -> Page {
             mollie => json!({
                 "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start,
                 "congressusProfile": (variant.state == "geboekt").then_some("pfl_Synthetic01"),
-                "automatic": (variant.state == "geboekt")
-                    .then(|| json!({ "by": "Sam de Penningmeester", "at": "2026-12-02T09:00:00Z" })),
+                "automatic": matches!(variant.state.as_str(), "geboekt" | "stilgezet").then(|| json!({
+                    "by": "Sam de Penningmeester", "at": "2026-12-02T09:00:00Z", "standsStill": variant.state == "stilgezet",
+                })),
             }),
             setup,
             mollieAvailable => true,

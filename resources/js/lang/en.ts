@@ -2049,6 +2049,7 @@ const en: Messages = {
         automaticWhy:
             'OpenCash books each past day, payout and invoice from Mollie itself once every line has an account. What is not complete stays in Te verwerken.',
         automaticOn: (name: string, when: string) => `Turned on by ${name} on ${when}`,
+        automaticStill: (name: string) => `Automatic booking stands still: ${name} is no longer penningmeester.`,
         profilesUnreachable: 'Mollie cannot be reached, so the website profiles cannot be shown now.',
         startHint: 'OpenCash reads the Mollie balance from this day.',
         startLater: 'Payments before this day count outside OpenCash, or twice if they were booked by hand.',

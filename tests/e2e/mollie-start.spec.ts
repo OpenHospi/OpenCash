@@ -64,3 +64,17 @@ test('automatic booking shows who turned it on and starts off elsewhere', async 
     await page.goto('/_fixtures/instellingen/mollie?state=beginsaldo');
     await expect(page.getByRole('switch', { name: 'Automatisch boeken' })).not.toBeChecked();
 });
+
+test('automatic booking stands still once its penningmeester steps down', async ({ page }, testInfo) => {
+    const still = 'Automatisch boeken staat stil: Sam de Penningmeester is geen penningmeester meer.';
+    await page.goto('/_fixtures/instellingen/mollie?state=stilgezet');
+    await expect(page.getByText(still)).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Automatisch boeken' })).not.toBeChecked();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'mollie-automatic-still');
+
+    await page.goto('/_fixtures/te-verwerken/mollie?state=stilgezet');
+    await expect(page.getByText(still)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'te-verwerken-automatic-still');
+});

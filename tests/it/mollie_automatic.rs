@@ -63,8 +63,14 @@ async fn book(vereniging: VerenigingId) -> laravel::Result<()> {
         .await
 }
 
-/// Books a payment of key 1 on 8100 by hand, so the next payment of that key is proposed on it.
+/// Books a payment of key 1 on 8100 by hand and keeps that coding with Onthouden, so the next
+/// payment of that key is proposed on it by a rule.
 async fn coded(app: &Application, vereniging: VerenigingId, pen: &User) -> laravel::Result<()> {
+    chosen(app, vereniging, pen, true).await
+}
+
+/// Books a payment of key 1 on 8100 by hand, kept with Onthouden when `remember` is set.
+async fn chosen(app: &Application, vereniging: VerenigingId, pen: &User, remember: bool) -> laravel::Result<()> {
     let first = movement(
         vereniging,
         "payment",
@@ -80,7 +86,7 @@ async fn coded(app: &Application, vereniging: VerenigingId, pen: &User) -> larav
         vereniging,
         pen,
         "2026-09-14",
-        json!([{ "transaction": first, "account": fees }]),
+        json!([{ "transaction": first, "account": fees, "remember": remember }]),
     )
     .await
     .assert_redirect();
@@ -270,6 +276,86 @@ async fn the_setting_of_one_vereniging_books_nothing_of_another(app: Application
     book(b).await?;
 
     assert!(entry_of(b, waiting).await?.is_none());
+
+    Ok(())
+}
+
+// NOTE: decision of 2026-12-19 on #833: only a coding kept with Onthouden books by itself; the last
+// choice for a key stays a proposal, so one ad-hoc choice never repeats itself unseen.
+#[laravel::test(app = with_mollie)]
+async fn a_proposal_on_the_last_choice_only_waits_for_a_click(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    started(&app, a, &pen).await?;
+    chosen(&app, a, &pen, false).await?;
+    let next = movement(a, "payment", "tr_Synthetic02", 2_000, date(2026, 9, 15), Some(1)).await?;
+    turn(&app, a, &pen, true).await.assert_redirect();
+
+    book(a).await?;
+
+    assert!(entry_of(a, next).await?.is_none());
+    let page = as_user(app.get(TE_VERWERKEN), a, &pen).await;
+    let days = page.assert_inertia().prop("mollie").cloned().unwrap_or_default();
+    assert_eq!(days[0]["rows"][0]["origin"], json!("last"));
+
+    Ok(())
+}
+
+// NOTE: decision of 2026-12-19 on #833: the rule books with the authority of who turned it on, so
+// it stands still, shown on Koppelingen and Te verwerken, until a penningmeester turns it on.
+#[laravel::test(app = with_mollie)]
+async fn the_setting_stands_still_when_its_penningmeester_steps_down(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    started(&app, a, &cast.pen).await?;
+    coded(&app, a, &cast.pen).await?;
+    turn(&app, a, &cast.pen, true).await.assert_redirect();
+    as_user(
+        app.post(format!("/settings/users/{}/penningmeester-proposal", cast.aspirant.id)),
+        a,
+        &cast.bestuurslid,
+    )
+    .await
+    .assert_redirect();
+    as_user(
+        app.post(format!("/settings/users/{}/penningmeester", cast.aspirant.id)),
+        a,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect();
+    as_user(
+        app.put(format!("/settings/users/{}/role", cast.pen.id))
+            .form([("kind", "bestuur")]),
+        a,
+        &cast.aspirant,
+    )
+    .await
+    .assert_redirect();
+    let waiting = movement(a, "payment", "tr_Synthetic02", 2_000, date(2026, 9, 15), Some(1)).await?;
+
+    book(a).await?;
+
+    assert!(entry_of(a, waiting).await?.is_none());
+    let koppelingen = as_user(app.get(KOPPELINGEN), a, &cast.aspirant).await;
+    let shown = koppelingen.assert_inertia().prop("mollie").cloned().unwrap_or_default();
+    assert_eq!(shown["automatic"]["standsStill"], json!(true));
+    assert_eq!(shown["automatic"]["by"], json!("Pen"));
+    let te_verwerken = as_user(app.get(TE_VERWERKEN), a, &cast.aspirant).await;
+    assert_eq!(
+        te_verwerken.assert_inertia().prop("automaticStill"),
+        Some(&json!("Pen"))
+    );
+
+    // The new penningmeester turns it on in their own name, and it books again.
+    turn(&app, a, &cast.aspirant, true).await.assert_redirect();
+    assert_eq!(connection(a).await?.automatic_by, Some(cast.aspirant.id));
+    assert_eq!(switched(a).await?, 2);
+    book(a).await?;
+    check_now().await?;
+    let entry = entry_of(a, waiting).await?.or_abort(500)?;
+    assert_eq!(entry.posted_by, cast.aspirant.id);
+    let te_verwerken = as_user(app.get(TE_VERWERKEN), a, &cast.aspirant).await;
+    assert_eq!(te_verwerken.assert_inertia().prop("automaticStill"), Some(&Value::Null));
 
     Ok(())
 }
