@@ -1,1 +1,0 @@
-- A KvK extract upload is checked within a fixed memory budget, one at a time per decode slot, and at most three times a minute per user; a CRL it names is fetched only over http or https from a public host name, without redirects and within a size cap. Every answer of Mollie and Congressus is read within a size cap too.

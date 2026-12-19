@@ -53,15 +53,17 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
             ? t.banner.suspended
             : banner.kind === 'rejected'
               ? t.banner.rejected(date(banner.date))
-              : banner.kind === 'readonly'
-                ? t.banner.readonly(date(banner.date))
-                : banner.kind === 'leaving'
-                  ? t.banner.leaving(date(banner.date))
-                  : t.banner[banner.kind]);
+              : banner.kind === 'objection'
+                ? t.banner.objection(date(banner.date))
+                : banner.kind === 'readonly'
+                  ? t.banner.readonly(date(banner.date))
+                  : banner.kind === 'leaving'
+                    ? t.banner.leaving(date(banner.date))
+                    : t.banner[banner.kind]);
     const reason =
         banner?.kind === 'suspended'
             ? banner.reason
-            : banner?.kind === 'rejected' && banner.reason
+            : (banner?.kind === 'rejected' || banner?.kind === 'objection') && banner.reason
               ? t.admin.reasons[banner.reason]
               : null;
     const question = banner?.kind === 'pending' ? banner.question : null;
@@ -69,7 +71,8 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
         banner?.kind === 'readonly' ||
         banner?.kind === 'leaving' ||
         banner?.kind === 'suspended' ||
-        banner?.kind === 'rejected';
+        banner?.kind === 'rejected' ||
+        banner?.kind === 'objection';
 
     return (
         <>

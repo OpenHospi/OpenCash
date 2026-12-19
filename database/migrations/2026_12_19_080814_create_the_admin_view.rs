@@ -3,10 +3,11 @@
 
 use laravel::db::Transaction;
 
-// The metadata the admin user reads about every vereniging, its signup, its KvK extract and its
-// hold, defined once after every table it reads. The view runs as its owner, whose policies on
-// these tables show every row only while the admin user's own connection reads through the view:
-// that user has no privilege on the tables, so the view's columns and counts are all it gets.
+// The metadata the admin user reads about every vereniging, its signup, its KvK extract, its hold
+// and its bezwaar, defined once after every table it reads. The view runs as its owner, whose
+// policies on these tables show every row only while the admin user's own connection reads through
+// the view: that user has no privilege on the tables, so the view's columns and counts are all it
+// gets.
 // NOTE: docs/ARCHITECTURE.md 4.1, 4.3, 4.11 and 4.14; PostgreSQL 18 documentation, CREATE VIEW (a
 // view checks the privileges and row security policies of its owner) and 9.27 (session_user is
 // the user that connected).
@@ -19,7 +20,8 @@ CREATE POLICY admin_metadata ON signups FOR SELECT TO opencash_owner USING (sess
 CREATE POLICY admin_metadata ON kvk_extracts FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 
 -- A vereniging is on its way out once it set its end date, its vereffening ended, or it was
--- rejected; the newest hold record says whether a preservation order runs.
+-- rejected; the newest hold record says whether a preservation order runs, and the newest bezwaar
+-- record since when a bezwaar against its rejection runs.
 CREATE VIEW admin_verenigingen WITH (security_barrier) AS
     SELECT v.id, v.name, v.status,
         (SELECT count(*) FROM users u WHERE u.vereniging_id = v.id) AS users,
@@ -35,7 +37,10 @@ CREATE VIEW admin_verenigingen WITH (security_barrier) AS
         coalesce((SELECT h.action = 'hold_started' FROM admin_audit_records h
                    WHERE h.vereniging_id = v.id AND h.action IN ('hold_started', 'hold_lifted')
                    ORDER BY h.seq DESC LIMIT 1), false) AS held,
-        k.outcome AS kvk_extract
+        k.outcome AS kvk_extract,
+        (SELECT o.received_on FROM admin_audit_records o
+          WHERE o.vereniging_id = v.id AND o.action IN ('objection_received', 'objection_upheld', 'objection_dismissed')
+          ORDER BY o.seq DESC LIMIT 1) AS objection_received_on
     FROM verenigingen v LEFT JOIN signups s ON s.vereniging_id = v.id
         LEFT JOIN kvk_extracts k ON k.vereniging_id = v.id;
 

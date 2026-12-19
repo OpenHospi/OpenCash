@@ -88,6 +88,18 @@ impl Access {
         }
     }
 
+    /// A test-mode API key of a website profile, for the live checks against Mollie's test mode;
+    /// `None` for any other key, before a request is made.
+    // NOTE: Mollie docs "Authentication": API keys come in pairs and the test key (`test_`) works
+    // in test mode only; Mollie OpenAPI, parameter `testmode`: such a key sends no `testmode`.
+    #[must_use]
+    pub fn test_api_key(key: String) -> Option<Self> {
+        key.starts_with("test_").then_some(Self {
+            token: key,
+            testmode: false,
+        })
+    }
+
     /// Says whether the access reaches live entities, which settlements always are.
     #[must_use]
     pub fn live(&self) -> bool {

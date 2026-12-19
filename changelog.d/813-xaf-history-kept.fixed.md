@@ -1,1 +1,0 @@
-- A blanked PDF page also removes the files and scripts embedded in the document, and the history read in from the package before OpenCash now changes only under a new data key.

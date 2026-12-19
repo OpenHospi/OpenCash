@@ -1,1 +1,0 @@
-- The banner of a vereniging that waits for review now says the bestuur can be invited, not one bestuurslid.

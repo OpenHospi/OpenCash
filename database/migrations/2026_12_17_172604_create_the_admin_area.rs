@@ -150,7 +150,7 @@ GRANT USAGE ON SEQUENCE admin_audit_reasons_id_seq TO opencash_admin;
 const GRANTS: &str = "
 REVOKE ALL ON admin_audit_records FROM opencash;
 REVOKE ALL ON SEQUENCE admin_audit_records_id_seq FROM opencash;
-GRANT SELECT, INSERT (actor, role, action, vereniging_id) ON admin_audit_records TO opencash_admin;
+GRANT SELECT, INSERT (actor, role, action, vereniging_id, received_on) ON admin_audit_records TO opencash_admin;
 GRANT USAGE ON SEQUENCE admin_audit_records_id_seq TO opencash_admin;
 ";
 
@@ -165,6 +165,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.text("action");
             // No foreign key: the deletion of a vereniging leaves the admin log whole.
             table.big_integer("vereniging_id").nullable();
+            // The day the stichting received a bezwaar against a rejection, by mail.
+            table.date("received_on").nullable();
             table.binary("hash");
             table.check(
                 "admin_audit_records_role_check",
@@ -183,17 +185,23 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!(
                     "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
                                 'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted', 'vereniging_approved',
-                                'question_asked', 'vereniging_rejected', 'takeover_approved', 'takeover_refused')"
+                                'question_asked', 'vereniging_rejected', 'takeover_approved', 'takeover_refused',
+                                'objection_received', 'objection_upheld', 'objection_dismissed')"
                 ),
             );
-            // NOTE: docs/ARCHITECTURE.md 4.1, 4.4 and 4.14: only the bestuur suspends, lifts a
-            // suspension or decides on a hold.
+            // NOTE: docs/ARCHITECTURE.md 4.1, 4.3, 4.4 and 4.14: only the bestuur suspends, lifts a
+            // suspension, decides on a hold or decides a bezwaar against a rejection.
             table.check(
                 "admin_audit_records_decision_check",
                 db::raw!(
-                    "action NOT IN ('vereniging_suspended', 'suspension_lifted', 'hold_started', 'hold_lifted')
+                    "action NOT IN ('vereniging_suspended', 'suspension_lifted', 'hold_started', 'hold_lifted',
+                                    'objection_received', 'objection_upheld', 'objection_dismissed')
                      OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
                 ),
+            );
+            table.check(
+                "admin_audit_records_received_check",
+                db::raw!("(action = 'objection_received') = (received_on IS NOT NULL)"),
             );
             // NOTE: verwerkersovereenkomst artikel 12 and 19: the stichting's bestuur informs the
             // verenigingen; the support role sends nothing.

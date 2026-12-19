@@ -33,6 +33,7 @@ mod known_device;
 mod kostenplaats;
 mod kvk_extract;
 mod leaving;
+mod mollie_automatic;
 mod mollie_connection;
 mod mollie_day;
 mod mollie_invoice;
@@ -114,7 +115,7 @@ pub use invitation::{
 };
 pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
-pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
+pub use journal_entry::{Automatic, JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use kvk_extract::{KvkExtract, KvkExtractPolicy, TeamKvkExtractMail, TeamKvkExtractNotice};
@@ -122,6 +123,7 @@ pub use leaving::{
     DeletionConfirmedMail, ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, LeavingMail, LeavingNotice,
     READ_ONLY_DAYS, TENANT_TABLES,
 };
+pub use mollie_automatic::MollieAutomatic;
 pub use mollie_connection::{
     MollieCongressusProfile, MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
 };
