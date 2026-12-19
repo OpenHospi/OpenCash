@@ -78,6 +78,7 @@ interface Props {
     ledgerAccounts: LedgerAccount[];
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
+    relaties: Numbered[];
     /** The Congressus sale invoices that wait for a booking, a write-off or Overslaan. */
     invoices: InvoiceProposal[];
     receivables: Receivables | null;

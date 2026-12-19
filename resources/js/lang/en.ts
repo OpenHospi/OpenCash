@@ -1553,6 +1553,7 @@ const en: Messages = {
         formats: { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' },
     },
     teVerwerken: {
+        newRelatie: (name: string) => `New relation: ${name}`,
         mollie: 'Mollie',
         mollieCount: (count: number) => (count === 1 ? '1 line' : `${count} lines`),
         mollieBook: (date: string) => `Book Mollie ${date}`,

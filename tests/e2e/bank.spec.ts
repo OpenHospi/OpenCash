@@ -114,6 +114,20 @@ test('the penningmeester registers the bank account, uploads a statement and boo
     await book.getByRole('button', { name: 'Boeken' }).click();
     await expect(page.getByText('Synthetisch Lid')).toHaveCount(0);
     await expect(page.getByText('1 open regel')).toBeVisible();
+
+    // A line on crediteuren names its relatie; an unknown IBAN offers its counterparty as a new one.
+    await page.getByRole('button', { name: /Synthetische Drukkerij/ }).click();
+    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('1400');
+    await page.getByRole('option', { name: /1400/ }).click();
+    await book.getByRole('combobox', { name: 'Relatie' }).fill('Synthetische');
+    await page.getByRole('option', { name: 'Nieuwe relatie: Synthetische Drukkerij' }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'te-verwerken-nieuwe-relatie');
+    await book.getByRole('button', { name: 'Boeken' }).click();
+    await expect(page.getByText('Synthetische Drukkerij')).toHaveCount(0);
+    await page.goto('/relaties');
+    await expect(page.getByRole('link', { name: 'Synthetische Drukkerij' })).toBeVisible();
 });
 
 test('a typed receipt gets its bank line proposed and is linked with one booking', async ({ page }, testInfo) => {

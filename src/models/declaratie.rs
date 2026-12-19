@@ -23,8 +23,8 @@ use crate::encryption;
 use crate::mail::DeclaratieNotice;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarState, Booking, BookingKind, BookingLine,
-    Categories, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy,
-    RoleKind, SubkostenplaatsId, User, UserId, VerenigingId, today, typed_iban,
+    Categories, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, Relatie,
+    RelatieId, RoleKind, SubkostenplaatsId, User, UserId, VerenigingId, today, typed_iban,
 };
 use crate::rules::BtwTariefKind;
 use opencash_money::Cents;
@@ -183,13 +183,16 @@ struct Payable {
     iban_index: Vec<u8>,
     cents: Cents,
     account_id: AccountId,
+    relatie_id: Option<RelatieId>,
 }
 
-/// An approved declaratie that a waiting bank line may pay: its id and the account it was booked to.
+/// An approved declaratie that a waiting bank line may pay: its id, the account it was booked to
+/// and the member's relatie its approval named there.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Repayment {
     pub declaratie: DeclaratieId,
     pub account: AccountId,
+    pub relatie: Option<RelatieId>,
 }
 
 impl Declaratie {
@@ -501,9 +504,15 @@ impl Declaratie {
             document: None,
             files: None,
         };
+        let member = User::query()
+            .filter(User::vereniging_id.eq(vereniging) & User::id.eq(declaratie.submitted_by))
+            .first_or_fail()
+            .await?;
+        let relatie = Relatie::for_user(actor, &member).await?;
         let entry = booking
             .entry_against(vereniging, Categories::OfKind, payable.id)
-            .await?;
+            .await?
+            .naming(payable.id, relatie);
         let posted = JournalEntry::post(actor, source, entry).await?;
         update!(declaratie {
             status: DeclaratieStatus::Goedgekeurd,
@@ -608,7 +617,7 @@ impl Declaratie {
     /// Returns the database's error.
     pub async fn repayments(vereniging: VerenigingId) -> laravel::Result<HashMap<Vec<u8>, HashMap<Cents, Repayment>>> {
         let rows = db::query!(
-            "SELECT d.id, d.iban_index, d.cents, l.account_id
+            "SELECT d.id, d.iban_index, d.cents, l.account_id, l.relatie_id
                FROM declaraties d
                JOIN journal_lines l ON l.vereniging_id = d.vereniging_id AND l.journal_entry_id = d.journal_entry_id
                                    AND l.amount < 0
@@ -626,6 +635,7 @@ impl Declaratie {
                 Repayment {
                     declaratie: row.id,
                     account: row.account_id,
+                    relatie: row.relatie_id,
                 },
             );
         }

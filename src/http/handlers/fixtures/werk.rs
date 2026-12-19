@@ -54,6 +54,7 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
             "ledgerAccounts": ledger,
             "kostenplaatsen": kostenplaats_ids(),
             "subkostenplaatsen": subkostenplaats_ids(&variant),
+            "relaties": [],
         })
     } else {
         Value::Null
