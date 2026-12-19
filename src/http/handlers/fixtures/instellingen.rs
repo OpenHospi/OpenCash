@@ -39,6 +39,7 @@ pub async fn vereniging(
         }),
         "kostenplaatsen" => return Ok(kostenplaatsen(&variant)),
         "congressus-leden" => return Ok(congressus_leden(&variant)),
+        "congressus-rollen" => return Ok(congressus_rollen(&variant)),
         "begroting" => {
             let versions = super::kostenplaatsen::VERSIONS;
             let current = versions[versions.len() - 1].0;
@@ -195,6 +196,51 @@ fn congressus_leden(variant: &Variant) -> Page {
             selection => picked.then(|| json!({ "by": "status", "id": 1 })),
             members,
             more => false,
+            error => (variant.state == "fout").then_some("congressusUnreachable"),
+        },
+    )
+}
+
+/// Rollen uit Congressus with a mapped folder and group and four open proposals; empty (`leeg`) or
+/// with Congressus unreachable (`fout`).
+fn congressus_rollen(variant: &Variant) -> Page {
+    let empty = variant.state == "leeg";
+    let pen = writes(&variant.role);
+    let mappings = if empty {
+        json!([])
+    } else {
+        json!([
+            { "id": 1, "label": "Bestuur", "kind": "bestuur", "folder": true, "function": "Penningmeester" },
+            { "id": 2, "label": "Kascommissie 26/27", "kind": "kascommissie", "folder": false, "function": null },
+        ])
+    };
+    let proposals = if empty {
+        json!([])
+    } else {
+        json!([
+            { "id": 1, "name": "Robin de Voorzitter", "kind": "bestuur", "startsOn": "2026-09-01", "known": true, "byEmail": false },
+            { "id": 2, "name": "Jip de Secretaris", "kind": "penningmeester", "startsOn": "2026-09-01", "known": true, "byEmail": true },
+            { "id": 3, "name": "Tess de Vries", "kind": "bestuur", "startsOn": "2026-09-01", "known": false, "byEmail": false },
+            { "id": 4, "name": "Kim van de Kascommissie", "kind": "kascommissie", "startsOn": "2026-10-01", "known": true, "byEmail": false },
+        ])
+    };
+    let sources = (pen && variant.state != "fout").then(|| {
+        json!({
+            "groups": [{ "id": 50, "name": "Bestuur 26/27" }, { "id": 60, "name": "Kascommissie 26/27" }],
+            "folders": [{ "id": 5, "name": "Bestuur" }],
+        })
+    });
+
+    inertia::render(
+        "Settings/CongressusRoles",
+        props! {
+            shell => shell(variant),
+            connected => true,
+            canMap => pen,
+            canAppoint => pen || variant.role == "bestuur",
+            mappings,
+            proposals,
+            sources,
             error => (variant.state == "fout").then_some("congressusUnreachable"),
         },
     )

@@ -9,6 +9,8 @@ use laravel::db::{self, Transaction};
 const RULES: &str = "
 CREATE UNIQUE INDEX users_issuer_subject_index_unique ON users (vereniging_id, issuer_subject_index)
     WHERE issuer_subject_index IS NOT NULL;
+CREATE UNIQUE INDEX users_congressus_member_index_unique ON users (vereniging_id, congressus_member_index)
+    WHERE congressus_member_index IS NOT NULL;
 CREATE INDEX users_sign_in_index ON users (sign_in_index);
 ALTER TABLE users ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON users USING (vereniging_id = current_vereniging());
@@ -40,6 +42,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // as record `users/<id>/issuer_iban`, with the blind index the declaratie IBAN has.
             table.binary("issuer_iban").nullable();
             table.binary("issuer_iban_index").nullable();
+            // The Congressus member id, encrypted as record `users/<id>/congressus_member` with a blind
+            // index, which matches a group membership to the user (#56).
+            table.binary("congressus_member").nullable();
+            table.binary("congressus_member_index").nullable();
             // The platform-wide blind index of the e-mail address, under OpenBao's `sign-in-lookup` key.
             table.binary("sign_in_index").nullable();
             table.unique(["vereniging_id", "id"]);
@@ -60,6 +66,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "users_issuer_subject_check",
                 db::raw!("(issuer_subject IS NULL) = (issuer_subject_index IS NULL)"),
+            );
+            table.check(
+                "users_congressus_member_check",
+                db::raw!("(congressus_member IS NULL) = (congressus_member_index IS NULL) AND (congressus_member IS NULL OR (length(congressus_member) >= 29 AND get_byte(congressus_member, 0) = 1))"),
             );
         })
         .await?;

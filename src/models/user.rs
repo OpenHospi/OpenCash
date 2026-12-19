@@ -50,6 +50,10 @@ pub struct User {
     /// The platform-wide blind index of the lower-case e-mail address, which finds the account on
     /// the sign-in screen ([`encryption::sign_in_index`]).
     pub sign_in_index: Option<Vec<u8>>,
+    /// The Congressus member id, encrypted as record `users/<id>/congressus_member`.
+    pub congressus_member: Option<Vec<u8>>,
+    /// The blind index of `congressus_member`, which matches a group membership to the user.
+    pub congressus_member_index: Option<Vec<u8>>,
 }
 
 /// The decrypted person fields of a [`User`].
@@ -189,6 +193,41 @@ impl User {
     /// Returns a [`KeyError`] when the data key cannot be unwrapped.
     pub async fn index_of_email(vereniging: VerenigingId, email: &str) -> laravel::Result<Vec<u8>> {
         encryption::blind_index(vereniging, "users.email", email.to_lowercase().as_bytes()).await
+    }
+
+    /// Returns the blind index that `congressus_member_index` holds for a Congressus member id.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the data key cannot be unwrapped.
+    pub async fn index_of_congressus_member(vereniging: VerenigingId, member: i64) -> laravel::Result<Vec<u8>> {
+        encryption::blind_index(vereniging, "users.congressus_member", member.to_string().as_bytes()).await
+    }
+
+    /// Links the user to a Congressus member, so the member's group memberships find the user,
+    /// unless another user of the vereniging is that member already.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's error.
+    pub async fn keep_congressus_member(&mut self, member: i64) -> laravel::Result<()> {
+        let index = Self::index_of_congressus_member(self.vereniging_id, member).await?;
+        let taken = Self::query()
+            .filter(Self::vereniging_id.eq(self.vereniging_id) & Self::congressus_member_index.eq(&index))
+            .exists()
+            .await?;
+        if taken {
+            return Ok(());
+        }
+        let record = format!("users/{}/congressus_member", self.id);
+        let id = member.to_string();
+        let sealed = encryption::encrypt(self.vereniging_id, &record, id.as_bytes()).await?;
+        update!(self {
+            congressus_member: Some(sealed),
+            congressus_member_index: Some(index),
+        })
+        .await
+        .map(drop)
     }
 
     /// Decrypts the person fields.

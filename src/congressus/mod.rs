@@ -5,6 +5,7 @@
 //! 4.4, "Congressus-API").
 
 pub mod collection;
+pub mod groups;
 pub mod invoices;
 pub mod members;
 pub mod money;
@@ -13,6 +14,8 @@ pub mod proposal;
 use laravel::errors::Status;
 use laravel::http::client::{self, PendingRequest};
 use laravel::prelude::*;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::outbound::{self, Answer, Unanswered};
 
@@ -26,6 +29,11 @@ const TIMEOUT: i64 = 10;
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 /// The longest one answer of Congressus may take to arrive whole.
 const ANSWER_TIME: std::time::Duration = std::time::Duration::from_secs(30);
+
+// NOTE: Congressus API v30, "Pagination": `page_size` is at most 100.
+const PAGE_SIZE: u32 = 100;
+/// The most pages one list reads, so a list reaches at most 2,000 items.
+const MAX_PAGES: u32 = 20;
 
 /// Why a call to Congressus gave no answer OpenCash can use.
 #[derive(Debug, thiserror::Error, Status)]
@@ -90,6 +98,41 @@ impl Congressus {
     pub async fn check(&self) -> Result<(), CongressusError> {
         send(self.api().get("/vat-categories")).await.map(drop)
     }
+
+    /// Reads every page of a list, up to [`MAX_PAGES`].
+    async fn all<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        filter: &[(&str, String)],
+    ) -> Result<Listed<T>, CongressusError> {
+        let mut items = Vec::new();
+        for page in 1..=MAX_PAGES {
+            let mut query: Vec<(&str, String)> = filter.to_vec();
+            query.push(("page", page.to_string()));
+            query.push(("page_size", PAGE_SIZE.to_string()));
+            let response = send(self.api().get(path).query(&query)).await?;
+            let paged: Paged<T> = serde_json::from_str(&response.text()).map_err(|_| CongressusError::Unreadable)?;
+            items.extend(paged.data);
+            if !paged.has_next {
+                return Ok(Listed { items, more: false });
+            }
+        }
+
+        Ok(Listed { items, more: true })
+    }
+}
+
+/// A list Congressus gave, and whether it holds more than OpenCash read.
+#[derive(Debug)]
+pub struct Listed<T> {
+    pub items: Vec<T>,
+    pub more: bool,
+}
+
+#[derive(Deserialize)]
+struct Paged<T> {
+    data: Vec<T>,
+    has_next: bool,
 }
 
 /// Sends a request and returns its successful answer, read within [`MAX_BYTES`].

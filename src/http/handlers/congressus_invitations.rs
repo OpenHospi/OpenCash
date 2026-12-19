@@ -120,10 +120,13 @@ pub async fn store(
         .filter(|member| chosen.contains(&member.id))
         .filter_map(|member| {
             let email = member.email.filter(|email| usable(email))?;
-            Some(Person {
-                name: member.name,
-                email,
-            })
+            Some((
+                member.id,
+                Person {
+                    name: member.name,
+                    email,
+                },
+            ))
         })
         .collect();
     let done = Invitation::send_from_congressus(&actor, people).await?;
@@ -201,7 +204,7 @@ fn usable(email: &str) -> bool {
 }
 
 /// The key the page shows when Congressus gave no list.
-fn reason(error: &CongressusError) -> &'static str {
+pub(crate) fn reason(error: &CongressusError) -> &'static str {
     match error {
         CongressusError::Expired => "congressusExpired",
         CongressusError::Refused(_) => "congressusRefused",
