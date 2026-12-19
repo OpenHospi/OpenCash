@@ -1,0 +1,1 @@
+- The upload button for a bank statement stays disabled while the file is being read, so a second click sends nothing twice.

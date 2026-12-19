@@ -92,6 +92,9 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await dialog.getByLabel('Omschrijving').fill('Boodschappen borrel');
     await dialog.getByLabel('IBAN').fill(iban(7));
     await dialog.getByLabel('Naam rekeninghouder').fill('Synthetisch Lid');
+    // 5 October lies more than the default 60 days back, so the form asks why it comes late.
+    await expect(dialog.getByText('Te laat ingediend')).toBeVisible();
+    await dialog.getByLabel('Reden van te laat indienen').fill('Bon pas later gevonden');
     await expectNoAxeViolations(lid);
     await dialog.getByRole('button', { name: 'Indienen' }).click();
 
@@ -107,6 +110,7 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await pen.getByRole('link', { name: /^Beoordelen/ }).click();
     await expect(pen.getByRole('heading', { level: 1, name: 'Beoordelen' })).toBeVisible();
     await expect(pen.getByText('Nieuw IBAN')).toBeVisible();
+    await expect(pen.getByText('Te laat ingediend')).toBeVisible();
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaraties-beoordelen');
 
@@ -118,6 +122,11 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     const saved = pen.waitForResponse((response) => response.url().includes('/settings/begroting'));
     await pen.getByRole('button', { name: 'Opslaan' }).first().click();
     await saved;
+    await pen.goto('/settings/declaraties');
+    await expect(pen.getByLabel('Termijn voor indienen')).toHaveValue('60');
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'settings-declaraties');
+
     await pen.goto('/declaraties/beoordelen');
 
     await pen.getByRole('link', { name: 'Goedkeuren en boeken' }).click();

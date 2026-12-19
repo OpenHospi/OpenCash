@@ -1,15 +1,18 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The deletion of a vereniging that left (docs/ARCHITECTURE.md 4.11): what it erases besides its
-//! rows, the order it keeps with the exit, and a rerun after a step failed.
+//! The scheduled deletion of a vereniging that left (docs/ARCHITECTURE.md 4.11): what it erases
+//! besides its rows, the days it waits, its daily cap, and a rerun after a step failed.
 
 use std::collections::BTreeSet;
 
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption::rotation::RotateTransitKey;
 use app::http::handlers::language::Locale;
-use app::models::{DeletionConfirmedMail, MollieConnection, Person, User, Vereniging, VerenigingId, today};
+use app::models::{
+    AdminAction, AdminAuditRecord, DeletionConfirmedMail, ExitError, MollieConnection, Person, User, Vereniging,
+    VerenigingId, today,
+};
 use app::mollie::{Organization, Tokens};
 use laravel::db;
 use laravel::http::Method;
@@ -21,12 +24,6 @@ use serde_json::{Value, json};
 
 use super::database::{unique_id, with_own_database};
 use super::verenigingen::accepted;
-
-const TOKEN_QUESTION: &str = "The one-off OpenBao token that may delete this vereniging's key";
-
-fn question(vereniging: VerenigingId) -> String {
-    format!("Did you check that no order to preserve data runs for vereniging `{vereniging}`?")
-}
 
 /// Founds a vereniging whose vereffening ended 100 days ago, so its 90 days have passed, and
 /// returns it.
@@ -49,18 +46,12 @@ async fn liquidated(own: &Application) -> laravel::Result<VerenigingId> {
     Ok(gone)
 }
 
-/// Records that the stichting's bestuur started the deletion, on the admin user's connection.
-async fn start_deletion(vereniging: VerenigingId) -> laravel::Result<()> {
-    db::using_connection(ADMIN_CONNECTION, async {
-        db::query!(
-            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
-             VALUES ('synthetic-sub', 'bestuur', 'deletion_started', {vereniging})"
-        )
-        .statement()
-        .await
-    })
-    .await
-    .map(drop)
+/// Tells whether `vereniging` still exists.
+async fn exists(vereniging: VerenigingId) -> laravel::Result<bool> {
+    Ok(vereniging
+        .scope(async || Vereniging::find(vereniging).await)
+        .await?
+        .is_some())
 }
 
 /// Returns the ids of the queued and the failed jobs.
@@ -115,14 +106,8 @@ async fn the_deletion_erases_the_queued_and_failed_jobs_of_the_vereniging(app: A
             .filter(|(table, _)| table == "failed_jobs")
             .collect();
         assert_eq!(failed_before.len(), 5, "every queued job failed once too");
-        start_deletion(gone).await?;
 
-        let bao = own.config().section::<app::config::services::OpenBao>().clone();
-        own.command_args(["vereniging:delete", &gone.to_string()])
-            .expects_confirmation(question(gone), true)
-            .expects_password(TOKEN_QUESTION, &bao.token)
-            .await
-            .assert_successful();
+        Vereniging::delete_departed().await?;
 
         let after = job_ids().await?;
         assert!(before.is_subset(&after), "the other vereniging's jobs stay");
@@ -148,19 +133,12 @@ async fn the_deletion_erases_the_queued_and_failed_jobs_of_the_vereniging(app: A
     .await
 }
 
-// NOTE: OWASP ASVS 5.0 2.3.1: the bestuur starts the deletion only of a vereniging that is leaving,
-// and the command takes only a start recorded after the vereniging stopped working.
+// NOTE: OWASP ASVS 5.0 2.3.1 and docs/ARCHITECTURE.md 4.11: the schedule deletes a vereniging only
+// after its 90 days of export, and never one that stays.
 #[laravel::test]
-async fn the_deletion_follows_the_exit_in_order(app: Application) -> laravel::Result<()> {
-    with_own_database(&app, "the_deletion_follows_the_exit", 4, &[], async |own| {
-        let active: VerenigingId = 1.into();
-        let refused = start_deletion(active).await;
-        assert!(
-            refused.as_ref().is_err_and(db::is_check_violation),
-            "an active vereniging is not deleted: {refused:?}"
-        );
-
-        // The vereffening ends today, the start is recorded today, and the 90 days pass.
+async fn the_deletion_waits_for_the_last_day_of_the_export(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "the_deletion_waits_for_the_export", 4, &[], async |own| {
+        storage::fake("local")?;
         let start = unique_id();
         db::query!("SELECT setval('verenigingen_id_seq', {start})")
             .statement()
@@ -175,14 +153,15 @@ async fn the_deletion_follows_the_exit_in_order(app: Application) -> laravel::Re
         early
             .scope(async || Vereniging::liquidated(early, today()?, "vereffenaar").await)
             .await?;
-        start_deletion(early).await?;
-        own.travel(92.days());
-        own.command_args(["vereniging:delete", &early.to_string()])
-            .await
-            .assert_failed()
-            .assert_error_output_contains("since it left");
+
+        own.travel(90.days());
+        Vereniging::delete_departed().await?;
+        assert!(exists(early).await?, "the 90th day still downloads the export");
+        own.travel(1.days());
+        Vereniging::delete_departed().await?;
         own.travel_back();
-        assert!(early.scope(async || Vereniging::find(early).await).await?.is_some());
+        assert!(!exists(early).await?);
+        assert!(exists(1.into()).await?, "a vereniging that stays is never deleted");
 
         Ok(())
     })
@@ -212,31 +191,26 @@ async fn the_deletion_revokes_the_mollie_connection_first(app: Application) -> l
             MollieConnection::connect(&pen, &tokens, &organization, "test").await
         })
         .await?;
-        start_deletion(gone).await?;
         let bao = own.config().section::<app::config::services::OpenBao>().clone();
         let http = client::fake()
             .allow_stray_requests([format!("{}/*", bao.address.trim_end_matches('/'))])
             .with("api.mollie.com/oauth2/tokens", 204);
 
-        own.command_args(["vereniging:delete", &gone.to_string()])
-            .expects_confirmation(question(gone), true)
-            .expects_password(TOKEN_QUESTION, &bao.token)
-            .await
-            .assert_successful();
+        Vereniging::delete_departed().await?;
 
         http.assert_sent(|request: &Request| {
             request.method() == Method::DELETE
                 && request.url() == "https://api.mollie.com/oauth2/tokens"
                 && request.data()["token"] == "refresh_SyntheticRefreshToken01"
         });
-        assert!(gone.scope(async || Vereniging::find(gone).await).await?.is_none());
+        assert!(!exists(gone).await?);
 
         Ok(())
     })
     .await
 }
 
-// The documents go after the rows; a rerun finishes them once the storage works again.
+// The documents go before the rows; the next run finds the key gone and finishes the rest.
 #[cfg(unix)]
 #[laravel::test]
 async fn a_rerun_finishes_the_documents_a_failed_run_left(app: Application) -> laravel::Result<()> {
@@ -245,27 +219,36 @@ async fn a_rerun_finishes_the_documents_a_failed_run_left(app: Application) -> l
     with_own_database(&app, "a_rerun_finishes_the_documents", 4, &[], async |own| {
         let disk = storage::fake("local")?;
         let gone = liquidated(own).await?;
-        start_deletion(gone).await?;
         let file = format!("documents/{gone}/1/original");
         storage::put(&file, b"sealed".to_vec()).await?;
         let folder = storage::path(&format!("documents/{gone}/1"))?.expect("a fake disk has paths");
         let locked = std::fs::Permissions::from_mode(0o555);
         std::fs::set_permissions(&folder, locked)?;
 
-        let bao = own.config().section::<app::config::services::OpenBao>().clone();
-        own.command_args(["vereniging:delete", &gone.to_string()])
-            .expects_confirmation(question(gone), true)
-            .expects_password(TOKEN_QUESTION, &bao.token)
-            .await
-            .assert_failed();
-        assert!(gone.scope(async || Vereniging::find(gone).await).await?.is_none());
+        assert!(Vereniging::delete_departed().await.is_err());
+        assert!(exists(gone).await?, "the rows wait for the documents");
+        let foreign = gone
+            .scope(async || {
+                db::query!("SELECT erase_vereniging(ARRAY['admin_audit_reasons'])")
+                    .statement()
+                    .await
+            })
+            .await;
+        assert!(foreign.is_err(), "the erase takes only the tables of a vereniging");
         disk.assert_exists(&file).await;
 
         std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755))?;
-        own.command_args(["vereniging:delete", &gone.to_string()])
-            .await
-            .assert_successful();
+        Vereniging::delete_departed().await?;
         disk.assert_missing(&file).await;
+        assert!(!exists(gone).await?);
+        let deleted = db::using_connection(ADMIN_CONNECTION, async {
+            AdminAuditRecord::query()
+                .filter(AdminAuditRecord::action.eq(AdminAction::KeyDeleted))
+                .get()
+                .await
+        })
+        .await?;
+        assert_eq!(deleted.len(), 1, "the rerun records the key once");
 
         Ok(())
     })
@@ -292,7 +275,6 @@ async fn the_admin_user_reaches_only_the_definer_triggers_of_its_decisions(_app:
         [
             // Copies the reason of a suspension or its lift to the vereniging's own notice (#745).
             "admin_audit_reasons_tell",
-            "admin_audit_records_deletion_started",
             "admin_audit_records_lift",
             "admin_audit_records_suspend",
         ]
@@ -329,4 +311,87 @@ async fn failed_jobs_are_pruned_after_a_week(app: Application) {
     listed
         .assert_successful()
         .assert_output_contains("queue:flush --hours=168");
+}
+
+// NOTE: decision on #760 (2026-12-19): at most three keys a day, so an app that runs amok cannot
+// delete every vereniging in one go; the rest waits and the run fails, which alerts the team.
+#[laravel::test]
+async fn the_schedule_deletes_at_most_three_keys_a_day(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "the_schedule_caps_deletions", 4, &[], async |own| {
+        storage::fake("local")?;
+        let mut gone = Vec::new();
+        for _ in 0..4 {
+            gone.push(liquidated(own).await?);
+        }
+
+        let capped = Vereniging::delete_departed().await.expect_err("one waits");
+        assert!(matches!(capped.downcast_ref(), Some(ExitError::Capped(1))), "{capped}");
+        let mut left = Vec::new();
+        for &vereniging in &gone {
+            if exists(vereniging).await? {
+                left.push(vereniging);
+            }
+        }
+        assert_eq!(left.len(), 1, "three go and one waits: {left:?}");
+        let deleted = db::using_connection(ADMIN_CONNECTION, async {
+            AdminAuditRecord::query()
+                .filter(AdminAuditRecord::action.eq(AdminAction::KeyDeleted))
+                .get()
+                .await
+        })
+        .await?;
+        assert_eq!(deleted.len(), 3);
+        assert_eq!(
+            super::admin::database_user::broken_links().await?,
+            Some(0),
+            "the chain stays whole"
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: OWASP ASVS 5.0 8.4.1: the app reaches the owner's rights only for a vereniging whose key the
+// schedule deleted, and only on its own tables; the admin user cannot write the schedule's record.
+#[laravel::test]
+async fn the_database_erases_only_a_vereniging_whose_key_went(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "the_database_erases_only_after_the_key", 2, &[], async |_own| {
+        let one = VerenigingId::from(1);
+        let refused = one
+            .scope(async || {
+                db::query!("SELECT erase_vereniging(ARRAY['journal_entries'])")
+                    .statement()
+                    .await
+            })
+            .await;
+        assert!(refused.as_ref().is_err_and(db::is_check_violation), "{refused:?}");
+        let today = today()?;
+        let outcome = one
+            .scope(async || {
+                db::query!("SELECT start_exit_deletion({today})")
+                    .scalar::<String>()
+                    .await
+            })
+            .await?;
+        assert_eq!(
+            outcome.as_deref(),
+            Some("not_due"),
+            "a vereniging that stays keeps its key"
+        );
+
+        let forged = db::using_connection(ADMIN_CONNECTION, async {
+            db::query!(
+                "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                 VALUES ('exit.delete', 'schedule', 'key_deleted', 1)"
+            )
+            .statement()
+            .await
+        })
+        .await;
+        assert!(forged.is_err(), "the admin user writes no record of the schedule");
+
+        Ok(())
+    })
+    .await
 }

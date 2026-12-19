@@ -371,155 +371,152 @@ async fn the_deletion_knows_every_table_of_a_vereniging(_app: Application) -> la
 
 #[laravel::test]
 async fn deleting_a_key_that_is_gone_already_is_no_error(_app: Application) -> laravel::Result<()> {
-    let config = laravel::config();
-    let token = config.section::<app::config::services::OpenBao>().token.clone();
     let gone: VerenigingId = 987_654_321_012.into();
 
-    encryption::delete_key(gone, &token).await
+    encryption::delete_key(gone).await
 }
 
-// NOTE: docs/ARCHITECTURE.md 4.11 and 4.14, verwerkersovereenkomst art. 16: a person starts the
-// deletion after the 30 days, never while an order to preserve data runs; the key goes first, then
-// every row and document, and nothing of another vereniging changes.
+/// Records a hold on `vereniging`, or lifts it, as the stichting's bestuur on the admin connection.
+async fn hold(vereniging: VerenigingId, action: &str) -> laravel::Result<()> {
+    db::using_connection(ADMIN_CONNECTION, async {
+        db::query!(
+            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+             VALUES ('synthetic-sub', 'bestuur', {action}, {vereniging})"
+        )
+        .statement()
+        .await
+    })
+    .await
+    .map(drop)
+}
+
+// NOTE: decision 4 on #759, docs/ARCHITECTURE.md 4.11 and 4.14, verwerkersovereenkomst art. 16: the
+// schedule deletes a vereniging after the 30 days, never while an order to preserve data runs; the
+// key goes first, then every row and document, and nothing of another vereniging changes.
 #[laravel::test]
-async fn the_team_deletes_a_vereniging_that_left_key_first_and_keeps_nothing(app: Application) -> laravel::Result<()> {
-    with_own_database(&app, "the_team_deletes_a_vereniging_that_left", 4, &[], async |own| {
-        storage::fake("local")?;
-        let start = unique_id();
-        db::query!("SELECT setval('verenigingen_id_seq', {start})")
-            .statement()
-            .await?;
-        own.command_args(["vereniging:create", "Weg", "Pen", "pen@example.test", "2026-09-01"])
-            .await
-            .assert_successful();
-        let gone: VerenigingId = db::query!("SELECT last_value FROM verenigingen_id_seq")
-            .scalar::<VerenigingId>()
-            .await?
-            .expect("a vereniging");
-        let kept: VerenigingId = 2.into();
-        let mail = mail::fake();
-        let pen = gone.scope(async || User::query().first_or_fail().await).await?;
-        let bestuur = gone
-            .scope(async || {
-                accepted(pen.id).await?;
-                bestuurslid(&pen, "bestuur").await
-            })
-            .await?;
-        // It left 40 days ago, so the admin record made now comes after its end date.
-        own.travel((-40).days());
-        gone.scope(async || {
-            Vereniging::set_leaving(&bestuur, later(0)).await
-        })
-        .await?;
-        own.command_args(["vereniging:delete", &gone.to_string()])
-            .await
-            .assert_failed();
-        own.travel_back();
-        // Joining the bestuur after the end date was set brings no confirmation.
-        gone.scope(async || bestuurslid(&pen, "later").await.map(drop)).await?;
-        for (session, user) in [("gone-session", pen.id), ("kept-session", UserId::from(1))] {
-            db::query!(
-                "INSERT INTO sessions (id, user_id, payload, last_activity) VALUES ({session}, {user}, '', now())"
-            )
-            .statement()
-            .await?;
-        }
-        // A suspension of each vereniging, with its reason beside the chain.
-        db::using_connection(ADMIN_CONNECTION, async {
-            for vereniging in [gone, 2.into()] {
-                db::transaction(async |_| {
-                    db::query!(
-                        "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
-                         VALUES ('synthetic-sub', 'bestuur', 'vereniging_suspended', {vereniging})"
-                    )
-                    .statement()
-                    .await?;
-                    db::query!(
-                        "INSERT INTO admin_audit_reasons (record_id, reason)
-                         VALUES (currval('admin_audit_records_id_seq'), 'Synthetische reden')"
-                    )
-                    .statement()
-                    .await
+async fn the_schedule_deletes_a_vereniging_that_left_key_first_and_keeps_nothing(
+    app: Application,
+) -> laravel::Result<()> {
+    with_own_database(
+        &app,
+        "the_schedule_deletes_a_vereniging_that_left",
+        4,
+        &[],
+        async |own| {
+            storage::fake("local")?;
+            let start = unique_id();
+            db::query!("SELECT setval('verenigingen_id_seq', {start})")
+                .statement()
+                .await?;
+            own.command_args(["vereniging:create", "Weg", "Pen", "pen@example.test", "2026-09-01"])
+                .await
+                .assert_successful();
+            let gone: VerenigingId = db::query!("SELECT last_value FROM verenigingen_id_seq")
+                .scalar::<VerenigingId>()
+                .await?
+                .expect("a vereniging");
+            let kept: VerenigingId = 2.into();
+            let mail = mail::fake();
+            let pen = gone.scope(async || User::query().first_or_fail().await).await?;
+            let bestuur = gone
+                .scope(async || {
+                    accepted(pen.id).await?;
+                    bestuurslid(&pen, "bestuur").await
                 })
                 .await?;
-            }
-            Ok::<(), laravel::Error>(())
-        })
-        .await?;
-        storage::put(&format!("documents/{gone}/1/original"), b"sealed".to_vec()).await?;
-        storage::put(&format!("bank_files/{gone}/1/original"), b"sealed".to_vec()).await?;
-        let token = own.config().section::<app::config::services::OpenBao>().token.clone();
-        let id = gone.to_string();
-        let question = format!("Did you check that no order to preserve data runs for vereniging `{gone}`?");
-
-        own.command_args(["vereniging:delete", &id]).await.assert_failed();
-        db::using_connection(ADMIN_CONNECTION, async {
-            db::query!(
-                "INSERT INTO admin_audit_records (actor, role, action, vereniging_id) VALUES ('synthetic-sub', 'bestuur', 'deletion_started', {gone})"
-            )
-            .statement()
-            .await
-        })
-        .await?;
-        own.command_args(["vereniging:delete", &id])
-            .expects_confirmation(&question, false)
-            .await
-            .assert_failed();
-        assert!(
-            gone.scope(async || Vereniging::find(gone).await).await?.is_some(),
-            "a hold keeps it"
-        );
-
-        own.command_args(["vereniging:delete", &id])
-            .expects_confirmation(&question, true)
-            .expects_password(
-                "The one-off OpenBao token that may delete this vereniging's key",
-                &token,
-            )
-            .await
-            .assert_successful();
-
-        let bao = own.config().section::<app::config::services::OpenBao>().clone();
-        let key = client::get(format!("{}/v1/transit/keys/vereniging-{gone}", bao.address))
-            .token(&bao.token)
-            .await?;
-        assert_eq!(key.status().as_u16(), 404, "the key is gone, so nothing of it decrypts");
-        for &table in TENANT_TABLES {
-            let left = gone
-                .scope(async || db::table(table).filter(col("vereniging_id").eq(gone)).count().await)
+            // It left 40 days ago; on its 30th read-only day the schedule keeps it.
+            own.travel((-40).days());
+            gone.scope(async || Vereniging::set_leaving(&bestuur, later(0)).await)
                 .await?;
-            assert_eq!(left, 0, "{table} keeps nothing of the vereniging");
-        }
-        assert!(gone.scope(async || Vereniging::find(gone).await).await?.is_none());
-        assert!(!storage::exists(&format!("documents/{gone}/1/original")).await?);
-        assert!(!storage::exists(&format!("bank_files/{gone}/1/original")).await?);
-        assert!(kept.scope(async || Vereniging::find(kept).await).await?.is_some());
-        let sessions = db::query!("SELECT id FROM sessions WHERE id IN ('gone-session', 'kept-session')")
-            .select_as::<String>()
+            own.travel(30.days());
+            Vereniging::delete_departed().await?;
+            assert!(gone.scope(async || Vereniging::find(gone).await).await?.is_some());
+            own.travel_back();
+            // Joining the bestuur after the end date was set brings no confirmation.
+            gone.scope(async || bestuurslid(&pen, "later").await.map(drop)).await?;
+            for (session, user) in [("gone-session", pen.id), ("kept-session", UserId::from(1))] {
+                db::query!(
+                    "INSERT INTO sessions (id, user_id, payload, last_activity) VALUES ({session}, {user}, '', now())"
+                )
+                .statement()
+                .await?;
+            }
+            // A suspension of each vereniging, with its reason beside the chain.
+            db::using_connection(ADMIN_CONNECTION, async {
+                for vereniging in [gone, 2.into()] {
+                    db::transaction(async |_| {
+                        db::query!(
+                            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                         VALUES ('synthetic-sub', 'bestuur', 'vereniging_suspended', {vereniging})"
+                        )
+                        .statement()
+                        .await?;
+                        db::query!(
+                            "INSERT INTO admin_audit_reasons (record_id, reason)
+                         VALUES (currval('admin_audit_records_id_seq'), 'Synthetische reden')"
+                        )
+                        .statement()
+                        .await
+                    })
+                    .await?;
+                }
+                Ok::<(), laravel::Error>(())
+            })
             .await?;
-        assert_eq!(sessions, ["kept-session"], "the sessions of its users go too");
-        let reasons = db::using_connection(ADMIN_CONNECTION, async {
-            db::query!(
-                "SELECT r.vereniging_id FROM admin_audit_reasons a JOIN admin_audit_records r ON r.id = a.record_id"
-            )
-            .select_as::<VerenigingId>()
-            .await
-        })
-        .await?;
-        assert_eq!(reasons, [kept], "the reasons of its suspensions go too");
-        assert_eq!(broken_links().await?, Some(0), "the admin chain stays whole");
-        // NOTE: decision on #104 (2026-12-18): the bestuur of the day the end date was set and the
-        // address of the signup hear it once the backups expired, 35 days on.
-        mail.assert_queued_times::<DeletionConfirmedMail>(2);
-        for address in ["pen@example.test", "bestuur@example.test"] {
-            mail.assert_queued_to::<DeletionConfirmedMail>(address);
-        }
-        own.command_args(["audit:verify", &kept.to_string()])
-            .await
-            .assert_successful();
+            storage::put(&format!("documents/{gone}/1/original"), b"sealed".to_vec()).await?;
+            storage::put(&format!("bank_files/{gone}/1/original"), b"sealed".to_vec()).await?;
+            hold(gone, "hold_started").await?;
+            Vereniging::delete_departed().await?;
+            assert!(
+                gone.scope(async || Vereniging::find(gone).await).await?.is_some(),
+                "a hold keeps it"
+            );
+            hold(gone, "hold_lifted").await?;
 
-        Ok(())
-    })
+            Vereniging::delete_departed().await?;
+
+            let bao = own.config().section::<app::config::services::OpenBao>().clone();
+            let key = client::get(format!("{}/v1/transit/keys/vereniging-{gone}", bao.address))
+                .token(&bao.token)
+                .await?;
+            assert_eq!(key.status().as_u16(), 404, "the key is gone, so nothing of it decrypts");
+            for &table in TENANT_TABLES {
+                let left = gone
+                    .scope(async || db::table(table).filter(col("vereniging_id").eq(gone)).count().await)
+                    .await?;
+                assert_eq!(left, 0, "{table} keeps nothing of the vereniging");
+            }
+            assert!(gone.scope(async || Vereniging::find(gone).await).await?.is_none());
+            assert!(!storage::exists(&format!("documents/{gone}/1/original")).await?);
+            assert!(!storage::exists(&format!("bank_files/{gone}/1/original")).await?);
+            assert!(kept.scope(async || Vereniging::find(kept).await).await?.is_some());
+            let sessions = db::query!("SELECT id FROM sessions WHERE id IN ('gone-session', 'kept-session')")
+                .select_as::<String>()
+                .await?;
+            assert_eq!(sessions, ["kept-session"], "the sessions of its users go too");
+            let reasons = db::using_connection(ADMIN_CONNECTION, async {
+                db::query!(
+                    "SELECT r.vereniging_id FROM admin_audit_reasons a JOIN admin_audit_records r ON r.id = a.record_id"
+                )
+                .select_as::<VerenigingId>()
+                .await
+            })
+            .await?;
+            assert_eq!(reasons, [kept], "the reasons of its suspensions go too");
+            assert_eq!(broken_links().await?, Some(0), "the admin chain stays whole");
+            // NOTE: decision on #104 (2026-12-18) and decision 4 on #759: the bestuur of the day the end
+            // date was set and the address of the signup hear it once the key is gone.
+            mail.assert_queued_times::<DeletionConfirmedMail>(2);
+            for address in ["pen@example.test", "bestuur@example.test"] {
+                mail.assert_queued_to::<DeletionConfirmedMail>(address);
+            }
+            own.command_args(["audit:verify", &kept.to_string()])
+                .await
+                .assert_successful();
+
+            Ok(())
+        },
+    )
     .await
 }
 
@@ -535,7 +532,6 @@ async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Applica
         };
         mail::to(&person)
             .queue(DeletionConfirmedMail::new(Locale::Nl, "Weg")?)
-            .delay(35.days())
             .await?;
         let payloads = db::query!("SELECT payload FROM jobs").select_as::<String>().await?;
         assert_eq!(payloads.len(), 1, "the mail waits in the queue");
@@ -543,10 +539,6 @@ async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Applica
             !payloads[0].contains("weg@example.test") && !payloads[0].contains("Synthetische"),
             "the queue holds the address encrypted"
         );
-
-        db::query!("UPDATE jobs SET available_at = now() - interval '1 minute'")
-            .statement()
-            .await?;
         own.command("queue:work --stop-when-empty").await.assert_successful();
 
         for table in ["jobs", "failed_jobs"] {
@@ -559,8 +551,7 @@ async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Applica
     .await
 }
 
-// NOTE: deploy/hetzner/opencash-key-delete.hcl: the app's token never deletes a key, so a founding
-// that fails asks the person for the one-off token and deletes the key it made for nothing.
+// A founding that fails deletes the key it made for nothing, with the app's own token.
 #[laravel::test]
 async fn a_failed_founding_deletes_the_key_it_made(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "a_failed_founding_deletes_its_key", 1, &[], async |own| {
@@ -581,10 +572,6 @@ async fn a_failed_founding_deletes_the_key_it_made(app: Application) -> laravel:
             "--first-ends-on",
             "2027-08-15",
         ])
-        .expects_password(
-            format!("The one-off OpenBao token that may delete the key `vereniging-{failed}`"),
-            &bao.token,
-        )
         .await
         .assert_failed();
 

@@ -105,7 +105,7 @@
     "deletion_confirmed": {
         "subject": "The records of :vereniging have been deleted",
         "title": "Deleted from OpenCash",
-        "body": "OpenCash deleted the records of :vereniging, from the backups as well. The key went first, so nothing of them can be read any more.",
+        "body": "OpenCash deleted the records of :vereniging. The key went first, so nothing of them can be read any more. The backups that still hold them expire within 35 days.",
         "bewaarplicht": "The vereniging keeps its records itself, with the export the board downloaded.",
         "why": "You get this e-mail because you were on the board of :vereniging when the end date was set, or because the vereniging signed up with this address."
     },
@@ -164,9 +164,6 @@
             "in_use": "Already in use (claim)",
             "none": "No KvK number"
         },
-        "fast_lane": "Fast lane",
-        "yes": "Yes",
-        "no": "No",
         "button": "View signup",
         "why": "You get this e-mail because this address receives the signups for the OpenCash team."
     },

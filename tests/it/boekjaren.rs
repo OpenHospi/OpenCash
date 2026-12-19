@@ -125,13 +125,7 @@ async fn setup_refuses_a_boekjaar_out_of_month_and_leaves_no_key(app: Applicatio
         ]) {
             let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
             command.extend_from_slice(&args);
-            own.command_args(command)
-                .expects_password(
-                    format!("The one-off OpenBao token that may delete the key `vereniging-{failed}`"),
-                    &bao.token,
-                )
-                .await
-                .assert_failed();
+            own.command_args(command).await.assert_failed();
             let key = client::get(format!("{}/v1/transit/keys/vereniging-{failed}", bao.address))
                 .token(&bao.token)
                 .await?;

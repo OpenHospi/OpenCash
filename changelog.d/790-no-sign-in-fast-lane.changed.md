@@ -1,0 +1,1 @@
+- A sign-in through Congressus no longer moves a signup up the review queue; only a signed KvK extract that names the uploader as bestuurder does.
