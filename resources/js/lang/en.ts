@@ -764,23 +764,13 @@ const en: Messages = {
     jaarafsluiting: {
         title: (year: string) => `Year end ${year}`,
         open: (n: number) => `${n} open`,
-        accruals: 'To receive and to pay',
-        ontvangen: 'To receive',
-        betalen: 'To pay',
-        addOntvangen: 'Book an amount to receive',
-        addBetalen: 'Book an amount to pay',
         booked: (entry: string) => `Booked in ${entry}`,
-        notBooked: 'Not booked yet',
         close: 'Close financial year',
         closeTitle: (year: string) => `Close financial year ${year}?`,
         closeLine: 'After that this financial year takes no new entries.',
         closeReason: (open: number) =>
             `${open} ${open === 1 ? 'point is' : 'points are'} still open. Why close anyway?`,
         go: 'Open',
-        depreciation: 'Depreciation',
-        depreciationLine: (date: string, debit: string, credit: string) =>
-            `One entry on ${date}: ${debit} to ${credit}.`,
-        depreciationSubmit: 'Book the depreciation',
         asset: 'Asset',
         bestemming: 'Appropriation of the result',
         result: (year: string) => `Result ${year}`,
@@ -791,7 +781,6 @@ const en: Messages = {
         rest: (reserve: string) => `Rest to ${reserve}`,
         bestemmingBooked: 'The appropriation of the result is booked.',
         bestemmingSubmit: 'Book the appropriation',
-        amount: 'Amount',
         due: (date: string) => `Annual accounts at the ALV by ${date}`,
         dueWhy: (months: number) =>
             months === 6
@@ -827,11 +816,9 @@ const en: Messages = {
         reason: 'Reason',
         decidedOn: 'Date of the general meeting decision',
         releaseSubmit: 'Record the transfer',
-        redesignations: (year: string) => `Redesignations ${year}`,
         from: 'From',
         reserve: 'Reserve',
         purpose: 'Purpose',
-        lastMoved: 'Last movement',
         balance: 'Balance',
         target: 'To',
         newReserve: 'New earmarked reserve…',
@@ -841,7 +828,6 @@ const en: Messages = {
         by: { alv: 'General meeting', bestuur: 'Board' },
         moved: 'Redesignation',
         openYear: 'Open',
-        addition: 'Addition through the appropriation',
         open: (year: string) => `The appropriation of the result for ${year} is still open.`,
         decision: (by: string, date: string) => `Decided by the ${by} on ${date}`,
         notSet: 'Purpose and decision not recorded yet',
@@ -1075,16 +1061,7 @@ const en: Messages = {
         removeConfirm: (name: string) => `Remove the payment to ${name}?`,
     },
     jaarstukken: {
-        deadline: (date: string) => `Adopt at the ALV before ${date}`,
-        deadlineWhy:
-            'Within six months after the financial year, unless the statutes say otherwise or the ALV extends it.',
         documents: 'Documents',
-        balans: 'Balance sheet',
-        resultaat: 'Income and expenditure with notes',
-        bestuursverslag: 'Draft board report',
-        kascommissie: 'Kascommissie report',
-        optional: 'Optional',
-        download: 'PDF',
         sign: 'The board members sign the balance sheet and the statement on paper and keep it themselves.',
         checklist: 'Year end',
         checks: {
@@ -1097,7 +1074,6 @@ const en: Messages = {
             resultaatbestemming: 'Appropriation of the result booked',
         },
         warning: 'Note',
-        equity: 'Movement in equity',
     },
     signup: {
         title: 'Sign up your association',
