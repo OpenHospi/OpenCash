@@ -1,0 +1,7 @@
+[Unit]
+Description=Delete the verenigingen that left, once a day
+[Timer]
+OnCalendar=*-*-* 03:30
+Persistent=true
+[Install]
+WantedBy=timers.target

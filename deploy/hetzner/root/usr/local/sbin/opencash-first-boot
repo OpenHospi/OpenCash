@@ -137,6 +137,9 @@ AWS_SECRET_ACCESS_KEY=
 BAO_TOKEN=
 ENV
 printf 'ALERT_TO=ops@opencash.nl\n' >/etc/opencash/alert.env
+# The token that deletes a key; only key-deletion.service reads it, as opencash-keys (#809).
+[[ -s /etc/opencash/key-deletion.env ]] || printf 'OPENBAO_DELETION_TOKEN=\n' >/etc/opencash/key-deletion.env
+chmod 600 /etc/opencash/key-deletion.env
 # The 35 days opencash-backup-check gives the first monthly restore test start now.
 install -d -m 700 /var/lib/opencash-restore-test
 touch /var/lib/opencash-restore-test/passed
@@ -159,5 +162,5 @@ ufw --force enable
 # Enabled during boot, a timer would wait for the next boot to start; --now starts it now.
 systemctl enable opencash-ssr.service opencash-web.service opencash-queue.service
 systemctl enable --now opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer \
-  openbao-watch.timer openbao-snapshot.path restore-test.timer
+  openbao-watch.timer openbao-snapshot.path restore-test.timer key-deletion.timer
 systemctl restart ssh

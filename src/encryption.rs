@@ -45,6 +45,8 @@ pub enum KeyError {
     Malformed,
     #[error("the vereniging has no data key")]
     Missing,
+    #[error("OPENBAO_DELETION_TOKEN is not set, and only that token deletes a key")]
+    NoDeletionToken,
     #[error("AES-256-GCM failed to seal the value")]
     Seal,
     #[error("the value does not decrypt for this vereniging and record")]
@@ -330,16 +332,18 @@ async fn unwrap(vereniging: VerenigingId, wrapped: &str) -> Result<DataKey, KeyE
 ///
 /// # Errors
 ///
-/// Returns [`KeyError::Refused`] when OpenBao refuses, and [`KeyError::Unreachable`] when it cannot
-/// be reached.
+/// Returns [`KeyError::NoDeletionToken`] without the deletion token, [`KeyError::Refused`] when
+/// OpenBao refuses, and [`KeyError::Unreachable`] when it cannot be reached.
 // NOTE: OpenBao 2.7 Transit API: POST /transit/keys/:name/config with deletion_allowed, then
 // DELETE /transit/keys/:name. The policy compares parameters as strings, so "true" is a string.
+// Only the deletion token's policy (opencash-key-delete.hcl) allows either; ASVS 5.0 13.3.2.
 pub async fn delete_key(vereniging: VerenigingId) -> laravel::Result<()> {
     let config = laravel::config();
     let bao = config.section::<OpenBao>();
+    let token = bao.deletion_token.as_deref().ok_or(KeyError::NoDeletionToken)?;
     let key = format!("{}/v1/transit/keys/vereniging-{vereniging}", bao.address);
     let allowed = client::post(format!("{key}/config"))
-        .token(&bao.token)
+        .token(token)
         .timeout(5.seconds())
         .json(json!({ "deletion_allowed": "true" }))
         .await
@@ -351,7 +355,7 @@ pub async fn delete_key(vereniging: VerenigingId) -> laravel::Result<()> {
         return Err(KeyError::Refused(allowed.status().as_u16()).into());
     }
     let deleted = client::delete(key)
-        .token(&bao.token)
+        .token(token)
         .timeout(5.seconds())
         .await
         .map_err(KeyError::from)?;
@@ -363,8 +367,8 @@ pub async fn delete_key(vereniging: VerenigingId) -> laravel::Result<()> {
     }
 }
 
-/// Renews the app's OpenBao token, a periodic token that expires once a whole period passes
-/// without a renewal.
+/// Renews a periodic OpenBao token at `address`, which expires once a whole period passes without a
+/// renewal.
 ///
 /// # Errors
 ///
@@ -372,9 +376,9 @@ pub async fn delete_key(vereniging: VerenigingId) -> laravel::Result<()> {
 /// when it cannot be reached.
 // NOTE: OpenBao 2.7 Token auth API, POST /auth/token/renew-self: each renewal resets a periodic
 // token's TTL to its period.
-pub async fn renew_token(bao: &OpenBao) -> laravel::Result<()> {
-    let response = client::post(format!("{}/v1/auth/token/renew-self", bao.address))
-        .token(&bao.token)
+pub async fn renew_token(address: &str, token: &str) -> laravel::Result<()> {
+    let response = client::post(format!("{address}/v1/auth/token/renew-self"))
+        .token(token)
         .timeout(5.seconds())
         .await
         .map_err(KeyError::from)?;

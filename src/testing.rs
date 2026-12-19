@@ -26,9 +26,12 @@ pub fn configure() -> ApplicationBuilder {
         "the tests leave a Transit key per vereniging in the OpenBao they use; run them under \
          scripts/dev/with-scratch-services.sh <dir> -- cargo test, which starts one to throw away"
     );
+    // The throwaway OpenBao's root token also deletes keys, as the deletion token does on the server.
+    let deletion_token = std::env::var("OPENBAO_TOKEN").unwrap_or_default();
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
+            ("OPENBAO_DELETION_TOKEN", deletion_token.as_str()),
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
             ("BCRYPT_ROUNDS", "4"),

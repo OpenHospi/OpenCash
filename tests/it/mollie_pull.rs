@@ -5,7 +5,10 @@
 //! synthetic answers shaped as the Mollie OpenAPI document's examples: every movement stored once,
 //! the day a payment was paid, its payment link and recognition key, and a refusal storing nothing.
 
-use app::models::{AuditAction, AuditRecord, MollieConnection, MollieTransaction, VerenigingId, recognition_key};
+use app::models::{
+    AuditAction, AuditRecord, MollieConnection, MollieTransaction, Vereniging, VerenigingId, VerenigingStatus,
+    recognition_key, today,
+};
 use app::mollie::Amount;
 use laravel::http::client::{self, Request};
 use laravel::model::update;
@@ -274,6 +277,38 @@ async fn a_refused_pull_stores_nothing(app: Application) -> laravel::Result<()> 
     let connection = a.scope(async || MollieConnection::of(a).await).await?.or_abort(404)?;
     assert_eq!(connection.pulled_until, None);
     assert_eq!(pulls(a).await?, 0);
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.11 and verwerkersovereenkomst art. 15 lid 8 (#809): a suspended
+// vereniging, and one whose end date or vereffening has passed, reads only, so the pull skips it.
+#[laravel::test(app = with_mollie)]
+async fn the_pull_skips_a_suspended_vereniging_and_one_past_its_end(app: Application) -> laravel::Result<()> {
+    let a = connected(&app, "A").await?;
+    let suspended = connected(&app, "B").await?;
+    let ended = connected(&app, "C").await?;
+    suspended
+        .scope(async || {
+            let mut row = Vereniging::find_or_fail(suspended).await?;
+            update!(row {
+                status: VerenigingStatus::Suspended
+            })
+            .await
+            .map(drop)
+        })
+        .await?;
+    let yesterday = today()?.yesterday()?;
+    ended
+        .scope(async || Vereniging::liquidated(ended, yesterday, "vereffenaar").await)
+        .await?;
+    let _http = balance();
+
+    MollieTransaction::pull_all().await?;
+
+    assert_eq!(stored(a).await?.len(), 3);
+    assert!(stored(suspended).await?.is_empty());
+    assert!(stored(ended).await?.is_empty());
 
     Ok(())
 }
