@@ -63,7 +63,7 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     await disposal.getByRole('button', { name: 'Datum', exact: true }).click();
     await page.locator('[data-today] button').click();
     await disposal.getByRole('button', { name: 'Verschil berekenen' }).click();
-    await expect(disposal.getByRole('status')).toHaveText(/^Boekverlies € [\d.]+,\d{2}$/);
+    await expect(disposal.getByRole('status')).toHaveText(/^Boekverlies €\s[\d.]+,\d{2}$/);
     const loss = euroCents((await disposal.getByRole('status').textContent()) ?? '');
     expect(loss).toBeGreaterThan(0);
     expect(loss).toBeLessThanOrEqual(150_000);
@@ -75,7 +75,7 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
 
 /** Reads the cents of the Dutch euro amount that ends a text, such as "Boekverlies € 1.080,00". */
 function euroCents(text: string): number {
-    const match = /€ ([\d.]+),(\d{2})$/.exec(text);
+    const match = /€\s([\d.]+),(\d{2})$/.exec(text);
     if (!match) throw new Error(`no euro amount in "${text}"`);
     return Number(match[1].replaceAll('.', '')) * 100 + Number(match[2]);
 }
