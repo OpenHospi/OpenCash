@@ -73,7 +73,7 @@ impl Recovery {
     /// and the database's error.
     pub async fn start(vereniging: &Vereniging, email: &str, code: &str, locale: Locale) -> laravel::Result<Self> {
         let index = User::index_of_email(vereniging.id, email).await?;
-        let hash = hash(&normalised(code));
+        let hash = sha256(normalised(code).as_bytes());
         let emailed = six_digits()?;
         let (account, recipient) = vereniging
             .id
@@ -109,7 +109,7 @@ impl Recovery {
         Ok(Self {
             vereniging: vereniging.id,
             account,
-            emailed: hash_bytes(emailed.as_bytes()),
+            emailed: sha256(emailed.as_bytes()),
             issued: laravel::now().timestamp(),
             attempts: 0,
         })
@@ -128,7 +128,7 @@ impl Recovery {
         }
         let digits: String = typed.chars().filter(char::is_ascii_digit).collect();
         match self.account.take() {
-            Some((user, code)) if hash_bytes(digits.as_bytes()) == self.emailed => Check::Passed(Recovered {
+            Some((user, code)) if sha256(digits.as_bytes()) == self.emailed => Check::Passed(Recovered {
                 vereniging: self.vereniging,
                 user,
                 code,
@@ -249,11 +249,7 @@ fn normalised(code: &str) -> String {
         .collect()
 }
 
-fn hash(code: &str) -> Vec<u8> {
-    hash_bytes(code.as_bytes())
-}
-
-fn hash_bytes(bytes: &[u8]) -> Vec<u8> {
+fn sha256(bytes: &[u8]) -> Vec<u8> {
     digest(&SHA256, bytes).as_ref().to_vec()
 }
 

@@ -35,8 +35,8 @@ Algemeen cannot be deactivated.
 OpenCash has no access per kostenplaats. A commissie is a kostenplaats like
 any other: there are no commissie-penningmeester and commissielid roles.
 The roles are penningmeester, bestuur, kascommissie, the read-only
-aspirant-penningmeester ([[aspirant-penningmeester]]) and the optional
-read-only advisory body. A kostenplaats has a checkbox "Is een commissie".
+aspirant-penningmeester ([[aspirant-penningmeester]]); an advisory body
+gets no role of its own (owner 2026-12-19, #853). A kostenplaats has a checkbox "Is een commissie".
 It is for display only: the dashboard and the UI show commissies as their
 own blocks, and a click opens the kostenplaats with its subkostenplaatsen. It
 grants no roles, no access and no rights.

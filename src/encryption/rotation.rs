@@ -46,6 +46,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("issuer_grants", "refresh_token"),
     ("passkeys", "passkey"),
     ("passkeys", "name"),
+    ("passkey_resets", "handover_name"),
     ("kostenplaatsen", "name"),
     ("kostenplaatsgroepen", "name"),
     ("subkostenplaatsen", "name"),

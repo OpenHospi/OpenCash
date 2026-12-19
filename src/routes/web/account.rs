@@ -6,8 +6,8 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, issuer_links, issuer_reauthentications, other_sessions, recovery_codes, second_factor, sessions,
-    sign_in,
+    account_handovers, account_passkeys, issuer_links, issuer_reauthentications, other_sessions, recovery_codes,
+    second_factor, sessions, sign_in,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -20,6 +20,9 @@ pub fn routes(route: &mut Router) {
         .middleware(throttle_sign_in);
     route
         .post("/account/passkeys/issuer", issuer_reauthentications::store)
+        .middleware(throttle_sign_in);
+    route
+        .post("/account/handover", account_handovers::store)
         .middleware(throttle_sign_in);
     route
         .post("/account/issuer", issuer_links::store)

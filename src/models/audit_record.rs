@@ -194,6 +194,12 @@ pub enum AuditAction {
     /// Every passkey of a user was revoked by someone else, who sent a new invitation; the subject
     /// is the reset.
     PasskeysReset,
+    /// An account went to a new person: its name changed, its passkeys, recovery codes, sessions
+    /// and issuer link went, and a new invitation left; the subject is the reset.
+    AccountHandedOver,
+    /// The penningmeester recorded a bestuurswissel with the date of the ALV; the subject is the
+    /// wissel.
+    BestuurswisselRecorded,
     /// A user signed in; the subject is the user.
     SignedIn,
     /// A user signed in through the vereniging's issuer with one factor (its `amr` proved no more);
