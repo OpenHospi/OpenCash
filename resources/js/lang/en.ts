@@ -2057,7 +2057,8 @@ const en: Messages = {
             revocation_unavailable: 'OpenCash could not check the certificate just now. Try again later.',
             too_old: 'This extract is older than 90 days. Order a new extract.',
             other_kvk_number: 'This extract belongs to another KvK number than your application.',
-            not_bestuurder: 'The extract checks out, but it does not name you as a director. Ask a director it names to upload it.',
+            not_bestuurder:
+                'The extract checks out, but it does not name you as a director. Ask a director it names to upload it.',
             other_legal_form:
                 'According to this extract this is no vereniging. The OpenCash team reviews your application as usual.',
             unknown_legal_form:

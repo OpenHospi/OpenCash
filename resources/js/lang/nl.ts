@@ -2044,7 +2044,8 @@ const nl = {
             revocation_unavailable: 'OpenCash kon het certificaat nu niet nakijken. Probeer het later opnieuw.',
             too_old: 'Dit uittreksel is ouder dan 90 dagen. Bestel een nieuw uittreksel.',
             other_kvk_number: 'Dit uittreksel hoort bij een ander KvK-nummer dan jullie aanmelding.',
-            not_bestuurder: 'Het uittreksel klopt, maar noemt jou niet als bestuurder. Laat een bestuurder die erop staat het uploaden.',
+            not_bestuurder:
+                'Het uittreksel klopt, maar noemt jou niet als bestuurder. Laat een bestuurder die erop staat het uploaden.',
             other_legal_form:
                 'Volgens dit uittreksel is dit geen vereniging. Het OpenCash-team kijkt jullie aanmelding gewoon na.',
             unknown_legal_form:
