@@ -58,6 +58,8 @@ interface Setup {
 interface Details {
     organization: string;
     connectedAt: string;
+    /** Whether Mollie's webhooks reach OpenCash; without them the 15-minute pull still reads. */
+    webhook: boolean;
     start: { on: string; account: string | null } | null;
     congressusProfile: string | null;
     balance: Balance | null;
@@ -101,6 +103,23 @@ export default function Mollie({ integration, details, canEdit }: Props) {
                                 <StartDialog start={setup.start} label={k.startChange} />
                             )}
                         </div>
+                    )}
+                    {!details.webhook && (
+                        <Alert>
+                            <TriangleAlertIcon />
+                            <AlertDescription className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                {k.webhookMissing}
+                                {canEdit && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => router.post(`${MOLLIE}/webhook`, {}, { preserveScroll: true })}
+                                    >
+                                        {k.webhookRetry}
+                                    </Button>
+                                )}
+                            </AlertDescription>
+                        </Alert>
                     )}
                     {details.balance && <BalanceSection balance={details.balance} />}
                     {setup.start && !setup.start.account && (

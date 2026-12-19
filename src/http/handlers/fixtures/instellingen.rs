@@ -419,7 +419,7 @@ fn bankrekeningen(variant: &Variant) -> Page {
 /// opening entry it proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening
 /// booked with the Congressus profile marked and automatic booking on (`geboekt`), or standing
 /// still because who turned it on is no penningmeester any more (`stilgezet`), each with the
-/// Mollie balance beside the books.
+/// Mollie balance beside the books; `zonder-webhook` shows a webhook subscription that failed.
 fn mollie(variant: &Variant) -> Page {
     let saldo = json!([
         { "value": "12", "number": "2010", "name": "Mollie-saldo" },
@@ -464,6 +464,7 @@ fn mollie(variant: &Variant) -> Page {
             integration => integration("mollie", "redirect", if account.is_some() { "connected" } else { "attention" }),
             details => json!({
                 "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start,
+                "webhook": variant.state != "zonder-webhook",
                 "congressusProfile": (variant.state == "geboekt").then_some("pfl_Synthetic01"),
                 "balance": balance,
                 "automatic": matches!(variant.state.as_str(), "geboekt" | "stilgezet").then(|| json!({
