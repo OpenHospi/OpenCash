@@ -8,6 +8,7 @@
 pub(crate) mod database_user;
 mod decisions;
 mod notices;
+mod review;
 mod sign_in;
 mod signups;
 

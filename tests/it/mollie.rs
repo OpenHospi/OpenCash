@@ -411,3 +411,35 @@ async fn a_server_without_a_mollie_app_offers_no_connection(app: Application) ->
 
     Ok(())
 }
+
+// NOTE: OWASP ASVS 5.0 15.2.2: an answer of Mollie is read within a size cap, so one past it is
+// refused before it takes the memory of the server.
+#[laravel::test]
+async fn an_answer_of_mollie_past_the_size_cap_is_refused(_app: Application) -> laravel::Result<()> {
+    let access = app::mollie::Access::connected("access_synthetic".to_owned());
+    let padding = " ".repeat(9 * 1024 * 1024);
+    {
+        let _http = client::fake().with(
+            "api.mollie.com/v2/organizations/me*",
+            client::response().body(format!(r#"{{"id":"org_1","name":"Synthetica"}}{padding}"#)),
+        );
+        assert!(matches!(
+            app::mollie::organization(&access).await,
+            Err(app::mollie::MollieError::Unreadable("size"))
+        ));
+    }
+    let _http = client::fake().with(
+        "api.mollie.com/v2/organizations/me*",
+        client::response().body(r#"{"id":"org_1","name":"Synthetica"}"#),
+    );
+    assert_eq!(
+        app::mollie::organization(&access)
+            .await
+            .map(|org| org.id)
+            .ok()
+            .as_deref(),
+        Some("org_1")
+    );
+
+    Ok(())
+}

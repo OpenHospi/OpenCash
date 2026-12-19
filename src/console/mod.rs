@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 mod create_vereniging;
+mod delete_departed;
 mod index_sign_in;
 mod keys;
 mod liquidated;
@@ -15,8 +16,7 @@ use laravel::schedule::{self, Schedule};
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
-    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, Vereniging, dormancy, notice, retention,
-    suspension,
+    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, decision, dormancy, notice, retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
@@ -24,7 +24,7 @@ use crate::models::{
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     schedule
-        .call(async |bao: Section<OpenBao>| renew_token(&bao).await)
+        .call(async |bao: Section<OpenBao>| renew_token(&bao.address, &bao.token).await)
         .daily();
     schedule.call(PasskeyReset::expire_lapsed).hourly();
     // NOTE: ARCHITECTURE 4.4 ("Uitloggen en intrekken"): a revoked member loses access within 5 minutes.
@@ -53,13 +53,17 @@ fn schedule(schedule: &mut Schedule) {
         .name("vereniging-dormancy")
         .daily()
         .without_overlapping_for(1.hours());
-    // NOTE: verwerkersovereenkomst artikel 15 lid 8: the bestuur hears of a suspension and its lift
-    // at once.
+    // NOTE: verwerkersovereenkomst artikel 15 lid 8 and docs/ARCHITECTURE.md 4.3: the bestuur
+    // hears of each decision of the team at once.
     schedule
-        .call(suspension::send_due)
-        .name("suspension-notices")
+        .call(decision::send_due)
+        .name("decision-notices")
         .every_minute()
         .without_overlapping_for(10.minutes());
+    schedule
+        .call(decision::erase_rejection_reasons)
+        .name("rejection-reasons")
+        .daily();
     // A failed mail keeps its addresses under the application key; the team retries it within a
     // week or it goes. No specification governs the week: our own design (#519).
     // NOTE: OWASP ASVS 5.0 14.2.7 and AVG art. 5 lid 1 onder e (storage limitation).
@@ -68,13 +72,6 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(retention::run)
         .name("boekjaar-retention")
-        .daily()
-        .without_overlapping_for(1.hours());
-    // NOTE: decision 4 on #759: a vereniging that left goes once its read-only days passed, unless a
-    // hold runs; a capped run fails, so its unit mails the team.
-    schedule
-        .call(Vereniging::delete_departed)
-        .name("vereniging-exit-deletion")
         .daily()
         .without_overlapping_for(1.hours());
     // NOTE: docs/ARCHITECTURE.md 4.5: a rejected declaratie loses its receipt and IBAN 12 months on.

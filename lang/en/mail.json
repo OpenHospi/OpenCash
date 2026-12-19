@@ -89,12 +89,25 @@
         "unexpected": "Not expected? Contact the board right away.",
         "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
     },
+    "issuer_linked": {
+        "subject": "Sign-in through the association linked to the account of :name",
+        "title": "Sign-in through the association linked",
+        "body": "The account of :name at :vereniging can now sign in through the association as well.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+    },
     "unknown_device": {
         "subject": "New sign-in to :vereniging in OpenCash",
         "title": "Signed in on a new device",
         "body": "At :time (Dutch time), someone signed in to your account at :vereniging from a device or browser you have not signed in from in the last 90 days.",
         "unexpected": "Wasn't you? Remove any passkey you don't recognise under My account right away, and contact the board.",
         "why": "You get this e-mail because someone signed in to your account at :vereniging."
+    },
+    "leaving_set": {
+        "subject": "End date set: :vereniging leaves OpenCash",
+        "title": "End date set",
+        "body": ":vereniging leaves OpenCash after :date. After that everything stays readable and exportable for 30 days; then OpenCash deletes the records. Any board member can withdraw the end date until that day under Settings > Export and leaving.",
+        "why": "You get this e-mail because you are on the board of :vereniging, or because the vereniging signed up with this address."
     },
     "deletion_confirmed": {
         "subject": "The records of :vereniging have been deleted",
@@ -202,5 +215,43 @@
         "reason": "Note",
         "reply": "Have a question? Reply to this e-mail.",
         "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "approved": {
+        "subject": "The signup of :vereniging is approved",
+        "title": "Signup approved",
+        "body": "The OpenCash team has approved the signup of :vereniging. Invitations, e-mail and the Mollie and Congressus connections work now.",
+        "reply": "Have a question? Reply to this e-mail.",
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "question": {
+        "subject": "A question about the signup of :vereniging",
+        "title": "A question about your signup",
+        "body": "The OpenCash team has a question about the signup of :vereniging. The penningmeester answers it in OpenCash, at the top of the overview.",
+        "reason": "Question",
+        "reply": "Stuck? Reply to this e-mail.",
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "rejected": {
+        "subject": "The signup of :vereniging is rejected",
+        "title": "Signup rejected",
+        "body": "The OpenCash team has rejected the signup of :vereniging. From today the books can only be read and exported, up to and including :until. After that OpenCash deletes everything, so download your export now.",
+        "reason": "Reason",
+        "note": "Note",
+        "reply": "Do you disagree? Reply to this e-mail to object. The board of Stichting OpenHospi decides, and OpenCash deletes nothing while the objection runs.",
+        "reasons": {
+            "not_a_vereniging": "Not a vereniging",
+            "not_in_the_netherlands": "Not established in the Netherlands",
+            "wrong_details": "The details are not correct",
+            "no_answer": "No answer to our question within 14 days",
+            "abuse": "Abuse"
+        },
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "team_answer": {
+        "subject": "Answer from :vereniging",
+        "title": "Answer to a question",
+        "body": ":vereniging has answered your question about its signup.",
+        "button": "Read the answer",
+        "why": "You get this e-mail because this address receives the signups for the OpenCash team."
     }
 }

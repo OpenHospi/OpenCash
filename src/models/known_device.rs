@@ -8,7 +8,7 @@ use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::cookie::Cookie;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{model, update};
 use laravel::queue::{Queueable, job};
 use laravel::time::{SignedDuration, Timestamp};
@@ -17,7 +17,7 @@ use serde_json::Value;
 
 use crate::http::handlers::account_passkeys;
 use crate::http::handlers::language::Locale;
-use crate::models::{PasskeyError, User, UserId, Vereniging, VerenigingId};
+use crate::models::{MailKind, PasskeyError, User, UserId, Vereniging, VerenigingId};
 
 /// The cookie that names the browser a user signs in from.
 pub const DEVICE_COOKIE: &str = "opencash_device";
@@ -196,6 +196,9 @@ impl UnknownDeviceNotice {
             })
             .await?;
 
-        mail::to(&person).send(notice).await.map(drop)
+        match MailKind::UnknownDevice.to(&person).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }

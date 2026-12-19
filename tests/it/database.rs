@@ -99,6 +99,11 @@ pub(crate) async fn with_own_database(
         .with_envs([
             ("DATABASE_URL", on(&name)),
             ("DB_MAX_CONNECTIONS", connections.to_string()),
+            // The throwaway OpenBao's root token deletes keys, as the deletion token does on the server.
+            (
+                "OPENBAO_DELETION_TOKEN",
+                std::env::var("OPENBAO_TOKEN").unwrap_or_default(),
+            ),
         ])
         .with_envs(envs.iter().map(|&(key, value)| (key, value.to_owned())))
         .create();

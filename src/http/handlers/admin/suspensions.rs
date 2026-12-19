@@ -38,6 +38,7 @@ pub async fn store(
             AdminAction::VerenigingSuspended,
             vereniging.id,
             &suspension.reason,
+            None,
         )
         .await?;
         inertia.flash("changed", true);
@@ -57,7 +58,7 @@ pub async fn destroy(
 ) -> laravel::Result<Redirect> {
     let admin = Admin::of(&session)?;
     if vereniging.status == VerenigingStatus::Suspended {
-        AdminAuditRecord::decide(&admin, AdminAction::SuspensionLifted, vereniging.id, &lift.reason).await?;
+        AdminAuditRecord::decide(&admin, AdminAction::SuspensionLifted, vereniging.id, &lift.reason, None).await?;
         inertia.flash("changed", true);
     }
 

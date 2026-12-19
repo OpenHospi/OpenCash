@@ -250,3 +250,72 @@ impl MollieInvoice {
         Ok(posted)
     }
 }
+
+/// The Mollie invoices with btw a bank line may pay, and the cost coding such a line books on.
+pub struct BankPaid {
+    invoices: Vec<MollieInvoice>,
+    coding: (Option<AccountId>, Option<KostenplaatsId>, Option<SubkostenplaatsId>),
+}
+
+/// The booking OpenCash proposes for a bank line that pays a Mollie invoice.
+#[derive(Debug, Serialize)]
+pub struct BankPaidProposal {
+    pub account: AccountId,
+    pub kostenplaats: Option<KostenplaatsId>,
+    pub subkostenplaats: Option<SubkostenplaatsId>,
+    /// The invoice number, whose btw is deducted at the invoice date already.
+    #[serde(rename = "mollieInvoice")]
+    pub mollie_invoice: String,
+}
+
+impl BankPaid {
+    /// Reads the invoices with btw of `vereniging` and the coding of Mollie's costs.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn of(vereniging: VerenigingId) -> laravel::Result<Self> {
+        let invoices = MollieInvoice::query()
+            .filter(MollieInvoice::vereniging_id.eq(vereniging) & MollieInvoice::vat_cents.ne(0))
+            .get()
+            .await?;
+        let coding = if invoices.is_empty() {
+            (None, None, None)
+        } else {
+            cost_coding(vereniging).await?
+        };
+
+        Ok(Self { invoices, coding })
+    }
+
+    /// Returns the invoice a bank line of `cents` with `description` pays: its gross amount leaves
+    /// the bank and the description holds its number.
+    // NOTE: no specification governs this: our own design; Mollie OpenAPI `entity-invoice` gives the
+    // number (`reference`) and `grossAmount`, the same match as a settlement's transfer.
+    #[must_use]
+    pub fn pays(&self, cents: i64, description: &str) -> Option<&MollieInvoice> {
+        self.invoices.iter().find(|invoice| {
+            invoice.gross_cents.checked_neg() == Some(cents) && description.contains(invoice.reference.as_str())
+        })
+    }
+
+    /// Proposes the cost account of the invoice, else of Mollie's costs, without btw, for a bank
+    /// line that pays a Mollie invoice.
+    // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the btw of the invoice is deducted at its date (#782),
+    // so the payment by bank books the amount without btw.
+    #[must_use]
+    pub fn proposal(&self, cents: i64, description: &str) -> Option<BankPaidProposal> {
+        let invoice = self.pays(cents, description)?;
+        let (account, kostenplaats, subkostenplaats) = match invoice.account_id {
+            Some(account) => (account, invoice.kostenplaats_id, invoice.subkostenplaats_id),
+            None => (self.coding.0?, self.coding.1, self.coding.2),
+        };
+
+        Some(BankPaidProposal {
+            account,
+            kostenplaats,
+            subkostenplaats,
+            mollie_invoice: invoice.reference.clone(),
+        })
+    }
+}

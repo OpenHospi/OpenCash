@@ -154,13 +154,10 @@ pub enum AuditAction {
     PaymentFileReleased,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
     BoekjaarExported,
-    /// A bestuurslid proposed the last day before the vereniging leaves OpenCash; the subject is the
-    /// vereniging.
-    LeaveDateProposed,
-    /// A second bestuurslid confirmed the proposed last day, which now holds; the subject is the
+    /// A bestuurslid set the last day before the vereniging leaves OpenCash; the subject is the
     /// vereniging.
     LeaveDateSet,
-    /// A bestuurslid withdrew the end date and any open proposal; the subject is the vereniging.
+    /// A bestuurslid withdrew the end date; the subject is the vereniging.
     LeaveDateWithdrawn,
     /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
     LiquidationEnded,
@@ -203,8 +200,8 @@ pub enum AuditAction {
     /// A first sign-in through the vereniging's issuer made an account without a role; the subject
     /// is the user. Kept for the records it wrote: no sign-in makes an account since #709.
     IssuerAccountCreated,
-    /// A sign-in through the vereniging's issuer from an invitation link linked the issuer's account
-    /// to the invited user; the subject is the user.
+    /// A sign-in through the vereniging's issuer linked the issuer's account to a user, from an
+    /// invitation link or from Mijn account; the subject is the user.
     IssuerAccountLinked,
     /// The penningmeester connected or changed the vereniging's issuer; the subject is the issuer.
     IssuerConnected,
@@ -295,6 +292,9 @@ pub enum AuditAction {
     /// The penningmeester chose the day the Mollie pull starts and the Mollie-saldo account; the
     /// subject is the connection.
     MollieStartChosen,
+    /// The penningmeester marked the Mollie website profile Congressus takes its payments through,
+    /// or cleared it; the subject is the connection.
+    MollieCongressusProfileChosen,
     /// The penningmeester posted the entry that brings the Mollie-saldo account to Mollie's
     /// balance at the start; the subject is the connection.
     MollieOpeningPosted,

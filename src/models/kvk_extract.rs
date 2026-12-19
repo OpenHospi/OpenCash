@@ -3,7 +3,7 @@
 
 use aws_lc_rs::digest;
 use laravel::auth::{Authorizable, policy};
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -15,7 +15,7 @@ use crate::config::signup::KvkExtractTrust;
 use crate::http::handlers::language::Locale;
 use crate::kvk::extract::{self, Extract, Outcome};
 use crate::models::{
-    AuditAction, AuditRecord, RoleKind, Signup, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
+    AuditAction, AuditRecord, MailKind, RoleKind, Signup, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
 };
 
 /// What the check of the KvK extract a bestuurslid uploaded found (`docs/ARCHITECTURE.md` 4.3).
@@ -232,9 +232,10 @@ impl TeamKvkExtractNotice {
             })
             .await?;
         let link = route!(crate::http::handlers::admin::verenigingen::show, id)?;
-        mail::to(address)
-            .send(TeamKvkExtractMail::new(Locale::Nl, &name, &signup.city, link)?)
-            .await
-            .map(drop)
+        let notice = TeamKvkExtractMail::new(Locale::Nl, &name, &signup.city, link)?;
+        match MailKind::TeamKvkExtractNotice.to(address).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }

@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 use crate::database::check_now;
 use crate::declaraties::{account, last, post, submit};
+use crate::issuer_sign_in::link::{founder, linked};
 use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, join, sign_in, start};
 use crate::sign_in::{Authenticator, UP, UV};
 use crate::verenigingen::{give_role, member, vereniging};
@@ -133,6 +134,32 @@ async fn reached(app: &Application, session: &TestResponse) -> BTreeSet<String> 
         }
     }
     reached
+}
+
+/// The pages a one-factor session may reach: the public site and the member's own pages.
+fn open_pages() -> BTreeSet<String> {
+    [
+        // The public site, the same for everyone.
+        "/",
+        "/.well-known/security.txt",
+        "/api/version",
+        "/contact",
+        "/functies",
+        "/over",
+        "/robots.txt",
+        "/sitemap.xml",
+        "/veiligheid",
+        // The member's own pages.
+        "/account/passkeys",
+        "/declaraties",
+        "/home",
+        "/recovery-codes",
+        "/sessions",
+        STEP,
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
 
 // NOTE: ASVS 5.0 6.8.4 and ARCHITECTURE 4.4: Congressus's `amr` `["pwd"]` proves one factor, so a role
@@ -268,28 +295,7 @@ async fn a_one_factor_session_reaches_no_page_of_its_role(app: Application) -> l
     let _http = idp.fake(discovery());
     let _queue = queue::fake();
     let a = connected(&app).await?;
-    let open: BTreeSet<String> = [
-        // The public site, the same for everyone.
-        "/",
-        "/.well-known/security.txt",
-        "/api/version",
-        "/contact",
-        "/functies",
-        "/over",
-        "/robots.txt",
-        "/sitemap.xml",
-        "/veiligheid",
-        // The member's own pages.
-        "/account/passkeys",
-        "/declaraties",
-        "/home",
-        "/recovery-codes",
-        "/sessions",
-        STEP,
-    ]
-    .into_iter()
-    .map(str::to_owned)
-    .collect();
+    let open = open_pages();
 
     for (sub, grant) in [
         ("71", Grant::Bestuur),
@@ -320,6 +326,33 @@ async fn a_one_factor_session_reaches_no_page_of_its_role(app: Application) -> l
         passed.assert_redirect_to("/home");
         app.get("/boekingen").with_cookies_from(&passed).await.assert_ok();
     }
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 6.8.4 and ARCHITECTURE 4.4: the penningmeester, too, reaches only the own pages
+// with one factor, until the passkey answers.
+#[laravel::test]
+async fn a_one_factor_penningmeester_session_reaches_no_page_of_its_role(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let _queue = queue::fake();
+    let (_, _, session, mut passkey) = founder(&app, "A").await?;
+    linked(&app, &idp, &session, &mut passkey, "9101").await;
+
+    let one = sign_in(&app, &idp, "9101", "pen@example.test").await;
+    one.assert_redirect_to(STEP);
+    let reached = reached(&app, &one).await;
+    let open = open_pages();
+    assert!(
+        reached.contains("/home") && reached.is_subset(&open),
+        "{:?}",
+        reached.difference(&open).collect::<Vec<_>>()
+    );
+
+    let passed = second_factor(&app, &one, &mut passkey).await;
+    passed.assert_redirect_to("/home");
+    app.get("/boekingen").with_cookies_from(&passed).await.assert_ok();
 
     Ok(())
 }

@@ -10,8 +10,10 @@ pub mod money;
 pub mod proposal;
 
 use laravel::errors::Status;
-use laravel::http::client::{self, PendingRequest, Response};
+use laravel::http::client::{self, PendingRequest};
 use laravel::prelude::*;
+
+use crate::outbound::{self, Answer, Unanswered};
 
 // NOTE: Congressus API v30 OpenAPI (docs/specs/congressus-api), `servers` and "Authentication": a
 // bearer token against the v30 base.
@@ -19,6 +21,10 @@ const API: &str = "https://api.congressus.nl/v30";
 
 /// How long OpenCash waits for Congressus.
 const TIMEOUT: i64 = 10;
+/// The most one answer of Congressus may hold; a page of 100 invoices is well under a megabyte.
+const MAX_BYTES: usize = 8 * 1024 * 1024;
+/// The longest one answer of Congressus may take to arrive whole.
+const ANSWER_TIME: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Why a call to Congressus gave no answer OpenCash can use.
 #[derive(Debug, thiserror::Error, Status)]
@@ -85,13 +91,19 @@ impl Congressus {
     }
 }
 
-/// Sends a request and returns its successful response.
+/// Sends a request and returns its successful answer, read within [`MAX_BYTES`].
 ///
 /// # Errors
 ///
-/// Returns [`CongressusError::Unreachable`] without an answer, and the error its status names.
-pub async fn send(request: PendingRequest) -> Result<Response, CongressusError> {
-    let response = request.await.map_err(CongressusError::Unreachable)?;
+/// Returns [`CongressusError::Unreachable`] without an answer, [`CongressusError::Unreadable`]
+/// for one past the size cap, and the error its status names.
+pub async fn send(request: PendingRequest) -> Result<Answer, CongressusError> {
+    let response = outbound::read(request, MAX_BYTES, ANSWER_TIME)
+        .await
+        .map_err(|error| match error {
+            Unanswered::Unreachable(error) => CongressusError::Unreachable(error),
+            Unanswered::TooLarge(_) | Unanswered::Slow(_) => CongressusError::Unreadable,
+        })?;
     if response.successful() {
         return Ok(response);
     }
@@ -99,8 +111,8 @@ pub async fn send(request: PendingRequest) -> Result<Response, CongressusError> 
     Err(refusal(&response))
 }
 
-fn refusal(response: &Response) -> CongressusError {
-    match response.status().as_u16() {
+fn refusal(response: &Answer) -> CongressusError {
+    match response.status.as_u16() {
         // NOTE: Congressus API v30, "Authentication" and the changelog of 2026-11-05: past its
         // "Valid until" date a key gets `401` with "Your token has expired".
         401 if response.text().contains("Your token has expired") => CongressusError::Expired,

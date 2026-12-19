@@ -55,6 +55,7 @@ pub(crate) async fn bao(method: &str, path: &str, body: Value) -> laravel::Resul
     let url = format!("{}/v1/{path}", bao.address);
     let request = match method {
         "DELETE" => client::delete(url),
+        "GET" => client::get(url),
         _ => client::post(url).json(body),
     };
 
@@ -283,7 +284,7 @@ async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::R
 }
 
 /// A periodic orphan token of `policies` alone, as the server's tokens are made.
-async fn periodic_token(policies: &[&str]) -> laravel::Result<OpenBao> {
+async fn periodic_token(policies: &[&str]) -> laravel::Result<String> {
     let created = bao(
         "POST",
         "auth/token/create-orphan",
@@ -292,12 +293,73 @@ async fn periodic_token(policies: &[&str]) -> laravel::Result<OpenBao> {
     .await?;
     assert!(created.successful(), "{}", created.status());
     let reply: Value = created.json()?;
-    let config = laravel::config();
 
-    Ok(OpenBao {
-        address: config.section::<OpenBao>().address.clone(),
-        token: reply["auth"]["client_token"].as_str().expect("a token").to_owned(),
-    })
+    Ok(reply["auth"]["client_token"].as_str().expect("a token").to_owned())
+}
+
+/// Writes the policy `name` from its file in `deploy/hetzner/root/etc/opencash/openbao/`.
+async fn server_policy(name: &str) -> laravel::Result<()> {
+    let path = format!(
+        "{}/deploy/hetzner/root/etc/opencash/openbao/{name}.hcl",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let policy = std::fs::read_to_string(path)?;
+    let written = bao("POST", &format!("sys/policies/acl/{name}"), json!({ "policy": policy })).await?;
+    assert!(written.successful(), "{}", written.status());
+
+    Ok(())
+}
+
+// NOTE: #809 and ASVS 5.0 13.3.2: the server's policies, as written: the app's token makes and uses a
+// vereniging's key but cannot delete it; only the deletion token can, and it can do nothing else.
+#[laravel::test]
+async fn only_the_deletion_token_deletes_a_key(_app: Application) -> laravel::Result<()> {
+    server_policy("opencash-app").await?;
+    server_policy("opencash-key-delete").await?;
+    let app_token = periodic_token(&["opencash-app"]).await?;
+    let deletion_token = periodic_token(&["opencash-key-delete"]).await?;
+    let config = laravel::config();
+    let address = &config.section::<OpenBao>().address;
+    let key = format!("{address}/v1/transit/keys/vereniging-{}", super::database::unique_id());
+    let as_token = async |token: &str, method: &str, url: &str, body: Value| -> laravel::Result<u16> {
+        let request = match method {
+            "DELETE" => client::delete(url),
+            _ => client::post(url).json(body),
+        };
+        Ok(request.token(token).await?.status().as_u16())
+    };
+
+    let made = as_token(&app_token, "POST", &key, json!({ "type": "aes256-gcm96" })).await?;
+    assert!((200..300).contains(&made), "{made}");
+    let allow = json!({ "deletion_allowed": "true" });
+    let config_url = format!("{key}/config");
+    assert_eq!(as_token(&app_token, "POST", &config_url, allow.clone()).await?, 403);
+    assert_eq!(as_token(&app_token, "DELETE", &key, json!({})).await?, 403);
+    let decrypt = key.replace("/keys/", "/decrypt/");
+    assert_eq!(
+        as_token(
+            &deletion_token,
+            "POST",
+            &decrypt,
+            json!({ "ciphertext": "vault:v1:AAAA" })
+        )
+        .await?,
+        403,
+        "the deletion token reads nothing"
+    );
+    let allowed = as_token(&deletion_token, "POST", &config_url, allow).await?;
+    assert!((200..300).contains(&allowed), "{allowed}");
+    assert_eq!(as_token(&deletion_token, "DELETE", &key, json!({})).await?, 204);
+    assert_eq!(
+        bao("GET", &key.replace(&format!("{address}/v1/"), ""), json!({}))
+            .await?
+            .status()
+            .as_u16(),
+        404
+    );
+    encryption::renew_token(address, &deletion_token).await?;
+
+    Ok(())
 }
 
 // NOTE: OpenBao 2.7 Token auth API, POST /auth/token/renew-self; without the default policy a
@@ -307,9 +369,10 @@ async fn the_app_renews_its_periodic_token(_app: Application) -> laravel::Result
     let policy = r#"path "auth/token/renew-self" { capabilities = ["update"] }"#;
     let written = bao("POST", "sys/policies/acl/opencash-renew", json!({ "policy": policy })).await?;
     assert!(written.successful(), "{}", written.status());
-    let bao_config = periodic_token(&["opencash-renew"]).await?;
+    let token = periodic_token(&["opencash-renew"]).await?;
+    let config = laravel::config();
 
-    encryption::renew_token(&bao_config).await?;
+    encryption::renew_token(&config.section::<OpenBao>().address, &token).await?;
 
     Ok(())
 }
@@ -325,9 +388,12 @@ async fn a_refused_renewal_fails_loud(_app: Application) -> laravel::Result<()> 
     )
     .await?;
     assert!(written.successful(), "{}", written.status());
-    let bao_config = periodic_token(&["opencash-no-renew"]).await?;
+    let token = periodic_token(&["opencash-no-renew"]).await?;
+    let config = laravel::config();
 
-    let error = encryption::renew_token(&bao_config).await.unwrap_err();
+    let error = encryption::renew_token(&config.section::<OpenBao>().address, &token)
+        .await
+        .unwrap_err();
 
     assert!(matches!(key_error(&error), Some(KeyError::Refused(403))), "{error:?}");
     Ok(())

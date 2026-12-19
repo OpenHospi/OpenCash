@@ -10,12 +10,13 @@ use app::config::database::ADMIN_CONNECTION;
 use app::encryption;
 use app::http::handlers::language::Locale;
 use app::models::{
-    AuditAction, AuditRecord, DeletionConfirmedMail, Grant, Kostenplaats, LeaveError, LeaveProposal, Person,
-    TENANT_TABLES, User, UserId, Vereniging, VerenigingId, today,
+    AuditAction, AuditRecord, DeletionConfirmedMail, Grant, Kostenplaats, LeaveError, LeavingMail, LeavingNotice,
+    Person, TENANT_TABLES, User, UserId, Vereniging, VerenigingId, today,
 };
 use laravel::db::{self, col};
 use laravel::http::client;
 use laravel::mail;
+use laravel::queue;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -28,7 +29,6 @@ use super::documents::session;
 use super::verenigingen::{accepted, give_role, member, vereniging};
 
 const LEAVE: &str = "/settings/vertrek";
-const CONFIRM: &str = "/settings/vertrek/bevestiging";
 
 async fn leave(
     app: &Application,
@@ -42,20 +42,6 @@ async fn leave(
         fields.push(("bewaarplicht", "1".to_owned()));
     }
     app.put(LEAVE)
-        .acting_as(user)
-        .with_session(session(vereniging))
-        .from("/settings/export")
-        .form(fields)
-        .await
-}
-
-async fn confirm(app: &Application, vereniging: VerenigingId, user: &User, bewaarplicht: bool) -> TestResponse {
-    let fields = if bewaarplicht {
-        vec![("bewaarplicht", "1")]
-    } else {
-        Vec::new()
-    };
-    app.post(CONFIRM)
         .acting_as(user)
         .with_session(session(vereniging))
         .from("/settings/export")
@@ -79,12 +65,11 @@ async fn bestuurslid(pen: &User, name: &str) -> laravel::Result<User> {
     Ok(user)
 }
 
-/// Sets the end date as the bestuur does: `proposer` proposes it and `confirmer` confirms.
-async fn set_end_date(app: &Application, vereniging: VerenigingId, proposer: &User, confirmer: &User, leaves_on: Date) {
-    leave(app, vereniging, proposer, leaves_on, true)
+/// Sets the end date as a bestuurslid does, with the bewaarplicht ticked.
+async fn set_end_date(app: &Application, vereniging: VerenigingId, bestuurslid: &User, leaves_on: Date) {
+    leave(app, vereniging, bestuurslid, leaves_on, true)
         .await
         .assert_redirect();
-    confirm(app, vereniging, confirmer, true).await.assert_redirect();
 }
 
 async fn actors(vereniging: VerenigingId, action: AuditAction) -> laravel::Result<Vec<Option<UserId>>> {
@@ -115,16 +100,25 @@ async fn leaves_on(vereniging: VerenigingId) -> laravel::Result<Option<Date>> {
         .await
 }
 
-// NOTE: verwerkersovereenkomst art. 15 lid 2 and 3; decision on #104 (2026-12-18): one bestuurslid
-// proposes the end date, today or later, a second confirms, and both confirm the bewaarplicht.
+// NOTE: verwerkersovereenkomst art. 15 lid 2 and 3; decision 10 on #759 (2026-12-18): one bestuurslid
+// sets the end date, today or later, with the bewaarplicht ticked; the bestuur and the role address
+// get a mail.
 #[laravel::test]
-async fn two_bestuursleden_set_the_end_date_and_confirm_the_bewaarplicht(app: Application) -> laravel::Result<()> {
+async fn one_bestuurslid_sets_the_end_date_and_the_bestuur_and_role_address_hear_of_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let queue = queue::fake();
     let (a, pen) = vereniging(&app, "A").await?;
-    let (bestuur, later_bestuur) = a
+    let bestuur = a
         .scope(async || {
             let bestuur = bestuurslid(&pen, "Bestuurslid").await?;
-            let other = member("Nieuw").await?;
-            Ok((bestuur, other))
+            member("Lid").await?;
+            let sealed =
+                encryption::encrypt(a, &format!("verenigingen/{a}/role_address"), b"bestuur@example.test").await?;
+            db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {a}")
+                .update()
+                .await?;
+            Ok(bestuur)
         })
         .await?;
 
@@ -134,13 +128,11 @@ async fn two_bestuursleden_set_the_end_date_and_confirm_the_bewaarplicht(app: Ap
     leave(&app, a, &bestuur, later(-1), true)
         .await
         .assert_redirect_back_with_errors(&["leaves_on"]);
+    assert_eq!(leaves_on(a).await?, None);
+    assert!(queue.pushed::<LeavingNotice>().is_empty());
+
     leave(&app, a, &bestuur, later(10), true).await.assert_redirect();
-    assert_eq!(leaves_on(a).await?, None, "a proposal alone sets nothing");
-    confirm(&app, a, &bestuur, true).await.assert_not_found();
-    assert_eq!(leaves_on(a).await?, None, "nobody confirms their own proposal");
-    confirm(&app, a, &pen, false)
-        .await
-        .assert_redirect_back_with_errors(&["bewaarplicht"]);
+    assert_eq!(leaves_on(a).await?, Some(later(10)), "one bestuurslid sets it");
     let page = app
         .get("/settings/export")
         .acting_as(&pen)
@@ -148,51 +140,39 @@ async fn two_bestuursleden_set_the_end_date_and_confirm_the_bewaarplicht(app: Ap
         .await;
     assert_eq!(
         page.assert_inertia().prop("leaving"),
-        Some(&json!({
-            "leavesOn": null,
-            "readOnlyUntil": null,
-            "proposal": { "leavesOn": later(10), "by": "Bestuurslid", "byMe": false },
-        }))
+        Some(&json!({ "leavesOn": later(10), "readOnlyUntil": null }))
     );
-    confirm(&app, a, &pen, true).await.assert_redirect();
-    assert_eq!(leaves_on(a).await?, Some(later(10)));
-    confirm(&app, a, &pen, true).await.assert_not_found();
+    let pushed = queue.pushed::<LeavingNotice>();
+    assert_eq!(pushed.len(), 1);
+    let job = pushed[0].job();
+    assert_eq!((job.vereniging, job.leaves_on), (a, later(10)));
+    let mail = mail::fake();
+    app.job(LeavingNotice { ..*job }).await.assert_succeeded();
+    mail.assert_sent_times::<LeavingMail>(3);
+    for to in ["pen@example.test", "Bestuurslid@example.test", "bestuur@example.test"] {
+        mail.assert_sent_to::<LeavingMail>(to);
+    }
+    assert!(
+        !mail
+            .sent::<LeavingMail>()
+            .iter()
+            .any(|sent| sent.has_to("Lid@example.test")),
+        "a member without a role hears nothing"
+    );
 
-    // Moving the date takes two again; the date set before holds until then.
-    a.scope(async || give_role(&pen, later_bestuur.id, Grant::Bestuur).await.map(drop))
-        .await?;
+    // Any bestuurslid moves the date until it passes.
     leave(&app, a, &pen, later(0), true).await.assert_redirect();
-    assert_eq!(leaves_on(a).await?, Some(later(10)));
-    confirm(&app, a, &later_bestuur, true).await.assert_redirect();
-    assert_eq!(leaves_on(a).await?, Some(later(0)), "the date moves until it passes");
-
-    assert_eq!(
-        actors(a, AuditAction::LeaveDateProposed).await?,
-        vec![Some(bestuur.id), Some(pen.id)]
-    );
+    assert_eq!(leaves_on(a).await?, Some(later(0)));
     assert_eq!(
         actors(a, AuditAction::LeaveDateSet).await?,
-        vec![Some(pen.id), Some(later_bestuur.id)]
+        vec![Some(bestuur.id), Some(pen.id)]
     );
-    // The database refuses a confirmation by the proposer, whoever writes it.
-    let soon = later(5);
-    let own = a
-        .scope(async || {
-            db::query!(
-                "INSERT INTO leave_proposals (leaves_on, proposed_by, confirmed_by, confirmed_at)
-                 VALUES ({soon}, {pen.id}, {pen.id}, now())"
-            )
-            .insert()
-            .await
-        })
-        .await;
-    assert!(db::is_check_violation(&own.unwrap_err()));
 
     Ok(())
 }
 
 #[laravel::test]
-async fn only_the_penningmeester_and_the_bestuur_propose_confirm_and_withdraw(app: Application) -> laravel::Result<()> {
+async fn only_the_penningmeester_and_the_bestuur_set_and_withdraw(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
     let others = a
@@ -213,22 +193,25 @@ async fn only_the_penningmeester_and_the_bestuur_propose_confirm_and_withdraw(ap
         .await?;
 
     let bestuur = a.scope(async || bestuurslid(&pen, "Bestuurslid").await).await?;
-    leave(&app, a, &bestuur, later(10), true).await.assert_redirect();
     for user in &others {
         leave(&app, a, user, later(10), true).await.assert_forbidden();
-        confirm(&app, a, user, true).await.assert_forbidden();
-        withdraw(&app, a, user).await.assert_forbidden();
     }
     assert_eq!(leaves_on(a).await?, None);
-    // A penningmeester of B signed in to B proposes B's date only, and confirms none of A.
+    leave(&app, a, &bestuur, later(10), true).await.assert_redirect();
+    for user in &others {
+        withdraw(&app, a, user).await.assert_forbidden();
+    }
+    assert_eq!(leaves_on(a).await?, Some(later(10)));
+    // A penningmeester of B signed in to B sets and withdraws B's date only.
     leave(&app, b, &pen_b, later(5), true).await.assert_redirect();
-    confirm(&app, b, &pen_b, true).await.assert_not_found();
-    let bestuur_b = b.scope(async || bestuurslid(&pen_b, "Bestuurslid B").await).await?;
-    confirm(&app, b, &bestuur_b, true).await.assert_redirect();
-    assert_eq!((leaves_on(a).await?, leaves_on(b).await?), (None, Some(later(5))));
+    assert_eq!(
+        (leaves_on(a).await?, leaves_on(b).await?),
+        (Some(later(10)), Some(later(5)))
+    );
     withdraw(&app, b, &pen_b).await.assert_redirect();
-    assert!(
-        a.scope(async || LeaveProposal::open(a).await).await?.is_some(),
+    assert_eq!(
+        (leaves_on(a).await?, leaves_on(b).await?),
+        (Some(later(10)), None),
         "B withdraws nothing of A"
     );
 
@@ -240,8 +223,7 @@ async fn only_the_penningmeester_and_the_bestuur_propose_confirm_and_withdraw(ap
 #[laravel::test]
 async fn after_the_end_date_the_vereniging_reads_only(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
-    let bestuur = a.scope(async || bestuurslid(&pen, "Bestuurslid").await).await?;
-    set_end_date(&app, a, &pen, &bestuur, later(0)).await;
+    set_end_date(&app, a, &pen, later(0)).await;
     let add = async |number: i32| {
         app.post("/kostenplaatsen")
             .acting_as(&pen)
@@ -264,9 +246,7 @@ async fn after_the_end_date_the_vereniging_reads_only(app: Application) -> larav
         .scope(async || Kostenplaats::query().filter(Kostenplaats::number.ge(500)).count().await)
         .await?;
     assert_eq!(kept, 1);
-    let moved = a
-        .scope(async || Vereniging::propose_leaving(&pen, later(10)).await)
-        .await;
+    let moved = a.scope(async || Vereniging::set_leaving(&pen, later(10)).await).await;
     assert!(matches!(
         moved.as_ref().err().and_then(|error| error.downcast_ref()),
         Some(LeaveError::Passed)
@@ -280,8 +260,8 @@ async fn after_the_end_date_the_vereniging_reads_only(app: Application) -> larav
     Ok(())
 }
 
-// NOTE: decision on #104 (2026-12-18): the bestuur withdraws the end date until that day; from the
-// day after, the read-only days run and nothing withdraws it.
+// NOTE: decision 10 on #759 (2026-12-18): any bestuurslid withdraws the end date until that day; from
+// the day after, the read-only days run and nothing withdraws it.
 #[laravel::test]
 async fn the_bestuur_withdraws_the_end_date_until_that_day(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
@@ -290,10 +270,9 @@ async fn the_bestuur_withdraws_the_end_date_until_that_day(app: Application) -> 
 
     leave(&app, a, &pen, later(3), true).await.assert_redirect();
     withdraw(&app, a, &bestuur).await.assert_redirect();
-    assert!(a.scope(async || LeaveProposal::open(a).await).await?.is_none());
-    confirm(&app, a, &bestuur, true).await.assert_not_found();
+    assert_eq!(leaves_on(a).await?, None, "another bestuurslid withdraws it");
 
-    set_end_date(&app, a, &pen, &bestuur, later(0)).await;
+    set_end_date(&app, a, &pen, later(0)).await;
     withdraw(&app, a, &bestuur).await.assert_redirect();
     assert_eq!(leaves_on(a).await?, None, "withdrawn on the end date itself");
     assert_eq!(
@@ -301,7 +280,7 @@ async fn the_bestuur_withdraws_the_end_date_until_that_day(app: Application) -> 
         vec![Some(bestuur.id), Some(bestuur.id)]
     );
 
-    set_end_date(&app, a, &pen, &bestuur, later(0)).await;
+    set_end_date(&app, a, &pen, later(0)).await;
     app.travel(1.day());
     withdraw(&app, a, &bestuur).await.assert_forbidden();
     assert_eq!(leaves_on(a).await?, Some(later(-1)));
@@ -337,6 +316,29 @@ async fn the_90_days_of_a_dissolved_vereniging_start_when_the_vereffening_ends(
         .deletable_from(),
         Some(later(31))
     );
+
+    Ok(())
+}
+
+// NOTE: verwerkersovereenkomst art. 17 lid 3 and #809: a vereffening recorded long after it ended,
+// or with a mistyped date, still gets its 90 days of export from the day it is recorded.
+#[laravel::test]
+async fn a_vereffening_recorded_late_still_gets_its_90_days(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    let long_ago = today()?.checked_sub(200.days())?;
+    app.command_args(["vereniging:liquidated", &a.to_string(), &long_ago.to_string()])
+        .await
+        .assert_successful();
+
+    let found = a.scope(async || Vereniging::find_or_fail(a).await).await?;
+    assert_eq!(found.liquidation_recorded_on, Some(today()?));
+    assert_eq!(found.deletable_from(), Some(later(91)));
+    for day in [later(1), later(90)] {
+        let due = db::query!("SELECT verenigingen_to_delete({day})")
+            .select_as::<VerenigingId>()
+            .await?;
+        assert!(!due.contains(&a), "not due on {day}");
+    }
 
     Ok(())
 }
@@ -447,11 +449,8 @@ async fn the_schedule_deletes_a_vereniging_that_left_key_first_and_keeps_nothing
                 .await?;
             // It left 40 days ago; on its 30th read-only day the schedule keeps it.
             own.travel((-40).days());
-            gone.scope(async || {
-                Vereniging::propose_leaving(&bestuur, later(0)).await?;
-                Vereniging::confirm_leaving(&pen).await
-            })
-            .await?;
+            gone.scope(async || Vereniging::set_leaving(&bestuur, later(0)).await)
+                .await?;
             own.travel(30.days());
             Vereniging::delete_departed().await?;
             assert!(gone.scope(async || Vereniging::find(gone).await).await?.is_some());
@@ -575,9 +574,10 @@ async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Applica
     .await
 }
 
-// A founding that fails deletes the key it made for nothing, with the app's own token.
+// NOTE: #809: the app's token cannot delete a key, so a founding that fails leaves its key, which
+// wraps no data key, and says so.
 #[laravel::test]
-async fn a_failed_founding_deletes_the_key_it_made(app: Application) -> laravel::Result<()> {
+async fn a_failed_founding_leaves_no_vereniging_and_says_its_key_stays(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "a_failed_founding_deletes_its_key", 1, &[], async |own| {
         let start = unique_id();
         db::query!("SELECT setval('verenigingen_id_seq', {start})")
@@ -587,22 +587,24 @@ async fn a_failed_founding_deletes_the_key_it_made(app: Application) -> laravel:
         let bao = own.config().section::<app::config::services::OpenBao>().clone();
 
         // A first boekjaar that ends in the middle of a month is refused after the key was made.
-        own.command_args([
-            "vereniging:create",
-            "Mis",
-            "Pen",
-            "pen@example.test",
-            "2026-11-14",
-            "--first-ends-on",
-            "2027-08-15",
-        ])
-        .await
-        .assert_failed();
+        let run = own
+            .command_args([
+                "vereniging:create",
+                "Mis",
+                "Pen",
+                "pen@example.test",
+                "2026-11-14",
+                "--first-ends-on",
+                "2027-08-15",
+            ])
+            .await;
+        run.assert_failed()
+            .assert_error_output_contains("stays in OpenBao and wraps nothing");
 
         let key = client::get(format!("{}/v1/transit/keys/vereniging-{failed}", bao.address))
             .token(&bao.token)
             .await?;
-        assert_eq!(key.status().as_u16(), 404, "no orphan key stays behind");
+        assert_eq!(key.status().as_u16(), 200, "the key stays");
         let id = VerenigingId::from(failed);
         assert!(id.scope(async || Vereniging::find(id).await).await?.is_none());
 
@@ -688,7 +690,7 @@ async fn every_page_says_when_the_vereniging_leaves_and_until_when_it_reads_only
     assert_eq!(banner(&app, a, &pen).await, Value::Null);
 
     let end = later(2);
-    set_end_date(&app, a, &pen, &bestuur, end).await;
+    set_end_date(&app, a, &pen, end).await;
     let leaving = json!({ "kind": "leaving", "date": end.to_string() });
     assert_eq!(banner(&app, a, &pen).await, leaving);
     assert_eq!(banner(&app, a, &bestuur).await, leaving);

@@ -3,7 +3,7 @@
 
 use laravel::auth::{Authorizable, policy};
 use laravel::errors::Status;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -18,7 +18,7 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{invitations, sign_in};
 use crate::models::boekjaar::today;
 use crate::models::{
-    AuditAction, AuditRecord, Grant, Passkey, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, Grant, MailKind, Passkey, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
     VerenigingStatus,
 };
 
@@ -520,7 +520,10 @@ impl SendInvitation {
             .await?;
 
         match message {
-            Some((person, message)) => mail::to(&person).send(message).await.map(drop),
+            Some((person, message)) => match MailKind::Invitation.to(&person).await? {
+                Some(mail) => mail.send(message).await.map(drop),
+                None => Ok(()),
+            },
             None => Ok(()),
         }
     }

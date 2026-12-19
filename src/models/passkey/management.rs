@@ -137,27 +137,26 @@ impl Passkey {
         Self::notify(user, PasskeyChange::Removed).await
     }
 
-    /// Queues one notice of `change` for the user and for each current penningmeester; for a reset,
-    /// or when the user is the penningmeester, for each current bestuurslid as well.
-    // NOTE: ASVS 5.0 6.3.7; the bestuur is told so that a takeover of the only penningmeester reaches
-    // a second person (decision on #288), and of every reset (decision on #443).
-    pub(super) async fn notify(user: &User, change: PasskeyChange) -> laravel::Result<()> {
+    /// Queues one notice of `change` for the user; for a change to a penningmeester's passkeys, or a
+    /// reset, for each other current penningmeester and bestuurslid as well.
+    // NOTE: ASVS 5.0 6.3.7; decision 12 on #759 (2026-12-18): others hear only of the penningmeester's
+    // passkeys, so a takeover of the only penningmeester reaches a second person, and of every reset.
+    pub(crate) async fn notify(user: &User, change: PasskeyChange) -> laravel::Result<()> {
         let holders = || Role::current().filter(Role::vereniging_id.eq(user.vereniging_id));
         let penningmeester = holders()
             .filter(Role::user_id.eq(user.id))
             .filter(Role::kind.eq(RoleKind::Penningmeester))
             .exists()
             .await?;
-        let kinds = if penningmeester || change.tells_the_bestuur() {
-            vec![RoleKind::Penningmeester, RoleKind::Bestuur]
+        let others = if penningmeester || change.tells_the_bestuur() {
+            holders()
+                .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
+                .filter(Role::user_id.ne(user.id))
+                .get()
+                .await?
         } else {
-            vec![RoleKind::Penningmeester]
+            Vec::new()
         };
-        let others = holders()
-            .filter(Role::kind.is_in(kinds))
-            .filter(Role::user_id.ne(user.id))
-            .get()
-            .await?;
         let recipients = std::iter::once(user.id).chain(others.iter().map(|role| role.user_id));
         for recipient in recipients {
             PasskeyNotice {

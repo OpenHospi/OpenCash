@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
+import { screenshot } from './session';
 
 for (const { slug, path } of screens) {
     test(`the ${slug} screen has one h1 and passes the axe scan`, async ({ page }) => {
@@ -678,3 +679,85 @@ test('the Congressus invoices wait as proposals to book, write off or skip', asy
         /€\s45,00 op Oninbare contributie, vandaag\./,
     );
 });
+
+test('a rejected vereniging sees the reason and the way to its export', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=rejected');
+    await expect(page.getByRole('main').getByText('Jullie aanmelding is afgewezen.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Reden: Geen vereniging')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Naar export' })).toHaveAttribute(
+        'href',
+        '/settings/export',
+    );
+});
+
+test('the penningmeester answers the team question from the banner', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=question');
+    await expect(page.getByText('Vraag van het OpenCash-team:')).toBeVisible();
+    await page.getByRole('main').getByRole('button', { name: 'Beantwoorden' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Vraag beantwoorden' });
+    await expect(dialog.getByRole('textbox', { name: 'Antwoord' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('an answered question says the answer is sent and offers no second answer', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=answered');
+    await expect(page.getByRole('status').filter({ hasText: 'Jullie antwoord is verstuurd.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Beantwoorden' })).toHaveCount(0);
+});
+
+/** Fails when the boxes of `a` and `b` share any area. */
+async function expectApart(a: Locator, b: Locator) {
+    const [one, two] = [await a.boundingBox(), await b.boundingBox()];
+    expect(one && two).toBeTruthy();
+    if (!one || !two) {
+        return;
+    }
+    const apart =
+        one.x + one.width <= two.x ||
+        two.x + two.width <= one.x ||
+        one.y + one.height <= two.y ||
+        two.y + two.height <= one.y;
+    expect(apart, `${JSON.stringify(one)} overlaps ${JSON.stringify(two)}`).toBe(true);
+}
+
+// NOTE: WCAG 2.2 SC 1.4.10 Reflow: at 320 CSS px nothing may cover other content.
+for (const width of [320, 390]) {
+    test(`the admin badge stays clear of the page title at ${width} px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto('/_fixtures/beheer/vereniging');
+        const main = page.getByRole('main');
+        await expectApart(
+            main.getByRole('navigation', { name: 'Kruimelpad' }).locator('[data-slot=breadcrumb-page]'),
+            main.getByText('Alleen metadata', { exact: true }),
+        );
+        await screenshot(page, testInfo, `beheer-vereniging-${width}`);
+    });
+
+    for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected']) {
+        test(`the ${banner} banner's button stays clear of its text at ${width} px`, async ({ page }, testInfo) => {
+            await page.setViewportSize({ width, height: 844 });
+            await page.goto(`/_fixtures/home?banner=${banner}`);
+            const alert = page.locator('[data-slot=alert]').first();
+            await expectApart(alert.locator('[data-slot=alert-description]'), alert.getByRole('button'));
+            await screenshot(page, testInfo, `banner-${banner}-${width}`);
+        });
+    }
+}
+
+for (const width of [320, 390]) {
+    test(`the Congressus buttons stay inside their card at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto('/_fixtures/instellingen/mollie?state=geboekt');
+        const card = page.locator('[data-slot=card]').filter({ has: page.getByLabel('API-sleutel') });
+        const outer = await card.boundingBox();
+        expect(outer).not.toBeNull();
+        for (const name of ['Vervangen', 'Nu ophalen', 'Sleutel verwijderen']) {
+            const box = await card.getByRole('button', { name }).boundingBox();
+            expect(box).not.toBeNull();
+            if (box && outer) {
+                expect(box.x).toBeGreaterThanOrEqual(outer.x);
+                expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
+            }
+        }
+    });
+}

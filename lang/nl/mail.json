@@ -89,12 +89,25 @@
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
     },
+    "issuer_linked": {
+        "subject": "Inloggen via de vereniging gekoppeld aan het account van :name",
+        "title": "Inloggen via de vereniging gekoppeld",
+        "body": "Het account van :name bij :vereniging kan nu ook inloggen via de vereniging.",
+        "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+    },
     "unknown_device": {
         "subject": "Nieuwe aanmelding bij :vereniging in OpenCash",
         "title": "Aangemeld op een nieuw apparaat",
         "body": "Op :time (Nederlandse tijd) is op je account bij :vereniging aangemeld vanaf een apparaat of browser waarmee je de afgelopen 90 dagen niet aanmeldde.",
         "unexpected": "Was jij dit niet? Verwijder dan meteen de passkeys die je niet kent onder Mijn account, en neem contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat iemand op jouw account bij :vereniging aanmeldde."
+    },
+    "leaving_set": {
+        "subject": "Einddatum gezet: :vereniging verlaat OpenCash",
+        "title": "Einddatum gezet",
+        "body": ":vereniging verlaat OpenCash na :date. Daarna blijft alles 30 dagen te lezen en te exporteren; daarna verwijdert OpenCash de administratie. Elk bestuurslid kan de einddatum tot die dag intrekken onder Instellingen > Export en opzeggen.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat de vereniging zich met dit adres aanmeldde."
     },
     "deletion_confirmed": {
         "subject": "De administratie van :vereniging is verwijderd",
@@ -202,5 +215,43 @@
         "reason": "Toelichting",
         "reply": "Heb je een vraag? Antwoord op deze e-mail.",
         "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "approved": {
+        "subject": "De aanmelding van :vereniging is goedgekeurd",
+        "title": "Aanmelding goedgekeurd",
+        "body": "Het OpenCash-team heeft de aanmelding van :vereniging goedgekeurd. Uitnodigingen, e-mail en de koppelingen met Mollie en Congressus werken nu.",
+        "reply": "Heb je een vraag? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "question": {
+        "subject": "Een vraag over de aanmelding van :vereniging",
+        "title": "Een vraag over jullie aanmelding",
+        "body": "Het OpenCash-team heeft een vraag over de aanmelding van :vereniging. De penningmeester beantwoordt haar in OpenCash, bovenaan het overzicht.",
+        "reason": "Vraag",
+        "reply": "Kom je er niet uit? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "rejected": {
+        "subject": "De aanmelding van :vereniging is afgewezen",
+        "title": "Aanmelding afgewezen",
+        "body": "Het OpenCash-team heeft de aanmelding van :vereniging afgewezen. De administratie is vanaf vandaag alleen te lezen en te exporteren, tot en met :until. Daarna verwijdert OpenCash alles. Download dus nu jullie export.",
+        "reason": "Reden",
+        "note": "Toelichting",
+        "reply": "Ben je het er niet mee eens? Antwoord op deze e-mail om bezwaar te maken. Het bestuur van Stichting OpenHospi beslist erover, en zolang het bezwaar loopt, verwijdert OpenCash niets.",
+        "reasons": {
+            "not_a_vereniging": "Geen vereniging",
+            "not_in_the_netherlands": "Niet in Nederland gevestigd",
+            "wrong_details": "De gegevens kloppen niet",
+            "no_answer": "Geen antwoord op onze vraag binnen 14 dagen",
+            "abuse": "Misbruik"
+        },
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "team_answer": {
+        "subject": "Antwoord van :vereniging",
+        "title": "Antwoord op een vraag",
+        "body": ":vereniging heeft jullie vraag over de aanmelding beantwoord.",
+        "button": "Antwoord lezen",
+        "why": "Je krijgt deze e-mail omdat dit adres de aanmeldingen voor het OpenCash-team ontvangt."
     }
 }

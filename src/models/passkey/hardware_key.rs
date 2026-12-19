@@ -6,7 +6,7 @@
 
 use laravel::auth::Authorizable;
 use laravel::db;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use laravel::url;
@@ -16,7 +16,9 @@ use webauthn_rs::prelude::{Credential as WebauthnCredential, Passkey as Credenti
 use super::Passkey;
 use crate::http::handlers::account_passkeys;
 use crate::http::handlers::language::Locale;
-use crate::models::{AuditAction, AuditRecord, LedgerPolicy, Role, RoleKind, User, UserId, Vereniging, VerenigingId};
+use crate::models::{
+    AuditAction, AuditRecord, LedgerPolicy, MailKind, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+};
 
 /// Tells whether a passkey can never leave its authenticator: its backup-eligible flag is off.
 // NOTE: WebAuthn Level 3, 6.1 and 6.1.3: without attestation the BE flag is the only sign of a
@@ -190,6 +192,9 @@ impl HardwareKeyNotice {
             })
             .await?;
 
-        mail::to(&person).send(notice).await.map(drop)
+        match MailKind::HardwareKeyRequired.to(&person).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }
