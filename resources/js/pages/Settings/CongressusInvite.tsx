@@ -83,7 +83,10 @@ export default function CongressusInvite({ statuses, filters, selection, members
     return (
         <SettingsLayout
             title={t.settings.vereniging.title}
-            crumbs={[{ href: '/settings/users', label: t.settings.vereniging.sections.gebruikers }]}
+            crumbs={[
+                { href: '/settings/users', label: t.settings.vereniging.sections.gebruikers },
+                { label: t.congressusInvite.title },
+            ]}
             sections={sections}
             current="/settings/users"
         >

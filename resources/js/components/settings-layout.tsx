@@ -14,6 +14,7 @@ import { useMessages } from '@/lang';
 
 interface Props {
     title: string;
+    /** The steps below the settings, down to this page. */
     crumbs?: Crumb[];
     sections: { href: string; label: string }[];
     current: string;
@@ -30,9 +31,13 @@ export function SettingsLayout({ title, crumbs, sections, current, action, wide 
     const t = useMessages();
     const section = sections.find((item) => item.href === current);
     const several = sections.length > 1;
+    // The breadcrumb reads from the settings down: Instellingen › Koppelingen › Mollie.
+    const trail = crumbs ?? [];
+    const here = trail.at(-1)?.label ?? title;
+    const above = trail.length > 0 ? [{ label: title, href: sections[0]?.href }, ...trail.slice(0, -1)] : [];
 
     return (
-        <Page title={title} crumbs={crumbs}>
+        <Page title={title} crumbs={above} here={here}>
             <Separator />
             <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
                 <aside className="lg:w-1/5">
