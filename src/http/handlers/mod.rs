@@ -76,6 +76,8 @@ pub mod leaving;
 pub mod mollie_authorizations;
 pub mod mollie_connections;
 pub mod mollie_days;
+pub mod mollie_invoices;
+pub mod mollie_movements;
 pub mod mollie_openings;
 pub mod mollie_settlements;
 pub mod mollie_starts;
