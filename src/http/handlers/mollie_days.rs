@@ -24,7 +24,7 @@ pub async fn store(
         Locale::En => format!("Mollie payments {on}"),
         Locale::Nl => format!("Mollie-betalingen {}", on.strftime("%d-%m-%Y")),
     };
-    MollieTransaction::confirm_day(&user, &request_id.to_string(), on, form, description).await?;
+    MollieTransaction::confirm_day(&user, &request_id.to_string(), on, form, description, None).await?;
 
     Ok(Redirect::back())
 }

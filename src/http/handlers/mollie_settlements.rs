@@ -22,7 +22,7 @@ pub async fn store(
         Locale::En => "Mollie costs of a settlement".to_owned(),
         Locale::Nl => "Mollie-kosten van een uitbetaling".to_owned(),
     };
-    MollieSettlement::confirm(&user, &request_id.to_string(), id, form, description).await?;
+    MollieSettlement::confirm(&user, &request_id.to_string(), id, form, description, None).await?;
 
     Ok(Redirect::back())
 }

@@ -28,7 +28,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The Mollie website profile Congressus takes its payments through, which the
             // penningmeester marks; its payments settle Congressus invoices on Debiteuren.
             table.text("congressus_profile").nullable();
+            // Who turned on booking Mollie's proposals without a click, and when; off when empty.
+            table.foreign_id("automatic_by").nullable();
+            table.timestamp_tz("automatic_at").nullable();
             table.unique(["vereniging_id"]);
+            table
+                .foreign(["vereniging_id", "automatic_by"])
+                .references("users", ["vereniging_id", "id"]);
+            table.check(
+                "mollie_connections_automatic_check",
+                db::raw!("(automatic_by IS NULL) = (automatic_at IS NULL)"),
+            );
         })
         .await?;
     tx.query(RULES).unprepared().await?;

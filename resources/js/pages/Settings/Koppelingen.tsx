@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { DatePicker } from '@/components/DatePicker';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 
+import { Hint } from '@/components/hint';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -27,6 +28,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -63,6 +65,8 @@ interface Props {
         connectedAt: string;
         start: { on: string; account: string | null } | null;
         congressusProfile: string | null;
+        /** Who turned on booking the proposals without a click, and when; null while it is off. */
+        automatic: { by: string; at: string } | null;
     } | null;
     setup: Setup;
     mollieAvailable: boolean;
@@ -133,6 +137,7 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
                         )}
                         {setup.opening && <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />}
                         {setup.profiles && <ProfileForm profiles={setup.profiles} chosen={mollie.congressusProfile} />}
+                        {mollie.start && <AutomaticSwitch automatic={mollie.automatic} canEdit={canEdit} />}
                     </CardContent>
                 )}
                 {canEdit && mollieAvailable && (
@@ -164,6 +169,43 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
                 )}
             </Card>
         </SettingsLayout>
+    );
+}
+
+/** Books Mollie's proposals without a click; off by default, and only the penningmeester switches it. */
+function AutomaticSwitch({
+    automatic,
+    canEdit,
+}: {
+    automatic: NonNullable<Props['mollie']>['automatic'];
+    canEdit: boolean;
+}) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const format = useFormat();
+
+    return (
+        <Field orientation="horizontal">
+            <Switch
+                id="mollie-automatic"
+                checked={automatic !== null}
+                disabled={!canEdit}
+                onCheckedChange={(on) => router.post(`${MOLLIE}/automatic`, { on }, { preserveScroll: true })}
+            />
+            <div className="flex flex-col">
+                <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor="mollie-automatic" className="font-normal">
+                        {k.automatic}
+                    </FieldLabel>
+                    <Hint text={k.automaticWhy} />
+                </div>
+                {automatic && (
+                    <p className="text-sm text-muted-foreground">
+                        {k.automaticOn(automatic.by, format.date(automatic.at))}
+                    </p>
+                )}
+            </div>
+        </Field>
     );
 }
 

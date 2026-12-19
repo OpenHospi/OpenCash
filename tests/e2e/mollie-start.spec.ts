@@ -53,3 +53,14 @@ test('an unreachable Mollie lists no profile', async ({ page }) => {
     ).toBeVisible();
     await expect(page.getByLabel('Websiteprofiel van Congressus')).toHaveCount(0);
 });
+
+test('automatic booking shows who turned it on and starts off elsewhere', async ({ page }, testInfo) => {
+    await page.goto('/_fixtures/instellingen/mollie?state=geboekt');
+    await expect(page.getByRole('switch', { name: 'Automatisch boeken' })).toBeChecked();
+    await expect(page.getByText('Aangezet door Sam de Penningmeester op 2 dec 2026')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'mollie-automatic');
+
+    await page.goto('/_fixtures/instellingen/mollie?state=beginsaldo');
+    await expect(page.getByRole('switch', { name: 'Automatisch boeken' })).not.toBeChecked();
+});

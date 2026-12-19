@@ -69,6 +69,19 @@ pub async fn index(
                 "organization": connection.organization_name().await?,
                 "connectedAt": connection.connected_at,
                 "congressusProfile": connection.congressus_profile,
+                "automatic": match connection.automatic_by {
+                    Some(by) => Some(json!({
+                        "by": User::query()
+                            .filter(User::vereniging_id.eq(user.vereniging_id) & User::id.eq(by))
+                            .first_or_fail()
+                            .await?
+                            .person()
+                            .await?
+                            .name,
+                        "at": connection.automatic_at,
+                    })),
+                    None => None,
+                },
                 "start": connection.pull_from.map(|on| json!({
                     "on": on,
                     "account": connection.account_id.and_then(label),

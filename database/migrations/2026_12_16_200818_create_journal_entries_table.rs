@@ -238,6 +238,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.integer("line_count");
             // The beginbalans of the vereniging's first boekjaar in OpenCash.
             table.boolean("opening").default(false);
+            // The rule that posted the entry without a click; `posted_by` turned the rule on.
+            table.text("automatic").nullable();
             table.unique(["vereniging_id", "id"]);
             table.unique(["boekjaar_id", "number"]);
             table.unique(["vereniging_id", "corrects"]);
@@ -253,6 +255,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(description) > 29 AND get_byte(description, 0) = 1"),
             );
             table.check("journal_entries_line_count_check", db::raw!("line_count >= 2"));
+            table.check(
+                "journal_entries_automatic_check",
+                db::raw!("automatic IN ('mollie_day', 'mollie_settlement', 'mollie_invoice')"),
+            );
             table.check(
                 "journal_entries_opening_check",
                 db::raw!("NOT opening OR (reverses IS NULL AND corrects IS NULL)"),
