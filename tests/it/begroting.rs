@@ -56,6 +56,7 @@ async fn line(number: &str, side: Side, amount: i64, kostenplaats: KostenplaatsI
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     })
 }
 
@@ -514,6 +515,7 @@ async fn equity(number: &str, side: Side, amount: i64, mutatie: Option<&str>) ->
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: mutatie.map(str::to_owned),
+        relatie: None,
     })
 }
 

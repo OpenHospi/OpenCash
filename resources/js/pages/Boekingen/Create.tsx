@@ -55,6 +55,8 @@ interface DraftLine {
     rubriek?: Rubriek | null;
     /** The RGS mutatie code of a memoriaal line on a balans account, kept from the line it corrects. */
     rgs_mutatie?: string | null;
+    /** Who owes or is owed the amount of a line on a debiteuren or crediteuren account. */
+    relatie?: number | null;
 }
 
 /** The form a concept saved, as the server decrypted it. */
@@ -77,6 +79,10 @@ interface Props {
     /** The active kostenplaatsen by number; the value is the id. */
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
+    /** The relaties by name; the value is the id. */
+    relaties: Numbered[];
+    /** The relatie of the last line on each debiteuren or crediteuren account, which a new line proposes. */
+    lastRelaties: Record<string, number>;
     today: string;
     /** Whether the vereniging is btw-plichtig today, which shows the btw of each line. */
     btw: boolean;
@@ -872,6 +878,8 @@ interface Row {
     rubriek?: Rubriek;
     /** The mutatie code with the account it belongs to; it goes when the account changes. */
     mutatie?: { account: string; code: string };
+    openItems?: boolean;
+    relatie?: string;
 }
 
 function Memoriaal({
@@ -879,6 +887,8 @@ function Memoriaal({
     budgets,
     kostenplaatsen,
     subkostenplaatsen,
+    relaties,
+    lastRelaties,
     today,
     start,
     concept,
@@ -902,6 +912,8 @@ function Memoriaal({
                       key,
                       account: account?.number ?? '',
                       kind: account?.kind,
+                      openItems: account?.openItems,
+                      relatie: field(line.relatie),
                       kostenplaats: field(line.kostenplaats) ?? first,
                       subkostenplaats: field(line.subkostenplaats),
                       debit: line.debit ?? 0,
@@ -961,7 +973,10 @@ function Memoriaal({
                     columns={columns}
                     headers={[
                         { key: 'account', label: n.account },
-                        { key: 'kostenplaats', label: t.common.kostenplaats },
+                        {
+                            key: 'kostenplaats',
+                            label: rows.some((row) => row.openItems) ? n.kostenplaatsOrRelatie : t.common.kostenplaats,
+                        },
                         ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
                         { key: 'debit', label: n.debit, end: true },
                         { key: 'credit', label: n.credit, end: true },
@@ -993,7 +1008,12 @@ function Memoriaal({
                                 defaultNumber={row.account || undefined}
                                 error={error(path('account'))}
                                 onAccount={(account) =>
-                                    update(row.key, { account: account?.number ?? '', kind: account?.kind })
+                                    update(row.key, {
+                                        account: account?.number ?? '',
+                                        kind: account?.kind,
+                                        openItems: account?.openItems,
+                                        relatie: account ? field(lastRelaties[account.value]) : undefined,
+                                    })
                                 }
                             />
                             {result ? (
@@ -1024,7 +1044,22 @@ function Memoriaal({
                                 </>
                             ) : (
                                 <>
-                                    <span className="hidden @3xl:block" />
+                                    {row.openItems ? (
+                                        <NumberedSelect
+                                            key={row.account}
+                                            id={`${tableId}-relatie-${row.key}`}
+                                            name={`lines[${index}][relatie]`}
+                                            label={n.relatie}
+                                            labelClassName="@3xl:sr-only"
+                                            items={relaties}
+                                            defaultValue={row.relatie}
+                                            optional
+                                            placeholder={n.relatieNone}
+                                            onValue={(relatie) => update(row.key, { relatie })}
+                                        />
+                                    ) : (
+                                        <span className="hidden @3xl:block" />
+                                    )}
                                     {subkostenplaatsen && <span className="hidden @3xl:block" />}
                                 </>
                             )}
@@ -1040,7 +1075,8 @@ function Memoriaal({
                                     error(path('kostenplaats')) ??
                                     error(path('subkostenplaats')) ??
                                     error(path('rubriek')) ??
-                                    error(path('rgs_mutatie'))
+                                    error(path('rgs_mutatie')) ??
+                                    error(path('relatie'))
                                 }
                                 onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
                             />

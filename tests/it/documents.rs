@@ -238,6 +238,7 @@ async fn expense(a: VerenigingId, pen: &User) -> laravel::Result<JournalEntry> {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             },
             NewLine {
                 account: bank,
@@ -246,6 +247,7 @@ async fn expense(a: VerenigingId, pen: &User) -> laravel::Result<JournalEntry> {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             },
         ],
     )?;

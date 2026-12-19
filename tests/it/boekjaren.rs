@@ -830,6 +830,7 @@ async fn transfer(pen: &User, on: Date) -> laravel::Result<JournalEntry> {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             };
             let lines = vec![
                 line(id("1000").await?, Side::Debit),

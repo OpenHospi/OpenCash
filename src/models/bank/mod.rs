@@ -26,7 +26,7 @@ mod line;
 
 pub use file::{BankFile, BankFileId};
 pub use import::{BankStatement, BankStatements, Imported, PONTO, UPLOAD};
-pub use line::{BankLine, BankLineId, Duplicate, LineDetails, Processing, Proposal};
+pub use line::{BankLine, BankLineId, COUNTERPARTY_INDEX, Duplicate, LineDetails, Processing, Proposal};
 
 super::id! {
     /// Identifies a bank account of the vereniging.
