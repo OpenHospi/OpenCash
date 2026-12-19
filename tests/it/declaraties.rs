@@ -3,9 +3,10 @@
 
 use std::io::Cursor;
 
+use app::mail::{DeclaratieMail, DeclaratieNotice};
 use app::models::{
-    Account, AuditAction, AuditRecord, BankLine, BtwPlicht, BtwStatus, Declaratie, DeclaratieKind, DeclaratieMail,
-    DeclaratieNotice, DeclaratieStatus, Document, JournalEntry, JournalLine, User, VerenigingId,
+    Account, AuditAction, AuditRecord, BankLine, BtwPlicht, BtwStatus, Declaratie, DeclaratieKind, DeclaratieStatus,
+    Document, JournalEntry, JournalLine, User, VerenigingId,
 };
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use laravel::db;

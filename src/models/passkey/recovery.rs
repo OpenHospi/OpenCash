@@ -7,20 +7,19 @@
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use laravel::db;
-use laravel::mail::Mailable;
 use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use webauthn_rs::prelude::{PasskeyRegistration, RegisterPublicKeyCredential, Webauthn};
 
 use super::notice::PasskeyChange;
 use super::{Passkey, PasskeyError, lock};
+use crate::mail::RecoveryCodeMail;
 use crate::models::Locale;
 use crate::models::{AuditAction, AuditRecord, MailKind, User, UserId, Vereniging, VerenigingId};
 
 /// How long the e-mailed code works, and the new passkey may be made after it.
 // NOTE: ASVS 5.0 6.5.5: an out-of-band code lives 10 minutes at most.
-const LIFETIME: SignedDuration = SignedDuration::from_mins(10);
+pub const RECOVERY_CODE_LIFETIME: SignedDuration = SignedDuration::from_mins(10);
 
 /// How many wrong e-mailed codes a recovery takes before it ends.
 // NOTE: ASVS 5.0 6.6.3: a code of 6 digits needs a limit on guesses; 5 in 10^6 leaves 1 in 200 000.
@@ -123,7 +122,7 @@ impl Recovery {
     /// Checks the e-mailed code a user typed. A recovery that never matched an account refuses
     /// every code, as a wrong one.
     pub fn check(mut self, typed: &str) -> Check {
-        if laravel::now().timestamp().duration_since(self.issued) >= LIFETIME {
+        if laravel::now().timestamp().duration_since(self.issued) >= RECOVERY_CODE_LIFETIME {
             return Check::Over;
         }
         let digits: String = typed.chars().filter(char::is_ascii_digit).collect();
@@ -151,7 +150,7 @@ impl Recovery {
 impl Recovered {
     /// Tells whether the new passkey may still be made.
     pub fn holds(&self) -> bool {
-        laravel::now().timestamp().duration_since(self.issued) < LIFETIME
+        laravel::now().timestamp().duration_since(self.issued) < RECOVERY_CODE_LIFETIME
     }
 }
 
@@ -197,46 +196,6 @@ impl Passkey {
         Self::notify(&user, PasskeyChange::Recovered).await?;
 
         Ok(user)
-    }
-}
-
-/// The e-mail with the code that, with a recovery code, lets a user make a new passkey.
-#[derive(Debug, Mailable)]
-#[mail(subject = "{subject}", view = "mail.recovery-code")]
-pub struct RecoveryCodeMail {
-    subject: String,
-    t: Value,
-    why: String,
-    locale: Locale,
-    code: String,
-    minutes: i64,
-}
-
-impl RecoveryCodeMail {
-    /// Writes the e-mail of `code` in `locale`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, code: &str) -> laravel::Result<Self> {
-        let (t, subject) = crate::mail::strings(locale, "recovery_code")?;
-        let why = crate::mail::why(&t, "recovery_code")?;
-
-        Ok(Self {
-            subject,
-            t,
-            why,
-            locale,
-            code: code.to_owned(),
-            minutes: LIFETIME.as_mins(),
-        })
-    }
-}
-
-impl RecoveryCodeMail {
-    /// Returns the code the e-mail carries.
-    pub fn code(&self) -> &str {
-        &self.code
     }
 }
 

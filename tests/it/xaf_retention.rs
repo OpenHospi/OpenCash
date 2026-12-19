@@ -4,7 +4,7 @@
 //! The files read in from the package before go when their retention ends: the closed file on its
 //! own date, the current file and the switch with the first boekjaar (docs/ARCHITECTURE.md 4.11).
 
-use app::models::retention::{RetentionMail, RetentionMailing};
+use app::mail::{RetentionMail, RetentionMailing};
 use app::models::xaf_switch::FileKind;
 use app::models::{AuditAction, AuditRecord, XafAccount, XafCode, XafFile, XafLine, XafSwitch};
 use laravel::db;

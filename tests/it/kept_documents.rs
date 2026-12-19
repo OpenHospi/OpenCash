@@ -4,7 +4,7 @@
 //! Documents that are still current outlast their boekjaar: an asset on the balance sheet or an
 //! "Actueel tot" keeps their entry until its own date (docs/ARCHITECTURE.md 4.11).
 
-use app::models::retention::{KeptMail, KeptMailing, RetentionMail, RetentionMailing};
+use app::mail::{KeptMail, KeptMailing, RetentionMail, RetentionMailing};
 use app::models::{
     Asset, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, DocumentId, Grant, JournalEntry, JournalEntryId,
     User, VerenigingId,

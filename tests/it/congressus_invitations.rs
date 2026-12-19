@@ -7,7 +7,8 @@
 //! that may not.
 
 use app::config::services::OpenBao;
-use app::models::{Invitation, InvitationMail, SendInvitation, User, VerenigingId, VerenigingStatus};
+use app::mail::{InvitationMail, SendInvitation};
+use app::models::{Invitation, User, VerenigingId, VerenigingStatus};
 use laravel::http::client::{self, Request};
 use laravel::mail;
 use laravel::model::update;
