@@ -1,10 +1,19 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { screenshot } from './session';
+
+/** Opens a day and its booking dialog once the day's panel has opened in full. */
+async function openDay(page: Page, day: RegExp) {
+    await page.getByRole('button', { name: day }).click();
+    const book = page.getByRole('button', { name: /Mollie .* boeken/ });
+    // A click on the button while the panel still slides open, clipped, sometimes opens no dialog.
+    await expect(book).toBeInViewport({ ratio: 1 });
+    await book.click();
+}
 
 test('a Mollie day opens to its payments with the proposed account', async ({ page }, testInfo) => {
     await page.goto('/_fixtures/te-verwerken/mollie');
@@ -19,9 +28,9 @@ test('a Mollie day opens to its payments with the proposed account', async ({ pa
 
 test('the penningmeester books a day with Onthouden per payment', async ({ page }, testInfo) => {
     await page.goto('/_fixtures/te-verwerken/mollie');
-    await page.getByRole('button', { name: /15 sep 2026/ }).click();
-    await page.getByRole('button', { name: /Mollie .* boeken/ }).click();
+    await openDay(page, /15 sep 2026/);
     const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('checkbox', { name: 'Onthouden' })).toHaveCount(3);
     await expect(dialog.getByRole('button', { name: 'Bevestigen' })).toBeVisible();
     await expectNoAxeViolations(page);
@@ -30,8 +39,7 @@ test('the penningmeester books a day with Onthouden per payment', async ({ page 
 
 test('a refund of a booked payment keeps its account', async ({ page }) => {
     await page.goto('/_fixtures/te-verwerken/mollie');
-    await page.getByRole('button', { name: /16 sep 2026/ }).click();
-    await page.getByRole('button', { name: /Mollie .* boeken/ }).click();
+    await openDay(page, /16 sep 2026/);
     await expect(page.getByRole('dialog').getByText(/Op de rekening van de betaling: 8100/)).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(0);
 });

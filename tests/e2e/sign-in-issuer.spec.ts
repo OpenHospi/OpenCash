@@ -66,7 +66,7 @@ test('a sign-in through the issuer that was not started here lands on the sign-i
  * Serves the passkeys page as a user without a passkey who signs in through the issuer sees it. The
  * journeys have no issuer to sign in at, so the browser rewrites the props of a passkey user's page.
  */
-async function asIssuerUser(page: Page, reauthenticated: boolean) {
+async function asIssuerUser(page: Page, reauthenticated: boolean, handover = false) {
     await page.route('**/account/passkeys', async (route) => {
         if (route.request().resourceType() !== 'document') {
             return route.continue();
@@ -76,7 +76,7 @@ async function asIssuerUser(page: Page, reauthenticated: boolean) {
             /(<script data-page="app" type="application\/json">)(.*?)(<\/script>)/s,
             (_, open: string, json: string, close: string) => {
                 const data = JSON.parse(json) as { props: Record<string, unknown> };
-                data.props = { ...data.props, passkeys: [], confirm: null, issuer: { reauthenticated } };
+                data.props = { ...data.props, passkeys: [], confirm: null, issuer: { reauthenticated, handover } };
                 return `${open}${JSON.stringify(data).replaceAll('</', '<\\/')}${close}`;
             },
         );
@@ -321,4 +321,37 @@ test('a passkey user sees the issuer link under the passkeys, open and then link
     await expect(page.getByText('Gekoppeld')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Koppelen' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+});
+
+test('a holder without a passkey who signs in through the issuer hands the account over after signing in there again', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    const { link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+    await asIssuerUser(page, false);
+    await page.goto('/account/passkeys');
+    await page.getByRole('button', { name: 'Overdragen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Account overdragen' });
+    await expect(dialog).toContainText('Log eerst opnieuw in via je vereniging.');
+    await expect(dialog.getByRole('textbox')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'overdragen-eerst-uitgever');
+
+    // Back from the issuer, the handover dialog asks the new person's name at once, and the passkey
+    // dialog stays closed.
+    await page.unrouteAll();
+    await asIssuerUser(page, true, true);
+    await page.goto('/account/passkeys');
+    const back = page.getByRole('dialog', { name: 'Account overdragen' });
+    await expect(back.getByRole('textbox', { name: 'Naam van de nieuwe persoon' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'overdragen-na-uitgever');
 });

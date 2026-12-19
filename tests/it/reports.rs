@@ -1560,7 +1560,7 @@ async fn a_closed_boekjaar_reports_with_the_rgs_codes_it_closed_with(app: Applic
     let books = books(&pen, a).await?;
     let (bank, drukwerk) = a
         .scope(async || {
-            Boekjaar::close(&pen, books.first).await?;
+            Boekjaar::close(&pen, books.first, None).await?;
             Ok((account("1100").await?, account("4300").await?))
         })
         .await?;

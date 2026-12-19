@@ -11,7 +11,7 @@ use laravel::config::Env;
 use laravel::mail::{Email, SentMessage, Transport};
 use lettre::Address;
 use lettre::address::{AddressError, Envelope};
-use lettre::transport::smtp::client::{AsyncSmtpConnection, TlsParameters};
+use lettre::transport::smtp::client::{AsyncSmtpConnection, Certificate, TlsParameters};
 use lettre::transport::smtp::extension::ClientId;
 use serde::Deserialize;
 use serde_json::Value;
@@ -47,13 +47,17 @@ pub fn why(t: &Value, mail: &str) -> laravel::Result<String> {
 /// How long one delivery may take, from the connection to the relay's reply to the message.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
-/// The relay of the `smtp` mailer, from `MAIL_HOST`, `MAIL_PORT` and `MAIL_REPLY_TO_ADDRESS`.
+/// The relay of the `smtp` mailer, from `MAIL_HOST`, `MAIL_PORT`, `MAIL_REPLY_TO_ADDRESS` and
+/// `MAIL_CA_FILE`.
 #[derive(Debug, Clone)]
 pub struct SmtpRelay {
     pub host: String,
     pub port: u16,
     /// The address of every message's `Reply-To` header, unless the message names its own.
     pub reply_to: String,
+    /// A PEM file of one more CA the relay's certificate may chain to, for a local relay such as
+    /// Mailpit; never set in production.
+    pub ca_file: Option<String>,
 }
 
 impl SmtpRelay {
@@ -63,7 +67,23 @@ impl SmtpRelay {
             host: env.require("MAIL_HOST"),
             port: env.require("MAIL_PORT"),
             reply_to: env.require("MAIL_REPLY_TO_ADDRESS"),
+            ca_file: env.get::<String>("MAIL_CA_FILE").filter(|path| !path.is_empty()),
         }
+    }
+
+    /// Returns the TLS parameters that check the relay's certificate against the public roots and
+    /// the CA of `MAIL_CA_FILE`, if set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the CA file cannot be read or holds no certificate.
+    pub fn tls(&self) -> laravel::Result<TlsParameters> {
+        let builder = TlsParameters::builder(self.host.clone());
+        let builder = match &self.ca_file {
+            Some(path) => builder.add_root_certificate(Certificate::from_pem(&std::fs::read(path)?)?),
+            None => builder,
+        };
+        Ok(builder.build_rustls()?)
     }
 }
 

@@ -14,8 +14,8 @@ use webauthn_rs::prelude::{
     PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, Webauthn,
 };
 
-use crate::http::handlers::issuer_sign_in;
 use crate::http::handlers::passkey_sign_in::answer;
+use crate::http::handlers::{account_handovers, issuer_sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::ONE_FACTOR;
 use crate::models::{Issuer, Passkey, PasskeyError, RolePolicy, SecondFactor, User, UserId, backed_up, device_bound};
@@ -120,6 +120,7 @@ pub async fn index(
         if held.is_empty() && user.issuer_subject_index.is_some() && Issuer::of(user.vereniging_id).await?.is_some() {
             Some(json!({
                 "reauthenticated": issuer_sign_in::holds_reauthentication(&session, user.id, CHALLENGE_LIFETIME),
+                "handover": session.get::<bool>(account_handovers::ASKED).unwrap_or_default(),
             }))
         } else {
             None

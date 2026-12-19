@@ -80,7 +80,7 @@ async fn a_pending_vereniging_mails_no_declaratie_or_reopened_boekjaar(app: Appl
     let queue = queue::fake();
     a.scope(async || {
         let id = Boekjaar::query().first_or_fail().await?.id;
-        Boekjaar::close(&pen, id).await?;
+        Boekjaar::close(&pen, id, None).await?;
         Boekjaar::reopen(&pen, id, "Late bon").await
     })
     .await?;
