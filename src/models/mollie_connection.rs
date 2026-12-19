@@ -63,6 +63,12 @@ pub struct MollieConnection {
     pub automatic_by: Option<UserId>,
     #[default]
     pub automatic_at: Option<Timestamp>,
+    /// The Mollie webhook subscription that starts the pull sooner.
+    #[default]
+    pub webhook_id: Option<String>,
+    /// Its signing secret, encrypted as record `mollie_connections/<id>/webhook_secret`.
+    #[default]
+    pub webhook_secret: Option<Vec<u8>>,
 }
 
 /// Why connecting or disconnecting Mollie did not happen.
@@ -198,19 +204,21 @@ impl MollieConnection {
         }
     }
 
-    /// Revokes the refresh token at Mollie, then removes the connection with an audit record.
+    /// Removes the webhook subscription and revokes the refresh token at Mollie, then removes the
+    /// connection with an audit record.
     ///
     /// # Errors
     ///
     /// Returns [`MollieConnectionError::NotConfigured`] without a Mollie app, a
     /// [`MollieConnectionError::Mollie`] when Mollie cannot be reached, a [`KeyError`] and the
     /// database's error; the connection stays then, so a retry revokes it.
-    async fn end(self, actor: Option<UserId>, source: &str) -> laravel::Result<()> {
+    async fn end(mut self, actor: Option<UserId>, source: &str) -> laravel::Result<()> {
         let config = laravel::config();
         let app = config
             .section::<Mollie>()
             .app()
             .ok_or(MollieConnectionError::NotConfigured)?;
+        self.unsubscribe().await?;
         let token = self.decrypt_refresh_token().await?;
         // NOTE: Mollie docs "Authentication (via OAuth)": either party may revoke; a token the
         // merchant revoked already is refused, and the connection has ended all the same.
@@ -632,7 +640,7 @@ impl MollieConnection {
     }
 }
 
-async fn seal(vereniging: VerenigingId, id: i64, field: &str, plaintext: &[u8]) -> laravel::Result<Vec<u8>> {
+pub(super) async fn seal(vereniging: VerenigingId, id: i64, field: &str, plaintext: &[u8]) -> laravel::Result<Vec<u8>> {
     encryption::encrypt(
         vereniging,
         &encryption::record("mollie_connections", id, field),

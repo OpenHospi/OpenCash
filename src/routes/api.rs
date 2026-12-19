@@ -6,7 +6,7 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::csp_reports;
+use crate::http::handlers::{csp_reports, mollie_webhooks};
 
 pub fn routes(route: &mut Router) {
     // The deploy workflow requires this exact body from the public URL, so it holds the version and nothing else.
@@ -17,4 +17,9 @@ pub fn routes(route: &mut Router) {
     route
         .post("/csp-report", csp_reports::store)
         .middleware(Throttle::per_minute(30).bucket("csp-report"));
+    // A webhook only queues a pull, which runs once per vereniging at a time; the allowance keeps
+    // forged calls from spending the signature check without end.
+    route
+        .post("/webhooks/mollie/{connection}", mollie_webhooks::store)
+        .middleware(Throttle::per_minute(120).bucket("mollie-webhook"));
 }
