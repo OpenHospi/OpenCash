@@ -239,3 +239,52 @@ fn jpeg(image: &DynamicImage) -> Result<Vec<u8>, Unreadable> {
 
     Ok(out)
 }
+
+/// Draws a white page the size of `page`, a kept JPEG, to take its place.
+///
+/// # Errors
+///
+/// Returns [`Unreadable::Photo`] when `page` does not decode.
+pub fn blank(page: &[u8]) -> Result<Vec<u8>, Unreadable> {
+    let (width, height) = ImageReader::new(Cursor::new(page))
+        .with_guessed_format()
+        .map_err(image::ImageError::IoError)?
+        .into_dimensions()?;
+
+    jpeg(&DynamicImage::ImageRgb8(RgbImage::from_pixel(
+        width,
+        height,
+        image::Rgb([255, 255, 255]),
+    )))
+}
+
+/// Empties page `number` of a PDF, counted from 1: its content, resources and annotations go, the
+/// page and its size stay, and every object no other page uses leaves the file.
+///
+/// # Errors
+///
+/// Returns [`Unreadable::Pdf`] for a PDF that does not open or save, and [`Unreadable::NoPages`]
+/// when it has no page `number`.
+// NOTE: ISO 32000-1 7.7.3.3 (Table 30): a page draws only what its Contents and Resources name, so
+// an empty content stream and no resources leave a blank page of the same MediaBox.
+pub fn blank_pdf_page(pdf: &[u8], number: u32) -> Result<Vec<u8>, Unreadable> {
+    let mut document = lopdf::Document::load_mem(pdf).map_err(|_| Unreadable::Pdf)?;
+    let page = *document.get_pages().get(&number).ok_or(Unreadable::NoPages)?;
+    let content = document
+        .try_add_object(lopdf::Stream::new(lopdf::Dictionary::new(), Vec::new()))
+        .map_err(|_| Unreadable::Pdf)?;
+    let dictionary = document
+        .get_object_mut(page)
+        .and_then(lopdf::Object::as_dict_mut)
+        .map_err(|_| Unreadable::Pdf)?;
+    dictionary.set("Contents", content);
+    dictionary.set("Resources", lopdf::Dictionary::new());
+    for key in [b"Annots".as_slice(), b"Thumb", b"PieceInfo", b"Metadata"] {
+        dictionary.remove(key);
+    }
+    document.prune_objects();
+    let mut out = Vec::new();
+    document.save_to(&mut out).map_err(|_| Unreadable::Pdf)?;
+
+    Ok(out)
+}

@@ -3924,6 +3924,7 @@ dependencies = [
  "jiff 1.1.1",
  "laravel-rust",
  "lettre",
+ "lopdf",
  "mimalloc",
  "opencash-bank",
  "opencash-money",

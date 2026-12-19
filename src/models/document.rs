@@ -549,6 +549,28 @@ impl Document {
         Ok((bytes, media_type))
     }
 
+    /// Replaces preview page `number` with a white page of its size and empties that page of the
+    /// PDF as it came; a photo's one page is its whole file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a page the document does not have, [`DocumentError::Unreadable`] for a
+    /// page or PDF that does not open, a [`KeyError`] and the error of the file storage.
+    pub(crate) async fn blank_page(&self, number: i16) -> laravel::Result<()> {
+        (1..=self.pages).contains(&number).then_some(()).or_abort(404)?;
+        let page = number.to_string();
+        let blank = preview::blank(&self.get(&page).await?).map_err(DocumentError::from)?;
+        match self.get("original").await {
+            Err(error) if error.is::<NotFound>() => {}
+            original => {
+                let pdf = preview::blank_pdf_page(&original?, u32::try_from(number)?).map_err(DocumentError::from)?;
+                self.put("original", &pdf).await?;
+            }
+        }
+
+        self.put(&page, &blank).await
+    }
+
     /// Moves the stored file and preview pages to the vereniging's current data key, during a data
     /// key replacement, and returns how many moved.
     ///
