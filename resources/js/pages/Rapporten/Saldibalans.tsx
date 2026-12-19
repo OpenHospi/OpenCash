@@ -28,12 +28,16 @@ interface Props {
         credit: number;
         /** On the account of the result: the earlier result no resultaatbestemming booked yet, a profit positive. */
         unappropriated: number | null;
+        /** The saldo of the boekjaar before, debit positive; null when the account had none. */
+        previous: number | null;
     }[];
     total: { debit: number; credit: number };
+    /** The boekjaar before, whose saldi show beside; null for a first boekjaar. */
+    prior: { label: string } | null;
 }
 
 /** The saldo of every account at the end of the boekjaar, with the totals the server computed. */
-export default function Saldibalans({ boekjaren, rows, total }: Props) {
+export default function Saldibalans({ boekjaren, rows, total, prior }: Props) {
     const t = useMessages();
     const { money } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
@@ -57,6 +61,11 @@ export default function Saldibalans({ boekjaren, rows, total }: Props) {
                             <TableHead className="hidden sm:table-cell">{t.rapporten.kind}</TableHead>
                             <TableHead className="text-right">{t.rapporten.debit}</TableHead>
                             <TableHead className="text-right">{t.rapporten.credit}</TableHead>
+                            {prior && (
+                                <TableHead className="hidden text-right text-muted-foreground md:table-cell">
+                                    {prior.label}
+                                </TableHead>
+                            )}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -82,6 +91,11 @@ export default function Saldibalans({ boekjaren, rows, total }: Props) {
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">{amount(row.debit)}</TableCell>
                                 <TableCell className="text-right tabular-nums">{amount(row.credit)}</TableCell>
+                                {prior && (
+                                    <TableCell className="hidden text-right text-muted-foreground tabular-nums md:table-cell">
+                                        {row.previous === null ? '' : money(row.previous)}
+                                    </TableCell>
+                                )}
                             </TableRow>
                         ))}
                     </TableBody>
@@ -91,6 +105,7 @@ export default function Saldibalans({ boekjaren, rows, total }: Props) {
                             <TableCell className="hidden sm:table-cell" />
                             <TableCell className="text-right tabular-nums">{money(total.debit)}</TableCell>
                             <TableCell className="text-right tabular-nums">{money(total.credit)}</TableCell>
+                            {prior && <TableCell className="hidden md:table-cell" />}
                         </TableRow>
                     </TableFooter>
                 </Table>

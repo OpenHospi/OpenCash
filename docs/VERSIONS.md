@@ -137,6 +137,7 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 | RFC 5321 | Simple Mail Transfer Protocol, sha256 `7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 5652 | Cryptographic Message Syntax (CMS), sha256 `dbd209ae7844031f51722c4d9e2d1fa3fff3081319851d581f914f5f0147f918` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 5869 | HMAC-based Extract-and-Expand Key Derivation Function (HKDF), sha256 `7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
+| RFC 5958 | Asymmetric Key Packages, sha256 `82778b9ce7b34f02b5ae9777bfb9e42579744aebd2e1479f476513864525af67` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 6177 | IPv6 Address Assignment to End Sites, sha256 `6964b32276721dfa8b52ac6091e21dd38ce3601856be5fb4a0fa4d5f0305f4ca` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 6265 | HTTP State Management Mechanism, sha256 `dc4177094813e85a44a7897b892b76bc09160b3a03aea44f0f511f3a98f91933` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 6749 | The OAuth 2.0 Authorization Framework, sha256 `f204fc8661d6c92d2ec6e0b54808f961a9ad26e792f57f312d9528335519bd71` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
@@ -150,6 +151,7 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 | RFC 7636 | Proof Key for Code Exchange by OAuth Public Clients, sha256 `1972e5d81cbaba7066cfd46374207bc2b4546b085ed5dd9b034e79e023e0ca31` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 7662 | OAuth 2.0 Token Introspection, sha256 `2b7d688cb849f093e860557ac97e6cddac2556d69a4386561b22cdf97bf13657` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 7748 | Elliptic Curves for Security, sha256 `279ca0ecc5e92e2962e27b846986aeb74729d9dd34bd4a04a362f80dcb596ad3` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
+| RFC 8017 | PKCS #1: RSA Cryptography Specifications Version 2.2, sha256 `1e72dc473d18df3fc5598cdc12795a9f18f36f1aef15abc23a55eb0d58151d11` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 8176 | Authentication Method Reference Values, sha256 `1ce9b7b6b8af9871b6e03c03c59537c17e10f678546cd2742efbee8a5aa116da` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 8259 | The JavaScript Object Notation (JSON) Data Interchange Format, sha256 `61a5378f4255c720beb2a4b4a63b29540147c140f36988bf086291989b4cd2d7` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 8414 | OAuth 2.0 Authorization Server Metadata, sha256 `16c816e4e0fdbffb7e910ff3017867bf39debe9cb7f52f5cbc508a052ed660e8` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |

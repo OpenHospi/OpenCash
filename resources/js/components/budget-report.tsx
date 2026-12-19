@@ -49,6 +49,7 @@ export interface BudgetData {
     rows: Row[];
     /** The one budget line of the vereniging that belongs to no kostenplaats; null without a version. */
     onvoorzien: Figures | null;
+    /** The planned toevoeging and onttrekking per reserve against the booked resultaatbestemming. */
     reserveringen?: {
         kind: 'toevoeging' | 'onttrekking';
         reserve: string;
@@ -142,7 +143,7 @@ export function BudgetReport({ data, versions, year }: { data: BudgetData; versi
                     )}
                 </Table>
             </div>
-            {data.reserveringen && (
+            {data.reserveringen && data.reserveringen.length > 0 && (
                 <Card>
                     <CardHeader>
                         <CardTitle>

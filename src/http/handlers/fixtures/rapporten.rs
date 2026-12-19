@@ -196,7 +196,7 @@ fn btw(query: &ReportQuery) -> Value {
         let shown: Vec<Value> = lines
             .iter()
             .filter(|line| line.0 == query.rubriek)
-            .map(|&&(_, date, number, _, account, base, btw)| json!({ "id": number[5..].parse::<u32>().ok(), "date": date, "number": number, "account": account, "base": base, "btw": btw }))
+            .map(|&&(_, date, number, description, account, base, btw)| json!({ "id": number[5..].parse::<u32>().ok(), "date": date, "number": number, "description": description, "account": account, "base": base, "btw": btw }))
             .collect();
         json!({ "rubriek": query.rubriek, "lines": shown, "back": format!("/_fixtures/rapporten/btw?tijdvak={from}") })
     });
@@ -220,10 +220,10 @@ pub async fn show(
     let group = |heading: &str, lines: Value| json!({ "heading": heading, "lines": lines });
     Ok(match report.as_str() {
         "grootboek" => {
-            let lines = |lines: &[(&str, &str, i64)]| -> Vec<Value> {
+            let lines = |lines: &[(&str, &str, i64, i64)]| -> Vec<Value> {
                 lines
                     .iter()
-                    .map(|&(number, name, cents)| json!({ "id": number.parse::<u32>().ok(), "number": number, "name": name, "cents": cents }))
+                    .map(|&(number, name, cents, previous)| json!({ "id": number.parse::<u32>().ok(), "number": number, "name": name, "cents": cents, "previous": previous }))
                     .collect()
             };
             inertia::render(
@@ -232,12 +232,13 @@ pub async fn show(
                     shell,
                     boekjaren => boekjaren(),
                     groups => json!([
-                        { "kind": "bezitting", "lines": lines(&[("0100", "Inventaris", 120000), ("1000", "Kas", 23050), ("1100", "Bank", 1209567), ("1200", "Debiteuren", 45000)]) },
-                        { "kind": "eigenVermogen", "lines": lines(&[("0500", "Algemene reserve", 605617), ("0510", "Bestemmingsreserve lustrum", 300000), ("0520", "Reserve nieuwe tap", 250000), ("0530", "Reserve jubileumboek", 50000)]) },
-                        { "kind": "schuld", "lines": lines(&[("1410", "Te betalen declaraties", 7000), ("1400", "Crediteuren", 185000)]) },
-                        { "kind": "baten", "lines": lines(&[("8000", "Contributie", 1250000), ("8200", "Sponsoring en partners", 150000), ("8100", "Deelnemersbijdragen activiteiten", 87500)]) },
-                        { "kind": "lasten", "lines": lines(&[("4010", "Eten en drinken", 91240), ("4300", "Drukwerk", 98000), ("4020", "Vervoer, reis en verblijf", 145000), ("4600", "Bankkosten", 12950)]) },
+                        { "kind": "bezitting", "lines": lines(&[("0100", "Inventaris", 120000, 150000), ("1000", "Kas", 23050, 18000), ("1100", "Bank", 1209567, 905617), ("1200", "Debiteuren", 45000, 30000)]) },
+                        { "kind": "eigenVermogen", "lines": lines(&[("0500", "Algemene reserve", 605617, 500000), ("0510", "Bestemmingsreserve lustrum", 300000, 300000), ("0520", "Reserve nieuwe tap", 250000, 250000), ("0530", "Reserve jubileumboek", 50000, 50000)]) },
+                        { "kind": "schuld", "lines": lines(&[("1410", "Te betalen declaraties", 7000, 3617), ("1400", "Crediteuren", 185000, 0)]) },
+                        { "kind": "baten", "lines": lines(&[("8000", "Contributie", 1250000, 1180000), ("8200", "Sponsoring en partners", 150000, 175000), ("8100", "Deelnemersbijdragen activiteiten", 87500, 92000)]) },
+                        { "kind": "lasten", "lines": lines(&[("4010", "Eten en drinken", 91240, 78500), ("4300", "Drukwerk", 98000, 102000), ("4020", "Vervoer, reis en verblijf", 145000, 0), ("4600", "Bankkosten", 12950, 11500)]) },
                     ]),
+                    prior,
                 },
             )
         }
@@ -250,12 +251,12 @@ pub async fn show(
                 .map(|row| {
                     let number = row["number"].as_str().unwrap_or_default();
                     json!({ "id": number.parse::<u32>().ok(), "number": number, "name": row["name"], "kind": row["kind"],
-                            "debit": row["debit"], "credit": row["credit"], "unappropriated": null })
+                            "debit": row["debit"], "credit": row["credit"], "unappropriated": null, "previous": row["previous"] })
                 })
                 .collect();
             inertia::render(
                 "Rapporten/Saldibalans",
-                props! { shell, boekjaren => boekjaren(), rows, total => balance["total"].take() },
+                props! { shell, boekjaren => boekjaren(), rows, total => balance["total"].take(), prior },
             )
         }
         "balans" => inertia::render(
@@ -308,6 +309,7 @@ pub async fn show(
                     kostenplaatsen => data["rows"].take(),
                     onvoorzien => data["onvoorzien"].take(),
                     total => data["total"].take(),
+                    reserveringen => data["reserveringen"].take(),
                 },
             )
         }

@@ -44,6 +44,7 @@ opencash-xaf = { version = "0.1.0", path = "crates/opencash-xaf" }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
+pkcs8 = { version = "0.11.0", features = ["encryption", "pem"] }
 printpdf = { version = "0.13.2", default-features = false }
 rust_xlsxwriter = { version = "0.106.0", default-features = false }
 # Failures to Sentry over rustls through the framework's error reporter (src/app.rs); traces go
@@ -66,6 +67,20 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# An unoptimised decode and resize of a phone photo takes seconds, so a test of an upload could
+# outrun the ten-second bound on reading it (Document::read) on a loaded CI runner.
+[profile.dev.package.zune-heic]
+opt-level = 3
+
+[profile.dev.package.zune-core]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
 
 # laravel-rust 0.4 errors.md, "Reporting errors": line tables give the frames sent to Sentry
 # their files and lines.

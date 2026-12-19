@@ -21,6 +21,7 @@ mod congressus_collection;
 mod congressus_invoice;
 mod congressus_key;
 mod congressus_proposal;
+mod congressus_role;
 pub mod decision;
 mod declaratie;
 mod document;
@@ -45,6 +46,8 @@ mod mollie_webhook;
 pub mod notice;
 mod passkey;
 mod payment_file;
+mod ponto_connection;
+mod ponto_read;
 mod recurring_booking;
 mod redaction;
 pub mod report;
@@ -71,15 +74,15 @@ pub use admin::{
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
-    HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,
-    RatioError, Ratios, Reconciled, Registered,
+    GroupMovement, HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata,
+    ProposedLine, RatioBasis, RatioError, Ratios, Reconciled, Registered,
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, BankStatements,
-    Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration, typed_iban,
+    Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing, Proposal, Registration, UPLOAD, typed_iban,
 };
-pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
+pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
 pub use bestuurswissel::Bestuurswissel;
 pub use betaling_aan_persoon::{
     AdultChoice, Betaling, BetalingId, BetalingKind, Grond, Jaaroverzicht, Line, NewBetaling, Ontvanger, OntvangerId,
@@ -102,6 +105,10 @@ pub use congressus_key::CongressusKey;
 pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
     Skipping, WriteOff, receivables,
+};
+pub use congressus_role::{
+    CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposalError, ProposalOutcome,
+    ProposedRole,
 };
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
@@ -150,6 +157,8 @@ pub use passkey::{
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
+pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, PontoStart};
+pub use ponto_read::PontoRead;
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
 pub use reserve::{

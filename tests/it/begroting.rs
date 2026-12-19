@@ -108,7 +108,7 @@ async fn books(pen: &User, vereniging: VerenigingId) -> laravel::Result<Books> {
                 (algemeen, (cents(60_000), cents(10_000))),
                 (borrel, (cents(0), cents(12_000))),
             ]);
-            begroting.set(pen, &lines, cents(5_000)).await?;
+            begroting.set(pen, &lines, &HashMap::new(), cents(5_000)).await?;
 
             Ok(Books {
                 algemeen,
@@ -492,6 +492,274 @@ async fn a_budget_amount_is_never_negative_and_every_change_is_audited(app: Appl
         })
         .await?;
     assert_eq!(audited, [1, 1]);
+
+    Ok(())
+}
+
+/// The id of the account with `number` in the current vereniging.
+async fn account(number: &str) -> laravel::Result<app::models::AccountId> {
+    Ok(Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await?
+        .id)
+}
+
+/// A line on an account of the eigen vermogen, with its RGS mutatiecode.
+async fn equity(number: &str, side: Side, amount: i64, mutatie: Option<&str>) -> laravel::Result<NewLine> {
+    Ok(NewLine {
+        account: account(number).await?,
+        booking: Signed::new(side, cents(amount)),
+        kostenplaats: None,
+        subkostenplaats: None,
+        btw_code: None,
+        rgs_mutatie: mutatie.map(str::to_owned),
+    })
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 and the decision on #859 (2026-12-19): a version plans a
+// toevoeging and an onttrekking per reserve, every account of the eigen vermogen but the result and
+// the algemene reserve; the report sets them against the resultaatbestemming, split by the side RGS
+// gives the mutatiecode, and a line without one by its own side.
+#[laravel::test]
+async fn the_budget_report_sets_planned_reserves_against_the_resultaatbestemming(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let key = books.begroting.to_string();
+    let (lustrum, overig, algemeen) = a
+        .scope(async || Ok((account("0510").await?, account("0520").await?, account("0500").await?)))
+        .await?;
+
+    let page = get(&app, "/settings/begroting", a, &pen).await;
+    let listed: Vec<Value> = prop(&page, "reserves")
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|reserve| reserve["number"].clone())
+        .collect();
+    assert_eq!(
+        listed,
+        [json!("0510"), json!("0520")],
+        "the algemene reserve and the result stay out"
+    );
+
+    let change = |toevoegingen: Value, onttrekkingen: Value| {
+        app.put(format!("/begrotingen/{}", books.begroting))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(json!({
+                "baten": {}, "lasten": {}, "onvoorzien": 5_000,
+                "toevoegingen": toevoegingen, "onttrekkingen": onttrekkingen,
+            }))
+    };
+    let (l, o, g) = (lustrum.to_string(), overig.to_string(), algemeen.to_string());
+    change(json!({ g.as_str(): 100 }), json!({ g.as_str(): 0 }))
+        .await
+        .assert_invalid(&["reserves"]);
+    change(json!({ l.as_str(): -1 }), json!({ l.as_str(): 0 }))
+        .await
+        .assert_invalid(&[&format!("toevoegingen.{l}")]);
+    change(json!({ l.as_str(): 100 }), json!({}))
+        .await
+        .assert_invalid(&["reserves"]);
+    change(
+        json!({ l.as_str(): 150_000, o.as_str(): 0 }),
+        json!({ l.as_str(): 0, o.as_str(): 20_000 }),
+    )
+    .await
+    .assert_redirect();
+    let page = get(&app, "/settings/begroting", a, &pen).await;
+    assert_eq!(prop(&page, "reserves")[0]["toevoeging"], json!(150_000));
+    assert_eq!(prop(&page, "reserves")[1]["onttrekking"], json!(20_000));
+    assert_eq!(
+        prop(&page, "kostenplaatsen")[1]["lasten"],
+        json!(12_000),
+        "other lines keep theirs"
+    );
+
+    // The resultaatbestemming adds 1.000,00 to the lustrum and takes 300,00 from overig; a line
+    // without a code goes by its side. An entry without the result account is no bestemming.
+    a.scope(async || {
+        let (d, c) = (Side::Debit, Side::Credit);
+        let bestemming = vec![
+            equity("0590", d, 70_000, None).await?,
+            equity("0510", c, 100_000, Some("BEivBerBerAvh")).await?,
+            equity("0520", d, 20_000, Some("BEivBerBerOad")).await?,
+            equity("0520", d, 10_000, None).await?,
+        ];
+        JournalEntry::post(
+            &pen,
+            "begroting-test",
+            NewEntry::new(date(2026, 11, 1), "Resultaatbestemming".to_owned(), bestemming)?,
+        )
+        .await?;
+        let transfer = vec![
+            equity("0500", d, 5_000, None).await?,
+            equity("0510", c, 5_000, None).await?,
+        ];
+        JournalEntry::post(
+            &pen,
+            "begroting-test",
+            NewEntry::new(date(2026, 11, 2), "Overboeking".to_owned(), transfer)?,
+        )
+        .await?;
+        Ok(())
+    })
+    .await?;
+
+    let report = get(&app, "/rapporten/kostenplaatsen", a, &pen).await;
+    assert_eq!(
+        prop(&report, "reserveringen"),
+        json!([
+            { "kind": "toevoeging", "reserve": "Bestemmingsreserve lustrum", "budgets": { key.as_str(): 150_000 }, "booked": 100_000 },
+            { "kind": "onttrekking", "reserve": "Bestemmingsreserve overig", "budgets": { key.as_str(): 20_000 }, "booked": 30_000 },
+        ])
+    );
+
+    // A reversed bestemming nets out within its own kind: it adds no onttrekking from the lustrum.
+    a.scope(async || {
+        let (d, c) = (Side::Debit, Side::Credit);
+        let extra = vec![
+            equity("0590", d, 20_000, None).await?,
+            equity("0510", c, 20_000, Some("BEivBerBerAvh")).await?,
+        ];
+        let posted = JournalEntry::post(
+            &pen,
+            "begroting-test",
+            NewEntry::new(date(2026, 11, 3), "Resultaatbestemming".to_owned(), extra)?,
+        )
+        .await?;
+        JournalEntry::reverse(&pen, "begroting-test", posted.id, date(2026, 11, 4), "Terug".to_owned()).await?;
+        Ok(())
+    })
+    .await?;
+    let report = get(&app, "/rapporten/kostenplaatsen", a, &pen).await;
+    assert_eq!(prop(&report, "reserveringen").as_array().map(Vec::len), Some(2));
+    assert_eq!(prop(&report, "reserveringen")[0]["booked"], json!(100_000));
+
+    // The export holds the same block as a table of its own (#904).
+    let csv = get(&app, "/rapporten/kostenplaatsen?formaat=csv", a, &pen).await;
+    let text = csv.assert_ok().text();
+    assert!(
+        text.ends_with(
+            "\n,,,,,\n\
+             Reserveringen,,,,,\n\
+             Omschrijving,Begroting,Realisatie,,,\n\
+             Toevoeging aan Bestemmingsreserve lustrum,1500.00,1000.00,,,\n\
+             Onttrekking aan Bestemmingsreserve overig,200.00,300.00,,,\n"
+        ),
+        "{text}"
+    );
+    for format in ["xlsx", "pdf"] {
+        get(&app, &format!("/rapporten/kostenplaatsen?formaat={format}"), a, &pen)
+            .await
+            .assert_ok();
+    }
+
+    // A herbegroting starts as a copy, and the adopted version never changes.
+    app.put(format!("/begrotingen/{}/vaststelling", books.begroting))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "adopted_on": "2026-10-15" }))
+        .await
+        .assert_redirect();
+    change(json!({ l.as_str(): 1 }), json!({ l.as_str(): 1 }))
+        .await
+        .assert_invalid(&["begroting"]);
+    let id = books.begroting;
+    let refused = a
+        .scope(async || {
+            db::query!("UPDATE begroting_reserves SET toevoeging = 1 WHERE begroting_id = {id}")
+                .statement()
+                .await
+        })
+        .await;
+    assert!(refused.is_err(), "an adopted begroting never changes");
+    let boekjaar = a
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+    let herbegroting = a
+        .scope(async || Ok(Begroting::add(&pen, boekjaar, "Herbegroting", None).await?))
+        .await?;
+    let copied = a.scope(async || herbegroting.reserve_lines().await).await?;
+    assert_eq!(copied[&lustrum].toevoeging, 150_000);
+
+    // The database refuses a plan on the algemene reserve however it comes.
+    let (version, account) = (herbegroting.id, algemeen);
+    let direct = a
+        .scope(async || {
+            db::query!(
+                "INSERT INTO begroting_reserves (begroting_id, account_id, toevoeging, onttrekking)
+                 VALUES ({version}, {account}, 1, 0)"
+            )
+            .statement()
+            .await
+        })
+        .await;
+    assert!(direct.is_err(), "the algemene reserve takes no plan");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reserves_follow_the_roles_and_stay_within_the_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let (b, other) = vereniging(&app, "B").await?;
+    let (lustrum, bestuurslid) = a
+        .scope(async || {
+            let user = member("bestuurslid").await?;
+            give_role(&pen, user.id, Grant::Bestuur).await?;
+            Ok((account("0510").await?, user))
+        })
+        .await?;
+    let l = lustrum.to_string();
+    let plan = json!({
+        "baten": {}, "lasten": {}, "onvoorzien": 0,
+        "toevoegingen": { l.as_str(): 100 }, "onttrekkingen": { l.as_str(): 0 },
+    });
+
+    app.put(format!("/begrotingen/{}", books.begroting))
+        .acting_as(&bestuurslid)
+        .with_session(session(a))
+        .json(plan.clone())
+        .await
+        .assert_forbidden();
+    let read = get(&app, "/settings/begroting", a, &bestuurslid).await;
+    assert_eq!(prop(&read, "reserves")[0]["toevoeging"], json!(0));
+
+    // B cannot reach A's version, nor plan A's reserve in its own.
+    app.put(format!("/begrotingen/{}", books.begroting))
+        .acting_as(&other)
+        .with_session(session(b))
+        .json(plan.clone())
+        .await
+        .assert_not_found();
+    let boekjaar = b
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+    let version = b
+        .scope(async || Ok(Begroting::add(&other, boekjaar, "Begroting", None).await?.id))
+        .await?;
+    app.put(format!("/begrotingen/{version}"))
+        .acting_as(&other)
+        .with_session(session(b))
+        .json(plan)
+        .await
+        .assert_invalid(&["reserves"]);
+    let own = get(&app, "/rapporten/kostenplaatsen", b, &other).await;
+    assert_eq!(prop(&own, "reserveringen"), json!([]));
+    let none = a
+        .scope(async || {
+            db::query!("SELECT count(*) AS n FROM begroting_reserves")
+                .scalar::<i64>()
+                .await
+        })
+        .await?;
+    assert_eq!(none, Some(0), "no plan was stored");
 
     Ok(())
 }

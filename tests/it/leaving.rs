@@ -647,12 +647,16 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/integrations/congressus",
         // The Mollie connection, whose tokens are no bookkeeping.
         "/integrations/mollie",
+        // The Ponto link, whose token and account list are no bookkeeping.
+        "/integrations/ponto",
         "/kostenplaatsen/{kostenplaats}",
         "/sessions",
         "/sessions/others",
         "/settings/btw/aangiften/{aangifte}",
         "/settings/sign-in/domains/{domain}",
         "/settings/sign-in/issuer",
+        // A mapping of a Congressus group, which deletes its open proposals and no role.
+        "/settings/users/congressus-roles/{mapping}",
         "/settings/users/{user}/passkey-reset",
         "/settings/users/{user}/role",
         "/settings/vertrek",

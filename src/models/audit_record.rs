@@ -305,11 +305,31 @@ pub enum AuditAction {
     /// The scheduled pull stored new movements of the vereniging's Mollie balance; the subject is
     /// the connection.
     MolliePulled,
+    /// The penningmeester linked the vereniging's bank accounts through Ponto Connect, or linked
+    /// them again; the subject is the connection.
+    PontoConnected,
+    /// The Ponto integration ended at Ponto and its token was forgotten: by the penningmeester, or
+    /// because the vereniging left or fell dormant; the subject is the connection.
+    PontoDisconnected,
+    /// OpenCash read the accounts and their new booked lines through Ponto Connect; the subject is
+    /// the connection.
+    PontoRead,
+    /// The penningmeester moved the first day OpenCash reads an account through Ponto; the subject
+    /// is the Ponto account.
+    PontoStartChanged,
     /// The penningmeester saved the vereniging's Congressus API key, or replaced it; the subject is
     /// the key's row.
     CongressusKeySaved,
     /// The penningmeester removed the Congressus API key; the subject is the key's row.
     CongressusKeyRemoved,
+    /// The penningmeester mapped a Congressus group or folder to a role; the subject is the mapping.
+    CongressusMappingAdded,
+    /// The penningmeester removed a mapping and the proposals it made; the subject is the mapping.
+    CongressusMappingRemoved,
+    /// A person confirmed a role a Congressus group proposed; the subject is the proposal.
+    CongressusRoleConfirmed,
+    /// A person dismissed a role a Congressus group proposed; the subject is the proposal.
+    CongressusRoleDismissed,
     /// A bestuurslid uploaded the KvK extract and OpenCash checked it; the subject is the
     /// extract's row, which keeps what the check found.
     KvkExtractChecked,

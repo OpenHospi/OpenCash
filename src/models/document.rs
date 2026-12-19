@@ -536,6 +536,22 @@ impl Document {
         .await
     }
 
+    /// The document as a page shows it: its id, its name, the address of each preview page and
+    /// the address of the file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt.
+    pub async fn shown(&self) -> laravel::Result<serde_json::Value> {
+        let id = self.id;
+        Ok(serde_json::json!({
+            "id": id,
+            "name": self.decrypt_name().await?,
+            "pages": (1..=self.pages).map(|page| format!("/documenten/{id}/pagina/{page}")).collect::<Vec<_>>(),
+            "file": format!("/documenten/{id}/bestand"),
+        }))
+    }
+
     /// Decrypts preview page `number`, a JPEG, counted from 1.
     ///
     /// # Errors

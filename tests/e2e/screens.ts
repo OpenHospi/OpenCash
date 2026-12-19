@@ -51,6 +51,9 @@ export const screens: Screen[] = [
     { slug: 'congressus-leden', path: '/_fixtures/instellingen/congressus-leden' },
     { slug: 'congressus-leden-leeg', path: '/_fixtures/instellingen/congressus-leden?state=leeg' },
     { slug: 'congressus-leden-fout', path: '/_fixtures/instellingen/congressus-leden?state=fout' },
+    { slug: 'congressus-rollen', path: '/_fixtures/instellingen/congressus-rollen' },
+    { slug: 'congressus-rollen-leeg', path: '/_fixtures/instellingen/congressus-rollen?state=leeg' },
+    { slug: 'congressus-rollen-fout', path: '/_fixtures/instellingen/congressus-rollen?state=fout' },
     { slug: 'kostenplaats-subkostenplaats', path: '/_fixtures/kostenplaatsen/5?subkostenplaats=Borrel+november' },
     { slug: 'kostenplaats-zonder-subkostenplaats', path: '/_fixtures/kostenplaatsen/5?subkostenplaats=zonder' },
     { slug: 'kostenplaats-zonder-subkostenplaatsen', path: '/_fixtures/kostenplaatsen/3?subkostenplaatsen=uit' },
@@ -93,6 +96,7 @@ export const screens: Screen[] = [
     { slug: 'rapport-kostenplaatsen-vergelijken', path: '/_fixtures/rapporten/kostenplaatsen?versie=vergelijken' },
     { slug: 'rapport-kostenplaatsen-herbegroting', path: '/_fixtures/rapporten/kostenplaatsen?versie=herbegroting' },
     { slug: 'beginbalans', path: '/_fixtures/beginbalans' },
+    { slug: 'beginbalans-invoer', path: '/_fixtures/beginbalans?state=invoer' },
     { slug: 'jaarafsluiting', path: '/_fixtures/jaarafsluiting' },
     ...[
         'vereniging',

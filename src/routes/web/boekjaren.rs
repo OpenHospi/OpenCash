@@ -6,8 +6,8 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    boekjaar_adoptions, boekjaar_closings, boekjaar_reopenings, boekjaren, exports, jaarafsluiting, jaarstukken_terms,
-    resultaatbestemmingen, year_end_checks,
+    boekjaar_adoptions, boekjaar_closings, boekjaar_reopenings, boekjaren, exports, jaarafsluiting, jaarstukken,
+    jaarstukken_terms, resultaatbestemmingen, year_end_checks,
 };
 
 /// Registers the routes of this area.
@@ -20,6 +20,7 @@ pub fn routes(route: &mut Router) {
     route.get("/jaarafsluiting", jaarafsluiting::show);
     route.put("/jaarafsluiting/{boekjaar}/checklist/{item}", year_end_checks::update);
     route.put("/jaarafsluiting/termijn", jaarstukken_terms::update);
+    route.get("/jaarafsluiting/jaarstukken", jaarstukken::show);
     route.post("/jaarafsluiting/{boekjaar}/verlenging", jaarstukken_terms::store);
     route.post(
         "/jaarafsluiting/{boekjaar}/resultaatbestemming",

@@ -47,7 +47,7 @@ with one click, fully automatic only as a setting that is off by default
 Bank data arrives by manual statement upload first ([[bank-manual-upload-first]]).
 The PSD2 link goes through Ponto Connect (Isabel NV; owner, 2026-12-16;
 #181): each vereniging contracts with Ponto and pays Ponto itself, and the
-post-quantum rule does not apply to that link ([[post-quantum-required]]).
+post-quantum rule does not apply to that link ([[post-quantum-required]]); the vereniging links it once with OAuth and PKCE over mTLS, and unlinking ends the integration at Ponto (`docs/ARCHITECTURE.md` 5.2).
 
 **Why:** owner decision, 2026-12-14.
 

@@ -9,7 +9,7 @@ use laravel::db;
 use laravel::errors::Status;
 use laravel::model::{create, model};
 use laravel::prelude::*;
-use opencash_money::{Amount, Side, Signed};
+use opencash_money::{Amount, Cents, Side, Signed};
 use serde::Serialize;
 
 use super::movement::{ALGEMENE_RESERVE, RESULT, balance_on, reserve_accounts};
@@ -199,9 +199,9 @@ impl Resultaatbestemming {
                     lines.push(equity_line(
                         reserve.id,
                         side,
-                        cents,
+                        Amount::new(cents)?,
                         mutatie(&reserve.rgs_code, flow, Via::Bestemming),
-                    )?);
+                    ));
                 }
             }
         }
@@ -214,9 +214,9 @@ impl Resultaatbestemming {
             lines.push(equity_line(
                 general.id,
                 side,
-                rest.abs(),
+                Cents::new(rest)?.magnitude(),
                 mutatie(ALGEMENE_RESERVE, flow, Via::Bestemming),
-            )?);
+            ));
         }
         // The account of the result gives up the whole result: a profit debit, a loss credit.
         if result != 0 {
@@ -224,9 +224,9 @@ impl Resultaatbestemming {
             lines.push(equity_line(
                 carrier,
                 side,
-                result.abs(),
+                Cents::new(result)?.magnitude(),
                 mutatie(RESULT, Flow::Out, Via::Bestemming),
-            )?);
+            ));
         }
         if lines.is_empty() {
             return Err(BestemmingError::Nothing.into());
@@ -250,15 +250,15 @@ impl Resultaatbestemming {
     }
 }
 
-fn equity_line(account: AccountId, side: Side, cents: i64, rgs_mutatie: Option<String>) -> laravel::Result<NewLine> {
-    Ok(NewLine {
+fn equity_line(account: AccountId, side: Side, amount: Amount, rgs_mutatie: Option<String>) -> NewLine {
+    NewLine {
         account,
-        booking: Signed::new(side, Amount::new(cents).ok().or_abort(500)?),
+        booking: Signed::new(side, amount),
         kostenplaats: None,
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie,
-    })
+    }
 }
 
 /// Sums the lasten minus the baten booked on `kostenplaats` in the boekjaar, debit positive.

@@ -42,19 +42,19 @@ SELECT l.vereniging_id, l.id, l.journal_entry_id, NULL::bigint AS xaf_line_id, '
        e.boekjaar_id, e.booked_on, e.number, NULL::text AS transaction, e.opening, opens(e) AS opens,
        e.reverses IS NOT NULL OR EXISTS (SELECT FROM journal_entries c
                                           WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id) AS corrected,
-       l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.amount, l.btw_code, l.rgs_mutatie
+       l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.amount, l.btw_code, l.rgs_mutatie, l.rgs_version
   FROM journal_lines l
   JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
 UNION ALL
 SELECT x.vereniging_id, x.id, NULL, x.id, 'x' || f.id || '/' || x.journal || '/' || x.transaction,
-       s.boekjaar_id, x.booked_on, NULL, x.transaction, false, false, false, x.account_id, x.kostenplaats_id, x.subkostenplaats_id, x.amount, x.btw_code, NULL
+       s.boekjaar_id, x.booked_on, NULL, x.transaction, false, false, false, x.account_id, x.kostenplaats_id, x.subkostenplaats_id, x.amount, x.btw_code, NULL, NULL
   FROM xaf_lines x
   JOIN xaf_files f ON f.vereniging_id = x.vereniging_id AND f.id = x.xaf_file_id AND f.kind = 'lopend'
   JOIN xaf_switches s ON s.vereniging_id = f.vereniging_id AND s.id = f.xaf_switch_id
  WHERE s.journal_entry_id IS NOT NULL AND NOT x.opening
 UNION ALL
 SELECT c.vereniging_id, c.id, NULL, NULL, 'c' || c.id, c.boekjaar_id, y.ends_on, NULL, NULL, false, false, false,
-       c.account_id, c.kostenplaats_id, c.subkostenplaats_id, c.amount, c.btw_code, c.rgs_mutatie
+       c.account_id, c.kostenplaats_id, c.subkostenplaats_id, c.amount, c.btw_code, c.rgs_mutatie, c.rgs_version
   FROM carried_saldi c
   JOIN boekjaren y ON y.vereniging_id = c.vereniging_id AND y.id = c.boekjaar_id;
 
@@ -204,13 +204,13 @@ BEGIN
     PERFORM set_config('opencash.retention_erase', 'on', true);
     BEGIN
         INSERT INTO carried_saldi (vereniging_id, boekjaar_id, account_id, kostenplaats_id, subkostenplaats_id,
-                                   btw_code, rgs_mutatie, amount)
+                                   btw_code, rgs_mutatie, rgs_version, amount)
             SELECT v, y.id, l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie,
-                   sum(l.amount)
+                   l.rgs_version, sum(l.amount)
               FROM ledger_lines l
              WHERE l.vereniging_id = v AND l.boekjaar_id = y.id
                AND (l.journal_entry_id IS NULL OR l.journal_entry_id <> ALL (kept))
-             GROUP BY l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie
+             GROUP BY l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie, l.rgs_version
             HAVING sum(l.amount) <> 0;
         INSERT INTO kept_entries (vereniging_id, journal_entry_id, boekjaar_id, kept_on)
             SELECT v, k, y.id, today FROM unnest(kept) AS k;
@@ -243,6 +243,9 @@ BEGIN
            AND f.xaf_switch_id IN (SELECT s.id FROM xaf_switches s WHERE s.vereniging_id = v AND s.boekjaar_id = y.id);
         DELETE FROM xaf_switches s WHERE s.vereniging_id = v AND s.boekjaar_id = y.id;
         DELETE FROM begroting_regels r
+         WHERE r.vereniging_id = v
+           AND r.begroting_id IN (SELECT g.id FROM begrotingen g WHERE g.vereniging_id = v AND g.boekjaar_id = y.id);
+        DELETE FROM begroting_reserves r
          WHERE r.vereniging_id = v
            AND r.begroting_id IN (SELECT g.id FROM begrotingen g WHERE g.vereniging_id = v AND g.boekjaar_id = y.id);
         DELETE FROM begrotingen g WHERE g.vereniging_id = v AND g.boekjaar_id = y.id;
@@ -294,13 +297,13 @@ BEGIN
     PERFORM set_config('opencash.retention_erase', 'on', true);
     BEGIN
         INSERT INTO carried_saldi (vereniging_id, boekjaar_id, account_id, kostenplaats_id, subkostenplaats_id,
-                                   btw_code, rgs_mutatie, amount)
+                                   btw_code, rgs_mutatie, rgs_version, amount)
             SELECT v, e.boekjaar_id, l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie,
-                   sum(l.amount)
+                   l.rgs_version, sum(l.amount)
               FROM journal_lines l
               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
              WHERE l.vereniging_id = v AND l.journal_entry_id = ANY (due)
-             GROUP BY e.boekjaar_id, l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie
+             GROUP BY e.boekjaar_id, l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie, l.rgs_version
             HAVING sum(l.amount) <> 0;
         SELECT e.document_ids, e.bank_file_ids INTO document_ids, bank_file_ids
           FROM erase_entries(v, due, '{}',
@@ -401,6 +404,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("subkostenplaats_id").nullable();
             table.text("btw_code").nullable();
             table.text("rgs_mutatie").nullable();
+            // The RGS release the mutatie code belongs to.
+            table.text("rgs_version").nullable();
             table.big_integer("amount");
             table.timestamp_tz("carried_at").use_current();
             table

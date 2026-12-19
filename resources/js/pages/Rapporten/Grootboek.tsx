@@ -14,15 +14,19 @@ export interface AccountLine {
     number: string;
     name: string;
     cents: number;
+    /** The eindsaldo of the boekjaar before on the same side; null when the account had none. */
+    previous: number | null;
 }
 
 interface Props {
     boekjaren: Boekjaren;
     groups: { kind: AccountKind; lines: AccountLine[] }[];
+    /** The boekjaar before, whose eindsaldi show beside; null for a first boekjaar. */
+    prior: { label: string } | null;
 }
 
 /** Lists the accounts with lines by kind; each opens its own page in the boekjaar. */
-export default function Grootboek({ boekjaren, groups }: Props) {
+export default function Grootboek({ boekjaren, groups, prior }: Props) {
     const t = useMessages();
     const { money } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
@@ -45,6 +49,9 @@ export default function Grootboek({ boekjaren, groups }: Props) {
                             <TableRow>
                                 <TableHead>{t.kinds[group.kind]}</TableHead>
                                 <TableHead className="text-right">{t.rekening.end}</TableHead>
+                                {prior && (
+                                    <TableHead className="text-right text-muted-foreground">{prior.label}</TableHead>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -61,6 +68,11 @@ export default function Grootboek({ boekjaren, groups }: Props) {
                                         />
                                     </TableHead>
                                     <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
+                                    {prior && (
+                                        <TableCell className="text-right text-muted-foreground tabular-nums">
+                                            {line.previous === null ? '' : money(line.previous)}
+                                        </TableCell>
+                                    )}
                                 </TableRow>
                             ))}
                         </TableBody>

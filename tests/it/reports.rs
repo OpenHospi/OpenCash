@@ -346,6 +346,90 @@ async fn the_staat_van_baten_en_lasten_and_the_grootboek_show_each_side_positive
     Ok(())
 }
 
+/// The prior-year figure of each row, `null` where the account had no saldo that year.
+fn previous(rows: &Value) -> Vec<(String, Value)> {
+    rows.as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| {
+            (
+                row["number"].as_str().unwrap_or_default().to_owned(),
+                row["previous"].clone(),
+            )
+        })
+        .collect()
+}
+
+#[laravel::test]
+async fn the_saldibalans_and_the_grootboek_show_the_saldo_of_the_boekjaar_before(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+
+    for report in ["saldibalans", "grootboek"] {
+        let first = get(&app, &format!("/rapporten/{report}?boekjaar={}", books.first), a, &pen).await;
+        assert_eq!(prop(&first, "prior"), Value::Null, "{report}");
+    }
+    let first = get(
+        &app,
+        &format!("/rapporten/saldibalans?boekjaar={}", books.first),
+        a,
+        &pen,
+    )
+    .await;
+    assert!(previous(&prop(&first, "rows")).iter().all(|(_, cents)| cents.is_null()));
+
+    // NOTE: BW 2:363 lid 5: the figure of the boekjaar before beside each account. The saldibalans
+    // shows it debit positive; 0590 had no saldo in 2026-2027.
+    let second = get(
+        &app,
+        &format!("/rapporten/saldibalans?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&second, "prior"), json!({ "label": "2026-2027" }));
+    assert_eq!(
+        previous(&prop(&second, "rows")),
+        [
+            ("0100", json!(60_000)),
+            ("0110", json!(-6_000)),
+            ("0500", json!(-100_000)),
+            ("0590", Value::Null),
+            ("1100", json!(75_000)),
+            ("8000", json!(-50_000)),
+        ]
+        .map(|(number, cents)| (number.to_owned(), cents))
+    );
+
+    // The grootboek shows it on the side of the account's kind, as the boekjaar itself.
+    let grootboek = get(
+        &app,
+        &format!("/rapporten/grootboek?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&grootboek, "prior"), json!({ "label": "2026-2027" }));
+    let groups = prop(&grootboek, "groups");
+    assert_eq!(
+        previous(&groups[0]["lines"]),
+        [
+            ("0100", json!(60_000)),
+            ("0110", json!(-6_000)),
+            ("1100", json!(75_000))
+        ]
+        .map(|(number, cents)| (number.to_owned(), cents))
+    );
+    assert_eq!(
+        previous(&groups[1]["lines"]),
+        [("0500", json!(100_000)), ("0590", Value::Null)].map(|(number, cents)| (number.to_owned(), cents))
+    );
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn an_account_page_runs_from_its_beginsaldo_to_its_eindsaldo(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
@@ -1235,6 +1319,14 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
             owned(&[("2026-0007", 10_000), ("2026-0007", 0)]),
             owned(&[("2026-0007", 0), ("2026-0007", 2_100)])
         )
+    );
+    assert!(
+        lines
+            .as_array()
+            .into_iter()
+            .flatten()
+            .all(|line| line["description"] == "Advertentie almanak"),
+        "{lines}"
     );
     let next = get(&app, "/rapporten/btw?tijdvak=2026-12-01", a, &pen).await;
     assert_eq!(prop(&next, "total"), json!(210));

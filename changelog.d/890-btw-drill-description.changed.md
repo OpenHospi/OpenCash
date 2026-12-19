@@ -1,0 +1,1 @@
+- The lines behind a figure of the btw overview show the description of their booking, with the entry number under it.
