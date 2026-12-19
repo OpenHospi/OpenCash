@@ -25,9 +25,8 @@ verwerkersovereenkomst (art. 14 lid 4), and an asking vereniging gets only
 "Jullie verzoek is ontvangen. Jullie krijgen bericht zodra het verwijderen
 klaar is." No 24-hour duty: OpenCash serves only the Netherlands
 (Directive (EU) 2023/1544 art. 1 lid 5). The
-software holds no register of demands. A
-person starts every deletion of a tenant, and not while a preservation order
-runs.
+software holds no register of demands. Nothing of a tenant is deleted while
+a preservation order runs; the stichting's bestuur records it as a hold.
 
 **Why:** owner, 2026-12-15; the legal answers on #118; Sv 126ni and Regulation (EU) 2023/1543 art. 10
 and 11 order data kept.

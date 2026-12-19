@@ -61,15 +61,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "admin_audit_records_action_check",
                 db::raw!(
-                    "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted', 'deletion_started')"
+                    "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted')"
                 ),
             );
-            // NOTE: docs/ARCHITECTURE.md 4.1 and 4.4: only the bestuur suspends, lifts a suspension
-            // or starts a deletion.
+            // NOTE: docs/ARCHITECTURE.md 4.1 and 4.4: only the bestuur suspends or lifts a suspension.
             table.check(
                 "admin_audit_records_decision_check",
                 db::raw!(
-                    "action NOT IN ('vereniging_suspended', 'suspension_lifted', 'deletion_started') OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
+                    "action NOT IN ('vereniging_suspended', 'suspension_lifted') OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
                 ),
             );
             table.check(

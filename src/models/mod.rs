@@ -33,6 +33,7 @@ mod kvk_extract;
 mod leaving;
 mod mollie_connection;
 mod mollie_day;
+mod mollie_settlement;
 mod mollie_transaction;
 pub mod notice;
 mod passkey;
@@ -109,13 +110,17 @@ pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, Un
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use kvk_extract::{KvkExtract, KvkExtractPolicy, TeamKvkExtractMail, TeamKvkExtractNotice};
 pub use leaving::{
-    DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
+    DeletionConfirmedMail, ExitError, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS,
+    TENANT_TABLES,
 };
 pub use mollie_connection::{
     MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
 };
 pub use mollie_day::{
     Coding, MollieCoding, MollieCodingId, MollieDayBooking, MollieDayRow, Origin, ProposedRow, WaitingDay,
+};
+pub use mollie_settlement::{
+    MollieSettlement, MollieSettlementBooking, MollieSettlementId, ProposedSettlement, SettlementFigures, to_cents,
 };
 pub use mollie_transaction::{MollieTransaction, MollieTransactionId, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
