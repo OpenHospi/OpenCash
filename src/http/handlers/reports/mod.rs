@@ -16,9 +16,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::language::Locale;
 use crate::models::report::AccountSaldo;
-use crate::models::{
-    AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, User, UserId, VerenigingId,
-};
+use crate::models::{AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, VerenigingId};
 
 /// Picks the boekjaar a report shows, without one the boekjaar that holds today, and the file to
 /// export it to.
@@ -188,17 +186,9 @@ fn total(groups: &[Group]) -> (i64, Option<i64>) {
 // NOTE: BW 2:48 lid 1: the balans and the staat van baten en lasten "worden ondertekend door de
 // bestuurders en commissarissen".
 async fn bestuurders(vereniging: VerenigingId) -> laravel::Result<Vec<String>> {
-    let ids: Vec<UserId> = Role::current()
-        .filter(Role::vereniging_id.eq(vereniging))
-        .get()
-        .await?
-        .into_iter()
-        .filter(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur))
-        .map(|role| role.user_id)
-        .collect();
-    let users = User::query().filter(User::vereniging_id.eq(vereniging)).get().await?;
-    let mut names = Vec::with_capacity(ids.len());
-    for user in users.iter().filter(|user| ids.contains(&user.id)) {
+    let users = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
+    let mut names = Vec::with_capacity(users.len());
+    for user in &users {
         names.push(user.person().await?.name);
     }
     names.sort();

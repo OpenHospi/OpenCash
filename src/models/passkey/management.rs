@@ -150,7 +150,7 @@ impl Passkey {
             .await?;
         let others = if penningmeester || change.tells_the_bestuur() {
             holders()
-                .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
+                .filter(Role::kind.is_in(RoleKind::BESTUUR))
                 .filter(Role::user_id.ne(user.id))
                 .get()
                 .await?
