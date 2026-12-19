@@ -1895,12 +1895,6 @@ const nl = {
         confirmHandover: (name: string) => `Overdracht aan ${name} bevestigen`,
         handoverProposed: (name: string) => `Overdracht aan ${name} voorgesteld`,
         ownHandover: 'Je eigen account overdragen',
-        wissel: 'Bestuurswissel',
-        wisselTitle: 'Bestuurswissel vastleggen',
-        wisselDate: 'Datum van de ALV',
-        wisselSubmit: 'Vastleggen',
-        wisselDone: (date: string) =>
-            `Bestuurswissel van de ALV van ${date} vastgelegd. Draag hieronder de accounts over die naar een nieuwe persoon gaan.`,
         tooFew: 'Geef minstens twee mensen toegang, bijvoorbeeld de penningmeester en de voorzitter.',
     },
     rekeningschema: {

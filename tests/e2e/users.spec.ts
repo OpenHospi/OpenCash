@@ -62,7 +62,7 @@ test('the penningmeester sees users and roles and is offered no revoke of their 
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'gebruikers-en-rollen');
 
-    // The only penningmeester hands the role over in a bestuurswissel; revoking it is never offered.
+    // The only penningmeester hands the account over; revoking the role is never offered.
     await row.getByRole('button', { name: 'Acties voor Sam Proef' }).click();
     const menu = page.getByRole('menu');
     await expect(menu.getByRole('menuitem').first()).toBeVisible();
@@ -319,10 +319,7 @@ test('the penningmeester requires a hardware security key for every role', async
     await screenshot(page, testInfo, 'passkeys-zonder-back-up');
 });
 
-test('the penningmeester records a bestuurswissel and hands a role account over to a new person', async ({
-    page,
-    browser,
-}, testInfo) => {
+test('a new bestuurslid takes over a role account in a bestuurswissel', async ({ page, browser }, testInfo) => {
     test.setTimeout(180_000);
     const { vereniging, link } = invite(testInfo);
     await authenticator(page, { transport: 'internal' });
@@ -337,20 +334,9 @@ test('the penningmeester records a bestuurswissel and hands a role account over 
         'Geef minstens twee mensen toegang, bijvoorbeeld de penningmeester en de voorzitter.',
     );
     await expect(warning).toBeVisible();
-    await page.getByRole('button', { name: 'Bestuurswissel' }).click();
-    const wissel = page.getByRole('dialog', { name: 'Bestuurswissel vastleggen' });
     await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'bestuurswissel-vastleggen');
-    await wissel.getByRole('button', { name: 'Vastleggen' }).click();
-    await expect(wissel.getByText('Vul een geldige datum in.')).toBeVisible();
-    await wissel.getByRole('button', { name: 'Datum van de ALV' }).click();
-    await page.locator('[data-today]').getByRole('button').click();
-    await wissel.getByRole('button', { name: 'Vastleggen' }).click();
-    await expect(wissel).toBeHidden();
-    await expect(page.getByText(/Bestuurswissel van de ALV van .* vastgelegd\./)).toBeVisible();
-    await expect(warning).toBeVisible();
-    await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'bestuurswissel-vastgelegd');
+    // A bestuurswissel is no record of its own: Overdragen and the roles carry it.
+    await expect(page.getByRole('button', { name: 'Bestuurswissel' })).toHaveCount(0);
 
     const noorsInvitation = await inviteNoorAs(page, vereniging, 'Bestuur');
 

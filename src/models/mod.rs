@@ -11,7 +11,6 @@ mod audit_record;
 mod bank;
 pub mod beginbalans;
 mod begroting;
-mod bestuurswissel;
 mod betaling_aan_persoon;
 mod boekjaar;
 mod booking;
@@ -88,7 +87,6 @@ pub use bank::{
     UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
-pub use bestuurswissel::Bestuurswissel;
 pub use betaling_aan_persoon::{
     AdultChoice, Betaling, BetalingId, BetalingKind, Grond, Jaaroverzicht, Line, NewBetaling, Ontvanger, OntvangerId,
     OntvangerJaar, PersonYear, RegelingJaar, Register, UbdDetails, Warning, YearChoice, ubd_cents,

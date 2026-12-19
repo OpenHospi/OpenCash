@@ -1,16 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The bestuurswissel: the penningmeester records it with the date of the ALV, an account goes to a
-//! new person through Overdragen, and Gebruikers en rollen warns below two people who can act.
+//! The bestuurswissel: an account goes to a new person through Overdragen, and Gebruikers en rollen
+//! warns below two people who can act.
 
 use app::encryption;
 use app::http::middleware::SignedIn;
-use app::models::{AuditAction, Bestuurswissel, Invitation, RoleKind, User};
+use app::models::{AuditAction, Invitation, RoleKind, User};
 use laravel::model::update;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use crate::passkey_resets::{audited, state, with_passkeys};
@@ -18,7 +17,6 @@ use crate::roles::{Cast, as_user};
 use crate::verenigingen::assert_forbidden;
 
 const USERS: &str = "/settings/users";
-const WISSEL: &str = "/settings/bestuurswissel";
 
 fn handover_of(user: &User) -> String {
     format!("{USERS}/{}/passkey-reset", user.id)
@@ -31,50 +29,6 @@ fn prop(response: &TestResponse, path: &str) -> Value {
         .prop(path)
         .cloned()
         .unwrap_or(Value::Null)
-}
-
-// NOTE: owner decision on #853 (2026-12-19): only the penningmeester records the wissel, with the
-// date of the ALV, and the record is audited.
-#[laravel::test]
-async fn the_penningmeester_records_a_bestuurswissel(app: Application) -> laravel::Result<()> {
-    let cast = Cast::new(&app, "A").await?;
-    let other = Cast::new(&app, "B").await?;
-
-    as_user(
-        app.post(WISSEL).json(json!({ "alv_on": "2027-06-15" })),
-        cast.id,
-        &cast.pen,
-    )
-    .await
-    .assert_redirect_to(USERS);
-    for user in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
-        as_user(app.post(WISSEL).json(json!({ "alv_on": "2027-06-16" })), cast.id, user)
-            .await
-            .assert_status(403);
-    }
-
-    let latest = cast.id.scope(async || Bestuurswissel::latest(cast.id).await).await?;
-    assert_eq!(latest.map(|wissel| wissel.alv_on), Some(date(2027, 6, 15)));
-    assert_eq!(audited(cast.id, AuditAction::BestuurswisselRecorded).await?.len(), 1);
-    let page = as_user(app.get(USERS), cast.id, &cast.pen).await;
-    assert_eq!(prop(&page, "wissel"), json!("2027-06-15"));
-    // The other vereniging sees no wissel of A.
-    let elsewhere = as_user(app.get(USERS), other.id, &other.pen).await;
-    assert_eq!(prop(&elsewhere, "wissel"), Value::Null);
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_bestuurswissel_needs_the_date_of_the_alv(app: Application) -> laravel::Result<()> {
-    let cast = Cast::new(&app, "A").await?;
-
-    as_user(app.post(WISSEL).json(json!({})), cast.id, &cast.pen)
-        .await
-        .assert_invalid(&["alv_on"]);
-    assert_eq!(audited(cast.id, AuditAction::BestuurswisselRecorded).await?.len(), 0);
-
-    Ok(())
 }
 
 // NOTE: ASVS 5.0 6.5.6, 7.4.1, 6.4.6 and the owner decision on #853: Overdragen gives the account a
