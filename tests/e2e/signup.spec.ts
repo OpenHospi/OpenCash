@@ -88,6 +88,9 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await page.getByLabel('E-mailadres').fill(email);
     await page.getByRole('combobox', { name: 'Jouw rol in het bestuur' }).click();
     await page.getByRole('option', { name: 'Penningmeester' }).click();
+    await page.getByRole('button', { name: 'Volgende' }).click();
+    await expect(page.getByText('Bevestig dat je bevoegd bent')).toBeVisible();
+    await page.getByRole('checkbox', { name: /Ik ben bevoegd de vereniging hierin te vertegenwoordigen/ }).check();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-account');
     const since = mailLogEnd();

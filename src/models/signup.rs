@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use webauthn_rs::prelude::Passkey as Credential;
 
+use super::agreement::{self, AgreementAcceptance};
 use super::passkey::six_digits;
 use super::{
     BtwPlicht, BtwStatus, Invitation, Length, MailKind, Passkey, Person, User, UserId, Vereniging, VerenigingId,
@@ -201,6 +202,9 @@ impl Signup {
         // vereniging is niet btw-plichtig.
         if registration.btw_plichtig {
             BtwStatus::set(&user, registration.boekjaar_start, BtwPlicht::BtwPlichtig).await?;
+        }
+        if agreement::required() {
+            AgreementAcceptance::record(&user, application.board_role).await?;
         }
 
         Ok((user, codes))
