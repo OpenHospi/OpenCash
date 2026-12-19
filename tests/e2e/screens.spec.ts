@@ -397,9 +397,9 @@ test('the year end proposes the resultaatbestemming beside the download of the j
     await expect(page.getByText('Rest naar 0500 Algemene reserve')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Resultaatbestemming boeken' })).toBeVisible();
     await page.goto('/_fixtures/jaarafsluiting?role=kascommissie');
-    await expect(page.getByRole('listitem').filter({ hasText: 'Onttrekking aan 0510 Bestemmingsreserve lustrum' })).toContainText(
-        '€ 1.840,00',
-    );
+    await expect(
+        page.getByRole('listitem').filter({ hasText: 'Onttrekking aan 0510 Bestemmingsreserve lustrum' }),
+    ).toContainText('€ 1.840,00');
     await expect(page.getByRole('button', { name: /boeken$/ })).toHaveCount(0);
 });
 
