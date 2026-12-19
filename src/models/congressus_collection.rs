@@ -14,7 +14,9 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use super::congressus_proposal::{Ledger, Side, cents, line, memoriaal, number, sides};
+use opencash_money::Cents;
+
+use super::congressus_proposal::{Ledger, Side, line, memoriaal, number, sides};
 use crate::congressus::collection::{self, Candidate, Kind, Matched};
 use crate::congressus::invoices::Details;
 use crate::models::{
@@ -98,7 +100,7 @@ impl Collectable {
             let details = invoice.decrypt_details().await?;
             candidates.push(Candidate {
                 number: details.number.clone(),
-                receivable: cents(invoice.price_inclusive_vat),
+                receivable: Cents::from_ten_thousandths(invoice.price_inclusive_vat).get(),
                 collected: collected.get(&invoice.id).copied().unwrap_or_default(),
                 direct_debit: details.use_direct_debit,
                 payments: details
@@ -106,7 +108,10 @@ impl Collectable {
                     .iter()
                     .filter_map(|payment| {
                         let day: Date = payment.payment_date_time.as_deref()?.get(..10)?.parse().ok()?;
-                        Some((day, cents(payment.payment_amount.ten_thousandths())))
+                        Some((
+                            day,
+                            Cents::from_ten_thousandths(payment.payment_amount.ten_thousandths()).get(),
+                        ))
                     })
                     .collect(),
             });

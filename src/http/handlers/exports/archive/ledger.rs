@@ -7,11 +7,11 @@ use std::collections::HashMap;
 
 use laravel::db;
 use laravel::prelude::*;
-use opencash_money::Cents;
+use opencash_money::{Cents, decimal};
 use opencash_xaf::{AccountKind, Auditfile, FiscalYear, LedgerAccount, OpeningLine, Transaction, TransactionLine};
 
-use super::{Archive, open};
-use crate::http::handlers::reports::export::decimal;
+use super::Archive;
+use crate::encryption;
 use crate::models::report;
 use crate::models::xaf_switch;
 use crate::models::{Boekjaar, Vereniging, today};
@@ -51,7 +51,8 @@ pub(super) async fn accounts(archive: &mut Archive, boekjaar: &Boekjaar) -> lara
     let mut koppeling = Vec::with_capacity(rows.len());
     let mut ledger = Vec::with_capacity(rows.len());
     for row in rows {
-        let name = open(vereniging, format!("accounts/{}/name", row.id), &row.name).await?;
+        let name =
+            encryption::decrypt_text(vereniging, &encryption::record("accounts", row.id, "name"), &row.name).await?;
         // NOTE: XMLAuditfileFinancieel_4.0_FunHie, ledgerAccount/accTp: B for the balans, P for
         // the result, which is the first letter of the account's RGS code.
         ledger.push(LedgerAccount {
@@ -67,7 +68,12 @@ pub(super) async fn accounts(archive: &mut Archive, boekjaar: &Boekjaar) -> lara
         chart.push(vec![
             row.number.clone(),
             name,
-            open(vereniging, format!("accounts/{}/name_en", row.id), &row.name_en).await?,
+            encryption::decrypt_text(
+                vereniging,
+                &encryption::record("accounts", row.id, "name_en"),
+                &row.name_en,
+            )
+            .await?,
             row.enabled.to_string(),
             row.kostenplaats
                 .map(|number| format!("{number:03}"))
@@ -196,14 +202,21 @@ pub(super) async fn lines(
     for row in rows {
         // The rows come entry by entry, so each entry's texts open once.
         if texts.as_ref().is_none_or(|(entry, _, _)| *entry != row.entry_id) {
-            let description = open(
+            let description = encryption::decrypt_text(
                 vereniging,
-                format!("journal_entries/{}/description", row.entry_id),
+                &encryption::record("journal_entries", row.entry_id, "description"),
                 &row.description,
             )
             .await?;
             let reason = match &row.reason {
-                Some(reason) => open(vereniging, format!("journal_entries/{}/reason", row.entry_id), reason).await?,
+                Some(reason) => {
+                    encryption::decrypt_text(
+                        vereniging,
+                        &encryption::record("journal_entries", row.entry_id, "reason"),
+                        reason,
+                    )
+                    .await?
+                }
                 None => String::new(),
             };
             texts = Some((row.entry_id, description, reason));

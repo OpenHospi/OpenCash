@@ -45,6 +45,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // NOTE: docs/ARCHITECTURE.md 4.8 (owner, 2026-12-15): the floor of the buffer is a
             // setting on the algemene reserve that warns; an amount in cents, none without a floor.
             table.big_integer("buffer_floor").nullable();
+            // NOTE: BW 2:48 lid 1 gives the bestuur six months after the boekjaar for the
+            // jaarstukken; the statuten may shorten that, never lengthen it (BW 2:25).
+            table.small_integer("jaarstukken_months").default(6);
             // NOTE: Verordening (EU) 2023/2854 art. 25 and BW 2:19 lid 5, 2:24 (docs/ARCHITECTURE.md
             // 4.11): the bestuur picks the last day everything works; the OpenCash team records the
             // day a vereffening ended, and the day it records that, from which the 90 days of
@@ -97,6 +100,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             );
             table.check("verenigingen_kvk_number_check", db::raw!("kvk_number ~ '^[0-9]{{8}}$'"));
             table.check("verenigingen_buffer_floor_check", db::raw!("buffer_floor >= 0"));
+            table.check(
+                "verenigingen_jaarstukken_months_check",
+                db::raw!("jaarstukken_months BETWEEN 1 AND 6"),
+            );
             table.check(
                 "verenigingen_liquidation_recorded_check",
                 db::raw!("(liquidation_ended_on IS NULL) = (liquidation_recorded_on IS NULL)"),

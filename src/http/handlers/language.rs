@@ -25,6 +25,19 @@ impl Locale {
             .and_then(|session| session.get("locale"))
             .unwrap_or_default()
     }
+
+    /// Writes cents as money in the language: "€ 1.234,05" or "€1,234.05".
+    pub fn money(self, cents: i64) -> String {
+        let (thousands, point, space) = match self {
+            Self::Nl => ('.', ',', " "),
+            Self::En => (',', '.', ""),
+        };
+        let amount = opencash_money::grouped(cents, Some(thousands), point);
+        match amount.strip_prefix('-') {
+            Some(magnitude) => format!("-€{space}{magnitude}"),
+            None => format!("€{space}{amount}"),
+        }
+    }
 }
 
 // NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message

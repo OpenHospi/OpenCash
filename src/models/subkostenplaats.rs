@@ -7,7 +7,7 @@ use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy, User, Vereniging, VerenigingId,
 };
@@ -52,7 +52,7 @@ impl Subkostenplaats {
     ///
     /// Returns a `403` when `actor` may not book, a `404` for a kostenplaats of another vereniging,
     /// a validation error on `name` when the kostenplaats holds the name or all 99 numbers, and a
-    /// [`KeyError`].
+    /// [`KeyError`](encryption::KeyError).
     pub async fn add(actor: &User, kostenplaats: KostenplaatsId, name: &str) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::book, ()).await?;
         let vereniging = actor.vereniging_id;
@@ -80,7 +80,12 @@ impl Subkostenplaats {
             vereniging_id: vereniging,
             kostenplaats_id: kostenplaats,
             number,
-            name: encryption::encrypt(vereniging, &name_record(id), name.trim().as_bytes()).await?,
+            name: encryption::encrypt(
+                vereniging,
+                &encryption::record("subkostenplaatsen", id, "name"),
+                name.trim().as_bytes()
+            )
+            .await?,
         })
         .await?;
         AuditRecord::write(Some(actor.id), AuditAction::SubkostenplaatsAdded, id.into(), None).await?;
@@ -106,12 +111,17 @@ impl Subkostenplaats {
     /// # Errors
     ///
     /// Returns a `403` when `actor` may not book, a validation error on `name` when another
-    /// subkostenplaats of the kostenplaats has the name, and a [`KeyError`].
+    /// subkostenplaats of the kostenplaats has the name, and a [`KeyError`](encryption::KeyError).
     pub async fn rename(&mut self, actor: &User, name: &str) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::book, ()).await?;
         lock(self.vereniging_id, self.kostenplaats_id).await?;
         ensure_unique(self.vereniging_id, self.kostenplaats_id, Some(self.id), name).await?;
-        let name = encryption::encrypt(self.vereniging_id, &name_record(self.id), name.trim().as_bytes()).await?;
+        let name = encryption::encrypt(
+            self.vereniging_id,
+            &encryption::record("subkostenplaatsen", self.id, "name"),
+            name.trim().as_bytes(),
+        )
+        .await?;
         update!(self { name }).await?;
 
         self.audit(actor).await
@@ -203,11 +213,14 @@ impl Subkostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the name does not decrypt for this subkostenplaats.
+    /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt for this subkostenplaats.
     pub async fn decrypt_name(&self) -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &name_record(self.id), &self.name).await?;
-
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("subkostenplaatsen", self.id, "name"),
+            &self.name,
+        )
+        .await
     }
 
     /// Returns the number as a line shows it under its kostenplaats: "210.01".
@@ -325,8 +338,4 @@ async fn ensure_unique(
     }
 
     Ok(())
-}
-
-fn name_record(id: SubkostenplaatsId) -> String {
-    format!("subkostenplaatsen/{id}/name")
 }

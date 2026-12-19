@@ -19,7 +19,7 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, BoekjaarId, JournalEntryId, KostenplaatsId, LedgerPolicy, User, UserId, VerenigingId,
 };
@@ -148,7 +148,7 @@ impl Asset {
     ///
     /// Returns a `403` when `actor` may not book, or for a beginbalans line is not the
     /// penningmeester, [`AssetError::NotAnAssetLine`], [`AssetError::OpeningExceeded`], a `404` for
-    /// a line of another vereniging, and a [`KeyError`] when the name cannot be encrypted.
+    /// a line of another vereniging, and a [`KeyError`](encryption::KeyError) when the name cannot be encrypted.
     pub async fn make(actor: &User, line: i64, asset: NewAsset) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::book, ()).await?;
         let vereniging = actor.vereniging_id;
@@ -178,7 +178,12 @@ impl Asset {
             .scalar::<AssetId>()
             .await?
             .or_abort(500)?;
-        let name = encryption::encrypt(vereniging, &name_record(id), asset.name.trim().as_bytes()).await?;
+        let name = encryption::encrypt(
+            vereniging,
+            &encryption::record("assets", id, "name"),
+            asset.name.trim().as_bytes(),
+        )
+        .await?;
         let made = create!(Asset {
             id,
             vereniging_id: vereniging,
@@ -255,11 +260,14 @@ impl Asset {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the name does not decrypt for this asset.
+    /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt for this asset.
     pub async fn decrypt_name(&self) -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &name_record(self.id), &self.name).await?;
-
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("assets", self.id, "name"),
+            &self.name,
+        )
+        .await
     }
 
     /// Returns how the asset depreciates.
@@ -322,10 +330,6 @@ struct LineFacts {
     amount: i64,
     booked_on: Date,
     opening: bool,
-}
-
-fn name_record(id: AssetId) -> String {
-    format!("assets/{id}/name")
 }
 
 fn constraint(error: &laravel::Error) -> Option<&str> {

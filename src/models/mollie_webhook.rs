@@ -12,7 +12,7 @@ use laravel::queue::{Queueable, job};
 
 use crate::encryption;
 use crate::models::boekjaar::today;
-use crate::models::mollie_connection::{record, seal};
+use crate::models::mollie_connection::seal;
 use crate::models::{MollieConnection, MollieConnectionError, MollieTransaction, VerenigingId};
 use crate::mollie::{self, Access, MollieError};
 
@@ -110,7 +110,12 @@ impl MollieConnection {
                     .await?
                     .or_abort(401)?;
                 let sealed = found.webhook_secret.as_deref().or_abort(401)?;
-                encryption::decrypt(vereniging, &record(found.id, "webhook_secret"), sealed).await
+                encryption::decrypt(
+                    vereniging,
+                    &encryption::record("mollie_connections", found.id, "webhook_secret"),
+                    sealed,
+                )
+                .await
             })
             .await?;
         mollie::signed(&secret, body, signatures).then_some(()).or_abort(401)?;

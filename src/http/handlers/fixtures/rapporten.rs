@@ -13,8 +13,14 @@ use crate::rules::{BtwForm, BtwRubriek};
 
 use super::{Variant, kostenplaatsen, shell};
 
+/// An account line of the balans or the staat, beside last year's amount; the number is the id.
 fn line(number: &str, name: &str, cents: i64, previous: i64) -> Value {
-    json!({ "number": number, "name": name, "cents": cents, "previous": previous })
+    json!({ "id": number.parse::<u32>().ok(), "number": number, "name": name, "cents": cents, "previous": previous })
+}
+
+/// The boekjaar select of a report: this boekjaar and the one before.
+fn boekjaren() -> Value {
+    json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 })
 }
 
 /// A saldibalans row: the account, its kind and its debit or credit balance this year and last.
@@ -48,12 +54,10 @@ pub(super) fn saldibalans() -> Value {
     })
 }
 
-/// Narrows the saldibalans to one group of accounts (`?rekeningen=debiteuren`), and picks the btw
-/// tijdvak and the rubriek whose lines show.
+/// Picks the version of the budget report, and the btw tijdvak by its first day and the rubriek
+/// whose lines show.
 #[laravel::query]
 pub struct ReportQuery {
-    #[default]
-    rekeningen: String,
     #[default]
     versie: String,
     #[default]
@@ -62,8 +66,8 @@ pub struct ReportQuery {
     rubriek: String,
 }
 
-/// The btw tijdvakken, the latest first.
-const TIJDVAKKEN: [&str; 2] = ["2026 K4", "2026 K3"];
+/// The btw tijdvakken by their first and last day, the latest first.
+const TIJDVAKKEN: [(&str, &str); 2] = [("2026-10-01", "2026-12-31"), ("2026-07-01", "2026-09-30")];
 
 /// The lines behind the btw figures of 2026 K3: rubriek, date, entry, description, account, omzet and btw.
 type BtwLine = (
@@ -146,16 +150,16 @@ const BTW_LINES: [BtwLine; 7] = [
 // NOTE: GSP OB aangifte & Suppletie 2025_3: 509406 (5a) sums the btw of rubrieken 1 to 4 and 509408
 // is 509406 minus 509407 (5b); the layout comes from the generated BtwForm of the tijdvak's year.
 fn btw(query: &ReportQuery) -> Value {
-    let tijdvak = TIJDVAKKEN
+    let (from, to) = TIJDVAKKEN
         .iter()
-        .find(|t| **t == query.tijdvak)
+        .find(|tijdvak| tijdvak.0 == query.tijdvak)
         .copied()
         .unwrap_or(TIJDVAKKEN[1]);
     // Both fixture tijdvakken lie in 2026, whose ODB package is vendored.
     let Some(form) = BtwForm::on(date(2026, 7, 1)) else {
         return Value::Null;
     };
-    let lines: Vec<&BtwLine> = BTW_LINES.iter().filter(|_| tijdvak == "2026 K3").collect();
+    let lines: Vec<&BtwLine> = BTW_LINES.iter().filter(|_| from == "2026-07-01").collect();
     let sum = |rubriek: &str, field: fn(&BtwLine) -> i64| {
         lines
             .iter()
@@ -163,12 +167,7 @@ fn btw(query: &ReportQuery) -> Value {
             .map(|line| field(line))
             .sum::<i64>()
     };
-    let href = |rubriek: &str| {
-        format!(
-            "/_fixtures/rapporten/btw?tijdvak={}&rubriek={rubriek}",
-            tijdvak.replace(' ', "+")
-        )
-    };
+    let href = |rubriek: &str| format!("/_fixtures/rapporten/btw?tijdvak={from}&rubriek={rubriek}");
     let owed: i64 = form
         .rubrieken()
         .filter(|rubriek| rubriek.btw.is_some() && !rubriek.code.starts_with('5'))
@@ -197,74 +196,138 @@ fn btw(query: &ReportQuery) -> Value {
         let shown: Vec<Value> = lines
             .iter()
             .filter(|line| line.0 == query.rubriek)
-            .map(|&&(_, date, number, description, account, base, btw)| json!({ "date": date, "number": number, "description": description, "account": account, "base": base, "btw": btw }))
+            .map(|&&(_, date, number, _, account, base, btw)| json!({ "id": number[5..].parse::<u32>().ok(), "date": date, "number": number, "account": account, "base": base, "btw": btw }))
             .collect();
-        json!({ "rubriek": query.rubriek, "lines": shown, "back": format!("/_fixtures/rapporten/btw?tijdvak={}", tijdvak.replace(' ', "+")) })
+        json!({ "rubriek": query.rubriek, "lines": shown, "back": format!("/_fixtures/rapporten/btw?tijdvak={from}") })
     });
     json!({
-        "tijdvak": tijdvak,
-        "tijdvakken": TIJDVAKKEN,
+        "tijdvak": { "from": from, "to": to },
+        "tijdvakken": TIJDVAKKEN.map(|(from, to)| json!({ "from": from, "to": to })),
         "sections": sections,
         "total": owed - voorbelasting,
         "drill": drill,
     })
 }
 
-/// Keeps the saldibalans rows of the debiteuren (rubriek 12) and totals them again.
-fn debiteuren(mut balance: Value) -> Value {
-    let rows: Vec<Value> = balance["rows"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|row| row["number"].as_str().is_some_and(|number| number.starts_with("12")))
-        .cloned()
-        .collect();
-    let sum = |side: &str| rows.iter().filter_map(|row| row[side].as_i64()).sum::<i64>();
-    balance["total"] = json!({ "debit": sum("debit"), "credit": sum("credit") });
-    balance["rows"] = Value::Array(rows);
-    balance
-}
-
-/// Shows one report of the boekjaar; every account line opens that account's page.
+/// Shows one report of the boekjaar as its real page; every account line opens that account's page.
 pub async fn show(
     Params(report): Params<String>,
     Query(query): Query<ReportQuery>,
     Query(variant): Query<Variant>,
 ) -> laravel::Result<Page> {
-    let filter = (report == "saldibalans" && query.rekeningen == "debiteuren").then_some("debiteuren");
-    let data = match report.as_str() {
-        "grootboek" => json!({
-            "groups": [
-                { "kind": "bezitting", "lines": [line("0100", "Inventaris", 120000, 150000), line("1000", "Kas", 23050, 18000), line("1100", "Bank", 1209567, 905617), line("1200", "Debiteuren", 45000, 30000)] },
-                { "kind": "eigenVermogen", "lines": [line("0500", "Algemene reserve", 605617, 500000), line("0510", "Bestemmingsreserve lustrum", 300000, 300000), line("0520", "Reserve nieuwe tap", 250000, 250000), line("0530", "Reserve jubileumboek", 50000, 50000)] },
-                { "kind": "schuld", "lines": [line("1410", "Te betalen declaraties", 7000, 3617), line("1400", "Crediteuren", 185000, 0)] },
-                { "kind": "baten", "lines": [line("8000", "Contributie", 1250000, 1180000), line("8200", "Sponsoring en partners", 150000, 175000), line("8100", "Deelnemersbijdragen activiteiten", 87500, 92000)] },
-                { "kind": "lasten", "lines": [line("4010", "Eten en drinken", 91240, 78500), line("4300", "Drukwerk", 98000, 102000), line("4020", "Vervoer, reis en verblijf", 145000, 0), line("4600", "Bankkosten", 12950, 11500)] },
-            ],
-        }),
-        "saldibalans" if filter.is_some() => debiteuren(saldibalans()),
-        "saldibalans" => saldibalans(),
-        "balans" => json!({
-            "activa": [line("0100", "Inventaris", 120000, 150000), line("1000", "Kas", 23050, 18000), line("1100", "Bank", 1209567, 905617), line("1200", "Debiteuren", 45000, 30000)],
-            "activaTotal": { "cents": 1397617, "previous": 1103617 },
-            "passiva": [line("0500", "Algemene reserve", 605617, 500000), line("0510", "Bestemmingsreserve lustrum", 300000, 300000), line("0520", "Reserve nieuwe tap", 250000, 250000), line("0530", "Reserve jubileumboek", 50000, 50000), line("1410", "Te betalen declaraties", 7000, 3617), line("1400", "Crediteuren", 185000, 0)],
-            "passivaTotal": { "cents": 1397617, "previous": 1103617 },
-        }),
-        "resultaat" => json!({
-            "baten": [line("8000", "Contributie", 1250000, 1180000), line("8200", "Sponsoring en partners", 150000, 175000), line("8100", "Deelnemersbijdragen activiteiten", 87500, 92000)],
-            "batenTotal": { "cents": 1487500, "previous": 1447000 },
-            "lasten": [line("4010", "Eten en drinken", 91240, 78500), line("4300", "Drukwerk", 98000, 102000), line("4020", "Vervoer, reis en verblijf", 145000, 0), line("4600", "Bankkosten", 12950, 11500)],
-            "lastenTotal": { "cents": 347190, "previous": 192000 },
-            "result": { "cents": 1140310, "previous": 1255000 },
-        }),
-        "kostenplaatsen" => kostenplaatsen::report(&variant, &query.versie),
-        "btw" => btw(&query),
+    let shell = shell(&variant);
+    let prior = json!({ "label": "2025-2026" });
+    let group = |heading: &str, lines: Value| json!({ "heading": heading, "lines": lines });
+    Ok(match report.as_str() {
+        "grootboek" => {
+            let lines = |lines: &[(&str, &str, i64)]| -> Vec<Value> {
+                lines
+                    .iter()
+                    .map(|&(number, name, cents)| json!({ "id": number.parse::<u32>().ok(), "number": number, "name": name, "cents": cents }))
+                    .collect()
+            };
+            inertia::render(
+                "Rapporten/Grootboek",
+                props! {
+                    shell,
+                    boekjaren => boekjaren(),
+                    groups => json!([
+                        { "kind": "bezitting", "lines": lines(&[("0100", "Inventaris", 120000), ("1000", "Kas", 23050), ("1100", "Bank", 1209567), ("1200", "Debiteuren", 45000)]) },
+                        { "kind": "eigenVermogen", "lines": lines(&[("0500", "Algemene reserve", 605617), ("0510", "Bestemmingsreserve lustrum", 300000), ("0520", "Reserve nieuwe tap", 250000), ("0530", "Reserve jubileumboek", 50000)]) },
+                        { "kind": "schuld", "lines": lines(&[("1410", "Te betalen declaraties", 7000), ("1400", "Crediteuren", 185000)]) },
+                        { "kind": "baten", "lines": lines(&[("8000", "Contributie", 1250000), ("8200", "Sponsoring en partners", 150000), ("8100", "Deelnemersbijdragen activiteiten", 87500)]) },
+                        { "kind": "lasten", "lines": lines(&[("4010", "Eten en drinken", 91240), ("4300", "Drukwerk", 98000), ("4020", "Vervoer, reis en verblijf", 145000), ("4600", "Bankkosten", 12950)]) },
+                    ]),
+                },
+            )
+        }
+        "saldibalans" => {
+            let mut balance = saldibalans();
+            let rows: Vec<Value> = balance["rows"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|row| {
+                    let number = row["number"].as_str().unwrap_or_default();
+                    json!({ "id": number.parse::<u32>().ok(), "number": number, "name": row["name"], "kind": row["kind"],
+                            "debit": row["debit"], "credit": row["credit"], "unappropriated": null })
+                })
+                .collect();
+            inertia::render(
+                "Rapporten/Saldibalans",
+                props! { shell, boekjaren => boekjaren(), rows, total => balance["total"].take() },
+            )
+        }
+        "balans" => inertia::render(
+            "Rapporten/Balans",
+            props! {
+                shell,
+                boekjaren => boekjaren(),
+                activa => json!([
+                    group("Materiële vaste activa", json!([line("0100", "Inventaris", 120000, 150000)])),
+                    group("Vorderingen", json!([line("1200", "Debiteuren", 45000, 30000)])),
+                    group("Liquide middelen", json!([line("1000", "Kas", 23050, 18000), line("1100", "Bank", 1209567, 905617)])),
+                ]),
+                passiva => json!([
+                    group("Eigen vermogen", json!([line("0500", "Algemene reserve", 605617, 500000), line("0510", "Bestemmingsreserve lustrum", 300000, 300000), line("0520", "Reserve nieuwe tap", 250000, 250000), line("0530", "Reserve jubileumboek", 50000, 50000)])),
+                    group("Kortlopende schulden", json!([line("1410", "Te betalen declaraties", 7000, 3617), line("1400", "Crediteuren", 185000, 0)])),
+                ]),
+                totals => json!({ "activa": 1397617, "passiva": 1397617, "previous": { "activa": 1103617, "passiva": 1103617 } }),
+                prior,
+                floor => json!({ "cents": 600000, "reserve": 605617, "below": false }),
+            },
+        ),
+        "resultaat" => inertia::render(
+            "Rapporten/StaatVanBatenEnLasten",
+            props! {
+                shell,
+                boekjaren => boekjaren(),
+                baten => json!([
+                    group("Opbrengsten", json!([line("8000", "Contributie", 1250000, 1180000), line("8200", "Sponsoring en partners", 150000, 175000), line("8100", "Deelnemersbijdragen activiteiten", 87500, 92000)])),
+                ]),
+                lasten => json!([
+                    group("Kosten van activiteiten", json!([line("4010", "Eten en drinken", 91240, 78500), line("4300", "Drukwerk", 98000, 102000), line("4020", "Vervoer, reis en verblijf", 145000, 0)])),
+                    group("Financiële lasten", json!([line("4600", "Bankkosten", 12950, 11500)])),
+                ]),
+                totals => json!({ "baten": 1487500, "lasten": 347190, "result": 1140310,
+                                  "previous": { "baten": 1447000, "lasten": 192000, "result": 1255000 } }),
+                prior,
+                bestemming => json!([{ "id": 510, "number": "0510", "name": "Bestemmingsreserve lustrum", "cents": 150000 }]),
+            },
+        ),
+        "kostenplaatsen" => {
+            let mut data = kostenplaatsen::report(&variant, &query.versie);
+            inertia::render(
+                "Rapporten/Kostenplaatsen",
+                props! {
+                    shell,
+                    boekjaren => boekjaren(),
+                    versions => data["versions"].take(),
+                    version => data["version"].take(),
+                    shown => data["shown"].take(),
+                    kostenplaatsen => data["rows"].take(),
+                    onvoorzien => data["onvoorzien"].take(),
+                    total => data["total"].take(),
+                },
+            )
+        }
+        "btw" => {
+            let mut data = btw(&query);
+            inertia::render(
+                "Rapporten/Btw",
+                props! {
+                    shell,
+                    tijdvak => data["tijdvak"].take(),
+                    tijdvakken => data["tijdvakken"].take(),
+                    sections => data["sections"].take(),
+                    total => data["total"].take(),
+                    drill => data["drill"].take(),
+                    btwId => "NL123456789B01",
+                },
+            )
+        }
         _ => return Err(laravel::abort(404)),
-    };
-    Ok(inertia::render(
-        "Fixtures/Rapport",
-        props! { shell => shell(&variant), report, filter, boekjaren => ["2026-2027", "2025-2026"], data },
-    ))
+    })
 }
 
 /// The closed boekjaren, oldest first; 2025-2026 waits for its resultaatbestemming.

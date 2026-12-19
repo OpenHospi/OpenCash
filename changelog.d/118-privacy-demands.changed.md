@@ -1,1 +1,0 @@
-- The privacy statement names the stichting's postal address, says that one administrator can reach the keys only when the law obliges, that deleted data stays at most 35 days in backups, and that a demand from the police may have to stay confidential.

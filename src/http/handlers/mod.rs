@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+pub mod account_handovers;
 pub mod account_number_length;
 pub mod account_passkeys;
 pub mod account_recovery;
@@ -19,6 +20,7 @@ pub mod bank_line_duplicates;
 pub mod bank_statements;
 pub mod beginbalans;
 pub mod begrotingen;
+pub mod bestuurswissels;
 pub mod betalingen_aan_personen;
 pub mod boekjaar_adoptions;
 pub mod boekjaar_closings;
@@ -68,6 +70,8 @@ pub mod invitations;
 pub mod issuer_links;
 pub mod issuer_reauthentications;
 pub mod issuer_sign_in;
+pub mod jaarafsluiting;
+pub mod jaarstukken_terms;
 pub mod journal_entries;
 pub mod kostenplaats_accounts;
 pub mod kostenplaatsen;
@@ -124,3 +128,4 @@ pub mod users;
 pub mod vrijwilligersregeling_jaren;
 pub mod xaf_import_confirmations;
 pub mod xaf_imports;
+pub mod year_end_checks;

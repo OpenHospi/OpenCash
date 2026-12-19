@@ -134,8 +134,14 @@ impl Signup {
         .await?;
         encryption::store_data_key(id).await?;
         let mut vereniging = Vereniging::find_or_fail(id).await?;
-        let role_address =
-            Some(encryption::encrypt(id, &role_address_record(id), registration.role_address.as_bytes()).await?);
+        let role_address = Some(
+            encryption::encrypt(
+                id,
+                &encryption::record("verenigingen", id, "role_address"),
+                registration.role_address.as_bytes(),
+            )
+            .await?,
+        );
         update!(vereniging { role_address }).await?;
         let user = User::register_as(application.user, id, &applicant.name, &applicant.email).await?;
         Vereniging::furnish(&user, registration.boekjaar_start, Length::TwelveMonths, "signup").await?;
@@ -200,16 +206,15 @@ impl Vereniging {
         let Some(sealed) = &self.role_address else {
             return Ok(None);
         };
-        let plaintext = encryption::decrypt(self.id, &role_address_record(self.id), sealed).await?;
-
         Ok(Some(
-            String::from_utf8(plaintext).map_err(|_| encryption::KeyError::Undecryptable)?,
+            encryption::decrypt_text(
+                self.id,
+                &encryption::record("verenigingen", self.id, "role_address"),
+                sealed,
+            )
+            .await?,
         ))
     }
-}
-
-fn role_address_record(id: VerenigingId) -> String {
-    format!("verenigingen/{id}/role_address")
 }
 
 /// How long a signup code works.

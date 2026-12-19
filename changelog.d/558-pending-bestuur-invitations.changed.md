@@ -1,1 +1,0 @@
-- While the OpenCash team reviews a new association, it can invite its whole board, not only one board member. Mail about declaraties and a reopened boekjaar waits for the approval; invitations, sign-in codes and security notices still go out.

@@ -414,6 +414,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             rapporten.push(json!({ "href": "/rapporten/herziening", "page": "herziening" }));
         }
         items.push(json!({ "page": "rapporten", "children": rapporten }));
+        items.push(json!({ "href": "/jaarafsluiting", "page": "jaarafsluiting" }));
     }
     let mut navigation = vec![json!({ "items": items })];
     let settings = if user.can(RolePolicy::view, ()).await? {
@@ -445,6 +446,13 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         });
         let extract = user.can(KvkExtractPolicy::upload, ()).await?;
         Some(json!({ "kind": "pending", "question": question, "extract": extract }))
+    } else if vereniging.status == VerenigingStatus::Rejected
+        && let Some(received) = vereniging.objection_received_on().await?
+    {
+        // NOTE: verwerkersovereenkomst artikel 15 lid 6: nothing goes while the bezwaar runs, so
+        // the banner names no last day.
+        let reason = last(DecisionKind::Rejected).await?.and_then(|notice| notice.reason);
+        Some(json!({ "kind": "objection", "reason": reason, "date": received }))
     } else if let Some(until) = vereniging.read_only_until(today()?)?
         && vereniging.status == VerenigingStatus::Rejected
     {

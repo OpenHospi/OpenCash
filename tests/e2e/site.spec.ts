@@ -29,6 +29,21 @@ const pages = [
         heading: 'Gebruiksvoorwaarden OpenCash',
     },
     { path: '/juridisch/export', title: 'Export en overstappen - OpenCash', heading: 'Export en overstappen' },
+    {
+        path: '/juridisch/model-dpia',
+        title: 'Model-DPIA - OpenCash',
+        heading: 'Model-DPIA: de boekhouding van jullie vereniging in OpenCash',
+    },
+    {
+        path: '/juridisch/model-privacyverklaring',
+        title: 'Modelparagraaf privacyverklaring - OpenCash',
+        heading: 'Modelparagraaf voor jullie privacyverklaring: de boekhouding in OpenCash',
+    },
+    {
+        path: '/juridisch/model-register',
+        title: 'Model-register van verwerkingen - OpenCash',
+        heading: 'Model-register van verwerkingen: de boekhouding in OpenCash',
+    },
     { path: '/juridisch/toegankelijkheid', title: 'Toegankelijkheid - OpenCash', heading: 'Accessibility' },
     { path: '/juridisch/kwetsbaarheid-melden', title: 'Kwetsbaarheid melden - OpenCash', heading: 'Security policy' },
 ];

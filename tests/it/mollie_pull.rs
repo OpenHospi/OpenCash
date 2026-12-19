@@ -201,10 +201,21 @@ async fn pulls(vereniging: VerenigingId) -> laravel::Result<u64> {
 #[laravel::test(app = with_mollie)]
 async fn the_pull_stores_every_new_movement_once(app: Application) -> laravel::Result<()> {
     let a = connected(&app, "A").await?;
-    let _http = balance();
+    let http = balance();
 
     MollieTransaction::pull(a).await?;
     MollieTransaction::pull(a).await?;
+
+    // Off production the balance is read in test mode: list-balance-transactions defines
+    // `oauth-testmode` (Mollie OpenAPI).
+    let reads: Vec<String> = http
+        .sent()
+        .iter()
+        .map(|request| request.url().to_owned())
+        .filter(|url| url.contains("/v2/balances/primary/transactions"))
+        .collect();
+    assert!(!reads.is_empty());
+    assert!(reads.iter().all(|url| url.contains("testmode=true")), "{reads:?}");
 
     let rows = stored(a).await?;
     let ids: Vec<&str> = rows.iter().map(|row| row.mollie_id.as_str()).collect();

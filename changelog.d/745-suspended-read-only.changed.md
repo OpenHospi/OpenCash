@@ -1,1 +1,0 @@
-- A vereniging the stichting suspends now reads and exports only, shows the reason in a banner on every page, and its bestuur, penningmeester and general address get a mail with the reason when the suspension starts and when it ends.

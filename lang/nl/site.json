@@ -35,6 +35,18 @@
         "title": "Export en overstappen",
         "description": "Wat je uit OpenCash kunt exporteren, in welke formaten, en hoe je overstapt."
     },
+    "model-dpia": {
+        "title": "Model-DPIA",
+        "description": "Een model om de privacyrisico's van jullie boekhouding in OpenCash te beoordelen."
+    },
+    "model-privacyverklaring": {
+        "title": "Modelparagraaf privacyverklaring",
+        "description": "Een paragraaf over de boekhouding in OpenCash voor de privacyverklaring van jullie vereniging."
+    },
+    "model-register": {
+        "title": "Model-register van verwerkingen",
+        "description": "Een model voor het register van verwerkingen van jullie vereniging, voor de boekhouding in OpenCash."
+    },
     "toegankelijkheid": {
         "title": "Toegankelijkheid",
         "description": "Waar OpenCash zich aan houdt voor toegankelijkheid en hoe je een drempel meldt."

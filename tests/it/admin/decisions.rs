@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! What support reads and what only the bestuur decides: suspending, lifting, rejecting.
+//! What support reads and what only the bestuur decides: suspending, lifting, rejecting, and a
+//! bezwaar against a rejection.
 
 use super::*;
 
@@ -56,6 +57,7 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
                 "leaving",
                 "link",
                 "name",
+                "objection_received_on",
                 "sign_in",
                 "status",
                 "submitted_at",
@@ -316,6 +318,102 @@ async fn only_the_bestuur_records_and_lifts_a_hold(app: Application) -> laravel:
             .await
             .assert_inertia()
             .equals("vereniging.held", false);
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3 and verwerkersovereenkomst artikel 15 lid 6: only the bestuur
+// records a bezwaar against a rejection, with the day it came in, and decides it.
+#[laravel::test]
+async fn only_the_bestuur_records_and_decides_a_bezwaar(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_objections", 4, &SIGN_IN, async |app| {
+        let rejected = VerenigingId::from(2);
+        rejected
+            .scope(async || {
+                let mut row = Vereniging::find_or_fail(rejected).await?;
+                update!(row {
+                    status: VerenigingStatus::Rejected
+                })
+                .await
+                .map(drop)
+            })
+            .await?;
+        let day = app::models::today()?;
+        let google = Google::new();
+        let support = signed_in(app, &google, &SUPPORTER).await;
+        let bestuur = signed_in(app, &google, &BOARD_MEMBER).await;
+
+        app.post("/admin/verenigingen/2/objection")
+            .with_cookies_from(&support)
+            .json(json!({ "received_on": day }))
+            .await
+            .assert_forbidden();
+        app.post("/admin/verenigingen/1/objection")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "received_on": day }))
+            .await
+            .assert_status(409);
+        for wrong in [
+            json!({}),
+            json!({ "received_on": "gisteren" }),
+            json!({ "received_on": day.tomorrow()? }),
+        ] {
+            app.post("/admin/verenigingen/2/objection")
+                .with_cookies_from(&bestuur)
+                .json(wrong)
+                .await
+                .assert_invalid(&["received_on"]);
+        }
+        app.post("/admin/verenigingen/2/objection/decision")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "outcome": "upheld" }))
+            .await
+            .assert_status(409);
+        assert!(audited(AdminAction::ObjectionReceived).await?.is_empty());
+
+        app.post("/admin/verenigingen/2/objection")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "received_on": day }))
+            .await
+            .assert_redirect_to("/admin/verenigingen/2");
+        let received = audited(AdminAction::ObjectionReceived).await?;
+        assert_eq!(received.len(), 1);
+        assert_eq!(received[0].received_on, Some(day));
+        app.get("/admin/verenigingen/2")
+            .with_cookies_from(&support)
+            .await
+            .assert_inertia()
+            .equals("vereniging.objection_received_on", json!(day));
+        app.post("/admin/verenigingen/2/objection")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "received_on": day }))
+            .await
+            .assert_status(409);
+
+        app.post("/admin/verenigingen/2/objection/decision")
+            .with_cookies_from(&support)
+            .json(json!({ "outcome": "upheld" }))
+            .await
+            .assert_forbidden();
+        app.post("/admin/verenigingen/2/objection/decision")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "outcome": "granted" }))
+            .await
+            .assert_invalid(&["outcome"]);
+        app.post("/admin/verenigingen/2/objection/decision")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "outcome": "upheld" }))
+            .await
+            .assert_redirect_to("/admin/verenigingen/2");
+        assert_eq!(audited(AdminAction::ObjectionUpheld).await?.len(), 1);
+        assert_eq!(status_of(rejected).await?, VerenigingStatus::Active);
+        app.get("/admin/verenigingen/2")
+            .with_cookies_from(&bestuur)
+            .await
+            .assert_inertia()
+            .equals("vereniging.objection_received_on", Value::Null);
 
         Ok(())
     })

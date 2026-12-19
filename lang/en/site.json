@@ -35,6 +35,18 @@
         "title": "Export and switching",
         "description": "What you can export from OpenCash, in which formats, and how you switch."
     },
+    "model-dpia": {
+        "title": "Model DPIA",
+        "description": "A model for assessing the privacy risks of your bookkeeping in OpenCash."
+    },
+    "model-privacyverklaring": {
+        "title": "Model privacy paragraph",
+        "description": "A paragraph about the bookkeeping in OpenCash for your vereniging's privacy statement."
+    },
+    "model-register": {
+        "title": "Model record of processing",
+        "description": "A model of your vereniging's record of processing activities for the bookkeeping in OpenCash."
+    },
     "toegankelijkheid": {
         "title": "Accessibility",
         "description": "The accessibility rules OpenCash holds itself to, and how to report a barrier."

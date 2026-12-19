@@ -139,6 +139,21 @@ pub async fn decrypt(vereniging: VerenigingId, record: &str, ciphertext: &[u8]) 
     Ok(keys(vereniging).await?.open(vereniging, record, ciphertext)?)
 }
 
+/// Decrypts a text value that [`encrypt`] made for the same vereniging and record.
+///
+/// # Errors
+///
+/// Returns [`KeyError::Undecryptable`] when the value does not decrypt or is no UTF-8, and a
+/// [`KeyError`] when the data key cannot be unwrapped.
+pub async fn decrypt_text(vereniging: VerenigingId, record: &str, ciphertext: &[u8]) -> laravel::Result<String> {
+    String::from_utf8(decrypt(vereniging, record, ciphertext).await?).map_err(|_| KeyError::Undecryptable.into())
+}
+
+/// Names a column of a row as the associated data of its ciphertext: `<table>/<id>/<column>`.
+pub fn record(table: &str, id: impl std::fmt::Display, column: &str) -> String {
+    format!("{table}/{id}/{column}")
+}
+
 /// Returns the blind index of a value of `field` (such as `users.email`): an HMAC-SHA-256 under the
 /// vereniging's index key, for an exact match on an encrypted column.
 ///

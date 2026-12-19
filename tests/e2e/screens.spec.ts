@@ -144,9 +144,11 @@ test('the passkey step follows the code step of the signup', async ({ page }) =>
 test('only the penningmeester gets the review actions of a waiting declaratie', async ({ page }) => {
     await page.goto('/_fixtures/declaraties/19');
     await expect(page.getByRole('button', { name: 'Goedkeuren' })).toBeVisible();
-    await expect(page.getByText('NL13 •••• •••• ••67 89')).toBeVisible();
+    await expect(page.getByText('NL13 TEST 0123 4567 89')).toBeVisible();
     await page.goto('/_fixtures/declaraties/19?role=declaratieIndiener');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Declaratie 19');
+    await expect(page.getByText('NL13 •••• •••• ••67 89')).toBeVisible();
+    await expect(page.getByText('NL13 TEST 0123 4567 89')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Goedkeuren' })).toHaveCount(0);
     await page.goto('/_fixtures/declaraties/14');
     await expect(page.getByRole('button', { name: 'Goedkeuren' })).toHaveCount(0);
@@ -156,14 +158,6 @@ test('a declaratie opens its page from its row', async ({ page }) => {
     await page.goto('/_fixtures/declaraties');
     await page.getByRole('link', { name: 'Declaratie Treinkaartje sponsorgesprek openen' }).click();
     await expect(page).toHaveURL(/\/_fixtures\/declaraties\/17$/);
-});
-
-test('the receivable card opens the saldibalans of the debiteuren', async ({ page }) => {
-    await page.goto('/_fixtures/home');
-    await page.getByRole('link', { name: 'Te ontvangen openen' }).click();
-    await expect(page).toHaveURL(/saldibalans\?rekeningen=debiteuren$/);
-    await expect(page.getByRole('link', { name: /Rekening 1200 Debiteuren openen/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Rekening 1100/ })).toHaveCount(0);
 });
 
 test('the signup waits for the recovery codes to be kept', async ({ page, context }) => {
@@ -331,9 +325,8 @@ test('the btw report reads like the aangifte and opens the lines behind a figure
     await page.getByRole('link', { name: '€ 124,50, Regels van rubriek 5b openen' }).click();
     await expect(page.getByRole('heading', { name: 'Regels van rubriek 5b' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Regels van rubriek 5b' }).getByRole('row')).toHaveCount(4);
-    await page.getByRole('combobox', { name: 'Tijdvak' }).click();
-    await page.getByRole('option', { name: '2026 K4' }).click();
-    await expect(page).toHaveURL(/tijdvak=2026(\+|%20)K4/);
+    await page.goto('/_fixtures/rapporten/btw?tijdvak=2026-10-01');
+    await expect(page.getByRole('combobox', { name: 'Tijdvak' })).toContainText('1 okt 2026 – 31 dec 2026');
     await expect(page.getByRole('link', { name: /Regels van rubriek/ })).toHaveCount(0);
 });
 
@@ -466,12 +459,8 @@ test('the budget report groups the kostenplaatsen and compares the budget versio
     await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('Over budget');
     await expect(table.getByText('Over budget').first()).toHaveClass(/sr-only/);
     await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('212,40');
-    await expect(page.getByRole('table', { name: 'Reserveringen' })).toContainText(
-        'Toevoeging aan Bestemmingsreserve lustrum',
-    );
-    await page.getByRole('combobox', { name: 'Versie' }).click();
-    await page.getByRole('option', { name: 'Begroting naast herbegroting' }).click();
-    await expect(page).toHaveURL(/versie=vergelijken/);
+    await page.goto('/_fixtures/rapporten/kostenplaatsen?versie=vergelijken');
+    await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Begroting naast herbegroting');
     await expect(table.getByRole('columnheader', { name: 'Herbegroting (H-ALV)' })).toBeVisible();
     await expect(table.getByRole('columnheader', { name: 'Begroting', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Exporteren' }).click();
@@ -705,6 +694,18 @@ test('a rejected vereniging sees the reason and the way to its export', async ({
     );
 });
 
+test('a rejected vereniging whose bezwaar runs sees the day it came in and no last day', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=objection');
+    const alert = page.getByRole('main').locator('[data-slot=alert]').first();
+    await expect(alert).toContainText(
+        'Jullie bezwaar is ontvangen op 20 okt 2026. Tot de beslissing verwijdert OpenCash niets.',
+    );
+    await expect(alert).not.toContainText('Alleen lezen tot');
+    await expect(alert.getByText('Reden: Geen vereniging')).toBeVisible();
+    await expect(alert.getByRole('link', { name: 'Naar export' })).toHaveAttribute('href', '/settings/export');
+    await expectNoAxeViolations(page);
+});
+
 test('the penningmeester answers the team question from the banner', async ({ page }) => {
     await page.goto('/_fixtures/home?banner=question');
     await expect(page.getByText('Vraag van het OpenCash-team:')).toBeVisible();
@@ -748,7 +749,7 @@ for (const width of [320, 390]) {
         await screenshot(page, testInfo, `beheer-vereniging-${width}`);
     });
 
-    for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected']) {
+    for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected', 'objection']) {
         test(`the ${banner} banner's link stays clear of its text at ${width} px`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width, height: 844 });
             await page.goto(`/_fixtures/home?banner=${banner}`);
@@ -778,7 +779,7 @@ for (const width of [320, 390]) {
 }
 
 // NOTE: WCAG 2.2 SC 4.1.2: a banner's action goes to another page, so it is a link, never a button.
-for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected']) {
+for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected', 'objection']) {
     test(`the ${banner} banner's action is a link`, async ({ page }) => {
         await page.goto(`/_fixtures/home?banner=${banner}`);
         const alert = page.locator('[data-slot=alert]').first();

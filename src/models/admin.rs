@@ -5,6 +5,7 @@ use laravel::db;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::{BoardRole, SignupSignIn, VerenigingId, VerenigingKind, VerenigingStatus};
@@ -19,7 +20,7 @@ pub enum AdminRole {
     /// Reads the review queue and the metadata of each vereniging, and decides on a signup.
     Support,
     /// Reads what support reads, and takes the decisions of the stichting's bestuur: suspending a
-    /// vereniging, lifting its suspension and recording a preservation order.
+    /// vereniging, lifting its suspension, recording a preservation order and deciding a bezwaar.
     Bestuur,
     /// The scheduled exit deletion; never a person who signs in.
     Schedule,
@@ -92,6 +93,14 @@ pub enum AdminAction {
     /// The team rejected a pending vereniging with a fixed reason and an optional note; the
     /// database makes it read-only for the 30 days before its deletion.
     VerenigingRejected,
+    /// The bestuur recorded the day a bezwaar against a rejection came in; nothing of the
+    /// vereniging is deleted while it runs (verwerkersovereenkomst artikel 15 lid 6).
+    ObjectionReceived,
+    /// The bestuur upheld the bezwaar; the database makes the vereniging active.
+    ObjectionUpheld,
+    /// The bestuur dismissed the bezwaar; the database counts the 30 days before the deletion from
+    /// that day.
+    ObjectionDismissed,
 }
 
 /// The fixed reason of a rejected signup (`docs/ARCHITECTURE.md` 4.3).
@@ -133,6 +142,8 @@ pub struct AdminAuditRecord {
     pub role: AdminRole,
     pub action: AdminAction,
     pub vereniging_id: Option<VerenigingId>,
+    /// The day a bezwaar came in, on its [`AdminAction::ObjectionReceived`] only.
+    pub received_on: Option<Date>,
 }
 
 impl AdminAuditRecord {
@@ -180,6 +191,27 @@ impl AdminAuditRecord {
 }
 
 impl AdminAuditRecord {
+    /// Records that `admin` received a bezwaar against the rejection of `vereniging` on `received_on`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, such as its refusal by the support role, for a vereniging that
+    /// is not rejected, while a bezwaar runs, or for a day before the rejection or after today.
+    pub async fn receive_objection(
+        admin: &Admin,
+        vereniging: VerenigingId,
+        received_on: Date,
+    ) -> laravel::Result<Self> {
+        create!(Self {
+            actor: &admin.sub,
+            role: admin.role,
+            action: AdminAction::ObjectionReceived,
+            vereniging_id: vereniging,
+            received_on
+        })
+        .await
+    }
+
     /// Records that `admin` sends a notice with `subject` and `body` to `vereniging`, or to every
     /// vereniging, in one transaction. The app sends it within a minute; the database refuses a
     /// notice by the support role.
@@ -270,6 +302,8 @@ pub struct AdminVereniging {
     pub held: bool,
     /// What the check of its uploaded KvK extract found, if one was uploaded.
     pub kvk_extract: Option<Outcome>,
+    /// The day the bezwaar against its rejection came in, while that bezwaar runs.
+    pub objection_received_on: Option<Date>,
 }
 
 impl AdminVereniging {

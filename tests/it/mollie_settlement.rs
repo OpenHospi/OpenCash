@@ -6,13 +6,14 @@
 
 use app::models::{
     Account, AuditAction, AuditRecord, BtwPlicht, BtwStatus, JournalLine, MollieSettlement, MollieSettlementId,
-    MollieTransaction, SettlementFigures, User, VerenigingId, to_cents,
+    MollieTransaction, SettlementFigures, User, VerenigingId,
 };
 use app::mollie::Settlement;
 use laravel::http::client::{HttpFake, Request};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
+use opencash_money::Cents;
 use serde_json::{Value, json};
 
 use crate::database::check_now;
@@ -145,12 +146,12 @@ async fn audited(vereniging: VerenigingId) -> laravel::Result<u64> {
 // NOTE: docs/ARCHITECTURE.md 5.1 "Afronden en aftrekbare btw": a half cent goes away from zero.
 #[test]
 fn ten_thousandths_round_half_a_cent_away_from_zero() {
-    assert_eq!(to_cents(31_460), 315);
-    assert_eq!(to_cents(31_449), 314);
-    assert_eq!(to_cents(31_450), 315);
-    assert_eq!(to_cents(-31_450), -315);
-    assert_eq!(to_cents(-31_449), -314);
-    assert_eq!(to_cents(0), 0);
+    assert_eq!(Cents::from_ten_thousandths(31_460).get(), 315);
+    assert_eq!(Cents::from_ten_thousandths(31_449).get(), 314);
+    assert_eq!(Cents::from_ten_thousandths(31_450).get(), 315);
+    assert_eq!(Cents::from_ten_thousandths(-31_450).get(), -315);
+    assert_eq!(Cents::from_ten_thousandths(-31_449).get(), -314);
+    assert_eq!(Cents::from_ten_thousandths(0).get(), 0);
 }
 
 // NOTE: Mollie OpenAPI, `get-settlement` example: 86.10 - 43.20 revenue and 39.75 paid out; each

@@ -86,7 +86,7 @@ fn shell(variant: &Variant) -> Value {
     }
     let mut declaraties = Vec::new();
     if penningmeester {
-        declaraties.push(json!({ "href": "/_fixtures/declaraties/beoordelen", "page": "beoordelen", "count": 3 }));
+        declaraties.push(json!({ "href": "/_fixtures/declaraties/beoordelen", "page": "beoordelen", "count": 4 }));
     }
     // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur and the kascommissie see the register.
     if reads_ledger(role) {
@@ -139,6 +139,7 @@ fn shell(variant: &Variant) -> Value {
             "canAnswer": true,
         } }),
         "rejected" => json!({ "kind": "rejected", "reason": "not_a_vereniging", "date": "2026-11-12" }),
+        "objection" => json!({ "kind": "objection", "reason": "not_a_vereniging", "date": "2026-10-20" }),
         "readonly" => json!({ "kind": "readonly", "date": "2026-11-12" }),
         "suspended" => {
             json!({ "kind": "suspended", "reason": "Er ging spam via OpenCash uit naar adressen buiten de vereniging." })
@@ -272,6 +273,17 @@ fn subkostenplaatsen(variant: &Variant) -> Value {
     Value::Object(map)
 }
 
+/// Serves a synthetic receipt as the page of a declaratie or a document shows it.
+pub async fn receipt(Params(name): Params<String>) -> laravel::Result<Response> {
+    let svg = match name.as_str() {
+        "papierhandel" => include_str!("../../../../resources/fixtures/bon-papierhandel.svg"),
+        "supermarkt" => include_str!("../../../../resources/fixtures/bon-supermarkt.svg"),
+        _ => return Err(laravel::abort(404)),
+    };
+
+    Ok(svg.with_header("content-type", "image/svg+xml").into_response())
+}
+
 /// Chooses the length of the account numbers: 4, 5 or 6 digits (docs/ARCHITECTURE.md 4.8).
 #[laravel::query]
 pub struct ComponentsQuery {
@@ -317,7 +329,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             "commissies": kostenplaatsen::commissies(),
             "todo": if variant.role == "bestuur" { json!([]) } else { json!([
                 { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 5 },
-                { "href": "/_fixtures/declaraties/beoordelen", "kind": "declaraties", "count": 3 },
+                { "href": "/_fixtures/declaraties/beoordelen", "kind": "declaraties", "count": 4 },
                 { "href": "/_fixtures/documenten", "kind": "documenten", "count": 2 },
                 { "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 },
             ]) },

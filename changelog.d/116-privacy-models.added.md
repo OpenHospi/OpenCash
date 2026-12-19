@@ -1,0 +1,1 @@
+- Three Dutch models for a vereniging's own privacy records, linked from the Veiligheid en privacy page: a DPIA that opens with the check whether one is required, a paragraph about OpenCash for the vereniging's privacy statement, and a record of processing (AVG art. 30) for the bookkeeping, declaraties, payments to people and accounts.

@@ -69,13 +69,7 @@ impl Euros {
         if fraction.len() > 4 {
             return Err(EurosError::TooPrecise);
         }
-        let padded = format!("{fraction:0<4}");
-        let euros: i64 = whole.parse().map_err(|_| EurosError::OutOfRange)?;
-        let parts: i64 = padded.parse().map_err(|_| EurosError::NotANumber)?;
-        let magnitude = euros
-            .checked_mul(Self::SCALE)
-            .and_then(|whole| whole.checked_add(parts))
-            .ok_or(EurosError::OutOfRange)?;
+        let magnitude = opencash_money::scaled(whole, fraction, 4).ok_or(EurosError::OutOfRange)?;
 
         Ok(Self(if negative { -magnitude } else { magnitude }))
     }

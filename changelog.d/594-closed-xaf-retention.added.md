@@ -1,1 +1,0 @@
-- The closed financial year read in from the previous package (XAF) is deleted on or after its own date, eight years after its end, after the same notice as a financial year. The XAF of the first financial year in OpenCash goes with that year.

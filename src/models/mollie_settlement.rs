@@ -9,6 +9,8 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::Serialize;
 
+use opencash_money::Cents;
+
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, Automatic, Booking, BookingKind, BookingLine, Categories,
     JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, SubkostenplaatsId, User,
@@ -108,7 +110,9 @@ impl SettlementFigures {
                     .checked_add(line.amount_gross.ten_thousandths()?)
                     .ok_or_else(overflow)?;
             }
-            revenue = revenue.checked_add(to_cents(exact)).ok_or_else(overflow)?;
+            revenue = revenue
+                .checked_add(Cents::from_ten_thousandths(exact).get())
+                .ok_or_else(overflow)?;
         }
 
         Ok(Self {
@@ -117,12 +121,6 @@ impl SettlementFigures {
             costs: revenue.checked_sub(amount).ok_or_else(overflow)?,
         })
     }
-}
-
-/// Rounds ten-thousandths of a euro to cents, half a cent away from zero.
-pub fn to_cents(ten_thousandths: i64) -> i64 {
-    let half = if ten_thousandths < 0 { -50 } else { 50 };
-    ten_thousandths.saturating_add(half) / 100
 }
 
 impl MollieSettlement {
