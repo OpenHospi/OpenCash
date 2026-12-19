@@ -196,7 +196,7 @@ fn btw(query: &ReportQuery) -> Value {
         let shown: Vec<Value> = lines
             .iter()
             .filter(|line| line.0 == query.rubriek)
-            .map(|&&(_, date, number, _, account, base, btw)| json!({ "id": number[5..].parse::<u32>().ok(), "date": date, "number": number, "account": account, "base": base, "btw": btw }))
+            .map(|&&(_, date, number, description, account, base, btw)| json!({ "id": number[5..].parse::<u32>().ok(), "date": date, "number": number, "description": description, "account": account, "base": base, "btw": btw }))
             .collect();
         json!({ "rubriek": query.rubriek, "lines": shown, "back": format!("/_fixtures/rapporten/btw?tijdvak={from}") })
     });
