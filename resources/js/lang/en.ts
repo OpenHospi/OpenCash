@@ -429,6 +429,7 @@ const en: Messages = {
         mollieOpeningPosted: 'The Mollie opening balance is booked already.',
         mollieOpeningAccount: 'Choose an enabled account other than the Mollie balance.',
         mollieDayBooked: 'This Mollie day is booked already.',
+        mollieSettlementBooked: 'The costs of this settlement are booked already.',
         mollieDayChanged: 'The payments of this day changed. Reload the page.',
         mollieSaldoCoding: 'Choose an account other than the Mollie balance.',
         mollieOpeningNone: 'The Mollie balance agrees already; there is nothing to book.',
@@ -1464,6 +1465,14 @@ const en: Messages = {
         mollieCount: (count: number) => (count === 1 ? '1 line' : `${count} lines`),
         mollieBook: (date: string) => `Book Mollie ${date}`,
         mollieConfirm: 'Confirm',
+        settlements: 'Mollie settlements',
+        settlementOn: (date: string) => `Settlement of ${date}`,
+        settlementFigures: (revenue: string, costs: string, amount: string) =>
+            `Revenue ${revenue} · costs ${costs} · paid out ${amount}`,
+        settlementBook: (date: string) => `Book the costs of the settlement of ${date}`,
+        settlementCosts: 'Costs',
+        settlementBtw: 'Btw',
+        settlementConfirm: 'Book costs',
         mollieRemember: 'Remember',
         mollieFixed: "On the payment's account",
         mollieKinds: {

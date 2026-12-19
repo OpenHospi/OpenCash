@@ -4,6 +4,8 @@
 //! Mollie Connect: the OAuth flow through which a vereniging connects its own Mollie account, and
 //! the calls OpenCash makes on its behalf (`docs/ARCHITECTURE.md` 5.1).
 
+use std::collections::BTreeMap;
+
 use laravel::config::app::Environment;
 use laravel::http::client::{self, PendingRequest, Response};
 use laravel::prelude::*;
@@ -72,6 +74,12 @@ impl Access {
         }
     }
 
+    /// Says whether the access reaches live entities, which settlements always are.
+    #[must_use]
+    pub fn live(&self) -> bool {
+        !self.testmode
+    }
+
     /// Returns the API with the access's token and mode; callers add the method and path, such
     /// as `.get("/organizations/me")`.
     pub fn api(&self) -> PendingRequest {
@@ -108,31 +116,44 @@ impl Amount {
     ///
     /// Returns [`MollieError::Unreadable`] for another currency than EUR, a value that is no
     /// decimal, or one with a non-zero digit after the cents, which no euro amount has.
+    pub fn cents(&self) -> Result<i64, MollieError> {
+        let exact = self.ten_thousandths()?;
+        if exact % 100 != 0 {
+            return Err(MollieError::Unreadable("amount"));
+        }
+
+        Ok(exact / 100)
+    }
+
+    /// Returns the amount in ten-thousandths of a euro, as the periods of a settlement give it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MollieError::Unreadable`] for another currency than EUR, a value that is no
+    /// decimal, or one with a non-zero digit after the fourth decimal.
     // NOTE: Mollie OpenAPI, schema `amount`: "a string containing an exact monetary amount"; it
     // is read exactly, never through a float.
-    pub fn cents(&self) -> Result<i64, MollieError> {
-        let unreadable = MollieError::Unreadable("amount");
+    pub fn ten_thousandths(&self) -> Result<i64, MollieError> {
+        let unreadable = || MollieError::Unreadable("amount");
         if self.currency != "EUR" {
-            return Err(unreadable);
+            return Err(unreadable());
         }
         let (negative, digits) = match self.value.strip_prefix('-') {
             Some(rest) => (true, rest),
             None => (false, self.value.as_str()),
         };
         let (euros, fraction) = digits.split_once('.').unwrap_or((digits, ""));
-        let (cents, rest) = fraction.split_at(fraction.len().min(2));
+        let (places, rest) = fraction.split_at(fraction.len().min(4));
         let decimal = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-        if !decimal(euros) || !(cents.is_empty() || decimal(cents)) || rest.bytes().any(|byte| byte != b'0') {
-            return Err(unreadable);
+        if !decimal(euros) || !(places.is_empty() || decimal(places)) || rest.bytes().any(|byte| byte != b'0') {
+            return Err(unreadable());
         }
-        let euros: i64 = euros.parse().map_err(|_| MollieError::Unreadable("amount"))?;
-        let cents: i64 = format!("{cents:0<2}")
-            .parse()
-            .map_err(|_| MollieError::Unreadable("amount"))?;
+        let euros: i64 = euros.parse().map_err(|_| unreadable())?;
+        let places: i64 = format!("{places:0<4}").parse().map_err(|_| unreadable())?;
         let total = euros
-            .checked_mul(100)
-            .and_then(|whole| whole.checked_add(cents))
-            .ok_or(MollieError::Unreadable("amount"))?;
+            .checked_mul(10_000)
+            .and_then(|whole| whole.checked_add(places))
+            .ok_or_else(unreadable)?;
 
         Ok(if negative { -total } else { total })
     }
@@ -251,6 +272,52 @@ pub async fn payment(access: &Access, id: &str) -> Result<Payment, MollieError> 
     json(
         access.api().get("/payments/{id}").url_parameters([("id", id)]),
         "payment",
+    )
+    .await
+}
+
+/// A settlement: what Mollie paid out and, per calendar month, the revenue and costs it counted
+/// (Mollie OpenAPI, schema `entity-settlement-base`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settlement {
+    pub id: String,
+    pub status: String,
+    pub settled_at: Option<String>,
+    pub amount: Amount,
+    /// The months of the settlement, by year and by month.
+    #[serde(default)]
+    pub periods: BTreeMap<String, BTreeMap<String, Period>>,
+}
+
+/// One calendar month of a settlement.
+#[derive(Debug, Default, Deserialize)]
+pub struct Period {
+    #[serde(default)]
+    pub revenue: Vec<Subtotal>,
+    #[serde(default)]
+    pub costs: Vec<Subtotal>,
+}
+
+/// The revenue or the costs of one payment method in a period, at four decimals.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Subtotal {
+    pub amount_net: Amount,
+    pub amount_vat: Option<Amount>,
+    pub amount_gross: Amount,
+}
+
+/// Reads a settlement.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operation `get-settlement` (scope settlements.read).
+pub async fn settlement(access: &Access, id: &str) -> Result<Settlement, MollieError> {
+    json(
+        access.api().get("/settlements/{id}").url_parameters([("id", id)]),
+        "settlement",
     )
     .await
 }

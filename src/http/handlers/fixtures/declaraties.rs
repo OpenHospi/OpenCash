@@ -90,9 +90,9 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
     ))
 }
 
-/// The real Te verwerken with two days of Mollie payments waiting: the first with a payment link
+/// The real Te verwerken with two days of Mollie payments waiting, the first with a payment link
 /// remembered, the last choice and one without a proposal, the second with a refund of a booked
-/// payment.
+/// payment, and a settlement whose costs wait.
 pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let mut ledger = accounts(4)?;
     let id = |number: &str| {
@@ -119,6 +119,9 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             ],
         },
     ]);
+    let settlements = json!([
+        { "id": 1, "on": "2026-09-30", "amount": 3_975, "revenue": 4_290, "costs": 315, "btw": 55, "account": id("4610"), "kostenplaats": null, "subkostenplaats": null },
+    ]);
     for account in &mut ledger {
         account["parked"] = json!(false);
     }
@@ -130,6 +133,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             "canBook" => writes(&variant.role),
             due => json!([]),
             mollie => days,
+            settlements,
             accounts => json!([]),
             lines => json!([]),
             parked => 0,

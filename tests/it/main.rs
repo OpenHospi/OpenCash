@@ -63,6 +63,7 @@ mod mollie;
 mod mollie_day;
 mod mollie_live;
 mod mollie_pull;
+mod mollie_settlement;
 mod mollie_start;
 mod overview;
 mod passkey_resets;
