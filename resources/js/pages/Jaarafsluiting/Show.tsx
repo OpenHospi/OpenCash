@@ -15,7 +15,6 @@ import { Page } from '@/components/page';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
     AlertDialog,
-    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -30,6 +29,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 import { useForm } from '@/lib/form';
@@ -99,7 +99,7 @@ export default function Show({ boekjaren, boekjaar, checklist, open, term, beste
         <Page
             title={j.title(boekjaar.label)}
             filters={<BoekjaarSelect boekjaren={boekjaren} href={PAGE} />}
-            action={editable && <CloseYear boekjaar={boekjaar} open={open} />}
+            action={editable && <CloseYear boekjaar={boekjaar} open={open} errors={errors} />}
         >
             {errors.boekjaar && (
                 <p role="alert" className="text-sm text-destructive">
@@ -308,33 +308,61 @@ function BestemmingCard({
     );
 }
 
-/** Closes the boekjaar; open checklist points only warn. */
-function CloseYear({ boekjaar, open }: { boekjaar: Props['boekjaar']; open: number }) {
+/** Closes the boekjaar; open checklist points and a Mollie difference warn and ask a reason. */
+function CloseYear({
+    boekjaar,
+    open,
+    errors,
+}: {
+    boekjaar: Props['boekjaar'];
+    open: number;
+    errors: Record<string, string>;
+}) {
     const t = useMessages();
     const j = t.jaarafsluiting;
+    const [shown, setShown] = useState(false);
+    const fields = useRef<HTMLDivElement>(null);
+    // Open points, or a Mollie warning the server returned, ask why the boekjaar closes anyway.
+    const askReason = open > 0 || errors.reason !== undefined;
 
     return (
-        <AlertDialog>
+        <AlertDialog open={shown} onOpenChange={setShown}>
             <AlertDialogTrigger render={<Button variant="outline" />}>{j.close}</AlertDialogTrigger>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{j.closeTitle(boekjaar.label)}</AlertDialogTitle>
                     <AlertDialogDescription>{j.closeLine}</AlertDialogDescription>
                 </AlertDialogHeader>
-                {open > 0 && (
-                    <p role="alert" className="text-center text-sm text-destructive sm:text-left">
-                        {j.closeOpen(open)}
-                    </p>
+                {askReason && (
+                    <div ref={fields}>
+                        <Field data-invalid={errors.reason ? true : undefined}>
+                            <FieldLabel htmlFor="close-reason">
+                                {open > 0 ? j.closeReason(open) : t.boekjaren.reason}
+                            </FieldLabel>
+                            <Textarea
+                                id="close-reason"
+                                name="reason"
+                                required
+                                maxLength={500}
+                                aria-invalid={errors.reason ? true : undefined}
+                            />
+                            <FieldError>{errors.reason && validationMessage(t, errors.reason)}</FieldError>
+                        </Field>
+                    </div>
                 )}
                 <AlertDialogFooter>
                     <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                    <AlertDialogAction
+                    <Button
                         onClick={() =>
-                            router.post(`/settings/boekjaren/${boekjaar.id}/afsluiting`, {}, { preserveScroll: true })
+                            router.post(
+                                `/settings/boekjaren/${boekjaar.id}/afsluiting`,
+                                askReason ? { reason: fields.current?.querySelector('textarea')?.value ?? '' } : {},
+                                { preserveScroll: true, onSuccess: () => setShown(false) },
+                            )
                         }
                     >
                         {j.close}
-                    </AlertDialogAction>
+                    </Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

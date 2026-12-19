@@ -9,10 +9,11 @@ ALTER TABLE boekjaar_closing_reasons ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL 
 CREATE POLICY vereniging ON boekjaar_closing_reasons USING (vereniging_id = current_vereniging());
 ";
 
-// Why the penningmeester closed a boekjaar while the Mollie-saldo account did not agree with
-// Mollie's balance at its end (#832): the difference in cents, or none when Mollie could not be
-// reached, and the reason encrypted as record `boekjaar_closing_reasons/<id>/reason`. The rows go
-// with their boekjaar when its retention ends.
+// Why the penningmeester closed a boekjaar despite a warning: the Mollie-saldo account did not
+// agree with Mollie's balance at its end (#832), with the difference in cents or none when Mollie
+// could not be reached, or year-end points were not ticked (#926), with their number. The reason
+// is encrypted as record `boekjaar_closing_reasons/<id>/reason`. The rows go with their boekjaar
+// when its retention ends.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("boekjaar_closing_reasons", |table| {
@@ -25,10 +26,15 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("closed_by");
             table.timestamp_tz("closed_at").use_current();
             table.big_integer("mollie_difference").nullable();
+            table.small_integer("open_points").default(0);
             table.binary("reason");
             table.check(
                 "boekjaar_closing_reasons_difference_check",
                 db::raw!("mollie_difference IS NULL OR mollie_difference <> 0"),
+            );
+            table.check(
+                "boekjaar_closing_reasons_open_points_check",
+                db::raw!("open_points >= 0"),
             );
             table.check(
                 "boekjaar_closing_reasons_reason_check",

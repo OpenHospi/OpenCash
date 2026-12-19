@@ -6,7 +6,8 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, FiscalSwitches, Grant, User, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, CheckItem, ClosingReason, FiscalSwitches, Grant,
+    User, Vereniging, VerenigingId, YearEndCheck,
 };
 use laravel::db;
 use laravel::testing::TestRequest;
@@ -18,6 +19,29 @@ use serde_json::json;
 use crate::verenigingen::{accepted, give_role};
 
 const PAGE: &str = "/jaarafsluiting";
+
+/// Ticks every year-end point of the open boekjaar `boekjaar`, then closes it, which then needs
+/// no reason.
+pub(crate) async fn close_ticked(pen: &User, boekjaar: BoekjaarId) -> laravel::Result<()> {
+    tick_all(pen, boekjaar).await?;
+    Boekjaar::close(pen, boekjaar, None).await
+}
+
+/// Ticks every year-end point of the open boekjaar `boekjaar`.
+pub(crate) async fn tick_all(pen: &User, boekjaar: BoekjaarId) -> laravel::Result<()> {
+    for item in [
+        CheckItem::Kasopname,
+        CheckItem::Voorraadtelling,
+        CheckItem::Debiteuren,
+        CheckItem::OverlopendePosten,
+        CheckItem::Afschrijvingen,
+        CheckItem::Resultaatbestemming,
+    ] {
+        YearEndCheck::set(pen, boekjaar, item, true).await?;
+    }
+
+    Ok(())
+}
 
 /// Creates a vereniging whose first boekjaar starts on 1 September 2026, and returns its
 /// penningmeester.
@@ -206,6 +230,7 @@ async fn the_penningmeester_ticks_and_unticks_a_point_and_both_are_audited(app: 
 async fn a_closed_boekjaar_takes_no_tick(app: Application) -> laravel::Result<()> {
     let (_, pen) = vereniging(&app).await?;
     let boekjaar = first(&pen).await?;
+    pen.vereniging_id.scope(async || tick_all(&pen, boekjaar).await).await?;
     as_user(app.post(format!("/settings/boekjaren/{boekjaar}/afsluiting")), &pen)
         .await
         .assert_redirect();
@@ -328,4 +353,64 @@ async fn an_alv_extension_moves_the_term(app: Application) -> laravel::Result<()
     assert_eq!(audited(&pen, AuditAction::JaarstukkenTermExtended).await?, 1);
 
     Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-15): an unticked point warns at closing and is
+// overridden with a reason, which is kept encrypted with an audit record.
+#[laravel::test]
+async fn open_points_close_the_boekjaar_only_with_a_reason(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app).await?;
+    let boekjaar = first(&pen).await?;
+    let closing = || app.post(format!("/settings/boekjaren/{boekjaar}/afsluiting"));
+
+    for body in [json!({}), json!({ "reason": "   " })] {
+        as_user(closing().json(body), &pen)
+            .await
+            .assert_invalid_messages(&[("reason", "yearEndOpen|5")]);
+    }
+    a.scope(async || {
+        YearEndCheck::set(&pen, boekjaar, CheckItem::Kasopname, true).await?;
+        assert_eq!(Boekjaar::find_or_fail(boekjaar).await?.state, BoekjaarState::Open);
+        Ok(())
+    })
+    .await?;
+    as_user(closing().json(json!({})), &pen)
+        .await
+        .assert_invalid_messages(&[("reason", "yearEndOpen|4")]);
+
+    as_user(
+        closing().json(json!({ "reason": "Synthetisch: de kascommissie telt de voorraad in januari" })),
+        &pen,
+    )
+    .await
+    .assert_redirect();
+    a.scope(async || {
+        assert_eq!(Boekjaar::find_or_fail(boekjaar).await?.state, BoekjaarState::Afgesloten);
+        let kept = ClosingReason::query().get().await?;
+        assert_eq!(kept.len(), 1);
+        assert_eq!(
+            (
+                kept[0].boekjaar_id,
+                kept[0].closed_by,
+                kept[0].open_points,
+                kept[0].mollie_difference
+            ),
+            (boekjaar, pen.id, 4, None)
+        );
+        let plain = b"Synthetisch: de kascommissie";
+        assert!(
+            !kept[0].reason.windows(plain.len()).any(|part| part == plain),
+            "the reason is encrypted"
+        );
+        let actions: Vec<AuditAction> = AuditRecord::query()
+            .get()
+            .await?
+            .into_iter()
+            .map(|record| record.action)
+            .collect();
+        assert!(actions.contains(&AuditAction::YearEndPointsAccepted));
+        assert!(!actions.contains(&AuditAction::MollieDifferenceAccepted));
+        Ok(())
+    })
+    .await
 }

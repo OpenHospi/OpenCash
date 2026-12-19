@@ -24,6 +24,7 @@ use crate::ponto::{
 };
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
+use crate::year_end::close_ticked;
 
 const SCOPES: &str = "ai name offline_access";
 const SYNCHRONIZATION: &str = "00000000-0000-4000-8000-0000000575c1";
@@ -320,7 +321,7 @@ async fn the_penningmeester_moves_the_first_day_never_into_a_closed_boekjaar(app
         .scope(async || {
             let first = Boekjaar::query().first_or_fail().await?.id;
             Boekjaar::open_next(pen, Length::TwelveMonths).await?;
-            Boekjaar::close(pen, first, None).await
+            close_ticked(pen, first).await
         })
         .await?;
     change_start(&app, cast.id, pen, id, "2026-11-01")

@@ -16,8 +16,8 @@ use crate::encryption;
 use crate::http::handlers::boekjaren;
 use crate::models::Locale;
 use crate::models::{
-    Account, AuditAction, AuditRecord, BankError, BankLine, ClosingReason, MailKind, MollieCheck, MollieConnection,
-    Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, BankError, BankLine, Checklist, ClosingReason, MailKind, MollieCheck,
+    MollieConnection, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
 };
 use laravel::validation::invalid;
 
@@ -152,18 +152,18 @@ impl Boekjaar {
     }
 
     /// Closes an open boekjaar, once no bank line of it waits in Te verwerken. While the
-    /// Mollie-saldo account does not agree with Mollie at its end, or Mollie cannot be asked, it
-    /// closes only with `reason`, which is kept with an audit record.
+    /// Mollie-saldo account does not agree with Mollie at its end, Mollie cannot be asked, or a
+    /// year-end point is not ticked, it closes only with `reason`, which is kept with an audit
+    /// record.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` when the boekjaar is not
     /// open, [`BankError::LinesWaiting`] while a bank line up to its last day waits, a validation
-    /// error on `reason` for a Mollie difference or outage without one, a [`KeyError`] and the
-    /// database's error.
-    // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): a boekjaar closes only when Te verwerken is
-    // empty, so the balans always agrees with the bank statement. A Mollie difference warns and
-    // goes on with a reason (owner, 2026-12-15: people decide, OpenCash reminds).
+    /// error on `reason` for a Mollie difference, an outage or an unticked point without one, a
+    /// [`KeyError`] and the database's error.
+    // NOTE: docs/ARCHITECTURE.md 6 and 4.12 (owner, 2026-12-14, 2026-12-15): Te verwerken must be
+    // empty; a Mollie difference or an unticked year-end point warns and goes on with a reason.
     pub async fn close(actor: &User, id: BoekjaarId, reason: Option<&str>) -> laravel::Result<()> {
         actor.authorize(BoekjaarPolicy::manage, ()).await?;
         let boekjaar = Self::query()
@@ -174,14 +174,16 @@ impl Boekjaar {
             return Err(BankError::LinesWaiting.into());
         }
         let check = MollieConnection::check(actor.vereniging_id, boekjaar.ends_on).await?;
-        if check != MollieCheck::Agrees {
+        let open = Checklist::of(&boekjaar).await?.open();
+        if check != MollieCheck::Agrees || open > 0 {
             let Some(reason) = reason.map(str::trim).filter(|reason| !reason.is_empty()) else {
                 invalid!(reason => match check {
                     MollieCheck::Differs(difference) => format!("mollieDifference|{difference}"),
-                    MollieCheck::Agrees | MollieCheck::Unreachable => "mollieUnreachable".to_owned(),
+                    MollieCheck::Unreachable => "mollieUnreachable".to_owned(),
+                    MollieCheck::Agrees => format!("yearEndOpen|{open}"),
                 });
             };
-            ClosingReason::keep(actor, id, check, reason).await?;
+            ClosingReason::keep(actor, id, check, open, reason).await?;
         }
         Self::change(actor, id, BoekjaarState::Open, BoekjaarState::Afgesloten, None).await
     }

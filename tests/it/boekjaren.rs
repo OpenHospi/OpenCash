@@ -13,6 +13,7 @@ use serde_json::json;
 
 use laravel::db;
 
+use super::year_end::{close_ticked, tick_all};
 use crate::database::{unique_id, with_own_database};
 use crate::verenigingen::{accepted, give_role};
 use laravel::mail;
@@ -454,7 +455,7 @@ async fn the_penningmeester_closes_reopens_and_records_the_alv(app: Application)
                 404,
                 "an open year"
             );
-            Boekjaar::close(&pen, id, None).await?;
+            close_ticked(&pen, id).await?;
             assert_eq!(Boekjaar::find_or_fail(id).await?.state, BoekjaarState::Afgesloten);
             assert_eq!(status(Boekjaar::close(&pen, id, None).await), 404);
             assert_eq!(status(Boekjaar::reopen(&pen, id, "  ").await), 422);
@@ -527,7 +528,7 @@ async fn reopened(pen: &User, reason: &str) -> laravel::Result<ReopenedNotice> {
         .vereniging_id
         .scope(async || {
             let id = Boekjaar::query().first_or_fail().await?.id;
-            Boekjaar::close(pen, id, None).await?;
+            close_ticked(pen, id).await?;
             Boekjaar::reopen(pen, id, reason).await?;
 
             Ok(id)
@@ -612,7 +613,7 @@ async fn a_vastgesteld_boekjaar_is_final_in_the_database(app: Application) -> la
     let id = a
         .scope(async || {
             let id = Boekjaar::query().first_or_fail().await?.id;
-            Boekjaar::close(&pen, id, None).await?;
+            close_ticked(&pen, id).await?;
             Boekjaar::vaststellen(&pen, id, date(2027, 11, 20)).await?;
 
             Ok(id)
@@ -711,7 +712,7 @@ async fn a_closed_boekjaar_keeps_the_rgs_codes_it_closed_with(app: Application) 
                 None,
                 "an open boekjaar follows the account"
             );
-            Boekjaar::close(&pen, boekjaar.id, None).await?;
+            close_ticked(&pen, boekjaar.id).await?;
 
             let mut zaalhuur = Account::query()
                 .filter(Account::number.eq("4000"))
@@ -883,6 +884,7 @@ async fn the_penningmeester_opens_closes_reopens_and_adopts_a_boekjaar(app: Appl
         .equals("boekjaren.0.first", false)
         .equals("next", json!({ "from": "2028-09-01", "to": "2029-08-31" }));
 
+    pen.vereniging_id.scope(async || tick_all(&pen, first).await).await?;
     as_user(app.post(format!("{BOEKJAREN}/{first}/afsluiting")), &pen)
         .await
         .assert_redirect();

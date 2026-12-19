@@ -25,11 +25,21 @@ test('the penningmeester opens the next boekjaar, closes and reopens one', async
     await dialog.getByRole('button', { name: 'Volgend boekjaar openen' }).click();
     await expect(rows).toHaveCount(2);
 
-    await page
-        .getByRole('button', { name: /afsluiten\?$/ })
-        .last()
-        .click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Afsluiten' }).click();
+    // The year-end points are not ticked, so closing asks a reason first.
+    const close = async () => {
+        await page
+            .getByRole('button', { name: /afsluiten\?$/ })
+            .last()
+            .click();
+        const closing = page.getByRole('alertdialog');
+        await closing.getByRole('button', { name: 'Afsluiten' }).click();
+        await expect(closing.getByText('5 punten staan nog open. Geef een reden om toch af te sluiten.')).toBeVisible();
+        await expectNoAxeViolations(page);
+        await closing.getByLabel('Reden').fill('Synthetisch: de kas wordt in januari geteld');
+        await closing.getByRole('button', { name: 'Afsluiten' }).click();
+        await expect(closing).toHaveCount(0);
+    };
+    await close();
     await expect(page.getByText('Afgesloten')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boekjaren');
@@ -40,11 +50,7 @@ test('the penningmeester opens the next boekjaar, closes and reopens one', async
     await page.getByRole('dialog').getByRole('button', { name: 'Heropenen' }).click();
     await expect(page.getByText('Afgesloten')).toHaveCount(0);
 
-    await page
-        .getByRole('button', { name: /afsluiten\?$/ })
-        .last()
-        .click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Afsluiten' }).click();
+    await close();
     // An ALV within the boekjaar is refused: the ALV adopts the jaarstukken after it.
     await page.getByRole('button', { name: /vaststellen$/ }).click();
     const adopt = page.getByRole('dialog');

@@ -17,12 +17,13 @@ use crate::models::{
 use crate::mollie;
 
 super::id! {
-    /// Identifies the reason a boekjaar closed despite a Mollie difference.
+    /// Identifies the reason a boekjaar closed despite a warning.
     ClosingReasonId
 }
 
-/// Why the penningmeester closed a boekjaar while the Mollie-saldo account did not agree with
-/// Mollie: the difference, or none when Mollie could not be reached, and the reason encrypted.
+/// Why the penningmeester closed a boekjaar despite a warning: the Mollie difference, or none when
+/// it agreed or Mollie could not be reached, the year-end points left unticked, and the reason
+/// encrypted.
 #[model(table = "boekjaar_closing_reasons")]
 pub struct ClosingReason {
     pub id: ClosingReasonId,
@@ -31,6 +32,7 @@ pub struct ClosingReason {
     pub boekjaar_id: BoekjaarId,
     pub closed_by: UserId,
     pub mollie_difference: Option<i64>,
+    pub open_points: i16,
     pub reason: Vec<u8>,
 }
 
@@ -129,20 +131,26 @@ impl MollieConnection {
 }
 
 impl ClosingReason {
-    /// Keeps why `actor` closes the boekjaar `boekjaar` despite `check`, with an audit record.
+    /// Keeps why `actor` closes the boekjaar `boekjaar` despite `check` or `open` unticked
+    /// year-end points, with an audit record for each warning.
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`](crate::encryption::KeyError) when the reason cannot be encrypted,
-    /// and the database's error.
-    pub async fn keep(actor: &User, boekjaar: BoekjaarId, check: MollieCheck, reason: &str) -> laravel::Result<()> {
+    /// Returns a [`KeyError`](crate::encryption::KeyError) when the reason cannot be encrypted, a
+    /// `500` when `open` does not fit, and the database's error.
+    pub async fn keep(
+        actor: &User,
+        boekjaar: BoekjaarId,
+        check: MollieCheck,
+        open: usize,
+        reason: &str,
+    ) -> laravel::Result<()> {
         let vereniging = actor.vereniging_id;
         // The id comes first, because it is bound into the ciphertext.
         let id = db::query!("SELECT nextval('boekjaar_closing_reasons_id_seq')")
             .scalar::<ClosingReasonId>()
             .await?
             .or_abort(500)?;
-        let record = format!("boekjaar_closing_reasons/{id}/reason");
         create!(ClosingReason {
             id,
             vereniging_id: vereniging,
@@ -152,10 +160,22 @@ impl ClosingReason {
                 MollieCheck::Differs(difference) => Some(difference),
                 MollieCheck::Agrees | MollieCheck::Unreachable => None,
             },
-            reason: encryption::encrypt(vereniging, &record, reason.as_bytes()).await?,
+            open_points: i16::try_from(open).ok().or_abort(500)?,
+            reason: encryption::encrypt(
+                vereniging,
+                &encryption::record("boekjaar_closing_reasons", id, "reason"),
+                reason.as_bytes(),
+            )
+            .await?,
         })
         .await?;
+        if check != MollieCheck::Agrees {
+            AuditRecord::write(Some(actor.id), AuditAction::MollieDifferenceAccepted, id.into(), None).await?;
+        }
+        if open > 0 {
+            AuditRecord::write(Some(actor.id), AuditAction::YearEndPointsAccepted, id.into(), None).await?;
+        }
 
-        AuditRecord::write(Some(actor.id), AuditAction::MollieDifferenceAccepted, id.into(), None).await
+        Ok(())
     }
 }

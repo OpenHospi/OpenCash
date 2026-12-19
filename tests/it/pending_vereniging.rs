@@ -16,6 +16,7 @@ use laravel::time::Timestamp;
 
 use super::declaraties::{last, submit};
 use super::verenigingen::{member, vereniging};
+use super::year_end::close_ticked;
 
 async fn set_status(a: VerenigingId, status: VerenigingStatus) -> laravel::Result<()> {
     a.scope(async || {
@@ -80,7 +81,7 @@ async fn a_pending_vereniging_mails_no_declaratie_or_reopened_boekjaar(app: Appl
     let queue = queue::fake();
     a.scope(async || {
         let id = Boekjaar::query().first_or_fail().await?.id;
-        Boekjaar::close(&pen, id, None).await?;
+        close_ticked(&pen, id).await?;
         Boekjaar::reopen(&pen, id, "Late bon").await
     })
     .await?;
