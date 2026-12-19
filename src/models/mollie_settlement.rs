@@ -10,8 +10,9 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, JournalEntry,
-    JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, SubkostenplaatsId, User, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Automatic, Booking, BookingKind, BookingLine, Categories,
+    JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, SubkostenplaatsId, User,
+    VerenigingId,
 };
 use crate::mollie::{self, MollieError};
 
@@ -181,7 +182,7 @@ impl MollieSettlement {
 
     /// Books the costs Mollie withheld from settlement `id` against the Mollie-saldo on the cost
     /// account `form` names, btw included, with an audit record; a settlement without costs is only
-    /// marked booked. The btw is deducted at Mollie's invoice ([`MollieInvoice`](crate::models::MollieInvoice)).
+    /// marked booked; `automatic` names the rule that books it without a click. The btw is deducted at Mollie's invoice ([`MollieInvoice`](crate::models::MollieInvoice)).
     ///
     /// # Errors
     ///
@@ -196,6 +197,7 @@ impl MollieSettlement {
         id: MollieSettlementId,
         form: MollieSettlementBooking,
         description: String,
+        automatic: Option<Automatic>,
     ) -> laravel::Result<Option<JournalEntry>> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
@@ -245,7 +247,7 @@ impl MollieSettlement {
                     files: None,
                 };
                 let entry = booking.entry_against(vereniging, Categories::Either, saldo).await?;
-                Some(JournalEntry::post(actor, source, entry).await?)
+                Some(JournalEntry::post(actor, source, entry.automatic(automatic)).await?)
             }
         };
         update!(settlement {

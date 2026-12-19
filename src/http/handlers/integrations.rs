@@ -69,6 +69,14 @@ pub async fn index(
                 "organization": connection.organization_name().await?,
                 "connectedAt": connection.connected_at,
                 "congressusProfile": connection.congressus_profile,
+                "automatic": match connection.automatic().await? {
+                    Some((by, stands_still)) => Some(json!({
+                        "by": by.person().await?.name,
+                        "at": connection.automatic_at,
+                        "standsStill": stands_still,
+                    })),
+                    None => None,
+                },
                 "start": connection.pull_from.map(|on| json!({
                     "on": on,
                     "account": connection.account_id.and_then(label),

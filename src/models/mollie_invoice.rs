@@ -10,7 +10,7 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, BtwStatus, Categories,
+    Account, AccountId, AuditAction, AuditRecord, Automatic, Booking, BookingKind, BookingLine, BtwStatus, Categories,
     JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieSettlementBooking, SubkostenplaatsId, User,
     VerenigingId, cost_coding,
 };
@@ -142,7 +142,7 @@ impl MollieInvoice {
     }
 
     /// Moves the btw of invoice `id` from the cost account `form` names to the voorbelasting, on the
-    /// invoice's date, with an audit record.
+    /// invoice's date, with an audit record; `automatic` names the rule that books it without a click.
     ///
     /// # Errors
     ///
@@ -157,6 +157,7 @@ impl MollieInvoice {
         id: MollieInvoiceId,
         form: MollieSettlementBooking,
         description: String,
+        automatic: Option<Automatic>,
     ) -> laravel::Result<JournalEntry> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
@@ -230,7 +231,8 @@ impl MollieInvoice {
             document: None,
             files: None,
         };
-        let posted = JournalEntry::post(actor, source, booking.entry(vereniging, Categories::Either).await?).await?;
+        let entry = booking.entry(vereniging, Categories::Either).await?;
+        let posted = JournalEntry::post(actor, source, entry.automatic(automatic)).await?;
         update!(invoice {
             journal_entry_id: Some(posted.id),
             account_id: Some(form.account),

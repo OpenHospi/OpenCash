@@ -134,6 +134,9 @@ pub struct RefusedMovement {
 /// The blind-index field of the recognition key.
 const RECOGNITION: &str = "mollie_transactions.recognition";
 
+/// The source the pull's audit records name.
+const PULL: &str = "schedule:mollie-pull";
+
 /// The recognition key of a payment: its payment link, else its website profile with its
 /// description normalised, so the payments of one sale share a key.
 // NOTE: decision of 2026-12-18 on #61 (link, else profile and normalised description); the
@@ -217,7 +220,8 @@ impl MollieTransaction {
     }
 
     /// Reads and stores what [`MollieTransaction::pull`] reads, through `access`, for the
-    /// connection that pulls from `start`; a test gives a live access here.
+    /// connection that pulls from `start`, then books what the setting books without a click; a
+    /// test gives a live access here.
     ///
     /// # Errors
     ///
@@ -231,13 +235,16 @@ impl MollieTransaction {
         let invoices = invoices(vereniging, access, start).await?;
         let movements = new_movements(access, connection.pulled_until.as_deref(), start).await?;
         let Some(newest) = movements.last().map(|movement| movement.id.clone()) else {
-            return vereniging
+            vereniging
                 .scope(async || {
                     for invoice in &invoices {
                         MollieInvoice::store(vereniging, invoice).await?;
                     }
                     Ok(())
                 })
+                .await?;
+            return vereniging
+                .scope(async || MollieConnection::book_automatically(vereniging, PULL).await)
                 .await;
         };
         let payments = payments(access, &movements).await?;
@@ -269,8 +276,12 @@ impl MollieTransaction {
                 })
                 .await?;
 
-                AuditRecord::write(None, AuditAction::MolliePulled, id, Some("schedule:mollie-pull")).await
+                AuditRecord::write(None, AuditAction::MolliePulled, id, Some(PULL)).await
             })
+            .await?;
+
+        vereniging
+            .scope(async || MollieConnection::book_automatically(vereniging, PULL).await)
             .await
     }
 
