@@ -208,5 +208,31 @@
         "reason": "Note",
         "reply": "Have a question? Reply to this e-mail.",
         "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "takeover_requested": {
+        "subject": "Request to take over :vereniging",
+        "title": "Request to take over the administration",
+        "body": ":applicant asks to take over the administration of :vereniging in OpenCash as a new board, with a KvK extract that names :applicant as a board member. Stated position: :role.",
+        "object": "Is this wrong? Then object in OpenCash until :until. Without an objection, the OpenCash team reviews the request after that, and :applicant gets a normal invitation as treasurer.",
+        "roles": {
+            "voorzitter": "chair",
+            "secretaris": "secretary",
+            "penningmeester": "treasurer",
+            "bestuurslid": "board member"
+        },
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "takeover_objected": {
+        "subject": "Your request to take over :vereniging has stopped",
+        "title": "Request stopped",
+        "body": "Someone with a role at :vereniging objected to your request to take over the administration in OpenCash, so the request has stopped. Ask the current board for an invitation.",
+        "why": "You get this e-mail because you filed a takeover request with this address."
+    },
+    "team_takeover": {
+        "subject": "Takeover request: :vereniging",
+        "title": "Takeover request",
+        "body": "A new board asks to take over the administration of :vereniging. The role holders have 14 days to object.",
+        "button": "View vereniging",
+        "why": "You get this e-mail because this address receives the signups for the OpenCash team."
     }
 }

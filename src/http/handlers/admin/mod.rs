@@ -10,4 +10,5 @@ pub mod holds;
 pub mod notices;
 pub mod sign_in;
 pub mod suspensions;
+pub mod takeovers;
 pub mod verenigingen;

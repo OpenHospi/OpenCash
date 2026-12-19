@@ -1,0 +1,14 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+
+    The notice to the applicant that an objection stopped the takeover request.
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.takeover_objected -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":vereniging", vereniging) }}</p>
+{% endblock %}

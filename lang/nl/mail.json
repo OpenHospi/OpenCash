@@ -208,5 +208,31 @@
         "reason": "Toelichting",
         "reply": "Heb je een vraag? Antwoord op deze e-mail.",
         "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "takeover_requested": {
+        "subject": "Verzoek om :vereniging over te nemen",
+        "title": "Verzoek om de administratie over te nemen",
+        "body": ":applicant vraagt de administratie van :vereniging in OpenCash over te nemen als nieuw bestuur, met een KvK-uittreksel dat :applicant als bestuurder noemt. Opgegeven functie: :role.",
+        "object": "Klopt dit niet? Maak dan tot :until bezwaar in OpenCash. Zonder bezwaar beoordeelt het OpenCash-team het verzoek daarna, en krijgt :applicant een gewone uitnodiging als penningmeester.",
+        "roles": {
+            "voorzitter": "voorzitter",
+            "secretaris": "secretaris",
+            "penningmeester": "penningmeester",
+            "bestuurslid": "bestuurslid"
+        },
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres heeft aangemeld."
+    },
+    "takeover_objected": {
+        "subject": "Je verzoek om :vereniging over te nemen is gestopt",
+        "title": "Verzoek gestopt",
+        "body": "Iemand met een rol bij :vereniging heeft bezwaar gemaakt tegen je verzoek om de administratie in OpenCash over te nemen. Het verzoek is daarom gestopt. Vraag het huidige bestuur om een uitnodiging.",
+        "why": "Je krijgt deze e-mail omdat je met dit adres een verzoek tot overname hebt ingediend."
+    },
+    "team_takeover": {
+        "subject": "Verzoek tot overname: :vereniging",
+        "title": "Verzoek tot overname",
+        "body": "Een nieuw bestuur vraagt de administratie van :vereniging over te nemen. De rolhouders hebben 14 dagen om bezwaar te maken.",
+        "button": "Vereniging bekijken",
+        "why": "Je krijgt deze e-mail omdat dit adres de aanmeldingen voor het OpenCash-team ontvangt."
     }
 }

@@ -49,6 +49,9 @@ pub enum MailKind {
     HardwareKeyRequired,
     TeamSignupNotice,
     TeamKvkExtractNotice,
+    TeamTakeoverNotice,
+    TakeoverRequested,
+    TakeoverObjected,
     AgreementConfirmed,
     AdminNotice,
     SuspensionNotice,
@@ -77,6 +80,9 @@ impl MailKind {
             | Self::HardwareKeyRequired
             | Self::TeamSignupNotice
             | Self::TeamKvkExtractNotice
+            | Self::TeamTakeoverNotice
+            | Self::TakeoverRequested
+            | Self::TakeoverObjected
             | Self::AgreementConfirmed
             | Self::AdminNotice
             | Self::SuspensionNotice

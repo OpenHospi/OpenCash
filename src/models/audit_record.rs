@@ -334,6 +334,13 @@ pub enum AuditAction {
     /// The penningmeester took a personal-data item out of a posted entry or its document; the
     /// subject is the redaction.
     PersonalDataRedacted,
+    /// Someone without access asked to take the administration over; the subject is the request.
+    TakeoverRequested,
+    /// A role holder objected to a takeover request, which stopped it; the subject is the request.
+    TakeoverObjected,
+    /// The app invited the applicant of an approved takeover request as penningmeester; the
+    /// subject is the request.
+    TakeoverInvited,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

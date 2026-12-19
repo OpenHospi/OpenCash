@@ -3,7 +3,9 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::admin::{aanmeldingen, google, holds, notices, sign_in, suspensions, verenigingen};
+use crate::http::handlers::admin::{
+    aanmeldingen, google, holds, notices, sign_in, suspensions, takeovers, verenigingen,
+};
 use crate::http::middleware::{admin, on_admin_connection};
 
 /// The pages of the admin dashboard, at the root of its own host or under `/admin` locally.
@@ -19,6 +21,8 @@ pub fn routes(route: &mut Router) {
             route.delete("/verenigingen/{admin_vereniging}/suspension", suspensions::destroy);
             route.post("/verenigingen/{admin_vereniging}/hold", holds::store);
             route.delete("/verenigingen/{admin_vereniging}/hold", holds::destroy);
+            route.post("/verenigingen/{admin_vereniging}/takeover", takeovers::store);
+            route.delete("/verenigingen/{admin_vereniging}/takeover", takeovers::destroy);
             route.post("/notices", notices::store);
             route.delete("/sign-in", sign_in::destroy);
         });
