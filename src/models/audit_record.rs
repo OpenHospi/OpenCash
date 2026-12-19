@@ -306,6 +306,9 @@ pub enum AuditAction {
     CongressusInvoiceWrittenOff,
     /// The penningmeester skipped a Congressus invoice without an entry; the subject is the invoice.
     CongressusInvoiceSkipped,
+    /// The penningmeester booked a bank line as the direct debit or storno of a Congressus invoice;
+    /// the subject is the invoice.
+    CongressusInvoiceCollected,
     /// The penningmeester remembered a revenue account for an invoice type and btw percentage; the
     /// subject is the account.
     CongressusRevenueAccountRemembered,

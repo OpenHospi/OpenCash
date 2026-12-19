@@ -16,6 +16,7 @@ mod boekjaar;
 mod booking;
 mod btw_aangifte;
 mod concept;
+mod congressus_collection;
 mod congressus_invoice;
 mod congressus_key;
 mod congressus_proposal;
@@ -83,6 +84,9 @@ pub use boekjaar::{
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
+pub use congressus_collection::{
+    Collectable, CollectedInvoice, CollectionProposal, CongressusCollection, CongressusCollectionId,
+};
 pub use congressus_invoice::{
     CongressusInvoice, CongressusInvoiceId, CongressusSync, Ran, RefusedInvoice, SyncOutcome,
 };

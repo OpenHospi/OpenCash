@@ -94,6 +94,9 @@ async fn plant_first_version(vereniging: VerenigingId, transaction: &BankTransac
                 iban: None,
                 description: "SPONSORING SYNTH-2026/0001".into(),
                 code: Some("RCDT".into()),
+                references: Vec::new(),
+                reversal: false,
+                return_reason: None,
             };
             let sealed = encryption::encrypt(
                 vereniging,

@@ -5,13 +5,15 @@ import {
     CircleCheckIcon,
     CopyCheckIcon,
     CopyXIcon,
+    LandmarkIcon,
     NotebookPenIcon,
     TriangleAlertIcon,
     UploadIcon,
 } from 'lucide-react';
 
-import type { BankChoices } from '@/components/bank-line-dialog';
+import type { BankChoices, BankLine } from '@/components/bank-line-dialog';
 import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
+import { Collection } from '@/components/congressus-collection';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
 import { PossibleDuplicate } from '@/components/possible-duplicate';
@@ -42,6 +44,7 @@ interface Line {
     cents: number;
     proposal: { account: string; kostenplaats: string | null; subkostenplaats: string | null } | null;
     possibleDuplicate?: boolean;
+    congressus?: BankLine['congressus'];
 }
 
 // The imported bank lines that wait for a booking, under each account's bank and ledger balance.
@@ -168,7 +171,9 @@ export default function TeVerwerken({
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">{format.money(line.cents)}</TableCell>
                                 <TableCell className="hidden md:table-cell">
-                                    {line.proposal ? (
+                                    {line.congressus ? (
+                                        <Collection collection={line.congressus} />
+                                    ) : line.proposal ? (
                                         <>
                                             <div>{line.proposal.account}</div>
                                             {line.proposal.kostenplaats && (
@@ -188,6 +193,17 @@ export default function TeVerwerken({
                                         <RowActions
                                             name={line.counterparty}
                                             actions={[
+                                                ...(line.congressus?.difference === 0
+                                                    ? [
+                                                          {
+                                                              label: line.congressus.storno
+                                                                  ? t.teVerwerken.bookStorno
+                                                                  : t.teVerwerken.bookCollection,
+                                                              icon: LandmarkIcon,
+                                                              onSelect: () => undefined,
+                                                          },
+                                                      ]
+                                                    : []),
                                                 {
                                                     label: t.teVerwerken.book,
                                                     icon: NotebookPenIcon,
