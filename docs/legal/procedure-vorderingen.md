@@ -3,7 +3,7 @@
 
 # Procedure: een vordering van politie, justitie of een andere instantie
 
-> **Concept, nog niet vastgesteld.** Versie van 17 december 2026. Geen jurist heeft deze tekst nagekeken. Voor het bestuur van Stichting OpenHospi; niet voor publicatie.
+> Versie 1.0 van 19 december 2026, vastgesteld door het bestuur van Stichting OpenHospi. Geen jurist heeft deze tekst nagekeken. Voor het bestuur van Stichting OpenHospi; niet voor publicatie.
 
 **Contactpunt:** Ruben Talstra, voorzitter, <voorzitter@openhospi.nl>; telefoon: geen. **Vervanger:** nog niet aangewezen. Tot die tijd neemt elk ander bestuurslid van de stichting een vordering aan als de voorzitter niet bereikbaar is. Dat bestuurslid legt haar vast (zie 7), zet het bewaarbevel (zie 1) en belt of mailt de voorzitter meteen. Het geeft zelf geen gegevens. Kan de vordering niet wachten tot de voorzitter er is, dan laat het de officier van justitie dat schriftelijk weten. Iedereen in het team stuurt een vordering meteen door aan het contactpunt en het bestuur van de stichting, en beantwoordt haar niet zelf (geheimhoudingsverklaring, punt 6). **Wie beslist:** twee bestuursleden van de stichting samen, onder wie de voorzitter. Kan een vordering niet wachten, dan mag de voorzitter alleen beslissen; een tweede bestuurslid bevestigt dat binnen 3 werkdagen schriftelijk. Gebeurt dat niet, dan legt de voorzitter dat vast in het dossier (zie 7), en de volgende bestuursvergadering bevestigt of herroept het besluit.
 
