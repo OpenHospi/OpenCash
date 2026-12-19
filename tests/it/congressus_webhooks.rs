@@ -113,7 +113,7 @@ async fn confirmed(app: &Application, cast: &Cast) -> laravel::Result<()> {
         &cast.pen,
     )
     .await
-    .assert_redirect_to("/settings/koppelingen");
+    .assert_redirect_to("/settings/koppelingen/congressus");
     as_user(
         app.post(PAGE).json(json!({ "group_id": 70, "kind": "bestuur" })),
         cast.id,
@@ -320,7 +320,7 @@ async fn a_call_while_the_registration_runs_is_answered_and_queues_nothing(app: 
         &cast.pen,
     )
     .await
-    .assert_redirect_to("/settings/koppelingen");
+    .assert_redirect_to("/settings/koppelingen/congressus");
     let token = "SyntheticPendingToken";
     let token_hash = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, token.as_bytes())
         .as_ref()
@@ -403,7 +403,7 @@ async fn removing_the_key_deletes_the_webhooks(app: Application) -> laravel::Res
 
     as_user(app.delete("/integrations/congressus"), cast.id, &cast.pen)
         .await
-        .assert_redirect_to("/settings/koppelingen");
+        .assert_redirect_to("/settings/koppelingen/congressus");
 
     assert!(webhooks(cast.id).await?.is_empty());
     for id in [901, 902] {
