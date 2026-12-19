@@ -518,7 +518,7 @@ async fn a_passed_extract_mails_the_team_its_metadata_only(app: Application) -> 
     let _kvk = kvk_answers(found());
     let signed_in = signed_up(&app, "Synthetica <b>", "pen@example.test", [203, 0, 113, 40]).await;
     signed_in.assert_redirect_to("/recovery-codes");
-    let (vereniging, signup) = founded(&signed_in).await?;
+    let (vereniging, _) = founded(&signed_in).await?;
     let kvk = vereniging.kvk_number.clone().expect("a KvK number");
     let mail = mail::fake();
     let send = async |seal: Seal| {
@@ -537,7 +537,6 @@ async fn a_passed_extract_mails_the_team_its_metadata_only(app: Application) -> 
         .await;
         mail.assert_not_sent::<TeamKvkExtractMail>();
     }
-    assert!(!signup.fast_lane);
     assert_eq!(
         stored(vereniging.id).await?.map(|kept| kept.outcome),
         Some(Outcome::OtherLegalForm)

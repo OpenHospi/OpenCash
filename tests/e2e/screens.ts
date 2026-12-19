@@ -143,6 +143,5 @@ export const screens: Screen[] = [
     { slug: 'beheer-vereniging-aanmelding', path: '/_fixtures/beheer/vereniging?state=pending' },
     { slug: 'beheer-vereniging-bestuur', path: '/_fixtures/beheer/vereniging' },
     { slug: 'beheer-vereniging-support', path: '/_fixtures/beheer/vereniging?role=support' },
-    { slug: 'beheer-vereniging-verwijderen', path: '/_fixtures/beheer/vereniging?state=deleting' },
     { slug: 'onderdelen', path: '/_fixtures/components' },
 ];

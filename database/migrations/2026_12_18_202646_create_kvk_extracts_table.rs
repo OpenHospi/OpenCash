@@ -21,7 +21,8 @@ CREATE VIEW admin_verenigingen WITH (security_barrier) AS
             OR v.status = 'rejected' OR v.suspended_from IS NOT DISTINCT FROM 'rejected') AS leaving,
         s.submitted_at, coalesce(v.kvk_number, s.kvk_number) AS kvk_number, s.kvk_check, s.city,
         s.sign_in, s.email_domain, s.board_role, s.about, s.link,
-        (s.fast_lane OR coalesce(k.outcome = 'passed' AND k.uploader_is_bestuurder, false)) AS fast_lane,
+        CASE WHEN k.outcome = 'passed' AND k.uploader_is_bestuurder THEN true
+            WHEN s.vereniging_id IS NOT NULL THEN false END AS fast_lane,
         s.kind, s.btw_plichtig,
         coalesce((SELECT h.action = 'hold_started' FROM admin_audit_records h
                    WHERE h.vereniging_id = v.id AND h.action IN ('hold_started', 'hold_lifted')

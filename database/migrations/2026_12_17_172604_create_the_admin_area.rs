@@ -101,19 +101,27 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("hash");
             table.check(
                 "admin_audit_records_role_check",
-                db::raw!("role IN ('support', 'bestuur')"),
+                db::raw!("role IN ('support', 'bestuur', 'schedule')"),
+            );
+            // Only the scheduled exit deletion writes the deletion of a key, and it writes nothing else.
+            table.check(
+                "admin_audit_records_schedule_check",
+                db::raw!(
+                    "(role = 'schedule') = (action = 'key_deleted')
+                     AND (action <> 'key_deleted' OR (actor = 'exit.delete' AND vereniging_id IS NOT NULL))"
+                ),
             );
             table.check(
                 "admin_audit_records_action_check",
                 db::raw!(
-                    "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'deletion_started')"
+                    "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended')"
                 ),
             );
-            // NOTE: docs/ARCHITECTURE.md 4.1 and 4.4: only the bestuur suspends or starts a deletion.
+            // NOTE: docs/ARCHITECTURE.md 4.1 and 4.4: only the bestuur suspends.
             table.check(
                 "admin_audit_records_decision_check",
                 db::raw!(
-                    "action NOT IN ('vereniging_suspended', 'deletion_started') OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
+                    "action <> 'vereniging_suspended' OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
                 ),
             );
             table.check(
