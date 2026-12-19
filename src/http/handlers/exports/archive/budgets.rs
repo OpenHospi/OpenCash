@@ -41,15 +41,15 @@ struct BegrotingRow {
     version: i16,
     name: Vec<u8>,
     adopted_on: Option<String>,
-    onvoorzien: i64,
+    onvoorzien: Cents,
 }
 
 #[derive(db::FromRow)]
 struct BudgetRow {
     version: i16,
     kostenplaats: i32,
-    baten: i64,
-    lasten: i64,
+    baten: Cents,
+    lasten: Cents,
 }
 
 /// Writes the kostenplaatsen, their groups and subkostenplaatsen, and every version of the
@@ -143,7 +143,7 @@ pub(super) async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: 
             )
             .await?,
             version.adopted_on.unwrap_or_default(),
-            Cents::new(version.onvoorzien)?.decimal(),
+            version.onvoorzien.decimal(),
         ]);
     }
     archive
@@ -169,8 +169,8 @@ pub(super) async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: 
             Ok(vec![
                 row.version.to_string(),
                 format!("{:03}", row.kostenplaats),
-                Cents::new(row.baten)?.decimal(),
-                Cents::new(row.lasten)?.decimal(),
+                row.baten.decimal(),
+                row.lasten.decimal(),
             ])
         })
         .collect::<laravel::Result<_>>()?;

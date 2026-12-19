@@ -126,7 +126,7 @@ pub async fn show(
             tijdvak => json!({ "from": from, "to": to }),
             tijdvakken,
             sections,
-            total => overview.total(),
+            total => overview.total()?,
             drill,
             btwId => Vereniging::find_or_fail(user.vereniging_id).await?.decrypt_btw_id().await?,
         },
@@ -139,8 +139,8 @@ pub async fn show(
 // 509408 is 509406 minus 509407 (5b).
 struct Overview {
     figures: Vec<BtwFigure>,
-    owed: i64,
-    voorbelasting: i64,
+    owed: Cents,
+    voorbelasting: Cents,
 }
 
 impl Overview {
@@ -149,12 +149,11 @@ impl Overview {
         let owed = figures
             .iter()
             .filter(|figure| !figure.rubriek.starts_with('5'))
-            .map(|figure| figure.btw)
-            .sum();
+            .try_fold(Cents::ZERO, |sum, figure| sum.checked_add(figure.btw))?;
         let voorbelasting = figures
             .iter()
             .find(|figure| figure.rubriek == "5b")
-            .map_or(0, |figure| figure.btw);
+            .map_or(Cents::ZERO, |figure| figure.btw);
 
         Ok(Self {
             figures,
@@ -168,16 +167,22 @@ impl Overview {
     }
 
     /// The omzet and the btw of a rubriek; 5a sums the btw of the rubrieken above it.
-    fn amounts(&self, code: &str) -> (i64, i64) {
+    fn amounts(&self, code: &str) -> (Cents, Cents) {
         match code {
-            "5a" => (0, self.owed),
-            code => self.figure(code).map_or((0, 0), |figure| (figure.omzet, figure.btw)),
+            "5a" => (Cents::ZERO, self.owed),
+            code => self
+                .figure(code)
+                .map_or(Default::default(), |figure| (figure.omzet, figure.btw)),
         }
     }
 
     /// The btw to pay, negative to get back.
-    fn total(&self) -> i64 {
-        self.owed - self.voorbelasting
+    ///
+    /// # Errors
+    ///
+    /// Returns an overflow when the difference does not fit.
+    fn total(&self) -> laravel::Result<Cents> {
+        Ok(self.owed.checked_sub(self.voorbelasting)?)
     }
 }
 
@@ -207,18 +212,14 @@ pub(crate) async fn table(
         let (omzet, btw) = overview.amounts(rubriek.code);
         table.rows.push(vec![
             Cell::Text(format!("{} {}", rubriek.code, rubriek.label)),
-            rubriek
-                .omzet
-                .map_or(Ok(Cell::Empty), |_| Cents::new(omzet).map(Cell::Cents))?,
-            rubriek
-                .btw
-                .map_or(Ok(Cell::Empty), |_| Cents::new(btw).map(Cell::Cents))?,
+            rubriek.omzet.map_or(Cell::Empty, |_| Cell::Cents(omzet)),
+            rubriek.btw.map_or(Cell::Empty, |_| Cell::Cents(btw)),
         ]);
     }
     table.rows.push(vec![
         Cell::Text(table.text("totalBtw")?),
         Cell::Empty,
-        Cell::Cents(Cents::new(overview.total())?),
+        Cell::Cents(overview.total()?),
     ]);
 
     Ok(table)

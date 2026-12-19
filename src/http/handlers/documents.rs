@@ -22,6 +22,7 @@ use crate::models::{
     BankLine, BankLineId, Boekjaar, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId,
     JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Typed, User,
 };
+use opencash_money::Cents;
 
 /// Whether the archive shows linked documents, documents without an entry, or both.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -72,7 +73,7 @@ struct Linked {
     entry: JournalEntry,
     number: String,
     description: String,
-    cents: i64,
+    cents: Cents,
     kostenplaatsen: Vec<KostenplaatsId>,
     /// The counterparty of the bank line booked in the entry.
     counterparty: Option<String>,
@@ -167,7 +168,7 @@ pub async fn index(
                 .is_none_or(|wanted| entry.is_some_and(|entry| entry.kostenplaatsen.contains(&wanted)))
             && query
                 .bedrag
-                .is_none_or(|cents| entry.is_some_and(|entry| entry.cents == cents))
+                .is_none_or(|cents| entry.is_some_and(|entry| entry.cents.get() == cents))
             && counterparty_search.as_deref().is_none_or(|search| {
                 counterparty
                     .as_deref()
@@ -330,7 +331,7 @@ async fn linked(
                 entry,
                 number,
                 description,
-                cents: 0,
+                cents: Cents::ZERO,
                 kostenplaatsen: Vec::new(),
                 counterparty: None,
                 retention,
@@ -356,8 +357,8 @@ async fn linked(
     }
     for line in lines {
         let linked = found.get_mut(&line.journal_entry_id).or_abort(500)?;
-        if line.amount > 0 {
-            linked.cents = linked.cents.checked_add(line.amount).or_abort(500)?;
+        if line.amount > Cents::ZERO {
+            linked.cents = linked.cents.checked_add(line.amount)?;
         }
         if let Some(place) = line.kostenplaats_id
             && !linked.kostenplaatsen.contains(&place)
@@ -379,7 +380,7 @@ fn proposed(document: &Document, uploaded_on: Date, waiting: &[BankLine]) -> lar
     };
     let near = document.dated_on.unwrap_or(uploaded_on);
     let mut best: Option<(i32, BankLineId)> = None;
-    for line in waiting.iter().filter(|line| line.cents.checked_abs() == Some(cents)) {
+    for line in waiting.iter().filter(|line| line.cents.magnitude().cents() == cents) {
         let days = near.since(line.booked_on).ok().or_abort(500)?.get_days().abs();
         if best.is_none_or(|(nearest, _)| days < nearest) {
             best = Some((days, line.id));

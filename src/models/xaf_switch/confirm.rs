@@ -11,7 +11,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::{Sometimes, invalid};
-use opencash_money::{Amount, Side, Signed};
+use opencash_money::{Amount, Cents, Side, Signed};
 use serde::Serialize;
 
 use super::{CodeKind, FileKind, XafAccount, XafAccountId, XafCode, XafCodeId, XafSwitch, startable};
@@ -35,7 +35,7 @@ pub struct Mapping {
     /// The `RGScode` of the files.
     pub file_code: Option<String>,
     /// The saldo the beginbalans opens it with, in cents, debit positive.
-    pub opening: i64,
+    pub opening: Cents,
     /// The OpenCash account with the proposed RGS code, the lowest numbered one.
     pub account: Option<AccountId>,
     /// The proposed RGS code: the file's own when the vereniging's RGS release books it.
@@ -258,7 +258,7 @@ impl XafSwitch {
             let index = by_id.get(&row.id).copied().or_abort(500)?;
             let choice = choices.rows.get(index).or_abort(500)?;
             let side = if row.balans { 'B' } else { 'W' };
-            let saldo = opening.get(&row.id).copied().unwrap_or_default();
+            let saldo = opening.get(&row.id).copied().map_or(0, Cents::get);
             let account = match choice.account {
                 Some(id) => match chart.iter().find(|account| account.id == id) {
                     Some(account) if account.rgs_code.starts_with(side) => {
@@ -388,11 +388,11 @@ impl XafSwitch {
 
     /// Returns what the beginbalans opens each account with: the opening balance of the current
     /// file, or without one every line of the closed file.
-    async fn opening_saldi(&self) -> laravel::Result<HashMap<XafAccountId, i64>> {
+    async fn opening_saldi(&self) -> laravel::Result<HashMap<XafAccountId, Cents>> {
         #[derive(db::FromRow)]
         struct Saldo {
             id: XafAccountId,
-            cents: i64,
+            cents: Cents,
         }
         let (vereniging, id, lopend) = (self.vereniging_id, self.id, FileKind::Lopend);
         let rows = db::query!(

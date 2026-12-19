@@ -28,6 +28,7 @@ use crate::redactions::{redact, refusal};
 use crate::retention::{Books, boekjaar_exists, books, post, run_on};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
+use opencash_money::Cents;
 
 pub(crate) const TE_VERWERKEN: &str = "/te-verwerken";
 
@@ -90,8 +91,8 @@ pub(crate) async fn movement(
                 settlement_id: None,
                 payment_link_id: None,
                 profile_id: Some("pfl_Synthetic01".to_owned()),
-                cents,
-                deduction_cents: 0,
+                cents: Cents::new(cents)?,
+                deduction_cents: Cents::ZERO,
                 occurred_on: on,
                 description: None,
                 recognition: recognition.map(|byte| vec![byte; 32]),
@@ -124,7 +125,7 @@ pub(crate) async fn booked(
                 .await?
             {
                 let number = Account::find_or_fail(line.account_id).await?.number;
-                lines.push((number, line.amount, line.btw_code));
+                lines.push((number, line.amount.get(), line.btw_code));
             }
             lines.sort();
             Ok(lines)
@@ -709,7 +710,7 @@ async fn a_redaction_takes_the_description_out_of_the_booked_movements(app: Appl
         Some(REDACTED.to_owned())
     );
     assert_eq!(after.recognition, None, "the recognition index goes too");
-    assert_eq!((after.cents, after.account_id), (1_000, Some(fees)));
+    assert_eq!((after.cents.get(), after.account_id), (1_000, Some(fees)));
 
     Ok(())
 }

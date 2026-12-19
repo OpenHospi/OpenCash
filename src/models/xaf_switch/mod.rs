@@ -167,7 +167,7 @@ pub struct XafLine {
     pub project_id: Option<XafCodeId>,
     pub vat_id: Option<XafCodeId>,
     /// Cents, debit positive.
-    pub amount: i64,
+    pub amount: Cents,
     /// Encrypted under the vereniging's key, as record `xaf_lines/<id>/description`.
     pub description: Vec<u8>,
     pub account_id: Option<AccountId>,
@@ -668,7 +668,7 @@ async fn store_file(
             cost_id: None,
             project_id: None,
             vat_id: None,
-            amount: line.cents.get(),
+            amount: line.cents,
             description: encryption::encrypt(
                 vereniging,
                 &encryption::record("xaf_lines", line_id, "description"),
@@ -700,7 +700,7 @@ async fn store_file(
             cost_id: code(CodeKind::Cost, &line.cost),
             project_id: code(CodeKind::Project, &line.project),
             vat_id: code(CodeKind::Vat, &line.vat),
-            amount: line.cents.get(),
+            amount: line.cents,
             description,
             account_id: None,
             kostenplaats_id: None,

@@ -9,14 +9,15 @@ use laravel::time::civil::Date;
 use super::{Source, source};
 use crate::models::account::decrypt_names;
 use crate::models::{AccountId, Boekjaar, JournalEntryId, KostenplaatsId, SubkostenplaatsId, XafLineId};
+use opencash_money::Cents;
 
 /// What the lines of one kostenplaats on result accounts add up to in a boekjaar.
 #[derive(Debug, db::FromRow)]
 pub struct KostenplaatsSaldo {
     pub kostenplaats_id: KostenplaatsId,
-    pub baten: i64,
-    pub lasten: i64,
-    pub saldo: i64,
+    pub baten: Cents,
+    pub lasten: Cents,
+    pub saldo: Cents,
 }
 
 /// A line of a kostenplaats on a result account, as its effect on the saldo: baten positive.
@@ -28,7 +29,7 @@ pub struct KostenplaatsLine {
     pub account_name: String,
     pub account_name_en: String,
     pub subkostenplaats_id: Option<SubkostenplaatsId>,
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 #[derive(db::FromRow)]
@@ -43,7 +44,7 @@ struct LineRow {
     account_name: Vec<u8>,
     account_name_en: Vec<u8>,
     subkostenplaats_id: Option<SubkostenplaatsId>,
-    cents: i64,
+    cents: Cents,
 }
 
 /// Which lines of a kostenplaats to list.

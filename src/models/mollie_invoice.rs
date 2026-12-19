@@ -15,6 +15,7 @@ use crate::models::{
     VerenigingId, cost_coding,
 };
 use crate::mollie;
+use opencash_money::Cents;
 
 super::id! {
     /// Identifies a Mollie invoice of a vereniging.
@@ -36,8 +37,8 @@ pub struct MollieInvoice {
     /// The invoice number, such as `2024.10000`.
     pub reference: String,
     pub issued_on: Date,
-    pub vat_cents: i64,
-    pub gross_cents: i64,
+    pub vat_cents: Cents,
+    pub gross_cents: Cents,
     #[default]
     pub journal_entry_id: Option<JournalEntryId>,
     #[default]
@@ -58,8 +59,8 @@ pub struct ProposedInvoice {
     pub id: MollieInvoiceId,
     pub on: Date,
     pub reference: String,
-    pub btw: i64,
-    pub gross: i64,
+    pub btw: Cents,
+    pub gross: Cents,
     pub account: Option<AccountId>,
     pub kostenplaats: Option<KostenplaatsId>,
     pub subkostenplaats: Option<SubkostenplaatsId>,
@@ -112,7 +113,7 @@ impl MollieInvoice {
     /// Returns the database's error.
     pub async fn proposals(vereniging: VerenigingId) -> laravel::Result<Vec<ProposedInvoice>> {
         let waiting = Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::booked_at.is_null() & Self::vat_cents.ne(0))
+            .filter(Self::vereniging_id.eq(vereniging) & Self::booked_at.is_null() & Self::vat_cents.ne(Cents::ZERO))
             .order_by(Self::issued_on.asc())
             .order_by(Self::id.asc())
             .get()
@@ -162,7 +163,7 @@ impl MollieInvoice {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
         let mut invoice = Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id) & Self::vat_cents.ne(0))
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id) & Self::vat_cents.ne(Cents::ZERO))
             .lock_for_update()
             .first()
             .await?
@@ -185,9 +186,9 @@ impl MollieInvoice {
         if form.account == voorbelasting.id {
             invalid!(account => "account");
         }
-        let btw = invoice.vat_cents.checked_abs().or_abort(500)?;
+        let btw = invoice.vat_cents.magnitude().get();
         // A credit invoice gives the btw back: the voorbelasting goes down again.
-        let (debit, credit) = if invoice.vat_cents > 0 {
+        let (debit, credit) = if invoice.vat_cents > Cents::ZERO {
             (Some(btw), None)
         } else {
             (None, Some(btw))
@@ -280,7 +281,7 @@ impl BankPaid {
     /// Returns the database's error.
     pub async fn of(vereniging: VerenigingId) -> laravel::Result<Self> {
         let invoices = MollieInvoice::query()
-            .filter(MollieInvoice::vereniging_id.eq(vereniging) & MollieInvoice::vat_cents.ne(0))
+            .filter(MollieInvoice::vereniging_id.eq(vereniging) & MollieInvoice::vat_cents.ne(Cents::ZERO))
             .get()
             .await?;
         let coding = if invoices.is_empty() {
@@ -297,10 +298,10 @@ impl BankPaid {
     // NOTE: no specification governs this: our own design; Mollie OpenAPI `entity-invoice` gives the
     // number (`reference`) and `grossAmount`, the same match as a settlement's transfer.
     #[must_use]
-    pub fn pays(&self, cents: i64, description: &str) -> Option<&MollieInvoice> {
-        self.invoices.iter().find(|invoice| {
-            invoice.gross_cents.checked_neg() == Some(cents) && description.contains(invoice.reference.as_str())
-        })
+    pub fn pays(&self, cents: Cents, description: &str) -> Option<&MollieInvoice> {
+        self.invoices
+            .iter()
+            .find(|invoice| invoice.gross_cents.negated() == cents && description.contains(invoice.reference.as_str()))
     }
 
     /// Proposes the cost account of the invoice, else of Mollie's costs, without btw, for a bank
@@ -308,7 +309,7 @@ impl BankPaid {
     // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the btw of the invoice is deducted at its date (#782),
     // so the payment by bank books the amount without btw.
     #[must_use]
-    pub fn proposal(&self, cents: i64, description: &str) -> Option<BankPaidProposal> {
+    pub fn proposal(&self, cents: Cents, description: &str) -> Option<BankPaidProposal> {
         let invoice = self.pays(cents, description)?;
         let (account, kostenplaats, subkostenplaats) = match invoice.account_id {
             Some(account) => (account, invoice.kostenplaats_id, invoice.subkostenplaats_id),

@@ -7,7 +7,7 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use opencash_money::Side;
+use opencash_money::{Cents, Side};
 use serde_json::{Value, json};
 
 use crate::http::handlers::journal_entries;
@@ -38,7 +38,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
         let vereniging = user.vereniging_id;
         for line in JournalLine::query()
             .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.eq(entry.id))
-            .filter(JournalLine::amount.gt(0_i64))
+            .filter(JournalLine::amount.gt(Cents::ZERO))
             .order_by(JournalLine::id)
             .get()
             .await?
@@ -74,7 +74,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
         }),
         Some(switch) if can_enter => {
             let mappings = switch.mappings().await?;
-            let result: i64 = mappings.iter().filter(|row| !row.balans).map(|row| row.opening).sum();
+            let result = mappings
+                .iter()
+                .filter(|row| !row.balans)
+                .try_fold(Cents::ZERO, |sum, row| sum.checked_add(row.opening))?;
             let codes = switch.proposals().await?;
             let vereniging = user.vereniging_id;
             let btw_plichtig = BtwStatus::query()
@@ -96,7 +99,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
             json!({
                 "switchedOn": switch.switched_on,
                 "files": files(&switch).await?,
-                "result": -result,
+                "result": result.negated(),
                 "rows": mappings,
                 "noVatCodes": btw_plichtig && !codes.iter().any(|code| code.kind == CodeKind::Vat),
                 "codes": codes,
@@ -115,18 +118,21 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
         beginbalans::saldi(&boekjaar, entry.as_ref()).await?
     };
     // The posted opening entry balances, so its debit total is its credit total.
-    let total: Option<i64> = entry.is_some().then(|| {
-        rows.iter()
-            .map(|saldo| {
-                if saldo.side == Side::Credit {
-                    -saldo.cents
-                } else {
-                    saldo.cents
-                }
-            })
-            .filter(|signed| *signed > 0)
-            .sum()
-    });
+    let total = match &entry {
+        Some(_) => Some(
+            rows.iter()
+                .map(|saldo| {
+                    if saldo.side == Side::Credit {
+                        saldo.cents.negated()
+                    } else {
+                        saldo.cents
+                    }
+                })
+                .filter(|signed| *signed > Cents::ZERO)
+                .try_fold(Cents::ZERO, Cents::checked_add)?,
+        ),
+        None => None,
+    };
     let saldi: Vec<Value> = rows
         .into_iter()
         .map(|saldo| {

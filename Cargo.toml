@@ -38,7 +38,7 @@ lettre = { version = "0.11.26", default-features = false, features = ["smtp-tran
 lopdf = { version = "0.47.0", default-features = false }
 mimalloc = "0.1"
 opencash-bank = { version = "0.1.0", path = "crates/opencash-bank" }
-opencash-money = { version = "0.1.0", path = "crates/opencash-money" }
+opencash-money = { version = "0.1.0", path = "crates/opencash-money", features = ["database"] }
 opencash-pades = { version = "0.1.0", path = "crates/opencash-pades" }
 opencash-xaf = { version = "0.1.0", path = "crates/opencash-xaf" }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }

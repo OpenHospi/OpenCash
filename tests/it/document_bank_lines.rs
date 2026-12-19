@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use super::bank_import::{LINES, Line, by_iban, camt, iban, imported, lines, number, upload};
 use super::documents::{pdf, session};
 use super::verenigingen::{give_role, member, vereniging};
+use opencash_money::Cents;
 
 /// Uploads a receipt with what the uploader typed, and returns the new document.
 async fn receipt(
@@ -225,7 +226,10 @@ async fn only_bookers_type_details_and_only_the_penningmeester_links(app: Applic
     describe(&booker).await.assert_redirect();
     let described = document(a, id).await?;
     assert_eq!(
-        (described.cents, described.dated_on.map(|date| date.to_string())),
+        (
+            described.cents.map(Cents::get),
+            described.dated_on.map(|date| date.to_string())
+        ),
         (Some(4050), Some("2026-10-01".to_owned()))
     );
     assert_eq!(described.journal_entry_id, None);
@@ -276,7 +280,7 @@ async fn another_vereniging_links_or_describes_no_document(app: Application) -> 
         .assert_not_found();
     assert_eq!(lines(b).await?[1].journal_entry_id, None, "nothing is booked");
     let kept = document(a, id).await?;
-    assert_eq!((kept.cents, kept.journal_entry_id), (Some(4050), None));
+    assert_eq!((kept.cents.map(Cents::get), kept.journal_entry_id), (Some(4050), None));
 
     Ok(())
 }

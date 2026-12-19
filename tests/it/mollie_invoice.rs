@@ -174,7 +174,7 @@ async fn booked(
                 .await?
             {
                 let number = Account::find_or_fail(line.account_id).await?.number;
-                lines.push((number, line.amount, line.btw_code));
+                lines.push((number, line.amount.get(), line.btw_code));
             }
             lines.sort();
             Ok((on, lines))
@@ -206,8 +206,8 @@ async fn a_live_pull_stores_the_settlement_and_the_invoice_once(app: Application
         (
             only.reference.as_str(),
             only.issued_on,
-            only.vat_cents,
-            only.gross_cents
+            only.vat_cents.get(),
+            only.gross_cents.get()
         ),
         ("2026.10001", date(2026, 10, 1), 55, 315)
     );
@@ -404,7 +404,7 @@ async fn bank_booked(vereniging: VerenigingId, line: i64) -> laravel::Result<(Ve
                 .get()
                 .await?
             {
-                lines.push((Account::find_or_fail(line.account_id).await?.number, line.amount));
+                lines.push((Account::find_or_fail(line.account_id).await?.number, line.amount.get()));
             }
             lines.sort();
             Ok((lines, reason))

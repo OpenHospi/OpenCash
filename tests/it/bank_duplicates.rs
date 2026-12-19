@@ -147,7 +147,7 @@ async fn a_line_stored_under_the_first_key_version_is_not_added_again(app: Appli
     assert_eq!(
         stored
             .iter()
-            .map(|line| (line.cents, line.line_key_version, line.possible_duplicate_of))
+            .map(|line| (line.cents.get(), line.line_key_version, line.possible_duplicate_of))
             .collect::<Vec<_>>(),
         [(-90_200, 2, None), (-5_856, 2, None), (159_500, 2, None)],
         "the planted line stays the only sponsoring line"
@@ -187,7 +187,7 @@ async fn a_reordered_day_shows_both_lines_as_possible_duplicates(app: Applicatio
     let stored = lines(a).await?;
     let sponsoring = stored
         .iter()
-        .filter(|line| line.cents == 159_500)
+        .filter(|line| line.cents.get() == 159_500)
         .map(|line| (line.id == planted, line.line_key_version, line.possible_duplicate_of))
         .collect::<Vec<_>>();
     assert_eq!(

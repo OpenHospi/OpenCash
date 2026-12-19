@@ -11,6 +11,7 @@ use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy, User, Vereniging, VerenigingId,
 };
+use opencash_money::Cents;
 
 super::id! {
     /// Identifies a subkostenplaats.
@@ -39,9 +40,9 @@ pub struct Subkostenplaats {
 pub struct Figures {
     /// `None` for the lines without a subkostenplaats.
     pub subkostenplaats_id: Option<SubkostenplaatsId>,
-    pub baten: i64,
-    pub lasten: i64,
-    pub saldo: i64,
+    pub baten: Cents,
+    pub lasten: Cents,
+    pub saldo: Cents,
 }
 
 impl Subkostenplaats {

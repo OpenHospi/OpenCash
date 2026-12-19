@@ -5,6 +5,7 @@
 
 use laravel::auth::Authenticated;
 use laravel::prelude::*;
+use opencash_money::Cents;
 
 use crate::models::{Asset, AssetSettings, User};
 
@@ -26,7 +27,7 @@ pub async fn update(
     Asset::set_settings(
         &user,
         AssetSettings {
-            activeringsgrens: input.activeringsgrens,
+            activeringsgrens: input.activeringsgrens.map(Cents::new).transpose()?,
             afschrijvingstermijn: input.afschrijvingstermijn,
         },
     )

@@ -46,7 +46,7 @@ async fn processing_a_line_posts_one_balanced_entry_and_proposes_it_next_time(ap
             .get()
             .await?
             .into_iter()
-            .map(|line| (line.account_id, line.amount))
+            .map(|line| (line.account_id, line.amount.get()))
             .collect();
         assert_eq!(booked, [(contributie, -12_500), (bank, 12_500)]);
         let audited = AuditRecord::query()
@@ -141,7 +141,7 @@ async fn booked_lines(
                     .filter(Account::id.eq(line.account_id))
                     .first_or_fail()
                     .await?;
-                booked.push((account.number, line.amount, line.btw_code));
+                booked.push((account.number, line.amount.get(), line.btw_code));
             }
             Ok(booked)
         })
@@ -345,7 +345,7 @@ async fn money_in_on_a_cost_or_out_on_an_income_lowers_its_btw(app: Application)
         })
         .await?
         .into_iter()
-        .map(|figure| (figure.rubriek, figure.btw))
+        .map(|figure| (figure.rubriek, figure.btw.get()))
         .collect::<Vec<_>>();
     figures.sort();
     assert_eq!(

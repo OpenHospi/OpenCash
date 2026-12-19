@@ -6,6 +6,7 @@ import { CheckIcon, ChevronRightIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
+import { Hint } from '@/components/hint';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -167,7 +168,10 @@ function ApiKeyDialog({ integration, trigger }: { integration: Integration; trig
             }
         >
             <Field data-invalid={error ? true : undefined}>
-                <FieldLabel htmlFor="integration-api-key">{k.apiKey}</FieldLabel>
+                <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor="integration-api-key">{k.apiKey}</FieldLabel>
+                    <Hint text={k.apiKeyHelp.rights} />
+                </div>
                 <Input
                     id="integration-api-key"
                     type="password"
