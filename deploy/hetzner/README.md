@@ -3,8 +3,8 @@
 
 # OpenCash on one Hetzner server
 
-One Arm64 server in Falkenstein (FSN1) runs everything, also after go-live
-(owner, 2026-12-17, 2026-12-19): the app, its queue worker, scheduler and SSR server,
+One Arm64 server in Falkenstein (FSN1) runs everything until #367 moves OpenBao
+to its own server (owner, 2026-12-17): the app, its queue worker, scheduler and SSR server,
 PostgreSQL 18 and OpenBao. `cloud-init.yaml` builds it from a fresh Ubuntu 26.04 LTS image;
 `.github/workflows/deploy.yml` puts a release on it. Every file the server
 gets is in `root/`, under its path on the server (`root/etc/...` is

@@ -175,7 +175,7 @@ npm run check && npm run types:check && npm run build
 | Frontend | Inertia 3, React 19.3, TypeScript 7.0, Tailwind CSS 4.3 | [`package.json`](package.json), [`package-lock.json`](package-lock.json) |
 | Build | Vite Plus 1.10 (`vp check`, `vp build`) | [`package.json`](package.json) |
 | Database | PostgreSQL (18 in CI, over verified TLS 1.3) | [`.github/actions/postgres-tls/action.yml`](.github/actions/postgres-tls/action.yml) |
-| Key service | OpenBao 2.7.3 (Transit), on the app's server | [`.github/actions/openbao/action.yml`](.github/actions/openbao/action.yml) |
+| Key service | OpenBao 2.7.3 (Transit), on the app's server until #367 moves it | [`.github/actions/openbao/action.yml`](.github/actions/openbao/action.yml) |
 | Hosting | Hetzner Cloud, EU | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 
 ## Specifications
