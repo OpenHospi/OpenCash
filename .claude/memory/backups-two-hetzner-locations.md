@@ -1,6 +1,6 @@
 ---
 name: backups-two-hetzner-locations
-description: Encrypted backups go to a copy on the app server's own disk in Falkenstein (FSN1), kept 7 days, and the only off-host copy in a Nuremberg (NBG1) Object Storage bucket, kept 35 days by a lifecycle rule, without Object Lock, until a second bucket is added; per part (database dump, an OpenBao snapshot the app server takes over the private network, never the unseal key), never as a whole-server backup or snapshot; retention follows OpenCash's own schedule, and a deleted tenant's backups age out within 35 days after its key is destroyed (owner 2026-12-14, 2026-12-15, 2026-12-17)
+description: Encrypted backups go to a copy on the app server's own disk in Falkenstein (FSN1), only the newest set (owner 2026-12-19: 1 night on the server), and the only off-host copy in a Nuremberg (NBG1) Object Storage bucket, kept 35 days by a lifecycle rule, without Object Lock, until a second bucket is added; per part (database dump, an OpenBao snapshot the app server takes over the private network, never the unseal key), never as a whole-server backup or snapshot; retention follows OpenCash's own schedule, and a deleted tenant's backups age out within 35 days after its key is destroyed (owner 2026-12-14, 2026-12-15, 2026-12-17, 2026-12-19)
 metadata:
   type: project
 ---
@@ -9,8 +9,9 @@ metadata:
 <!-- SPDX-License-Identifier: MIT -->
 
 OpenCash's backups are encrypted and kept in two Hetzner locations: a copy
-on the app server's own disk in Falkenstein (FSN1), kept 7 days for a fast
-restore, and the only off-host copy in a Hetzner Object Storage bucket in
+on the app server's own disk in Falkenstein (FSN1), only the newest set,
+for a fast restore (owner, 2026-12-19: 1 night on the server; the bucket
+restores in minutes and the freed disk is room for the database), and the only off-host copy in a Hetzner Object Storage bucket in
 Nuremberg (NBG1), kept 35 days by the bucket's lifecycle rule (HEL1 was not
 available). Until a second bucket is added, there is one off-host copy. The
 bucket has no Object Lock (cost risk, and a Hetzner key cannot be limited
@@ -34,5 +35,6 @@ OpenCash keeps nothing for a vereniging that leaves.
 **How to apply:** a backup holds the encrypted fields only as ciphertext under the
 per-vereniging keys ([[tenant-key-model-option-b]]); the backup keys are not
 the tenant keys. A scheduled job tests a restore every month and
-alerts on failure (owner, 2026-12-15). Related:
+alerts on failure (owner, 2026-12-15). An hourly check alerts when the app
+server's disk is fuller than 70% (owner, 2026-12-19). Related:
 [[hosting-hetzner-eu]].

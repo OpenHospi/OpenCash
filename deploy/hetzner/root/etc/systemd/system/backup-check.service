@@ -1,5 +1,5 @@
 [Unit]
-Description=Check that a backup finished in the last 26 hours
+Description=Check the backups, the restore test and the disk
 # Starts with the first backup, so a new server does not alert before it.
 ConditionPathExistsGlob=/var/backups/opencash/20*
 OnFailure=alert@%n.service

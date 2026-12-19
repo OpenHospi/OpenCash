@@ -47,8 +47,8 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
 - **A daily snapshot** goes to the encrypted backups. The app server's
   `opencash-backup` takes it over the private network with the backup token
   (`GET sys/storage/raft/snapshot`, OpenBao API, "Raft"), encrypts it with
-  the database dump and keeps a copy on its own disk in Falkenstein (FSN1)
-  for 7 days and the only off-host copy in a Hetzner Object Storage bucket in
+  the database dump and keeps the newest copy on its own disk in
+  Falkenstein (FSN1) and the only off-host copy in a Hetzner Object Storage bucket in
   Nuremberg (NBG1) for 35 days, through the bucket's lifecycle rule. The
   OpenBao server holds no bucket key and no backup passphrase. The bucket
   has no Object Lock, so the app server's bucket key can also delete

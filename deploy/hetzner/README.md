@@ -45,7 +45,7 @@ Nuremberg (NBG1).
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
 | `backup-new-key.timer` | `opencash-backup-new-key` every five minutes: starts `backup.service` when OpenBao lists a key the last backup did not, a new vereniging key or the `sign-in-lookup` key | none |
-| `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours or no restore test passed in the last 35 days | none |
+| `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours, no restore test passed in the last 35 days, or the disk is fuller than 70% | none |
 | `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster here and a throwaway OpenBao on the OpenBao server, checks them, removes both | none |
 | `key-deletion.timer` | `opencash vereniging:delete-departed` at 03:30, as its own user `opencash-keys` with the only OpenBao token that deletes a key (`/etc/opencash/key-deletion.env`): deletes each vereniging that left, its key first, at most three a day | none |
 | `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-new-key`, `backup-check`, `restore-test`, `key-deletion` or an `opencash-*` unit fails | none |
@@ -126,7 +126,9 @@ first boot. The files go to:
   rule (`backup-lifecycle.json`) removes each object after 35 days, as the
   verwerkersovereenkomst promises. The script never deletes from the bucket.
 - `/var/backups/opencash/<time>/` on the app server's own disk, for a fast
-  restore, kept 7 days.
+  restore: only the newest set, so last night's or a later one (owner,
+  2026-12-19). The bucket restores in minutes, and the freed disk is room
+  for the database.
 
 Before the snapshot, the backup lists OpenBao's key names
 (`LIST transit/keys`, names only, no key material) into
@@ -136,10 +138,10 @@ vereniging key, or the `sign-in-lookup` key at the first sign-in, is in a
 backup within minutes. The OpenBao server holds no bucket key and no backup
 passphrase.
 
-The script fails when a step fails or when the disk is fuller than 80% after
-the run, and a failed `backup.service` mails `ALERT_TO`. Every hour
-`backup-check.service` fails, and so mails `ALERT_TO`, when no backup
-finished in the last 26 hours; it starts with the first backup.
+The script fails when a step fails, and a failed `backup.service` mails
+`ALERT_TO`. Every hour `backup-check.service` fails, and so mails
+`ALERT_TO`, when no backup finished in the last 26 hours or when the disk is
+fuller than 70%; it starts with the first backup.
 
 Every month `restore-test.service` proves a backup can be restored. It
 takes the newest backup from the bucket, checks its `SHA256SUMS`, and
@@ -709,7 +711,7 @@ everything:
   mismatch, a missing release, an injected command and a missing token;
 - `opencash-backup` with a stub in place of `aws` that checked each
   Content-MD5: three objects per run, AES-256 OCB packets, the dump
-  decrypted and read by `pg_restore`, the run failing on a disk threshold;
+  decrypted and read by `pg_restore`;
   `opencash-alert` building its mail for a stub `curl`.
 - `opencash-backup-check` on macOS bash against an empty folder, a fresh
   run and one older than 26 hours (fails, passes, fails).
