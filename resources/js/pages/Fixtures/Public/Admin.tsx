@@ -47,12 +47,14 @@ interface Appeal {
 export default function Admin({
     base,
     admin,
+    pendingCount,
     tab,
     queue,
     appeals,
 }: {
     base: string;
     admin: AdminPerson;
+    pendingCount: number;
     tab: 'aanmeldingen' | 'bezwaren';
     queue: Application[];
     appeals: Appeal[];
@@ -66,7 +68,13 @@ export default function Admin({
     ];
 
     return (
-        <AdminLayout title={tab === 'bezwaren' ? a.appeals : a.queue} base={base} admin={admin} section="aanmeldingen">
+        <AdminLayout
+            title={tab === 'bezwaren' ? a.appeals : a.queue}
+            base={base}
+            admin={admin}
+            pendingCount={pendingCount}
+            section="aanmeldingen"
+        >
             <nav aria-label={a.title} className="flex gap-1 border-b">
                 {tabs.map((item) => (
                     <Link

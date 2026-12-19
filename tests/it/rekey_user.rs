@@ -17,6 +17,7 @@ use super::key_rotation::with_data;
 #[laravel::test]
 async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel::Result<()> {
     let not_encrypted = [
+        ("agreement_acceptances", "sha256"),
         ("audit_records", "hash"),
         ("bank_accounts", "iban_index"),
         ("bank_lines", "counterparty_index"),
