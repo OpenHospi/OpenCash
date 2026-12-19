@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{LimitUploads, ValidateSignature};
+use laravel::http::middleware::{LimitUploads, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
 
@@ -122,10 +122,12 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(Authenticate).group(|route| {
         route.get("/home", home::show);
-        // One extract of at most 5 MB, with room for the form around it.
+        // One extract of at most 5 MB, with room for the form around it, three a minute per user.
+        // NOTE: OWASP ASVS 5.0 2.4.1: each check reads a PDF and may fetch CRLs.
         route
             .post("/kvk-uittreksel", kvk_extracts::store)
-            .middleware(LimitUploads::megabytes(6));
+            .middleware(LimitUploads::megabytes(6))
+            .middleware(Throttle::per_minute(3).bucket("kvk-extract"));
         route.get("/beginbalans", beginbalans::show);
         route.post("/beginbalans", beginbalans::store);
         // One audit file of at most 32 MB, with room for the form around it.
