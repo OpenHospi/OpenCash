@@ -9,7 +9,6 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::home;
 use crate::models::{BoekjaarId, BoekjaarPolicy, Boekjaren, Checklist, JaarstukkenTerm, LedgerPolicy, User};
 
 /// Picks the boekjaar.
@@ -33,7 +32,6 @@ pub async fn show(
     Ok(inertia::render(
         "Jaarafsluiting/Show",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             boekjaar => json!({
                 "id": boekjaar.id,
