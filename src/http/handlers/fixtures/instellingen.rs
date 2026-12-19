@@ -511,10 +511,17 @@ fn koppelingen(variant: &Variant) -> Page {
     )
 }
 
-/// The real Ponto page with four accounts, one of each status; `?state=vernieuwen` asks to renew
-/// the bank consent and `?state=leeg` shows Ponto not connected.
+/// The real Ponto page with four accounts, one of each status; `?state=bijna` with the bank's
+/// consent ending in 10 days, `?state=vernieuwen` after Ponto refused the refresh token and
+/// `?state=leeg` shows Ponto not connected.
 fn ponto(variant: &Variant) -> Page {
     let renew = variant.state == "vernieuwen";
+    let consent = match variant.state.as_str() {
+        "bijna" => json!({ "endsAt": "2026-12-29T09:00:00Z", "account": 1, "lapsed": false }),
+        "vernieuwen" => json!({ "endsAt": null, "account": null, "lapsed": true }),
+        _ => Value::Null,
+    };
+    let attention = !consent.is_null();
     let details = (variant.state != "leeg").then(|| json!({
         "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
         "readAt": "2026-12-02T09:00:00Z", "reauthorize": renew,
@@ -524,8 +531,9 @@ fn ponto(variant: &Variant) -> Page {
             { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
             { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
         ],
+        "consent": consent,
     }));
-    let status = match (&details, renew) {
+    let status = match (&details, attention) {
         (None, _) => "notConnected",
         (Some(_), true) => "attention",
         (Some(_), false) => "connected",

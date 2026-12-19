@@ -658,6 +658,10 @@ test('the bank consent for Ponto shows its end and the button that renews it', a
     await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
     await page.goto('/_fixtures/instellingen/rekeningen');
     await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toHaveCount(0);
+    await page.goto('/_fixtures/instellingen/ponto?state=bijna');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toBeVisible();
+    await page.goto('/_fixtures/instellingen/ponto');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toHaveCount(0);
 });
 
 test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {

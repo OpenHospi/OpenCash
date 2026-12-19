@@ -60,7 +60,7 @@ pub async fn show(
         .dispatch()
         .await?;
         inertia.flash("ponto", "reading");
-        return Ok(redirect!(integrations::index));
+        return Ok(redirect!(integrations::show, Integration::Ponto.slug()));
     }
     let pending = session.pull::<Pending>(PENDING);
     // NOTE: RFC 6749 section 10.12: the `state` must match the one this session sent.

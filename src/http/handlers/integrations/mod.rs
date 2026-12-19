@@ -20,7 +20,8 @@ use crate::config::mollie::Mollie;
 use crate::http::handlers::{congressus_keys, mollie_connections, ponto_connections};
 use crate::integrations::Integration;
 use crate::models::{
-    CongressusKey, IntegrationPolicy, MollieConnection, PontoConnection, RolePolicy, SyncOutcome, User, VerenigingId,
+    CongressusKey, IntegrationPolicy, MollieConnection, PontoConnection, PontoConsent, RolePolicy, SyncOutcome, User,
+    VerenigingId, ponto_consent,
 };
 use crate::ponto::PontoClient;
 
@@ -78,7 +79,7 @@ pub async fn show(
     let can_edit = user.can(IntegrationPolicy::connect, ()).await?;
     let details = match integration {
         Integration::Mollie => mollie::details(&user, can_edit, &request_id.to_string(), &request).await?,
-        Integration::Ponto => ponto::details(user.vereniging_id).await?,
+        Integration::Ponto => ponto::details(&user).await?,
         Integration::Congressus => congressus::details(user.vereniging_id).await?,
     };
 
@@ -122,9 +123,10 @@ async fn status(integration: Integration, vereniging: VerenigingId) -> laravel::
         Integration::Mollie => MollieConnection::of(vereniging)
             .await?
             .map(|connection| connection.account_id.is_none()),
-        Integration::Ponto => PontoConnection::of(vereniging)
-            .await?
-            .map(|connection| connection.reauthorize),
+        Integration::Ponto => match PontoConnection::of(vereniging).await? {
+            Some(_) => Some(PontoConsent::due(vereniging, ponto_consent::BANNER).await?.is_some()),
+            None => None,
+        },
         Integration::Congressus => CongressusKey::of(vereniging)
             .await?
             .map(|key| matches!(key.sync_outcome, Some(SyncOutcome::Expired | SyncOutcome::Refused))),

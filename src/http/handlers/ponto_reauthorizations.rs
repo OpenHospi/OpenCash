@@ -9,6 +9,7 @@ use laravel::prelude::*;
 use laravel::url;
 
 use crate::http::handlers::{integrations, ponto_authorizations};
+use crate::integrations::Integration;
 use crate::models::{IntegrationPolicy, PontoAccount, PontoConnection, PontoConnectionError, User};
 use crate::ponto::{PontoClient, PontoError};
 
@@ -50,7 +51,7 @@ pub async fn store(
         }
         Err(outcome) => {
             inertia.flash("ponto", outcome);
-            inertia::location(url::route(integrations::index, ())?)
+            inertia::location(url::route(integrations::show, Integration::Ponto.slug())?)
         }
     }
 }

@@ -6,12 +6,14 @@
 use opencash_bank::MaskedIban;
 use serde_json::{Value, json};
 
-use crate::models::{PontoAccount, PontoConnection, VerenigingId};
+use crate::models::{PontoAccount, PontoConnection, PontoConsent, User};
 
 /// The Ponto organisation and its accounts, each with its masked IBAN or the kind of its reference,
 /// and whether OpenCash reads it: a euro account with an IBAN once the vereniging registered it.
-/// Null while Ponto is not connected.
-pub(super) async fn details(vereniging: VerenigingId) -> laravel::Result<Value> {
+/// With it the consent that ends soon or ended, for `user` when they may renew it. Null while Ponto
+/// is not connected.
+pub(super) async fn details(user: &User) -> laravel::Result<Value> {
+    let vereniging = user.vereniging_id;
     let Some(connection) = PontoConnection::of(vereniging).await? else {
         return Ok(Value::Null);
     };
@@ -41,5 +43,6 @@ pub(super) async fn details(vereniging: VerenigingId) -> laravel::Result<Value> 
         "readAt": connection.read_at,
         "reauthorize": connection.reauthorize,
         "accounts": accounts,
+        "consent": PontoConsent::banner(user).await?,
     }))
 }

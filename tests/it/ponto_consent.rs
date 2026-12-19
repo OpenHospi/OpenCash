@@ -57,8 +57,8 @@ async fn banner(app: &Application, path: &str, vereniging: VerenigingId, user: &
         .unwrap_or(Value::Null)
 }
 
-// NOTE: decision of 2026-12-19 on #181: from 14 days before the consent ends, Home and
-// Bankrekeningen show the banner to whoever may renew it.
+// NOTE: decision of 2026-12-19 on #181: from 14 days before the consent ends, Home,
+// Bankrekeningen and the Ponto page show the banner to whoever may renew it.
 #[laravel::test(app = with_ponto)]
 async fn a_consent_ending_within_two_weeks_shows_the_banner_to_the_penningmeester(
     app: Application,
@@ -81,6 +81,15 @@ async fn a_consent_ending_within_two_weeks_shows_the_banner_to_the_penningmeeste
         );
         assert_eq!(banner(&app, path, b, &pen_b).await, Value::Null, "{path}");
     }
+
+    // The Ponto page of Koppelingen shows the same consent and asks for attention.
+    let page = |vereniging, user| as_user(app.get(SETTINGS), vereniging, user);
+    let shown = page(cast.id, &cast.pen).await.assert_inertia();
+    assert_eq!(shown.prop("details").expect("details")["consent"]["account"], id);
+    assert_eq!(shown.prop("integration").expect("integration")["status"], "attention");
+    let theirs = page(b, &pen_b).await.assert_inertia();
+    assert_eq!(theirs.prop("details").expect("details")["consent"], Value::Null);
+    assert_eq!(theirs.prop("integration").expect("integration")["status"], "connected");
 
     Ok(())
 }

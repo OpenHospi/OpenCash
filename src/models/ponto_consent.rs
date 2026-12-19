@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use crate::mail::PontoConsentNotice;
 use crate::models::{IntegrationPolicy, PontoAccount, PontoConnection, User, VerenigingId, today};
 
-/// How long before the consent ends the banner shows.
-const BANNER: SignedDuration = SignedDuration::from_hours(14 * 24);
+/// How long before the consent ends the banner shows and Koppelingen asks for attention.
+pub const BANNER: SignedDuration = SignedDuration::from_hours(14 * 24);
 
 /// A consent that ends soon or ended, for the banner that offers to renew it.
 #[derive(Debug)]

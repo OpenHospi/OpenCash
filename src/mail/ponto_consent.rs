@@ -12,6 +12,7 @@ use laravel::time::Timestamp;
 use serde_json::Value;
 
 use crate::http::handlers::integrations;
+use crate::integrations::Integration;
 use crate::models::{Locale, MailKind, PontoConnection, PontoConsent, RoleKind, Vereniging, VerenigingId};
 
 /// How long before the consent ends the one mail goes.
@@ -102,7 +103,7 @@ impl PontoConsentMail {
             locale,
             vereniging: vereniging.to_owned(),
             ends_on,
-            link: route!(integrations::index)?,
+            link: route!(integrations::show, Integration::Ponto.slug())?,
         })
     }
 }
