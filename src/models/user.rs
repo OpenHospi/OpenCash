@@ -383,6 +383,7 @@ impl User {
     /// # Errors
     ///
     /// Returns the database's error.
+    // NOTE: ASVS 5.0 7.4.2: a member who leaves the list is a disabled account, so the sessions end.
     pub async fn leave_members(vereniging: VerenigingId, kept: &HashSet<Vec<u8>>) -> laravel::Result<()> {
         let members = Self::query()
             .filter(Self::vereniging_id.eq(vereniging) & Self::left_at.is_null())

@@ -708,6 +708,21 @@ impl Relatie {
         if let Some(found) = found {
             return Ok(found.id);
         }
+        // NOTE: #995 (owner, 2026-12-19): the member sync made the member's relatie by member id
+        // before the user existed; that relatie becomes the user's, never a second one.
+        if let Some(index) = &user.congressus_member_index {
+            let synced = Self::query()
+                .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::congressus_member_index.eq(index.clone()))
+                .filter(Self::user_id.is_null())
+                .first()
+                .await?;
+            if let Some(mut synced) = synced {
+                let id = synced.id;
+                update!(synced { user_id: Some(user.id) }).await?;
+                AuditRecord::write(Some(actor.id), AuditAction::RelatieChanged, id.into(), None).await?;
+                return Ok(id);
+            }
+        }
         let name = user.person().await?.name;
         let form = RelatieForm {
             name: &name,

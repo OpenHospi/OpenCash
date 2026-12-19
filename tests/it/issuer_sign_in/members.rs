@@ -466,3 +466,30 @@ async fn a_passkey_does_not_pass_the_switch(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+// NOTE: #995 and #973 (owner, 2026-12-19): one relatie per member; a declaratie of a member whose
+// relatie the sync made names that relatie.
+#[laravel::test]
+async fn a_member_s_first_declaratie_names_the_synced_relatie(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(32, "Bram", None, 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let synced = relatie(a, 32).await?.expect("Bram's relatie");
+    let before = a.scope(async || Relatie::query().count().await).await?;
+
+    let named = a
+        .scope(async || {
+            let mut bram = User::register(a, "Bram Synthetisch", "bram@example.test").await?;
+            bram.keep_congressus_member(32).await?;
+            Relatie::for_user(&pen, &bram).await
+        })
+        .await?;
+
+    assert_eq!(named, synced.id);
+    assert_eq!(a.scope(async || Relatie::query().count().await).await?, before);
+
+    Ok(())
+}
