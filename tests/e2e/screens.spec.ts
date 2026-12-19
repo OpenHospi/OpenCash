@@ -642,5 +642,8 @@ test('a suspended vereniging sees the reason and the way to its export', async (
     await expect(
         page.getByText('Reden: Er ging spam via OpenCash uit naar adressen buiten de vereniging.'),
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Naar export' })).toHaveAttribute('href', '/settings/export');
+    await expect(page.getByRole('main').getByRole('button', { name: 'Naar export' })).toHaveAttribute(
+        'href',
+        '/settings/export',
+    );
 });
