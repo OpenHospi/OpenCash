@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::sign_in;
-use crate::models::{MailKind, MollieConnection, Role, RoleKind, User, Vereniging, VerenigingId, today};
+use crate::models::{MailKind, MollieConnection, RoleKind, Vereniging, VerenigingId, today};
 
 /// The months without a role holder's sign-in after which the vereniging is dormant.
 const DORMANT: i32 = 24;
@@ -128,38 +128,20 @@ pub struct DormancyMailing {
 impl DormancyMailing {
     async fn handle(self) -> laravel::Result<()> {
         let vereniging = self.vereniging;
-        let (people, named, role_address) = vereniging
+        let (recipients, named) = vereniging
             .scope(async || {
-                let holders = Role::current()
-                    .filter(Role::vereniging_id.eq(vereniging))
-                    .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur, RoleKind::Kascommissie]))
-                    .select_column(Role::user_id);
-                let users = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.is_in(holders))
-                    .get()
-                    .await?;
-                let mut people = Vec::with_capacity(users.len());
-                for user in &users {
-                    people.push((user.person().await?, user.language().await?));
-                }
                 let found = Vereniging::find_or_fail(vereniging).await?;
-                let role_address = found.decrypt_role_address().await?;
-
-                Ok((people, found.name, role_address))
+                let recipients = found
+                    .notice_recipients(&[RoleKind::Penningmeester, RoleKind::Bestuur, RoleKind::Kascommissie])
+                    .await?;
+                Ok((recipients, found.name))
             })
             .await?;
-        for (person, locale) in &people {
-            if let Some(mail) = MailKind::Dormancy.to(person).await? {
-                mail.send(DormancyMail::new(*locale, &named, self.since)?).await?;
+        for recipient in recipients {
+            if let Some(mail) = MailKind::Dormancy.to(recipient.address).await? {
+                mail.send(DormancyMail::new(recipient.locale, &named, self.since)?)
+                    .await?;
             }
-        }
-        // NOTE: docs/ARCHITECTURE.md 4.3 and 4.11: the role address of the signup hears it too.
-        if let Some(email) = role_address
-            && let Some(mail) = MailKind::Dormancy.to(email.as_str()).await?
-        {
-            mail.send(DormancyMail::new(Locale::default(), &named, self.since)?)
-                .await?;
         }
 
         Ok(())

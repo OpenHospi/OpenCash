@@ -3,14 +3,15 @@
 
 use laravel::auth::policy;
 use laravel::db::{self, Json};
-use laravel::mail::{self, PendingMail, Recipients};
+use laravel::mail::{self, Address, PendingMail, Recipients};
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use super::{Account, Boekjaar, Invitation, Length, Offer, Person, RoleKind, StartItem, User};
+use super::{Account, Boekjaar, Invitation, Length, Offer, Person, Role, RoleKind, StartItem, User, UserId};
 use crate::encryption::{self, KeyError};
+use crate::http::handlers::language::Locale;
 
 super::id! {
     /// Identifies a vereniging.
@@ -166,7 +167,54 @@ pub struct Vereniging {
     pub role_signed_in_on: Date,
 }
 
+/// Someone a notice of the vereniging goes to: a role holder in their own language, or the role
+/// address of the signup in the default one.
+#[derive(Debug, Clone)]
+pub struct NoticeRecipient {
+    /// The role holder, or `None` for the role address.
+    pub user: Option<UserId>,
+    pub address: Address,
+    pub locale: Locale,
+}
+
 impl Vereniging {
+    /// Returns the current holders of `roles` in this vereniging and its role address, each with
+    /// the language to write in. Runs inside the vereniging's scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, or the decryption's error of a person or the role address.
+    pub async fn notice_recipients(&self, roles: &[RoleKind]) -> laravel::Result<Vec<NoticeRecipient>> {
+        let holders = Role::current()
+            .filter(Role::vereniging_id.eq(self.id))
+            .filter(Role::kind.is_in(roles.iter().copied()))
+            .select_column(Role::user_id);
+        let users = User::query()
+            .filter(User::vereniging_id.eq(self.id))
+            .filter(User::id.is_in(holders))
+            .get()
+            .await?;
+        let mut recipients = Vec::with_capacity(users.len() + 1);
+        for user in &users {
+            recipients.push(NoticeRecipient {
+                user: Some(user.id),
+                address: (&user.person().await?).into(),
+                locale: user.language().await?,
+            });
+        }
+        // NOTE: docs/ARCHITECTURE.md 4.3 and verwerkersovereenkomst artikel 12 and 19: the role
+        // address of the signup hears every notice too.
+        if let Some(email) = self.decrypt_role_address().await? {
+            recipients.push(NoticeRecipient {
+                user: None,
+                address: Address::new(email),
+                locale: Locale::default(),
+            });
+        }
+
+        Ok(recipients)
+    }
+
     /// Takes the id of a new vereniging, which comes first because its rows are written inside it.
     ///
     /// # Errors
