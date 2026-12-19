@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { CheckIcon, FileTextIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -35,6 +34,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import { btwIn } from '@/money';
+import { useForm } from '@/lib/form';
 
 type Kind = 'aankoop' | 'eigen_kosten';
 

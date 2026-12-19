@@ -23,7 +23,7 @@ pub async fn store(
         Locale::En => "Btw on a Mollie invoice".to_owned(),
         Locale::Nl => "Btw op een Mollie-factuur".to_owned(),
     };
-    MollieInvoice::confirm(&user, &request_id.to_string(), id, form, description).await?;
+    MollieInvoice::confirm(&user, &request_id.to_string(), id, form, description, None).await?;
 
     Ok(Redirect::back())
 }

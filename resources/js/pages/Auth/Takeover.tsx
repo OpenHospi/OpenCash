@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Link, router, useForm } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { CircleCheckIcon, UploadIcon } from 'lucide-react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { type DragEvent, type ReactNode, useEffect, useState } from 'react';
@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner';
 import { useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { Form, useForm } from '@/lib/form';
 
 type BoardRole = keyof Messages['signup']['roles'];
 type Outcome = keyof Messages['kvkUittreksel']['outcomes'];

@@ -92,7 +92,8 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
 
 /// The real Te verwerken with two days of Mollie payments waiting, the first with a payment link
 /// remembered, the last choice and one without a proposal, the second with a refund of a booked
-/// payment, a settlement whose costs wait, an invoice whose btw waits and a refused top-up.
+/// payment, a settlement whose costs wait, an invoice whose btw waits and a refused top-up; with
+/// `?state=stilgezet` automatic booking stands still.
 pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let mut ledger = accounts(4)?;
     let id = |number: &str| {
@@ -141,6 +142,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             settlements,
             "mollieInvoices" => mollie_invoices,
             "mollieRefused" => mollie_refused,
+            "automaticStill" => (variant.state == "stilgezet").then_some("Sam de Penningmeester"),
             accounts => json!([
                 { "id": 1, "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "open": 1,
                   "figures": { "statement": "2026-10-05", "bank": 1234567, "ledger": 1234567, "difference": 0, "gap": false } },

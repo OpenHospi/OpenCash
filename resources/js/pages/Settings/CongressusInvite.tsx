@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, UserPlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -23,6 +23,7 @@ import {
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useMessages, validationMessage } from '@/lang';
 import { useVerenigingSections } from '@/lib/settings-sections';
+import { useForm } from '@/lib/form';
 
 interface Choice {
     id: number;

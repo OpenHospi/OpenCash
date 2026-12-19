@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { CircleCheckIcon, ExternalLinkIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
 import { type DragEvent, useId, useState } from 'react';
 
@@ -12,6 +12,7 @@ import { Field, FieldError } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import { useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { useForm } from '@/lib/form';
 
 /** KVK's page where a vereniging orders its digitally certified extract. */
 const ORDER = 'https://www.kvk.nl/producten-bestellen/uittreksel-handelsregister-kamer-van-koophandel/';

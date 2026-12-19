@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { CheckIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 
@@ -29,6 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { Hint } from '@/components/hint';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 type Kind = 'congressus' | 'generic';
 

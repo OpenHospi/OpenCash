@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, type InertiaFormProps, Link, router, useForm } from '@inertiajs/react';
+import { type InertiaFormProps, Link, router } from '@inertiajs/react';
 import { FileTextIcon, LinkIcon, NotebookPenIcon, PencilIcon, SearchIcon, UploadIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { Form, useForm } from '@/lib/form';
 
 /** A document without an entry. */
 interface Unlinked {

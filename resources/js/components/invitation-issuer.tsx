@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form } from '@inertiajs/react';
-
 import { Button } from '@/components/ui/button';
 import { useMessages } from '@/lang';
+import { Form } from '@/lib/form';
 
 /** The vereniging's issuer an invitation may be accepted through, and the signed address to post. */
 export type InvitationIssuer = { kind: 'congressus' | 'generic'; action: string };

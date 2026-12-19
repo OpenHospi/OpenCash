@@ -54,7 +54,7 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await page.getByLabel('Naam van de vereniging').fill(name);
     await page.getByLabel('Plaats').fill('Utrecht');
     await page.getByLabel('Korte omschrijving').fill('Dispuut van 24 leden.');
-    await page.getByLabel('Openbare link').fill('https://dispuut.example.org');
+    await page.getByLabel('Openbare link').fill('http://dispuut.example.org');
     const date = page.getByRole('button', { name: 'Begin van het boekjaar' });
     await date.click();
     await page
@@ -65,12 +65,20 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await expect(date).not.toHaveText('Kies een datum');
     await page.getByRole('radio', { name: 'Nee' }).click();
     await page.getByLabel('Rol-adres voor meldingen').fill('bestuur@example.test');
-    // The server names the field that is missing.
+    // The server names each field to fix; fixing one clears only its own error.
     await page.getByRole('button', { name: 'Volgende' }).click();
-    await expect(page.getByText('Kies de soort vereniging.')).toBeVisible();
+    const kindError = page.getByText('Kies de soort vereniging.');
+    const linkError = page.getByText('Vul een openbare link in die met https:// begint.');
+    await expect(kindError).toBeVisible();
+    await expect(linkError).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByRole('combobox', { name: 'Soort vereniging' }).click();
     await page.getByRole('option', { name: 'Studentenvereniging' }).click();
+    await expect(kindError).toBeHidden();
+    await expect(page.getByRole('combobox', { name: 'Soort vereniging' })).not.toHaveAttribute('aria-invalid');
+    await expect(linkError).toBeVisible();
+    await page.getByLabel('Openbare link').fill('https://dispuut.example.org');
+    await expect(linkError).toBeHidden();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-vereniging');
     await page.getByRole('button', { name: 'Volgende' }).click();
@@ -95,8 +103,12 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await page.getByRole('combobox', { name: 'Jouw rol in het bestuur' }).click();
     await page.getByRole('option', { name: 'Penningmeester' }).click();
     await page.getByRole('button', { name: 'Volgende' }).click();
-    await expect(page.getByText('Bevestig dat je bevoegd bent')).toBeVisible();
-    await page.getByRole('checkbox', { name: /Ik ben bevoegd de vereniging hierin te vertegenwoordigen/ }).check();
+    const acceptError = page.getByText('Bevestig dat je bevoegd bent');
+    await expect(acceptError).toBeVisible();
+    const accept = page.getByRole('checkbox', { name: /Ik ben bevoegd de vereniging hierin te vertegenwoordigen/ });
+    await accept.check();
+    await expect(acceptError).toBeHidden();
+    await expect(accept).not.toHaveAttribute('aria-invalid');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-account');
     const since = mailLogEnd();

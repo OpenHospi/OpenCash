@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { useId } from 'react';
 
 import { AuthFrame } from '@/components/auth-frame';
@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
+import { Form } from '@/lib/form';
 
 /** Starts the recovery of an account that lost every passkey: the e-mail address and a recovery code. */
 export default function Recover() {

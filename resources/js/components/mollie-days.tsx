@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { NotebookPenIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -18,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel, FieldSet, FieldLegend } from '@/components/ui/field';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 type Btw = 'hoog' | 'laag';
 

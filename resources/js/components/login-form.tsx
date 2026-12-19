@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { FingerprintIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -19,6 +19,7 @@ import {
     passkeysSupported,
     type RequestOptions,
 } from '@/passkey';
+import { Form } from '@/lib/form';
 
 // shadcn/ui block login-03, for one sign-in screen (docs/ARCHITECTURE.md 4.4): no password. A
 // passkey signs in from the field's autofill (conditional mediation) or the button; POST /sign-in
