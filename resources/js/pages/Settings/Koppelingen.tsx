@@ -35,6 +35,14 @@ import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import { Form, useForm } from '@/lib/form';
 
+/** The Mollie-saldo account beside Mollie's balance now. */
+interface Balance {
+    state: 'agrees' | 'differs' | 'unreachable';
+    mollie?: number;
+    ledger?: number;
+    difference?: number;
+}
+
 interface Opening {
     state: 'proposed' | 'agrees' | 'unreachable';
     on?: string;
@@ -76,6 +84,7 @@ interface Props {
         connectedAt: string;
         start: { on: string; account: string | null } | null;
         congressusProfile: string | null;
+        balance: Balance | null;
         /** Who turned on booking the proposals without a click, and when; null while it is off. */
         automatic: { by: string; at: string; standsStill: boolean } | null;
     } | null;
@@ -135,7 +144,7 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
                               : k.unavailable}
                     </CardDescription>
                 </CardHeader>
-                {mollie && (mollie.start || setup.opening || setup.profiles) && (
+                {mollie && (mollie.start || mollie.balance || setup.opening || setup.profiles) && (
                     <CardContent className="flex flex-col gap-6">
                         {mollie.start && (
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -147,6 +156,7 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
                                 )}
                             </div>
                         )}
+                        {mollie.balance && <BalanceSection balance={mollie.balance} />}
                         {setup.start && !setup.start.account && (
                             <Alert>
                                 <TriangleAlertIcon />
@@ -480,6 +490,45 @@ function StartDialog({ start, label }: { start: Start; label: string }) {
                 </>
             )}
         </FormDialog>
+    );
+}
+
+/** Shows the Mollie-saldo account beside Mollie's balance now, and the difference. */
+function BalanceSection({ balance }: { balance: Balance }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const { money, signed } = useFormat();
+
+    if (balance.state === 'unreachable') {
+        return (
+            <Alert variant="destructive">
+                <AlertDescription>{k.balanceUnreachable}</AlertDescription>
+            </Alert>
+        );
+    }
+
+    return (
+        <section aria-labelledby="mollie-balance" className="flex flex-col gap-2">
+            <h3 id="mollie-balance" className="font-medium">
+                {k.balance}
+            </h3>
+            <dl className="grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+                <dt>{k.openingMollie}</dt>
+                <dd className="text-right tabular-nums">{money(balance.mollie ?? 0)}</dd>
+                <dt>{k.openingLedger}</dt>
+                <dd className="text-right tabular-nums">{money(balance.ledger ?? 0)}</dd>
+                {balance.state === 'differs' && (
+                    <>
+                        <dt className="flex items-center gap-1 font-medium">
+                            <TriangleAlertIcon aria-hidden className="size-4 text-destructive" />
+                            {k.balanceDifference}
+                        </dt>
+                        <dd className="text-right font-medium tabular-nums">{signed(balance.difference ?? 0)}</dd>
+                    </>
+                )}
+            </dl>
+            {balance.state === 'agrees' && <p className="text-sm">{k.balanceAgrees}</p>}
+        </section>
     );
 }
 

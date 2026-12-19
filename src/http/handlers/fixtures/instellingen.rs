@@ -229,7 +229,8 @@ fn bankrekeningen(variant: &Variant) -> Page {
 /// until something is booked, with no single Mollie-saldo account to take (`rekening`), the
 /// opening entry it proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening
 /// booked with the Congressus profile marked and automatic booking on (`geboekt`), or standing
-/// still because who turned it on is no penningmeester any more (`stilgezet`).
+/// still because who turned it on is no penningmeester any more (`stilgezet`), each with the
+/// Mollie balance beside the books.
 fn mollie(variant: &Variant) -> Page {
     let saldo = json!([
         { "value": "12", "number": "2010", "name": "Mollie-saldo" },
@@ -260,6 +261,13 @@ fn mollie(variant: &Variant) -> Page {
         setup["start"] = choices;
     }
 
+    let balance = match variant.state.as_str() {
+        "onbereikbaar" => json!({ "state": "unreachable" }),
+        "geboekt" => json!({ "state": "differs", "mollie": 52_410, "ledger": 51_910, "difference": 500 }),
+        "beginsaldo" => json!({ "state": "agrees", "mollie": 48_215, "ledger": 48_215, "difference": 0 }),
+        _ => Value::Null,
+    };
+
     inertia::render(
         "Settings/Koppelingen",
         props! {
@@ -271,6 +279,7 @@ fn mollie(variant: &Variant) -> Page {
             mollie => json!({
                 "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start,
                 "congressusProfile": (variant.state == "geboekt").then_some("pfl_Synthetic01"),
+                "balance": balance,
                 "automatic": matches!(variant.state.as_str(), "geboekt" | "stilgezet").then(|| json!({
                     "by": "Sam de Penningmeester", "at": "2026-12-02T09:00:00Z", "standsStill": variant.state == "stilgezet",
                 })),

@@ -70,6 +70,7 @@ mod mollie_day;
 mod mollie_invoice;
 mod mollie_live;
 mod mollie_pull;
+mod mollie_reconciliation;
 mod mollie_settlement;
 mod mollie_start;
 mod mollie_webhooks;

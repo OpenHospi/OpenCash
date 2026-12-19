@@ -75,6 +75,8 @@ export default function Boekjaren({ boekjaren, next, rgs, canEdit, errors }: Pro
             onSuccess: () => setDialog(null),
         });
     const year = dialog?.boekjaar.label ?? '';
+    // A Mollie-saldo that differs from Mollie, or a Mollie out of reach, asks why the boekjaar closes anyway.
+    const mollieWarning = dialog?.kind === 'close' && errors.reason?.startsWith('mollie') === true;
 
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
@@ -187,9 +189,25 @@ export default function Boekjaren({ boekjaren, next, rgs, canEdit, errors }: Pro
                         <AlertDialogTitle>{b.closeTitle(year)}</AlertDialogTitle>
                         <AlertDialogDescription>{b.closeLine}</AlertDialogDescription>
                     </AlertDialogHeader>
+                    {mollieWarning && (
+                        <div ref={dialog?.kind === 'close' ? fields : undefined}>
+                            <Field data-invalid>
+                                <FieldLabel htmlFor="close-reason">{b.reason}</FieldLabel>
+                                <Textarea id="close-reason" name="reason" required maxLength={500} aria-invalid />
+                                <FieldError>{error('reason')}</FieldError>
+                            </Field>
+                        </div>
+                    )}
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => post('afsluiting')}>{b.close}</AlertDialogAction>
+                        <AlertDialogAction
+                            onClick={() => {
+                                const reason = fields.current?.querySelector<HTMLTextAreaElement>('textarea')?.value;
+                                post('afsluiting', mollieWarning && reason !== undefined ? { reason } : {});
+                            }}
+                        >
+                            {b.close}
+                        </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

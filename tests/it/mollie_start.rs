@@ -208,7 +208,10 @@ async fn balances_that_agree_book_nothing_and_settle_the_opening(app: Applicatio
     on_18_december(&app)?;
     let http = mollie(tokens(GRANTED)).with(
         "api.mollie.com/v2/balances/primary/report*",
-        json!({ "totals": { "open": { "available": amount("10.00"), "pending": amount("0.00") } } }),
+        json!({ "totals": {
+            "open": { "available": amount("10.00"), "pending": amount("0.00") },
+            "close": { "available": amount("10.00"), "pending": amount("0.00") },
+        } }),
     );
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
