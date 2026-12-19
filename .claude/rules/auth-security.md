@@ -55,12 +55,13 @@ paths:
   sessions (7.3.1, 7.3.2), a submission rate limit (2.4.1), and the `amr`
   recorded per sign-in.
 - **One account per vereniging** (owner, 2026-12-15). Someone in two
-  verenigingen signs in to each through its own link; there is no switcher.
-  The server re-derives tenant and membership on every request (ASVS 5.0
-  6.8.1, 8.4.1).
-- **Each vereniging has its own sign-in link** that goes straight to its
-  issuer, or to the passkey prompt without one (owner, 2026-12-15); the
-  invitation e-mail uses it.
+  verenigingen has two accounts; a switcher at the top of the sidebar
+  offers the other accounts of the same address (owner, 2026-12-19, #812).
+  A switch into a vereniging this session did not sign in to asks that
+  account's own sign-in, its issuer or its passkey; the shared address never
+  signs another account in (ASVS 5.0 6.8.1). The session stays in one
+  vereniging, and the server re-derives tenant and membership on every
+  request (ASVS 5.0 6.8.1, 8.4.1).
 - **No passwords, no SAML, no e-mail sign-in.** A link or code sent by
   e-mail never authenticates (ASVS 5.0 6.3.6); it only confirms an address
   or carries an invitation. TOTP is never the only sign-in and never the

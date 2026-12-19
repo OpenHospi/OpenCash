@@ -42,6 +42,7 @@ pub(crate) mod link;
 mod picker;
 mod reauthentication;
 mod sign_in;
+mod switch;
 
 pub(crate) const ISSUER: &str = "https://leden.example.test";
 pub(crate) const CLIENT_ID: &str = "opencash-app";

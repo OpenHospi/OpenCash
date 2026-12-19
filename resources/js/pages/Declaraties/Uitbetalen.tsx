@@ -5,6 +5,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { DownloadIcon, InfoIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { BankLogo } from '@/components/bank-logo';
 import { Page } from '@/components/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -33,6 +34,8 @@ interface Declaratie {
 interface Bank {
     value: string;
     name: string;
+    /** The bank code of a Dutch IBAN, for the bank's logo. */
+    bankCode: string | null;
     iban: string;
     /** Whether OpenCash writes a payment file for the bank of this account. */
     file: boolean;
@@ -132,6 +135,7 @@ export default function Uitbetalen({ banks, declaraties, canPay }: Props) {
                                 <SelectContent>
                                     {banks.map((item) => (
                                         <SelectItem key={item.value} value={item.value}>
+                                            <BankLogo code={item.bankCode} />
                                             {item.name} · <span className="tabular-nums">{item.iban}</span>
                                         </SelectItem>
                                     ))}

@@ -180,7 +180,7 @@ pub use signup::{
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
-pub use user::{CONGRESSUS_MEMBER_INDEX, ONE_FACTOR, Person, SESSION_LIFETIME, User, UserId, Users};
+pub use user::{CONGRESSUS_MEMBER_INDEX, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId, Users};
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,

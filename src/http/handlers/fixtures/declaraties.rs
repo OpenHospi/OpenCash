@@ -71,9 +71,9 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
             "mollieRefused" => json!([]),
             "automaticStill" => Value::Null,
             accounts => json!([
-                { "id": 1, "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "open": 7,
+                { "id": 1, "name": "Bank", "bankCode": "RABO", "iban": "NL05 TEST 0417 1643 00", "open": 7,
                   "figures": { "statement": "2026-09-30", "bank": 1234567, "ledger": 1209567, "difference": 25000, "gap": false, "ponto": false } },
-                { "id": 2, "name": "Bank Almanakcommissie", "iban": "NL61 TEST 0001 2345 67", "open": 0,
+                { "id": 2, "name": "Bank Almanakcommissie", "bankCode": "TEST", "iban": "NL61 TEST 0001 2345 67", "open": 0,
                   "figures": { "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0, "gap": false, "ponto": false } },
             ]),
             lines => bank_lines(&ledger, &variant),
@@ -137,7 +137,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             "mollieRefused" => mollie_refused,
             "automaticStill" => (variant.state == "stilgezet").then_some("Sam de Penningmeester"),
             accounts => json!([
-                { "id": 1, "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "open": 1,
+                { "id": 1, "name": "Bank", "bankCode": "RABO", "iban": "NL05 TEST 0417 1643 00", "open": 1,
                   "figures": { "statement": "2026-10-05", "bank": 1234567, "ledger": 1234567, "difference": 0, "gap": false, "ponto": false } },
             ]),
             lines => json!([{

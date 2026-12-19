@@ -343,3 +343,28 @@ impl From<&Person> for Address {
         Address::new(&person.email).with_name(&person.name)
     }
 }
+
+/// An account of the signed-in user's e-mail address in a vereniging, which the switcher offers.
+#[derive(Debug, Clone, PartialEq, Eq, db::FromRow)]
+pub struct SignInAccount {
+    pub vereniging_id: VerenigingId,
+    pub user_id: UserId,
+    pub name: String,
+    /// The path of the vereniging's approved logo.
+    pub logo: Option<String>,
+}
+
+impl SignInAccount {
+    /// Returns the accounts that can sign in of the address whose platform-wide blind index is
+    /// `address` ([`User::sign_in_index`]), by the name of their vereniging, outside any
+    /// vereniging's scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn of(address: &[u8]) -> laravel::Result<Vec<Self>> {
+        db::query!("SELECT vereniging_id, user_id, name, approved_logo_url(vereniging_id) AS logo FROM sign_in_accounts({address})")
+            .select_as::<Self>()
+            .await
+    }
+}

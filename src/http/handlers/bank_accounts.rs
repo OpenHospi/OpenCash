@@ -60,10 +60,12 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             .order_by(BankStatement::closing_on.desc())
             .first()
             .await?;
+        let iban = bank.decrypt_iban().await?;
         accounts.push(json!({
             "id": bank.id,
             "name": if english { name_en } else { name },
-            "iban": te_verwerken::grouped(&bank.decrypt_iban().await?),
+            "bankCode": te_verwerken::bank_code(&iban),
+            "iban": te_verwerken::grouped(&iban),
             "ledger": account.number,
             "kostenplaats": account.kostenplaats_id.and_then(|id| places.get(&id)),
             "statement": statement.map(|statement| statement.closing_on),
