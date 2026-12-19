@@ -82,9 +82,11 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
 - **Reports only, no filing.** OpenCash produces the figures and
   overviews for BTW, VPB and the jaarrekening; it never files an aangifte
   with the Belastingdienst (no Digipoort or SBR filing integration).
-- **The core first, then a pilot** (owner, 2026-12-15): v0.1.0 is the core,
-  v0.2.0 a pilot with two or three verenigingen, v0.3.0 everything after it.
-  Keep every design as simple as a small volunteer team can run.
+- **The core first, then go-live for everyone** (owner, 2026-12-15,
+  2026-12-19): v0.1.0 is the core, then v0.2.0 and v0.3.0 in build order.
+  There is no pilot: OpenCash goes live for every vereniging when every
+  milestone is done. Keep every design as simple as a small volunteer team
+  can run.
 - **Milestones and issues are the plan**; no project board.
 
 ## The specifications are the oracle
@@ -131,12 +133,19 @@ Another bookkeeping package is prior art, never the oracle.
 - Lint and format the frontend: `npm run check` / `npm run check:fix`
   (`vp check`).
 - Build frontend assets: `npm run build` (`npm run build:ssr` for SSR).
+- Build the docs site (docs.opencash.nl): in `docs-site/`, `npm ci`, then
+  `npm run types:check` and `npm run build`, as CI does.
 - The local gate before a pull request: `cargo fmt --check`,
   `cargo clippy --all-targets -- -D warnings`, `cargo test`,
-  `npm run types:check`, `npm run check`, `npm run build`.
+  `npm run types:check`, `npm run check`, `npm run build`, and the docs-site
+  `npm run types:check` and `npm run build` when a page it renders changed
+  (`docs/`, `docs-site/`).
+- Generate a migration: `scripts/dev/with-scratch-services.sh <scratch dir>
+  -- laravel make:migration <name>`. The CLI boots the app, which stops at
+  startup without the database URL, OpenBao and `APP_ENV` the wrapper sets.
 - Run the tests and the browser journeys against fresh services of their
   own: `scripts/dev/with-scratch-services.sh <scratch dir> -- cargo test`
-  (or `-- npm run test:e2e`, or `-- laravel make:migration <name>`). It
+  (or `-- npm run test:e2e`). It
   starts a TLS PostgreSQL and a dev OpenBao on free ports, exports
   `DATABASE_URL`, `OPENBAO_ADDR`, `OPENBAO_TOKEN` and
   `OPENBAO_THROWAWAY_ADDR`, and stops both by PID when the command ends.

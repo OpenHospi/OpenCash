@@ -192,6 +192,16 @@ impl NewEntry {
         }
     }
 
+    /// Names `relatie` on the lines of `account` that name none, for a source that knows whose
+    /// open item it books; posting refuses it when `account` holds no open items.
+    #[must_use]
+    pub fn naming(mut self, account: AccountId, relatie: RelatieId) -> Self {
+        for line in self.lines.iter_mut().filter(|line| line.account == account) {
+            line.relatie.get_or_insert(relatie);
+        }
+        self
+    }
+
     /// Keeps the reason the booker gave for overriding a warning, such as a btw amount that
     /// differs from its tariff.
     #[must_use]

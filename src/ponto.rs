@@ -41,6 +41,8 @@ pub const SCOPES: &str = "ai name offline_access";
 const JSON_API: &str = "application/vnd.api+json";
 /// The largest page Ponto gives (Ponto Connect v2 API reference, "Pagination").
 const PAGE_LIMIT: &str = "100";
+/// The header that keeps the API Hub from processing one POST twice.
+const IDEMPOTENCY_KEY: &str = "ibanity-idempotency-key";
 
 /// Why a call to Ponto gave no answer OpenCash can use. It names a status, Ponto's error code and
 /// the `ibanity-request-id`, never a value of the answer.
@@ -589,7 +591,7 @@ impl PontoClient {
         customer_ip: &str,
     ) -> Result<String, PontoError> {
         let link = self.link()?;
-        let request = api(link, access).post("/synchronizations").body(
+        let request = post(api(link, access), "/synchronizations").body(
             serde_json::json!({
                 "data": {
                     "type": "synchronization",
@@ -624,8 +626,7 @@ impl PontoClient {
         redirect_uri: &str,
     ) -> Result<String, PontoError> {
         let link = self.link()?;
-        let request = api(link, access)
-            .post("/accounts/{account}/reauthorization-requests")
+        let request = post(api(link, access), "/accounts/{account}/reauthorization-requests")
             .url_parameters([("account", account)])
             .body(
                 serde_json::json!({
@@ -666,11 +667,23 @@ impl PontoClient {
 }
 
 fn token_request(link: &Link) -> PendingRequest {
-    link.api
-        .request()
-        .accept(JSON_API)
-        .basic_auth(&link.client_id, &link.client_secret)
-        .post("/oauth2/token")
+    post(
+        link.api
+            .request()
+            .accept(JSON_API)
+            .basic_auth(&link.client_id, &link.client_secret),
+        "/oauth2/token",
+    )
+}
+
+/// Makes `request` a POST to `path` under a fresh idempotency key, so a request the transport sends
+/// again is processed once.
+// NOTE: Isabel API Hub API reference, "Idempotency": an optional `Ibanity-Idempotency-Key`, a UUID
+// v4, on a POST or PATCH; a request whose key was processed before is not processed again.
+fn post(request: PendingRequest, path: &str) -> PendingRequest {
+    request
+        .header(IDEMPOTENCY_KEY, laravel::str::uuid().to_string())
+        .post(path)
 }
 
 fn api(link: &Link, access: &Access) -> PendingRequest {

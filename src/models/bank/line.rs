@@ -18,7 +18,8 @@ use crate::encryption::{self, KeyError};
 use crate::models::{
     AccountId, AuditAction, AuditRecord, BankPaid, Booking, BookingKind, BookingLine, Categories, Declaratie,
     DeclaratieId, Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, RecurringBooking,
-    RecurringBookingId, SubkostenplaatsId, User, VerenigingId,
+    RecurringBookingId, Relatie, RelatieForm, RelatieId, RelatieKind, SubkostenplaatsId, User, VerenigingId,
+    typed_iban,
 };
 use crate::rules::BtwTariefKind;
 
@@ -116,6 +117,11 @@ pub struct Processing {
     pub declaratie: Option<DeclaratieId>,
     /// The recurring booking whose due booking the line pays: its lines replace the account.
     pub recurring: Option<RecurringBookingId>,
+    /// The relatie whose open item the line books, on an account that holds open items.
+    pub relatie: Option<RelatieId>,
+    /// Adds the counterparty as a new relatie and names it on the line.
+    #[serde(default)]
+    pub new_relatie: bool,
 }
 
 /// The booking OpenCash proposes for a bank line: the way the last line from the same
@@ -388,6 +394,11 @@ impl BankLine {
                 }
             }
             (None, Some(account)) => {
+                let relatie = if form.new_relatie {
+                    Some(Self::new_relatie(actor, &line).await?)
+                } else {
+                    form.relatie
+                };
                 // Money in is a debit on the bank's ledger account.
                 let (debit, credit) = if line.cents > Cents::ZERO {
                     (Some(amount), None)
@@ -413,7 +424,7 @@ impl BankLine {
                             btw_cents: None,
                             rubriek: None,
                             rgs_mutatie: None,
-                            relatie: None,
+                            relatie,
                         },
                         BookingLine {
                             account: bank.account_id,
@@ -467,6 +478,29 @@ impl BankLine {
         AuditRecord::write(Some(actor.id), AuditAction::BankLineProcessed, id.into(), Some(source)).await?;
 
         Ok(posted)
+    }
+
+    /// Adds the line's counterparty as a relatie under the name and IBAN the bank gave.
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation error on `relatie` for a line without a counterparty name, and the
+    /// errors of [`Relatie::add`].
+    // NOTE: #973 (owner, 2026-12-19): a bank line from an unknown IBAN proposes a new relatie with
+    // the bank's counterparty name, made with one click.
+    async fn new_relatie(actor: &User, line: &Self) -> laravel::Result<RelatieId> {
+        let details = line.decrypt_details().await?;
+        let Some(name) = details.counterparty.as_deref().filter(|name| !name.trim().is_empty()) else {
+            invalid!(relatie => "relatie");
+        };
+        let iban = details.iban.as_deref().and_then(typed_iban);
+        let form = RelatieForm {
+            name,
+            kind: RelatieKind::Overig,
+            iban: iban.as_ref(),
+        };
+
+        Ok(Relatie::add(actor, form).await?.id)
     }
 
     /// Records the penningmeester's decision on a possible duplicate that waits in Te verwerken: a

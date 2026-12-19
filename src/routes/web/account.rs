@@ -7,7 +7,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_handovers, account_passkeys, issuer_links, issuer_reauthentications, other_sessions, recovery_codes,
-    second_factor, sessions, sign_in,
+    second_factor, sessions, sign_in, vereniging_switch_passkeys, vereniging_switches,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -34,6 +34,13 @@ pub fn routes(route: &mut Router) {
     route.put("/account/passkeys/{passkey}", account_passkeys::update);
     route
         .delete("/account/passkeys/{passkey}", account_passkeys::destroy)
+        .middleware(throttle_sign_in);
+    route
+        .post("/vereniging-switches", vereniging_switches::store)
+        .middleware(throttle_sign_in);
+    route.get("/vereniging-switches/passkey", vereniging_switch_passkeys::show);
+    route
+        .post("/vereniging-switches/passkey", vereniging_switch_passkeys::store)
         .middleware(throttle_sign_in);
     route.delete("/sign-in", sign_in::destroy);
     route.delete("/sessions", sessions::destroy);

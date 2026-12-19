@@ -153,7 +153,7 @@ Excluded: GoCardless (closed), Salt Edge (no EEA licence of its own in the regis
 2. Choose on the quotes. Sign the service agreement and the DPA in the stichting's name.
 3. No DNB application or notification for OpenCash under model A (DNB Q&A answers 1 and 3). Do not accept an agent arrangement.
 4. Add the provider to the verwerkersovereenkomst and privacy notice as the documents' structure requires (`docs/legal/`), and record the decision in `docs/ARCHITECTURE.md` section 5.
-5. Pilot with the stichting's or a pilot vereniging's real accounts only after the contract; build against the sandbox before.
+5. Use real accounts (the stichting's own first) only after the contract; build against the sandbox before.
 
 ### Cost at 3, 50 and 300 verenigingen
 

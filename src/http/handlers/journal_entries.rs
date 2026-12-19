@@ -388,13 +388,6 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             "openItems": relatie::holds_open_items(&account.rgs_code),
         }));
     }
-    let mut relaties: Vec<Value> = Relatie::names(vereniging)
-        .await?
-        .into_iter()
-        .map(|(id, name)| json!({ "value": id.to_string(), "number": "", "name": name }))
-        .collect();
-    relaties.sort_by_cached_key(|relatie| relatie["name"].as_str().map(str::to_lowercase));
-
     Ok(inertia::render(
         "Boekingen/Create",
         props! {
@@ -405,7 +398,7 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             btw => BtwStatus::plichtig_on(vereniging, date).await?,
             tarieven => json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }),
             budgets => budgets(&boekjaar).await?,
-            relaties,
+            relaties => relaties(vereniging).await?,
             lastRelaties => relatie::last_relaties(vereniging).await?,
             date,
             concept => start.concept,
@@ -509,6 +502,22 @@ async fn subkostenplaats_names(vereniging: VerenigingId) -> laravel::Result<Hash
     }
 
     Ok(names)
+}
+
+/// Lists the relaties of the vereniging by name for a picker.
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when a name does not decrypt.
+pub async fn relaties(vereniging: VerenigingId) -> laravel::Result<Vec<Value>> {
+    let mut relaties: Vec<Value> = Relatie::names(vereniging)
+        .await?
+        .into_iter()
+        .map(|(id, name)| json!({ "value": id.to_string(), "number": "", "name": name }))
+        .collect();
+    relaties.sort_by_cached_key(|relatie| relatie["name"].as_str().map(str::to_lowercase));
+
+    Ok(relaties)
 }
 
 /// Lists the active kostenplaatsen by number, for the selects.
