@@ -14,9 +14,8 @@ use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use crate::http::handlers::integrations;
-use crate::http::handlers::language::Locale;
 use crate::models::{
-    IntegrationPolicy, MailKind, PontoAccount, PontoConnection, RoleKind, User, Vereniging, VerenigingId, today,
+    IntegrationPolicy, Locale, MailKind, PontoAccount, PontoConnection, RoleKind, User, Vereniging, VerenigingId, today,
 };
 
 /// How long before the consent ends the banner shows.
