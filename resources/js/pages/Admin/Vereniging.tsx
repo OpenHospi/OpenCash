@@ -3,7 +3,7 @@
 
 import { useForm, usePage } from '@inertiajs/react';
 import { CheckIcon } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { AdminNotice } from '@/components/admin-notice';
 import type { AdminPerson } from '@/components/admin-sidebar';
@@ -15,6 +15,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import type { Messages } from '@/lang/nl';
 import type { AdminVereniging } from './Verenigingen';
 
 interface Props {
@@ -22,10 +23,23 @@ interface Props {
     admin: AdminPerson;
     pendingCount: number;
     vereniging: AdminVereniging;
+    takeover: Takeover | null;
+}
+
+/** The last takeover request of the vereniging, as the admin view shows it: no name, no address. */
+interface Takeover {
+    board_role: keyof Messages['signup']['roles'];
+    extract_signed_at: string;
+    requested_at: string;
+    objections_end: string;
+    objected_at: string | null;
+    approved_at: string | null;
+    refused_at: string | null;
+    invited_at: string | null;
 }
 
 /** The metadata of one vereniging, with the decisions of the stichting's bestuur for that role. */
-export default function Vereniging({ base, admin, pendingCount, vereniging }: Props) {
+export default function Vereniging({ base, admin, pendingCount, vereniging, takeover }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
@@ -85,6 +99,14 @@ export default function Vereniging({ base, admin, pendingCount, vereniging }: Pr
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Facts title={a.details} facts={facts} />
                 {signup.length > 0 && <Facts title={a.signup} facts={signup} />}
+                {takeover && (
+                    <TakeoverCard
+                        takeover={takeover}
+                        name={vereniging.name}
+                        href={`${href}/takeover`}
+                        decides={admin.role === 'bestuur'}
+                    />
+                )}
                 {(admin.role === 'bestuur' || notes.length > 0) && (
                     <Card>
                         <CardHeader>
@@ -127,8 +149,16 @@ export default function Vereniging({ base, admin, pendingCount, vereniging }: Pr
     );
 }
 
-/** A card of label and value pairs. */
-function Facts({ title, facts }: { title: string; facts: [string, string | number][] }) {
+/** A card of label and value pairs, with actions under them. */
+function Facts({
+    title,
+    facts,
+    children,
+}: {
+    title: string;
+    facts: [string, string | number][];
+    children?: ReactNode;
+}) {
     return (
         <Card>
             <CardHeader>
@@ -145,8 +175,95 @@ function Facts({ title, facts }: { title: string; facts: [string, string | numbe
                         </div>
                     ))}
                 </dl>
+                {children}
             </CardContent>
         </Card>
+    );
+}
+
+/**
+ * The last takeover request: when, the claimed role, the extract's seal and where it stands; the
+ * bestuur approves it after the days to object, or refuses it.
+ */
+function TakeoverCard({
+    takeover,
+    name,
+    href,
+    decides,
+}: {
+    takeover: Takeover;
+    name: string;
+    href: string;
+    decides: boolean;
+}) {
+    const t = useMessages();
+    const a = t.admin;
+    const { dateTime } = useFormat();
+    const state = takeover.invited_at
+        ? 'invited'
+        : takeover.approved_at
+          ? 'approved'
+          : takeover.refused_at
+            ? 'refused'
+            : takeover.objected_at
+              ? 'objected'
+              : 'open';
+    const facts: [string, string][] = [
+        [a.takeoverFacts.requested, dateTime(takeover.requested_at)],
+        [a.takeoverFacts.role, t.signup.roles[takeover.board_role]],
+        [a.takeoverFacts.sealed, dateTime(takeover.extract_signed_at)],
+        [a.takeoverFacts.objectionsEnd, dateTime(takeover.objections_end)],
+        [a.takeoverFacts.state, a.takeoverStates[state]],
+    ];
+
+    return (
+        <Facts title={a.takeover} facts={facts}>
+            {decides && state === 'open' && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                    {new Date(takeover.objections_end).getTime() <= Date.now() && (
+                        <Decide
+                            label={a.takeoverApprove}
+                            title={a.takeoverApproveTitle(name)}
+                            line={a.takeoverApproveLine}
+                            href={href}
+                            method="post"
+                        />
+                    )}
+                    <Decide label={a.takeoverRefuse} title={a.takeoverRefuseTitle(name)} href={href} method="delete" />
+                </div>
+            )}
+        </Facts>
+    );
+}
+
+/** Confirms one decision on a takeover request. */
+function Decide({
+    label,
+    title,
+    line,
+    href,
+    method,
+}: {
+    label: string;
+    title: string;
+    line?: string;
+    href: string;
+    method: 'post' | 'delete';
+}) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({});
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={setOpen}
+            trigger={<Button variant={method === 'post' ? 'default' : 'outline'}>{label}</Button>}
+            title={title}
+            line={line}
+            submit={label}
+            disabled={form.processing}
+            onSubmit={() => form.submit(method, href, { onFinish: () => setOpen(false) })}
+        />
     );
 }
 

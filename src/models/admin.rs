@@ -245,6 +245,8 @@ pub struct AdminTakeoverRequest {
     pub board_role: BoardRole,
     pub extract_signed_at: Timestamp,
     pub requested_at: Timestamp,
+    /// The end of the 14 days to object; the database refuses an approval before it.
+    pub objections_end: Timestamp,
     pub objected_at: Option<Timestamp>,
     pub approved_at: Option<Timestamp>,
     pub refused_at: Option<Timestamp>,

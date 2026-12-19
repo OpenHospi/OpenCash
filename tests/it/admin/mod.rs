@@ -33,7 +33,7 @@ use crate::database::with_own_database;
 const CLIENT_ID: &str = "admin-client.apps.example.test";
 const SUPPORT: &str = "opencash-admin-support@opencash.nl";
 const BESTUUR: &str = "opencash-admin-bestuur@opencash.nl";
-const SIGN_IN: [(&str, &str); 5] = [
+pub(crate) const SIGN_IN: [(&str, &str); 5] = [
     ("ADMIN_GOOGLE_CLIENT_ID", CLIENT_ID),
     ("ADMIN_GOOGLE_CLIENT_SECRET", "synthetic-secret"),
     ("ADMIN_GOOGLE_HD", "openhospi.nl"),
@@ -50,7 +50,7 @@ const HOST_MODE: [(&str, &str); 6] = [
 ];
 
 /// What Google says about the person who signs in.
-struct Person {
+pub(crate) struct Person {
     sub: &'static str,
     email: &'static str,
     hd: Option<&'static str>,
@@ -58,14 +58,14 @@ struct Person {
     groups: &'static [&'static str],
 }
 
-const SUPPORTER: Person = Person {
+pub(crate) const SUPPORTER: Person = Person {
     sub: "1001",
     email: "support@openhospi.nl",
     hd: Some("openhospi.nl"),
     verified: true,
     groups: &[SUPPORT],
 };
-const BOARD_MEMBER: Person = Person {
+pub(crate) const BOARD_MEMBER: Person = Person {
     sub: "1002",
     email: "bestuur@openhospi.nl",
     hd: Some("openhospi.nl"),
@@ -74,13 +74,13 @@ const BOARD_MEMBER: Person = Person {
 };
 
 /// A synthetic Google: one RSA key for its ID tokens, the JWKS that publishes it.
-struct Google {
+pub(crate) struct Google {
     // pq-exempt: a test stand-in for Google's RS256 issuer key (ARCHITECTURE 4.2, #80).
     key: KeyPair,
 }
 
 impl Google {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             key: KeyPair::generate(KeySize::Rsa2048).expect("a key"),
         }
@@ -248,13 +248,13 @@ async fn sign_in_with(
 
 const LOCAL: (&str, &str) = ("/admin/auth/google/redirect", "/auth/google/callback");
 
-async fn signed_in(app: &Application, google: &Google, person: &Person) -> TestResponse {
+pub(crate) async fn signed_in(app: &Application, google: &Google, person: &Person) -> TestResponse {
     let response = sign_in_with(app, google, LOCAL, person, |_| ()).await;
     response.assert_redirect_to("/admin");
     response
 }
 
-async fn audited(action: AdminAction) -> laravel::Result<Vec<AdminAuditRecord>> {
+pub(crate) async fn audited(action: AdminAction) -> laravel::Result<Vec<AdminAuditRecord>> {
     db::using_connection(ADMIN_CONNECTION, async {
         AdminAuditRecord::query()
             .filter(AdminAuditRecord::action.eq(action))

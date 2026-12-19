@@ -45,7 +45,7 @@ BEGIN
     IF NEW.action = 'takeover_approved' THEN
         UPDATE takeover_requests SET approved_at = now()
             WHERE vereniging_id = NEW.vereniging_id AND objected_at IS NULL AND refused_at IS NULL
-              AND approved_at IS NULL AND requested_at <= now() - interval '14 days';
+              AND approved_at IS NULL AND requested_at <= now() - interval '336 hours';
     ELSE
         UPDATE takeover_requests SET refused_at = now(), applicant_name = NULL, applicant_email = NULL
             WHERE vereniging_id = NEW.vereniging_id AND objected_at IS NULL AND refused_at IS NULL
@@ -83,8 +83,9 @@ GRANT EXECUTE ON FUNCTION takeover_invitations_due() TO opencash;
 CREATE POLICY admin_metadata ON takeover_requests FOR SELECT TO opencash_owner
     USING (session_user = 'opencash_admin');
 CREATE VIEW admin_takeover_requests WITH (security_barrier) AS
-    SELECT id, vereniging_id, board_role, extract_signed_at, requested_at, objected_at, approved_at,
-        refused_at, invited_at
+    SELECT id, vereniging_id, board_role, extract_signed_at, requested_at,
+        requested_at + interval '336 hours' AS objections_end, objected_at, approved_at, refused_at,
+        invited_at
     FROM takeover_requests;
 REVOKE ALL ON admin_takeover_requests FROM opencash;
 GRANT SELECT ON admin_takeover_requests TO opencash_admin;

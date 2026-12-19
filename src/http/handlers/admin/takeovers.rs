@@ -8,7 +8,7 @@ use laravel::inertia::Inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::admin::verenigingen;
-use crate::models::{Admin, AdminAction, AdminAuditRecord, AdminTakeoverRequest, AdminVereniging, OBJECTION_DAYS};
+use crate::models::{Admin, AdminAction, AdminAuditRecord, AdminTakeoverRequest, AdminVereniging};
 
 // NOTE: decision on #557 (owner, 2026-12-18): the team checks the extract within the 14 days and
 // invites only after them, without an objection; the database refuses an approval before then.
@@ -22,8 +22,7 @@ async fn decide(session: &Session, vereniging: &AdminVereniging, action: AdminAc
         && request.refused_at.is_none()
         && request.approved_at.is_none()
     {
-        decidable = action == AdminAction::TakeoverRefused
-            || request.requested_at.checked_add((OBJECTION_DAYS * 24).hours())? <= now;
+        decidable = action == AdminAction::TakeoverRefused || request.objections_end <= now;
     }
     laravel::abort_if(!decidable, 409)?;
     AdminAuditRecord::record(&admin, action, Some(vereniging.id))

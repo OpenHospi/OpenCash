@@ -34,7 +34,7 @@ const HOME: &str = "/home";
 const UPLOAD: &str = "/kvk-uittreksel";
 
 /// The app with the synthetic trusted list as its trust anchor.
-fn app_with_a_test_anchor() -> Application {
+pub(crate) fn app_with_a_test_anchor() -> Application {
     app::testing::configure()
         .with_envs([("KVK_TRUSTED_LIST", test_anchor())])
         .create()
@@ -62,7 +62,7 @@ fn lines(number: &str, rechtsvorm: &str) -> Vec<String> {
 }
 
 /// A passing extract of a vereniging with KvK number `number` whose one bestuurder is "Ander, Iemand".
-fn extract_of_another_bestuurder(number: &str) -> Seal {
+pub(crate) fn extract_of_another_bestuurder(number: &str) -> Seal {
     let mut seal = extract(number);
     let last = seal.lines.last_mut().expect("a bestuurder line");
     "Ander, Iemand".clone_into(last);
@@ -70,7 +70,7 @@ fn extract_of_another_bestuurder(number: &str) -> Seal {
 }
 
 /// A passing extract of a vereniging with KvK number `number`.
-fn extract(number: &str) -> Seal {
+pub(crate) fn extract(number: &str) -> Seal {
     Seal {
         lines: lines(
             number,
@@ -96,7 +96,7 @@ async fn pending(cast: &Cast, number: &str) -> laravel::Result<()> {
 }
 
 /// Lets OpenBao through and fakes nothing else, so a CRL fetch never leaves the test.
-fn network() -> client::HttpFake {
+pub(crate) fn network() -> client::HttpFake {
     let openbao = laravel::config()
         .section::<OpenBao>()
         .address
@@ -400,7 +400,7 @@ async fn the_ask_shows_only_while_it_can_help(app: Application) -> laravel::Resu
 }
 
 /// The path of the synthetic trusted list, written once per run.
-fn test_anchor() -> &'static str {
+pub(crate) fn test_anchor() -> &'static str {
     static PATH: OnceLock<String> = OnceLock::new();
     PATH.get_or_init(|| {
         let path = std::env::temp_dir().join(format!("opencash-test-trusted-list-{}.xml", std::process::id()));
