@@ -1,0 +1,1 @@
+- In the register of vaste activa, Afgeschreven opens the ledger of the cumulatieve afschrijvingen and Boekwaarde the ledger of the asset account, in the boekjaar shown.

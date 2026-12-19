@@ -49,7 +49,14 @@ interface BankAccount {
     name: string;
     iban: string;
     open: number;
-    figures: { statement: string; bank: number; ledger: number; difference: number; gap: boolean } | null;
+    figures: {
+        statement: string;
+        bank: number;
+        ledger: number;
+        difference: number;
+        gap: boolean;
+        ponto: boolean;
+    } | null;
 }
 
 interface Props {
@@ -101,6 +108,7 @@ export default function TeVerwerken({
     const decisions = useDecisions();
     const { errors } = usePage().props;
     const refused = errors.line ?? errors.invoices;
+    const skipped = usePage().flash.pontoSkipped as { lines: number; from: string } | undefined;
 
     return (
         <Page
@@ -108,6 +116,12 @@ export default function TeVerwerken({
             crumbs={[{ label: t.navigation.boekingen, href: '/boekingen' }]}
             action={canBook && accounts.length > 0 && <Upload />}
         >
+            {skipped && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertDescription>{v.pontoSkipped(skipped.lines, format.date(skipped.from))}</AlertDescription>
+                </Alert>
+            )}
             {parked !== 0 && (
                 <Alert>
                     <TriangleAlertIcon />
@@ -177,7 +191,9 @@ export default function TeVerwerken({
                                             </div>
                                         </dl>
                                         <p className="mt-3 text-sm text-muted-foreground">
-                                            {v.statement(format.date(account.figures.statement))}
+                                            {(account.figures.ponto ? v.pontoBalance : v.statement)(
+                                                format.date(account.figures.statement),
+                                            )}
                                         </p>
                                         {account.figures.gap && (
                                             <p className="mt-1 flex items-center gap-1 text-sm">

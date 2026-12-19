@@ -292,6 +292,64 @@ async fn the_saldibalans_matches_the_hand_computed_saldi_in_each_boekjaar(app: A
 }
 
 #[laravel::test]
+async fn te_ontvangen_narrows_the_saldibalans_to_the_debiteuren(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let year = a
+        .scope(async || {
+            let (d, c) = (Side::Debit, Side::Credit);
+            post(
+                &pen,
+                date(2026, 10, 1),
+                "Factuur sponsor",
+                vec![
+                    line("1200", d, 30_000, None, None).await?,
+                    line("8200", c, 30_000, None, None).await?,
+                ],
+            )
+            .await?;
+            post(
+                &pen,
+                date(2026, 10, 2),
+                "Contributie lid",
+                vec![
+                    line("1210", d, 5_000, None, None).await?,
+                    line("8000", c, 5_000, None, None).await?,
+                ],
+            )
+            .await?;
+            Ok::<_, laravel::Error>(Boekjaar::query().first_or_fail().await?.id)
+        })
+        .await?;
+
+    // NOTE: RGS 3.9: 1200 (BVorDeb) and 1210 (BVorOvrLek) make up Te ontvangen; the baten stay out.
+    let narrowed = get(
+        &app,
+        &format!("/rapporten/saldibalans?boekjaar={year}&rekeningen=debiteuren"),
+        a,
+        &pen,
+    )
+    .await;
+    let rows = prop(&narrowed, "rows");
+    assert_eq!(pairs(&rows, "debit"), owned(&[("1200", 30_000), ("1210", 5_000)]));
+    assert_eq!(prop(&narrowed, "total"), json!({ "debit": 35_000, "credit": 0 }));
+    assert_eq!(prop(&narrowed, "filter"), json!("debiteuren"));
+
+    // A value the page does not know shows every account.
+    let every = get(
+        &app,
+        &format!("/rapporten/saldibalans?boekjaar={year}&rekeningen=crediteuren"),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&every, "rows").as_array().map(Vec::len), Some(4));
+    assert_eq!(prop(&every, "total"), json!({ "debit": 35_000, "credit": 35_000 }));
+    assert_eq!(prop(&every, "filter"), Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_staat_van_baten_en_lasten_and_the_grootboek_show_each_side_positive(
     app: Application,
 ) -> laravel::Result<()> {

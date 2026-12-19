@@ -50,6 +50,16 @@ pub struct Table {
     pub rows: Vec<Vec<Cell>>,
     /// The people who sign the report on paper; the PDF ends with a line for each.
     pub signers: Vec<String>,
+    /// Tables that follow the main one: their own sheet in Excel, a section in CSV, a table in PDF.
+    pub sections: Vec<Section>,
+}
+
+/// A table under its own title after the main one, such as the Reserveringen of the budget report.
+#[derive(Debug)]
+pub struct Section {
+    pub title: String,
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<Cell>>,
 }
 
 impl Table {
@@ -73,6 +83,7 @@ impl Table {
             columns: Vec::new(),
             rows: Vec::new(),
             signers: Vec::new(),
+            sections: Vec::new(),
         })
     }
 
@@ -139,14 +150,40 @@ impl Table {
     // NOTE: RFC 4180 section 2: comma-separated fields, quoted where a field holds a comma, a
     // quote or a line break; the csv crate quotes them. Amounts are decimal euros with a point.
     fn csv(&self) -> laravel::Result<Vec<u8>> {
+        // A section follows after an empty record, under a record with its title; every record is
+        // padded to the widest table, as RFC 4180 section 2 asks the same fields of each.
+        let width = self
+            .sections
+            .iter()
+            .map(|section| section.columns.len())
+            .fold(self.columns.len(), usize::max);
         let mut writer = csv::Writer::from_writer(Vec::new());
-        writer.write_record(self.columns.iter().map(|column| neutralised(column).into_owned()))?;
-        for row in &self.rows {
-            writer.write_record(row.iter().map(|cell| match cell {
-                Cell::Text(text) => neutralised(text).into_owned(),
-                Cell::Cents(cents) => decimal(*cents),
-                Cell::Empty => String::new(),
-            }))?;
+        let mut write = |columns: &[String], rows: &[Vec<Cell>]| -> laravel::Result<()> {
+            let padded = |fields: Vec<String>| {
+                let missing = width.saturating_sub(fields.len());
+                fields.into_iter().chain(std::iter::repeat_n(String::new(), missing))
+            };
+            writer.write_record(padded(
+                columns.iter().map(|column| neutralised(column).into_owned()).collect(),
+            ))?;
+            for row in rows {
+                writer.write_record(padded(
+                    row.iter()
+                        .map(|cell| match cell {
+                            Cell::Text(text) => neutralised(text).into_owned(),
+                            Cell::Cents(cents) => decimal(*cents),
+                            Cell::Empty => String::new(),
+                        })
+                        .collect(),
+                ))?;
+            }
+            Ok(())
+        };
+        write(&self.columns, &self.rows)?;
+        for section in &self.sections {
+            write(&[], &[])?;
+            write(std::slice::from_ref(&section.title), &[])?;
+            write(&section.columns, &section.rows)?;
         }
 
         writer
@@ -156,34 +193,27 @@ impl Table {
 
     fn xlsx(&self) -> laravel::Result<Vec<u8>> {
         let mut workbook = Workbook::new();
-        self.sheet(workbook.add_worksheet())?;
+        self.sheets(&mut workbook, None)?;
 
         Ok(workbook.save_to_buffer()?)
     }
 
-    /// Writes the table on `sheet`, under its heading.
-    fn sheet(&self, sheet: &mut Worksheet) -> laravel::Result<()> {
-        let bold = CellFormat::new().set_bold();
-        let money = CellFormat::new().set_num_format("#,##0.00");
-        sheet.write_string_with_format(0, 0, neutralised(&self.heading()), &bold)?;
-        for (column, name) in (0_u16..).zip(&self.columns) {
-            sheet.write_string_with_format(2, column, neutralised(name), &bold)?;
-            sheet.set_column_width(column, if column == 0 { 40 } else { 16 })?;
+    /// Writes the table on a sheet named `name`, or the default name, and each section on a sheet
+    /// of its own.
+    fn sheets(&self, workbook: &mut Workbook, name: Option<String>) -> laravel::Result<()> {
+        let sheet = workbook.add_worksheet();
+        if let Some(name) = name {
+            sheet.set_name(name)?;
         }
-        for (row, cells) in (3_u32..).zip(&self.rows) {
-            for (column, cell) in (0_u16..).zip(cells) {
-                match cell {
-                    Cell::Text(text) => {
-                        sheet.write_string(row, column, neutralised(text))?;
-                    }
-                    // NOTE: ECMA-376 Part 1, 18.3.1.96: a cell value is an IEEE 754 double. Every
-                    // amount below 2^53 cents reads back as the same two decimals.
-                    Cell::Cents(cents) => {
-                        sheet.write_number_with_format(row, column, euros(*cents), &money)?;
-                    }
-                    Cell::Empty => {}
-                }
-            }
+        write_sheet(sheet, &self.heading(), &self.columns, &self.rows)?;
+        for section in &self.sections {
+            let sheet = workbook.add_worksheet().set_name(sheet_name(&section.title))?;
+            write_sheet(
+                sheet,
+                &format!("{} {}", section.title, self.boekjaar),
+                &section.columns,
+                &section.rows,
+            )?;
         }
 
         Ok(())
@@ -253,30 +283,44 @@ impl Table {
                 }
             }
         };
-        let kinds = self.amount_columns();
-        text(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, &self.heading());
-        y -= 2.0 * LINE;
-        let header: Vec<Cow<'_, str>> = self
-            .columns
-            .iter()
-            .map(|column| Cow::Borrowed(column.as_str()))
+        let headings: Vec<String> = std::iter::once(self.heading())
+            .chain(
+                self.sections
+                    .iter()
+                    .map(|section| format!("{} {}", section.title, self.boekjaar)),
+            )
             .collect();
-        row(&mut ops, y, &header, &kinds, true);
-        for cells in &self.rows {
-            y -= LINE;
-            if y < MARGIN {
-                pages.push(PdfPage::new(Mm(width), Mm(height), std::mem::take(&mut ops)));
-                y = height - MARGIN;
+        let blocks = std::iter::once((&self.columns, &self.rows))
+            .chain(self.sections.iter().map(|section| (&section.columns, &section.rows)));
+        for (index, (heading, (columns, rows))) in headings.iter().zip(blocks).enumerate() {
+            if index > 0 {
+                y -= 3.0 * LINE;
+                if y - 3.0 * LINE < MARGIN {
+                    pages.push(PdfPage::new(Mm(width), Mm(height), std::mem::take(&mut ops)));
+                    y = height - MARGIN;
+                }
             }
-            let shown: Vec<Cow<'_, str>> = cells
-                .iter()
-                .map(|cell| match cell {
-                    Cell::Text(text) => Cow::Borrowed(text.as_str()),
-                    Cell::Cents(cents) => Cow::Owned(self.locale.money(*cents)),
-                    Cell::Empty => Cow::Borrowed(""),
-                })
-                .collect();
-            row(&mut ops, y, &shown, &kinds, false);
+            let kinds = amount_columns(columns.len(), rows);
+            text(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, heading);
+            y -= 2.0 * LINE;
+            let header: Vec<Cow<'_, str>> = columns.iter().map(|column| Cow::Borrowed(column.as_str())).collect();
+            row(&mut ops, y, &header, &kinds, true);
+            for cells in rows {
+                y -= LINE;
+                if y < MARGIN {
+                    pages.push(PdfPage::new(Mm(width), Mm(height), std::mem::take(&mut ops)));
+                    y = height - MARGIN;
+                }
+                let shown: Vec<Cow<'_, str>> = cells
+                    .iter()
+                    .map(|cell| match cell {
+                        Cell::Text(text) => Cow::Borrowed(text.as_str()),
+                        Cell::Cents(cents) => Cow::Owned(self.locale.money(*cents)),
+                        Cell::Empty => Cow::Borrowed(""),
+                    })
+                    .collect();
+                row(&mut ops, y, &shown, &kinds, false);
+            }
         }
         if !self.signers.is_empty() {
             if y - 3.0 * LINE * (self.signers.len() as f32 + 1.0) < MARGIN {
@@ -316,20 +360,52 @@ impl Table {
         pages
     }
 
-    /// Tells per column whether it holds amounts: any row with cents in it.
-    fn amount_columns(&self) -> Vec<bool> {
-        (0..self.columns.len())
-            .map(|column| {
-                self.rows
-                    .iter()
-                    .any(|row| matches!(row.get(column), Some(Cell::Cents(_))))
-            })
-            .collect()
+    fn text_columns(&self) -> usize {
+        amount_columns(self.columns.len(), &self.rows)
+            .iter()
+            .filter(|amount| !**amount)
+            .count()
+    }
+}
+
+/// Tells per column of `width` whether it holds amounts: any row with cents in it.
+fn amount_columns(width: usize, rows: &[Vec<Cell>]) -> Vec<bool> {
+    (0..width)
+        .map(|column| rows.iter().any(|row| matches!(row.get(column), Some(Cell::Cents(_)))))
+        .collect()
+}
+
+/// Writes a table on `sheet`, under its heading.
+fn write_sheet(sheet: &mut Worksheet, heading: &str, columns: &[String], rows: &[Vec<Cell>]) -> laravel::Result<()> {
+    let bold = CellFormat::new().set_bold();
+    let money = CellFormat::new().set_num_format("#,##0.00");
+    sheet.write_string_with_format(0, 0, neutralised(heading), &bold)?;
+    for (column, name) in (0_u16..).zip(columns) {
+        sheet.write_string_with_format(2, column, neutralised(name), &bold)?;
+        sheet.set_column_width(column, if column == 0 { 40 } else { 16 })?;
+    }
+    for (row, cells) in (3_u32..).zip(rows) {
+        for (column, cell) in (0_u16..).zip(cells) {
+            match cell {
+                Cell::Text(text) => {
+                    sheet.write_string(row, column, neutralised(text))?;
+                }
+                // NOTE: ECMA-376 Part 1, 18.3.1.96: a cell value is an IEEE 754 double. Every
+                // amount below 2^53 cents reads back as the same two decimals.
+                Cell::Cents(cents) => {
+                    sheet.write_number_with_format(row, column, euros(*cents), &money)?;
+                }
+                Cell::Empty => {}
+            }
+        }
     }
 
-    fn text_columns(&self) -> usize {
-        self.amount_columns().iter().filter(|amount| !**amount).count()
-    }
+    Ok(())
+}
+
+/// Cuts a sheet name to the 31 characters Excel allows (Excel, "Rename a worksheet").
+fn sheet_name(title: &str) -> String {
+    title.chars().take(31).collect()
 }
 
 /// Several reports of one boekjaar as one download: one PDF, one workbook with a sheet per
@@ -363,9 +439,7 @@ impl Bundle {
             Format::Xlsx => {
                 let mut workbook = Workbook::new();
                 for table in &self.tables {
-                    // A sheet name is at most 31 characters (Excel, "Rename a worksheet").
-                    let name: String = table.title.chars().take(31).collect();
-                    table.sheet(workbook.add_worksheet().set_name(name)?)?;
+                    table.sheets(&mut workbook, Some(sheet_name(&table.title)))?;
                 }
                 ("xlsx", workbook.save_to_buffer()?)
             }

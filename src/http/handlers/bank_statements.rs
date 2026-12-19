@@ -5,9 +5,11 @@
 
 use laravel::auth::Authenticated;
 use laravel::http::UploadedFile;
+use laravel::inertia::Inertia;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use opencash_bank::{ArchiveError, ErrorKind};
+use serde_json::json;
 
 use crate::http::handlers::te_verwerken;
 use crate::models::{BankError, BankStatement, MAX_UPLOAD_BYTES, User};
@@ -30,9 +32,11 @@ pub struct Upload {
     pub file: UploadedFile,
 }
 
-/// Stores the new lines of the file; they wait in Te verwerken.
+/// Stores the new lines of the file; they wait in Te verwerken. Lines on days Ponto reads are left
+/// out, and the page says so.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
+    inertia: Inertia,
     Valid(upload): Valid<Upload>,
 ) -> laravel::Result<Redirect> {
     let zip = upload
@@ -44,7 +48,12 @@ pub async fn store(
     }
     let bytes = upload.file.bytes().await?;
     match BankStatement::import(&user, bytes, zip).await {
-        Ok(_) => Ok(redirect!(te_verwerken::index)),
+        Ok(imported) => {
+            if let Some(from) = imported.ponto_from {
+                inertia.flash("pontoSkipped", json!({ "lines": imported.skipped, "from": from }));
+            }
+            Ok(redirect!(te_verwerken::index))
+        }
         Err(error) => match error.downcast_ref::<BankError>() {
             Some(BankError::Unreadable(read)) if read.kind == ErrorKind::NotEuro => invalid!(file => "bankNotEuro"),
             Some(BankError::Unreadable(_)) => invalid!(file => "bankUnreadable"),

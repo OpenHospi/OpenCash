@@ -20,10 +20,15 @@ use pkcs8::der::pem::LineEnding;
 use pkcs8::der::zeroize::Zeroizing;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde_json::value::RawValue;
 use url::Url;
 
 use crate::config::ponto::{Ponto, Settings};
 use crate::outbound::{Answer, Api, Unanswered};
+
+mod transaction;
+
+pub use transaction::{Transaction, TransactionAttributes, cents};
 
 /// The scopes OpenCash asks: account information, the organisation's name at user info, and a
 /// refresh token. Never `pi`: OpenCash initiates no payment.
@@ -121,6 +126,40 @@ pub struct AccountAttributes {
     /// Whether the bank no longer serves the account through Ponto.
     #[serde(default)]
     pub deprecated: bool,
+    /// The booked balance, a JSON number read exactly by [`cents`].
+    #[serde(default)]
+    pub current_balance: Option<Box<RawValue>>,
+    /// When Ponto last synchronized the account with the bank.
+    #[serde(default)]
+    pub synchronized_at: Option<String>,
+}
+
+/// The state of a synchronization Ponto runs with the bank.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SynchronizationStatus {
+    Pending,
+    Running,
+    Success,
+    /// Failed, with Ponto's error codes.
+    Error(Vec<String>),
+}
+
+#[derive(Deserialize)]
+struct Document<T> {
+    data: T,
+}
+
+#[derive(Deserialize)]
+struct Synchronization {
+    id: String,
+    attributes: SynchronizationAttributes,
+}
+
+#[derive(Deserialize)]
+struct SynchronizationAttributes {
+    status: String,
+    #[serde(default)]
+    errors: Vec<ErrorObject>,
 }
 
 /// A page of a JSON:API list.
@@ -472,6 +511,100 @@ impl PontoClient {
             if after.is_none() {
                 return Ok(accounts);
             }
+        }
+    }
+
+    /// Reads every booked transaction of account `account`; never the pending ones, which Ponto
+    /// gives for information only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PontoError`] when Ponto refuses or does not answer.
+    // NOTE: Ponto Connect v2 API reference, "List Transactions": cursor pages of at most 100, the
+    // next one linked under `links.next`; services page, "Remark about pending transactions": "You
+    // shall not consider them in your bookkeeping."
+    pub async fn transactions(&self, access: &Access, account: &str) -> Result<Vec<Transaction>, PontoError> {
+        let link = self.link()?;
+        let mut transactions = Vec::new();
+        let mut after: Option<String> = None;
+        loop {
+            let mut request = api(link, access)
+                .get("/accounts/{account}/transactions")
+                .url_parameters([("account", account)])
+                .query([("page[limit]", PAGE_LIMIT)]);
+            if let Some(after) = &after {
+                request = request.query([("page[after]", after.as_str())]);
+            }
+            let page: Page<Transaction> = json(link, request, "transactions").await?;
+            after = page.next_after();
+            transactions.extend(page.data);
+            if after.is_none() {
+                return Ok(transactions);
+            }
+        }
+    }
+
+    /// Asks Ponto to synchronize account `account` with the bank now, for a penningmeester who uses
+    /// OpenCash at this moment from `customer_ip`, and returns the synchronization's id.
+    /// `subtype` is `accountDetails` or `accountTransactions`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PontoError`] when Ponto refuses (within 5 minutes of the last one, or past 50 a
+    /// day) or does not answer.
+    // NOTE: Ponto Connect v2 services, "Synchronizations": only while the customer actively uses
+    // the software, with their genuine IP address; migration guide v2: `customerIpAddress` is
+    // mandatory, at most 50 a day per account and 5 minutes apart.
+    pub async fn synchronize(
+        &self,
+        access: &Access,
+        account: &str,
+        subtype: &str,
+        customer_ip: &str,
+    ) -> Result<String, PontoError> {
+        let link = self.link()?;
+        let request = api(link, access).post("/synchronizations").body(
+            serde_json::json!({
+                "data": {
+                    "type": "synchronization",
+                    "attributes": {
+                        "resourceType": "account",
+                        "resourceId": account,
+                        "subtype": subtype,
+                        "customerIpAddress": customer_ip,
+                    },
+                },
+            })
+            .to_string(),
+            JSON_API,
+        );
+        let created: Document<Synchronization> = json(link, request, "synchronization").await?;
+
+        Ok(created.data.id)
+    }
+
+    /// Reads the state of synchronization `id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PontoError`] when Ponto refuses or does not answer, or names a state the
+    /// reference does not list.
+    pub async fn synchronization(&self, access: &Access, id: &str) -> Result<SynchronizationStatus, PontoError> {
+        let link = self.link()?;
+        let request = api(link, access)
+            .get("/synchronizations/{id}")
+            .url_parameters([("id", id)]);
+        let read: Document<Synchronization> = json(link, request, "synchronization").await?;
+        let attributes = read.data.attributes;
+
+        match attributes.status.as_str() {
+            "pending" => Ok(SynchronizationStatus::Pending),
+            "running" => Ok(SynchronizationStatus::Running),
+            "success" => Ok(SynchronizationStatus::Success),
+            "error" => Ok(SynchronizationStatus::Error(
+                attributes.errors.into_iter().filter_map(|error| error.code).collect(),
+            )),
+            _ => Err(PontoError::Unreadable("synchronization status")),
         }
     }
 }
