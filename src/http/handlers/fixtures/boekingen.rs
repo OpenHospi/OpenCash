@@ -7,7 +7,9 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{KOSTENPLAATSEN, SUBKOSTENPLAATSEN, Variant, accounts, kostenplaatsen, numbered, shell, writes};
+use super::{
+    Variant, account_id, accounts, kostenplaats_ids, kostenplaatsen, numbered, shell, subkostenplaats_ids, writes,
+};
 
 /// The boekjaren of the list's select, the current one first.
 const BOEKJAREN: [(u32, &str); 3] = [(3, "2026-2027"), (2, "2025-2026"), (1, "2024-2025")];
@@ -243,8 +245,8 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
     ))
 }
 
-/// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`split`, `verschil`,
-/// `closed`), the entry a correction starts from, a concept to go on with, a document to book
+/// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`split` or `verschil`),
+/// the entry a correction starts from, a concept to go on with, a document to book
 /// from, and whether the vereniging is btw-plichtig (`?btw=nee`).
 #[laravel::query]
 pub struct NewQuery {
@@ -287,22 +289,9 @@ const LINE: Start = Start {
 /// Shows the form for a new booking: money out, money in, a transfer between own accounts, or a
 /// memoriaal of debet and credit lines. The ids of the kostenplaatsen are their numbers, and those
 /// of the subkostenplaatsen their numbers without the dot.
-pub async fn create(
-    Query(query): Query<NewQuery>,
-    Query(variant): Query<Variant>,
-    request: Request,
-) -> laravel::Result<Page> {
-    if query.state == "closed" {
-        let errors: inertia::ValidationErrors = [("date", "boekjaarClosed")].into_iter().collect();
-        request.inertia().or_abort(500)?.with_errors(errors);
-    }
+pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let accounts = accounts(4)?;
-    let id = |number: &str| {
-        accounts
-            .iter()
-            .find(|account| account["number"] == number)
-            .map_or(Value::Null, |account| account["value"].clone())
-    };
+    let id = |number: &str| account_id(&accounts, number);
     let draft = |kind: &str, date: Option<&str>, description: Option<&str>, from: Option<&str>, lines: &[Start]| {
         json!({
             "kind": kind, "date": date, "description": description, "from": from.map(id), "to": null, "cents": null,
@@ -341,19 +330,6 @@ pub async fn create(
     let copy = match query.state.as_str() {
         "split" if kind == "uit" => draft(kind, None, None, None, &split(1250)),
         "verschil" => draft(kind, None, None, None, &split(1050)),
-        "closed" => draft(
-            kind,
-            Some("2026-08-15"),
-            Some("Drukwerk almanak"),
-            Some("1100"),
-            &[Start {
-                account: "4300",
-                kostenplaats: Some("340"),
-                btw: Some("hoog"),
-                cents: Some(25400),
-                ..LINE
-            }],
-        ),
         _ if kind != "uit" => draft(kind, None, None, None, &[]),
         _ => Value::Null,
     };
@@ -384,22 +360,6 @@ pub async fn create(
     let document = (query.document == "d1").then(|| {
         json!({ "id": 4, "name": "bon-supermarkt.jpg", "pages": ["/_fixtures/bon/supermarkt"], "file": "/_fixtures/bon/supermarkt" })
     });
-    let kostenplaatsen: Vec<Value> = KOSTENPLAATSEN
-        .iter()
-        .map(|&(number, name)| json!({ "value": number, "number": number, "name": name }))
-        .collect();
-    let subkostenplaatsen = (variant.subkostenplaatsen != "uit").then(|| {
-        let mut map = serde_json::Map::new();
-        for &(kostenplaats, number, name) in &SUBKOSTENPLAATSEN {
-            let Some(&(parent, _)) = KOSTENPLAATSEN.iter().find(|place| place.1 == kostenplaats) else {
-                continue;
-            };
-            if let Value::Array(list) = map.entry(parent).or_insert_with(|| json!([])) {
-                list.push(json!({ "value": number.replace('.', ""), "number": number, "name": name }));
-            }
-        }
-        map
-    });
     Ok(inertia::render(
         "Boekingen/Create",
         props! {
@@ -409,8 +369,8 @@ pub async fn create(
                 json!({ "value": id(number), "number": number, "name": account.map(|account| account["name"].clone()) })
             }),
             accounts,
-            kostenplaatsen,
-            subkostenplaatsen,
+            kostenplaatsen => kostenplaats_ids(),
+            subkostenplaatsen => subkostenplaats_ids(&variant),
             btw => query.btw != "nee",
             tarieven => json!({ "hoog": 21, "laag": 9 }),
             budgets => json!({}),
