@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { NotebookPenIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -14,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldError } from '@/components/ui/field';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 /** A settlement Mollie paid out whose costs wait, with the cost account OpenCash proposes. */
 export interface MollieSettlement {

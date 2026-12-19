@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { CopyIcon, MoreHorizontalIcon, NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
 
 import { BoekjaarSelect } from '@/components/boekjaar-select';
@@ -29,6 +29,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
+import { Form } from '@/lib/form';
 
 interface Entry {
     number: string;

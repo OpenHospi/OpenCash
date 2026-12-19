@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { MailIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -11,6 +10,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 /**
  * Lets the stichting's bestuur write a notice to one vereniging or, without `vereniging`, to every
