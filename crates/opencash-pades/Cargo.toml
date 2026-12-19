@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "opencash-pades"
+version = "0.1.0"
+description = "Verifies a PDF sealed under PAdES against a trusted list, for the KvK extract of a signup"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
+base64 = "0.23.1"
+cms = { version = "0.2.3", default-features = false }
+der = { version = "0.7.10", features = ["alloc", "derive", "oid"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+lopdf = { version = "0.47.0", default-features = false }
+quick-xml = "0.42.0"
+thiserror = "2"
+x509-cert = { version = "0.2.5", default-features = false }
+x509-tsp = "0.1.0"
+
+# The verifier reads untrusted files: no wrap and no panic.
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+as_conversions = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
+
+[dev-dependencies]
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "crypto"] }

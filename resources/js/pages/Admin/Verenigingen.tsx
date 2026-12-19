@@ -36,6 +36,7 @@ export interface AdminVereniging {
     fast_lane: boolean | null;
     kind: keyof Messages['signup']['kinds'] | null;
     btw_plichtig: boolean | null;
+    kvk_extract: keyof Messages['admin']['kvkExtracts'] | null;
 }
 
 interface Props {

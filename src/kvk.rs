@@ -4,6 +4,8 @@
 //! The KvK check of a signup: whether the handelsregister knows the number as an active legal
 //! entity. The answer only moves a signup up the review queue; nothing passes or fails on it alone.
 
+pub mod extract;
+
 use laravel::http::client;
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};

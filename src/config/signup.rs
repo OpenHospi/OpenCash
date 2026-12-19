@@ -19,3 +19,12 @@ pub struct SignupLimits {
     #[env("SIGNUP_CODES_PER_HOUR", default = 5)]
     pub codes_per_hour: u32,
 }
+
+/// The trust anchor of the check of an uploaded KvK extract (ARCHITECTURE 4.3).
+#[derive(Clone, Section)]
+pub struct KvkExtractTrust {
+    /// The path of a trusted list (ETSI TS 119 612) to anchor on in place of the vendored Dutch
+    /// list in `docs/specs/trusted-lists/`.
+    #[env("KVK_TRUSTED_LIST")]
+    pub trusted_list: Option<String>,
+}

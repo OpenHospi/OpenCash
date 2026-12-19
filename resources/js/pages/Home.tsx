@@ -9,6 +9,7 @@ import { AccountLink, type AccountKind, KindBadge } from '@/components/account-l
 import type { Shell } from '@/components/app-sidebar';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { BudgetWarningMark } from '@/components/budget-report';
+import { type KvkExtractAsk, KvkExtractCard } from '@/components/kvk-extract-card';
 import { Page } from '@/components/page';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -87,12 +88,15 @@ interface Kascommissie {
  */
 export default function Home({
     aanDeSlag,
+    kvkUittreksel,
     boekjaren,
     ledger,
     kascommissie,
     declaraties,
 }: {
     aanDeSlag: AanDeSlag | null;
+    /** The ask for the KvK extract, while it can still speed up the review. */
+    kvkUittreksel: KvkExtractAsk | null;
     boekjaren: Boekjaren | null;
     ledger: Ledger | null;
     kascommissie: Kascommissie | null;
@@ -107,6 +111,7 @@ export default function Home({
             title={t.navigation.overzicht}
             filters={boekjaren && <BoekjaarSelect boekjaren={boekjaren} href="/home" />}
         >
+            <KvkExtractCard ask={kvkUittreksel} />
             {aanDeSlag && <Start list={aanDeSlag} />}
             {boekjaren && ledger ? (
                 <Books ledger={ledger} boekjaar={boekjaren.shown} />
