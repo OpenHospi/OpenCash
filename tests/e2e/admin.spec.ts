@@ -113,6 +113,54 @@ test('support records no preservation order', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Bewaarbevel vastleggen' })).toHaveCount(0);
 });
 
+test('the bestuur records a bezwaar against a rejection with the day it came in', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?state=rejected');
+    await expect(page.getByRole('button', { name: 'Bezwaar gegrond' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Bezwaar vastleggen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Bezwaar van Studentenvereniging Voorbeeld vastleggen?' });
+    await expect(dialog).toBeVisible();
+    await expect(
+        dialog.getByText('Zolang het bezwaar loopt, verwijdert OpenCash niets van deze vereniging.'),
+    ).toBeVisible();
+    const received = dialog.getByLabel('Ontvangen op');
+    await expect(received).toHaveAttribute('type', 'date');
+    await expect(received).toHaveAttribute('required', '');
+    await dialog.getByRole('button', { name: 'Bezwaar vastleggen' }).click();
+    // The browser keeps the dialog open without a day; nothing leaves the page.
+    await expect(dialog).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('the bestuur upholds or dismisses a running bezwaar', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?state=bezwaar');
+    await expect(page.getByText('Er loopt een bezwaar, ontvangen op 17 dec 2026.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bezwaar vastleggen' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Bezwaar gegrond' }).click();
+    const uphold = page.getByRole('dialog', { name: 'Bezwaar van Studentenvereniging Voorbeeld gegrond verklaren?' });
+    await expect(
+        uphold.getByText('De vereniging wordt actief en het bestuur krijgt de goedkeuring per e-mail.'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await uphold.getByRole('button', { name: 'Annuleren' }).click();
+    await expect(uphold).toBeHidden();
+    await page.getByRole('button', { name: 'Bezwaar ongegrond' }).click();
+    const dismiss = page.getByRole('dialog', {
+        name: 'Bezwaar van Studentenvereniging Voorbeeld ongegrond verklaren?',
+    });
+    await expect(
+        dismiss.getByText('De 30 dagen voor de export tellen vanaf vandaag. Daarna verwijdert OpenCash alles.'),
+    ).toBeVisible();
+});
+
+test('support reads a running bezwaar and decides nothing', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?role=support&state=bezwaar');
+    await expect(page.getByText('Er loopt een bezwaar, ontvangen op 17 dec 2026.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bezwaar gegrond' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Bezwaar ongegrond' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+});
+
 const shellPages = [
     { path: '/_fixtures/beheer', h1: 'Verenigingen', current: 'Verenigingen' },
     { path: '/_fixtures/beheer?state=empty', h1: 'Verenigingen', current: 'Verenigingen' },

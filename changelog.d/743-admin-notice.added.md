@@ -1,1 +1,0 @@
-- The bestuur of the stichting mails a notice from the admin dashboard to the bestuur, the penningmeester and the general address of one vereniging or of every vereniging. The admin log records who sent it and to which vereniging, never an address.

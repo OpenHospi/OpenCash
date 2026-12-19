@@ -1,1 +1,0 @@
-- The OpenCash team approves, questions or rejects a new vereniging from the review queue, and the bestuur gets a mail of each decision. The penningmeester answers a question from the banner, and the team gets a mail when an answer arrives. A rejected vereniging reads and exports its administration for 30 days, with the reason in the banner and the mail.

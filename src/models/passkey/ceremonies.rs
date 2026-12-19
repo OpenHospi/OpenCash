@@ -11,7 +11,7 @@ use webauthn_rs::prelude::{
     PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, RequestChallengeResponse, Webauthn,
 };
 
-use super::{Passkey, PasskeyError, credential_hash, device_bound, lock, owner, record, registration};
+use super::{Passkey, PasskeyError, credential_hash, device_bound, lock, owner, registration};
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, Person, User, UserId, VerenigingId};
 
@@ -188,7 +188,12 @@ impl Passkey {
                     .first()
                     .await?
                     .ok_or(PasskeyError::Unknown)?;
-                let opened = encryption::decrypt(vereniging, &record(row.id, "passkey"), &row.passkey).await?;
+                let opened = encryption::decrypt(
+                    vereniging,
+                    &encryption::record("passkeys", row.id, "passkey"),
+                    &row.passkey,
+                )
+                .await?;
                 let credential: Credential = serde_json::from_slice(&opened)?;
                 let result = webauthn
                     .finish_discoverable_authentication_v2(answer, state, &credential)

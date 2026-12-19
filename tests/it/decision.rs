@@ -15,6 +15,7 @@ use laravel::mail;
 use laravel::model::update;
 use laravel::queue;
 use laravel::testing::prelude::*;
+use laravel::time::civil::Date;
 use serde_json::json;
 
 use crate::database::{unique_id, with_own_database};
@@ -529,6 +530,232 @@ async fn a_rejected_vereniging_goes_after_its_30_days_unless_a_hold_runs(app: Ap
         Vereniging::delete_departed().await?;
         assert!(!exists().await?);
         assert_eq!(rejection_reasons().await?, 0, "its reason goes with it");
+
+        Ok(())
+    })
+    .await
+}
+
+/// Writes a record of a bezwaar as the bestuur does, with the day it came in for a received one.
+async fn object(vereniging: VerenigingId, action: &str, received_on: Option<Date>) -> laravel::Result<()> {
+    db::using_connection(ADMIN_CONNECTION, async {
+        db::query!(
+            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id, received_on)
+             VALUES ('synthetic-sub', 'bestuur', {action}, {vereniging}, {received_on})"
+        )
+        .statement()
+        .await
+    })
+    .await
+    .map(drop)
+}
+
+async fn set_leaves_on(id: VerenigingId, leaves_on: Date) -> laravel::Result<()> {
+    id.scope(async || {
+        let mut row = Vereniging::find_or_fail(id).await?;
+        update!(row { leaves_on }).await.map(drop)
+    })
+    .await
+}
+
+// NOTE: verwerkersovereenkomst artikel 15 lid 6 and docs/ARCHITECTURE.md 4.3: while a bezwaar runs
+// nothing is deleted, not even the reason of the rejection; dismissed, the 30 days for the export
+// count from that decision.
+#[laravel::test]
+async fn a_running_bezwaar_keeps_a_rejected_vereniging_until_its_dismissal_and_30_days(
+    app: Application,
+) -> laravel::Result<()> {
+    with_own_database(&app, "objection_dismissed", 4, &[], async |own| {
+        let start = unique_id();
+        db::query!("SELECT setval('verenigingen_id_seq', {start})")
+            .statement()
+            .await?;
+        own.command_args([
+            "vereniging:create",
+            "Afgewezen",
+            "Pen",
+            "pen@example.test",
+            "2026-09-01",
+        ])
+        .await
+        .assert_successful();
+        let rejected = db::query!("SELECT last_value FROM verenigingen_id_seq")
+            .scalar::<VerenigingId>()
+            .await?
+            .expect("a vereniging");
+        set_status(rejected, VerenigingStatus::Pending).await?;
+        decide_with(
+            rejected,
+            "vereniging_rejected",
+            Some("abuse"),
+            Some("Synthetische toelichting."),
+        )
+        .await?;
+        let exists = async || {
+            rejected
+                .scope(async || Vereniging::find(rejected).await)
+                .await
+                .map(|found| found.is_some())
+        };
+        let decided = today()?;
+        object(rejected, "objection_received", Some(decided)).await?;
+
+        own.travel_to(
+            decided
+                .checked_add(12.months())?
+                .checked_add(1.day())?
+                .at(12, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        Vereniging::delete_departed().await?;
+        assert!(exists().await?, "a running bezwaar keeps it");
+        decision::erase_rejection_reasons().await?;
+        assert_eq!(rejection_reasons().await?, 1, "and the reason of its rejection");
+
+        // Dismissed long after the first 30 days, it has 30 days again from the dismissal.
+        set_leaves_on(rejected, decided.checked_sub(40.days())?).await?;
+        object(rejected, "objection_dismissed", None).await?;
+        let found = rejected
+            .scope(async || Vereniging::find_or_fail(rejected).await)
+            .await?;
+        assert_eq!(found.status, VerenigingStatus::Rejected);
+        assert_eq!(found.leaves_on, Some(decided.yesterday()?));
+        own.travel_to(
+            decided
+                .checked_add(29.days())?
+                .at(12, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        Vereniging::delete_departed().await?;
+        assert!(exists().await?, "the 30 days after the dismissal run");
+
+        own.travel_to(
+            decided
+                .checked_add(30.days())?
+                .at(12, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        Vereniging::delete_departed().await?;
+        assert!(!exists().await?);
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3: an upheld bezwaar reverses the rejection; the vereniging works
+// again and its bestuur hears the approval.
+#[laravel::test]
+async fn an_upheld_bezwaar_makes_the_rejected_vereniging_active_and_tells_the_bestuur(
+    app: Application,
+) -> laravel::Result<()> {
+    with_own_database(&app, "objection_upheld", 4, &[], async |app| {
+        let a = Cast::new(app, "A").await?;
+        set_status(a.id, VerenigingStatus::Pending).await?;
+        give_role_address(a.id).await?;
+        let name = a.id.scope(async || Vereniging::find_or_fail(a.id).await).await?.name;
+        decide_with(a.id, "vereniging_rejected", Some("wrong_details"), None).await?;
+        submit(app, a.id, &a.lid, 1_250, 7).await.assert_forbidden();
+
+        object(a.id, "objection_received", Some(today()?)).await?;
+        // The banner names the day the bezwaar came in and no last day, as nothing goes until the
+        // decision.
+        let banner = as_user(app.get("/home"), a.id, &a.pen)
+            .await
+            .assert_inertia()
+            .prop("shell")
+            .map(|shell| shell["banner"].clone())
+            .expect("a banner");
+        assert_eq!(
+            banner,
+            json!({ "kind": "objection", "reason": "wrong_details", "date": today()? })
+        );
+        object(a.id, "objection_upheld", None).await?;
+        let found = a.id.scope(async || Vereniging::find_or_fail(a.id).await).await?;
+        assert_eq!(found.status, VerenigingStatus::Active);
+        assert_eq!(found.leaves_on, None);
+
+        let mail = mail_the_decision(app, a.id).await?;
+        mail.assert_sent_where::<DecisionMail>(|sent| {
+            sent.subject() == format!("De aanmelding van {name} is goedgekeurd") && sent.has_to("bestuur@example.test")
+        });
+        submit(app, a.id, &a.lid, 1_250, 8).await.assert_redirect();
+        let home = as_user(app.get("/home"), a.id, &a.pen).await;
+        assert_eq!(
+            home.assert_inertia().prop("shell").map(|shell| shell["banner"].clone()),
+            Some(json!(null))
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3: only the stichting's bestuur records and decides a bezwaar, only
+// on a rejected vereniging, one at a time, and the database refuses every other transition.
+#[laravel::test]
+async fn the_database_refuses_a_bezwaar_out_of_turn(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "objection_refused", 4, &[], async |app| {
+        let a = Cast::new(app, "A").await?;
+        let b = Cast::new(app, "B").await?;
+        set_status(a.id, VerenigingStatus::Pending).await?;
+        decide_with(a.id, "vereniging_rejected", Some("abuse"), None).await?;
+        let day = today()?;
+        let refused = async |vereniging: VerenigingId, role: &str, action: &str, received_on: Option<Date>| {
+            db::using_connection(ADMIN_CONNECTION, async {
+                db::query!(
+                    "INSERT INTO admin_audit_records (actor, role, action, vereniging_id, received_on)
+                     VALUES ('synthetic-sub', {role}, {action}, {vereniging}, {received_on})"
+                )
+                .statement()
+                .await
+            })
+            .await
+            .is_err()
+        };
+
+        assert!(
+            refused(a.id, "bestuur", "objection_upheld", None).await,
+            "no bezwaar runs"
+        );
+        assert!(
+            refused(a.id, "bestuur", "objection_dismissed", None).await,
+            "no bezwaar runs"
+        );
+        assert!(
+            refused(a.id, "support", "objection_received", Some(day)).await,
+            "support"
+        );
+        assert!(refused(a.id, "bestuur", "objection_received", None).await, "no day");
+        assert!(
+            refused(a.id, "bestuur", "objection_received", Some(day.tomorrow()?)).await,
+            "a day to come"
+        );
+        assert!(
+            refused(a.id, "bestuur", "objection_received", Some(day.checked_sub(1.day())?)).await,
+            "a day before the rejection"
+        );
+        assert!(
+            refused(b.id, "bestuur", "objection_received", Some(day)).await,
+            "not rejected"
+        );
+        assert!(
+            refused(a.id, "bestuur", "hold_started", Some(day)).await,
+            "a day on another action"
+        );
+
+        object(a.id, "objection_received", Some(day)).await?;
+        assert!(
+            refused(a.id, "bestuur", "objection_received", Some(day)).await,
+            "one at a time"
+        );
+        assert!(refused(a.id, "support", "objection_upheld", None).await, "support");
+        object(a.id, "objection_dismissed", None).await?;
+        assert!(refused(a.id, "bestuur", "objection_upheld", None).await, "decided once");
+        assert_eq!(
+            a.id.scope(async || Vereniging::find_or_fail(a.id).await).await?.status,
+            VerenigingStatus::Rejected
+        );
 
         Ok(())
     })

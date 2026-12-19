@@ -189,7 +189,17 @@ async fn a_reason_is_erased_and_the_chain_holds(app: Application) -> laravel::Re
         .await?;
         assert_eq!(
             columns,
-            ["id", "seq", "at", "actor", "role", "action", "vereniging_id", "hash"]
+            [
+                "id",
+                "seq",
+                "at",
+                "actor",
+                "role",
+                "action",
+                "vereniging_id",
+                "received_on",
+                "hash"
+            ]
         );
         assert_eq!(broken_links().await?, Some(0));
 

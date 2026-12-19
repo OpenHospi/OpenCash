@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::config::services::Vies;
+use crate::outbound;
 
 /// What VIES said about a btw-id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -23,6 +24,8 @@ pub enum ViesAnswer {
 
 /// How long the check waits for VIES, which asks the member state's own register.
 const TIMEOUT: Duration = Duration::from_secs(10);
+/// The most an answer of VIES may hold; a check's answer is under a kilobyte.
+const MAX_BYTES: usize = 64 * 1024;
 
 /// Asks VIES whether `btw_id`, `NL` and the rest, is a valid btw-id.
 // NOTE: VIES "Vies on-the-Web Endpoint" 1.0.0, `POST /check-vat-number` with `countryCode` and
@@ -32,11 +35,9 @@ pub async fn check(vies: &Vies, btw_id: &str) -> ViesAnswer {
     let Some((country, number)) = btw_id.split_at_checked(2) else {
         return ViesAnswer::Unreachable;
     };
-    let response = client::post(format!("{}/check-vat-number", vies.url.trim_end_matches('/')))
-        .timeout(TIMEOUT)
-        .json(json!({ "countryCode": country, "vatNumber": number }))
-        .await;
-    let Ok(response) = response else {
+    let request = client::post(format!("{}/check-vat-number", vies.url.trim_end_matches('/')))
+        .json(json!({ "countryCode": country, "vatNumber": number }));
+    let Ok(response) = outbound::read(request, MAX_BYTES, TIMEOUT).await else {
         return ViesAnswer::Unreachable;
     };
     if !response.successful() {

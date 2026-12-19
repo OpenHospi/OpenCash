@@ -1,1 +1,0 @@
-- A bank line that pays a Mollie invoice is proposed on the costs without btw, and booking it with btw asks for a reason, because the invoice's btw is deducted already.

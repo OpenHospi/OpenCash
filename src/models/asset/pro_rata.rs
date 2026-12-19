@@ -10,7 +10,7 @@ use laravel::model::model;
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, Boekjaar, BoekjaarId, LedgerPolicy, User, UserId, VerenigingId};
 
 super::super::id! {
@@ -48,15 +48,18 @@ impl HerzieningRatio {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the reason does not decrypt for this ratio.
+    /// Returns a [`KeyError`](encryption::KeyError) when the reason does not decrypt for this ratio.
     pub async fn decrypt_reason(&self) -> laravel::Result<Option<String>> {
         let Some(reason) = &self.reason else {
             return Ok(None);
         };
-        let reason = encryption::decrypt(self.vereniging_id, &reason_record(self.id), reason).await?;
-        String::from_utf8(reason)
-            .map(Some)
-            .map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("herziening_ratios", self.id, "reason"),
+            reason,
+        )
+        .await
+        .map(Some)
     }
 }
 
@@ -160,7 +163,7 @@ impl HerzieningRatio {
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, [`RatioError::NoReason`], the
-    /// database's error and a [`KeyError`] when the reason cannot be encrypted.
+    /// database's error and a [`KeyError`](encryption::KeyError) when the reason cannot be encrypted.
     // NOTE: UB OB 1968 art. 11 lid 2 and lid 4 let the werkelijk gebruik decide over the pro rata;
     // the penningmeester decides and OpenCash keeps the reason (docs/ARCHITECTURE.md 4.7).
     pub async fn set(
@@ -204,7 +207,7 @@ impl HerzieningRatio {
                     .or_abort(500)?,
             };
             let reason = match reason {
-                Some(reason) => Some(encryption::encrypt(vereniging, &reason_record(id), reason.as_bytes()).await?),
+                Some(reason) => Some(encryption::encrypt(vereniging, &encryption::record("herziening_ratios", id, "reason"), reason.as_bytes()).await?),
                 None => None,
             };
             let (boekjaar, set_by) = (boekjaar.id, actor.id);
@@ -222,8 +225,4 @@ impl HerzieningRatio {
         })
         .await
     }
-}
-
-fn reason_record(id: HerzieningRatioId) -> String {
-    format!("herziening_ratios/{id}/reason")
 }

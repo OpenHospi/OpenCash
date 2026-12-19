@@ -5,36 +5,35 @@
 //! the calls OpenCash makes on its behalf (`docs/ARCHITECTURE.md` 5.1).
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use laravel::config::app::Environment;
 use laravel::http::client::{self, PendingRequest};
-use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::config::mollie::App;
-use crate::outbound::{self, Answer, Unanswered};
+use crate::outbound::{Answer, Api, Unanswered};
 
 // NOTE: Mollie OpenAPI (docs/specs/mollie-api), components.securitySchemes.oAuth: the authorize
 // and token endpoints; the API base is its `servers` entry.
 const AUTHORIZE: &str = "https://my.mollie.com/oauth2/authorize";
 const TOKENS: &str = "https://api.mollie.com/oauth2/tokens";
-const API: &str = "https://api.mollie.com/v2";
+/// The API; a page of 250 payments is well under a megabyte.
+const API: Api = Api {
+    base: "https://api.mollie.com/v2",
+    wait: Duration::from_secs(10),
+    max_bytes: 8 * 1024 * 1024,
+    within: Duration::from_secs(30),
+};
 
 /// The permissions a vereniging grants OpenCash.
 // NOTE: Mollie OpenAPI, the oAuth security of each call: the bookkeeping scopes, the balance
 // report (get-balance-report), profiles and payment links to key a payment, refunds and webhooks
 // for the payment.paid subscription. An added scope needs a new authorization.
 pub const SCOPES: &str = "payments.read refunds.read settlements.read balances.read balance-reports.read invoices.read organizations.read profiles.read payment-links.read webhooks.read webhooks.write";
-
-/// How long OpenCash waits for Mollie.
-const TIMEOUT: i64 = 10;
-/// The most one answer of Mollie may hold; a page of 250 payments is well under a megabyte.
-const MAX_BYTES: usize = 8 * 1024 * 1024;
-/// The longest one answer of Mollie may take to arrive whole.
-const ANSWER_TIME: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Why a call to Mollie gave no answer OpenCash can use.
 #[derive(Debug, thiserror::Error)]
@@ -88,6 +87,18 @@ impl Access {
         }
     }
 
+    /// A test-mode API key of a website profile, for the live checks against Mollie's test mode;
+    /// `None` for any other key, before a request is made.
+    // NOTE: Mollie docs "Authentication": API keys come in pairs and the test key (`test_`) works
+    // in test mode only; Mollie OpenAPI, parameter `testmode`: such a key sends no `testmode`.
+    #[must_use]
+    pub fn test_api_key(key: String) -> Option<Self> {
+        key.starts_with("test_").then_some(Self {
+            token: key,
+            testmode: false,
+        })
+    }
+
     /// Says whether the access reaches live entities, which settlements always are.
     #[must_use]
     pub fn live(&self) -> bool {
@@ -97,10 +108,7 @@ impl Access {
     /// Returns the API with the access's token and mode; callers add the method and path, such
     /// as `.get("/organizations/me")`.
     pub fn api(&self) -> PendingRequest {
-        let api = client::base_url(API)
-            .token(&self.token)
-            .accept_json()
-            .timeout(TIMEOUT.seconds());
+        let api = API.request().token(&self.token);
         if self.testmode {
             api.query([("testmode", "true")])
         } else {
@@ -509,9 +517,10 @@ pub fn authorization_url(app: App<'_>, redirect_uri: &str, state: &str) -> Resul
 // NOTE: Mollie docs "Generate tokens": client credentials by Basic authentication; the code lives
 // 30 seconds ("Onboard merchants", step 3).
 pub async fn exchange(app: App<'_>, redirect_uri: &str, code: &str) -> Result<Tokens, MollieError> {
-    let request = client::post(TOKENS)
+    let request = API
+        .request()
+        .post(TOKENS)
         .basic_auth(app.client_id, app.client_secret)
-        .timeout(TIMEOUT.seconds())
         .form([
             ("grant_type", "authorization_code"),
             ("code", code),
@@ -527,9 +536,10 @@ pub async fn exchange(app: App<'_>, redirect_uri: &str, code: &str) -> Result<To
 ///
 /// Returns a [`MollieError`] when Mollie refuses the token or does not answer.
 pub async fn refresh(app: App<'_>, refresh_token: &str) -> Result<Tokens, MollieError> {
-    let request = client::post(TOKENS)
+    let request = API
+        .request()
+        .post(TOKENS)
         .basic_auth(app.client_id, app.client_secret)
-        .timeout(TIMEOUT.seconds())
         .form([("grant_type", "refresh_token"), ("refresh_token", refresh_token)]);
 
     json(request, "token response").await
@@ -542,9 +552,10 @@ pub async fn refresh(app: App<'_>, refresh_token: &str) -> Result<Tokens, Mollie
 /// Returns a [`MollieError`] when Mollie refuses or does not answer.
 // NOTE: Mollie docs "Revoke tokens": `DELETE /oauth2/tokens` answers 204.
 pub async fn revoke(app: App<'_>, refresh_token: &str) -> Result<(), MollieError> {
-    let request = client::delete(TOKENS)
+    let request = API
+        .request()
+        .delete(TOKENS)
         .basic_auth(app.client_id, app.client_secret)
-        .timeout(TIMEOUT.seconds())
         .form([("token_type_hint", "refresh_token"), ("token", refresh_token)]);
     send(request).await?;
 
@@ -560,20 +571,24 @@ pub async fn organization(access: &Access) -> Result<Organization, MollieError> 
     json(access.api().get("/organizations/me"), "organization").await
 }
 
-/// Sends a request and returns its successful answer, read within [`MAX_BYTES`].
+impl From<Unanswered> for MollieError {
+    fn from(error: Unanswered) -> Self {
+        match error {
+            Unanswered::Unreachable(error) => Self::Unreachable(error),
+            Unanswered::TooLarge(_) => Self::Unreadable("size"),
+            Unanswered::Slow(_) => Self::Unreadable("answer in time"),
+        }
+    }
+}
+
+/// Sends a request and returns its successful answer, read within the caps of the API.
 ///
 /// # Errors
 ///
 /// Returns [`MollieError::Unreachable`] without an answer, [`MollieError::Unreadable`] for one
-/// past the size cap and [`MollieError::Refused`] for an error status.
+/// past a cap and [`MollieError::Refused`] for an error status.
 pub async fn send(request: PendingRequest) -> Result<Answer, MollieError> {
-    let response = outbound::read(request, MAX_BYTES, ANSWER_TIME)
-        .await
-        .map_err(|error| match error {
-            Unanswered::Unreachable(error) => MollieError::Unreachable(error),
-            Unanswered::TooLarge(_) => MollieError::Unreadable("size"),
-            Unanswered::Slow(_) => MollieError::Unreadable("answer in time"),
-        })?;
+    let response = API.send::<MollieError>(request).await?;
     if response.successful() {
         Ok(response)
     } else {

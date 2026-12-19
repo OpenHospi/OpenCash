@@ -441,6 +441,38 @@ async fn an_oversized_answer_of_google_is_refused(app: Application) -> laravel::
     .await
 }
 
+// NOTE: OWASP ASVS 5.0 15.2.2: an answer of Google is read within a size cap, so one past it is
+// no answer at all.
+#[laravel::test]
+async fn an_answer_of_google_past_the_size_cap_is_no_answer(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_answer_too_large", 2, &SIGN_IN, async |app| {
+        let started = app.get("/admin/auth/google/redirect").await;
+        let params = sent_to_google(&started);
+        let _google = client::fake()
+            .with(
+                "oauth2.googleapis.com/token",
+                client::response().body(" ".repeat(65 * 1024)),
+            )
+            .prevent_stray_requests();
+        let response = app
+            .get(format!(
+                "/auth/google/callback?state={}&code=synthetic-code",
+                param(&params, "state")
+            ))
+            .with_cookies_from(&started)
+            .await;
+        response.assert_redirect_to("/admin/sign-in");
+        app.get("/admin/sign-in")
+            .with_cookies_from(&response)
+            .await
+            .assert_inertia()
+            .flash("signIn", "unavailable");
+
+        Ok(())
+    })
+    .await
+}
+
 #[laravel::test]
 async fn a_token_signed_by_another_key_is_refused(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "admin_forged_token", 2, &SIGN_IN, async |app| {

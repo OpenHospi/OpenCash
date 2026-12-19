@@ -12,7 +12,7 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use super::mollie_day::PROPOSED;
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     AccountId, AuditAction, AuditRecord, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, MollieInvoice,
     MollieSettlement, REDACTED, SubkostenplaatsId, User, VerenigingId, today,
@@ -201,7 +201,7 @@ impl MollieTransaction {
     ///
     /// # Errors
     ///
-    /// Returns a [`MollieError`] when Mollie refuses or does not answer, a [`KeyError`] and the
+    /// Returns a [`MollieError`] when Mollie refuses or does not answer, a [`KeyError`](encryption::KeyError) and the
     /// database's error; nothing is stored then, and the next run reads the same movements.
     // NOTE: Mollie OpenAPI, operation `list-balance-transactions`: the balance holds every
     // payment, refund, chargeback, fee and transfer, so the pull is the source of truth.
@@ -350,7 +350,7 @@ impl MollieTransaction {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped.
+    /// Returns a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped.
     pub(crate) async fn index_of_recognition(vereniging: VerenigingId, key: &str) -> laravel::Result<Vec<u8>> {
         encryption::blind_index(vereniging, RECOGNITION, key.as_bytes()).await
     }
@@ -360,7 +360,7 @@ impl MollieTransaction {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) and the database's error.
     pub(crate) async fn redact(vereniging: VerenigingId, entry: JournalEntryId) -> laravel::Result<()> {
         let movements = Self::query()
             .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.eq(entry))
@@ -369,7 +369,14 @@ impl MollieTransaction {
             .await?;
         for mut movement in movements {
             let description = match movement.description {
-                Some(_) => Some(encryption::encrypt(vereniging, &record(movement.id), REDACTED.as_bytes()).await?),
+                Some(_) => Some(
+                    encryption::encrypt(
+                        vereniging,
+                        &encryption::record("mollie_transactions", movement.id, "description"),
+                        REDACTED.as_bytes(),
+                    )
+                    .await?,
+                ),
                 None => None,
             };
             update!(movement {
@@ -386,16 +393,18 @@ impl MollieTransaction {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when it does not decrypt for this transaction.
+    /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt for this transaction.
     pub async fn decrypt_description(&self) -> laravel::Result<Option<String>> {
         let Some(sealed) = &self.description else {
             return Ok(None);
         };
-        let plain = encryption::decrypt(self.vereniging_id, &record(self.id), sealed).await?;
-
-        String::from_utf8(plain)
-            .map(Some)
-            .map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("mollie_transactions", self.id, "description"),
+            sealed,
+        )
+        .await
+        .map(Some)
     }
 }
 
@@ -584,7 +593,14 @@ async fn store(
         .or_abort(500)?;
     let id = MollieTransactionId::from(id);
     let description = match description {
-        Some(text) => Some(encryption::encrypt(vereniging, &record(id), text.as_bytes()).await?),
+        Some(text) => Some(
+            encryption::encrypt(
+                vereniging,
+                &encryption::record("mollie_transactions", id, "description"),
+                text.as_bytes(),
+            )
+            .await?,
+        ),
         None => None,
     };
     create!(MollieTransaction {
@@ -610,8 +626,4 @@ async fn store(
 
 fn timestamp(text: &str) -> Result<Timestamp, MollieError> {
     text.parse().map_err(|_| MollieError::Unreadable("timestamp"))
-}
-
-fn record(id: MollieTransactionId) -> String {
-    format!("mollie_transactions/{id}/description")
 }
