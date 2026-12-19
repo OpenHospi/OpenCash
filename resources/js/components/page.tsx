@@ -96,6 +96,18 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                                 </span>
                             )}
                         </AlertDescription>
+                        {banner.kind === 'pending' && banner.extract && (
+                            <div className="col-start-2 mt-2">
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    nativeButton={false}
+                                    render={<Link href="/home#kvk-uittreksel" />}
+                                >
+                                    {t.banner.extract}
+                                </Button>
+                            </div>
+                        )}
                         {(banner.kind === 'readonly' || banner.kind === 'leaving' || banner.kind === 'suspended') && (
                             <div className="col-start-2 mt-2">
                                 <Button

@@ -18,7 +18,7 @@ use crate::http::handlers::{
     declaratie_rejections, declaraties, document_currents, document_details, document_files, document_pages, documents,
     entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations,
     invitation_issuer, invitations, issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts,
-    kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving, mollie_authorizations,
+    kostenplaatsen, kostenplaatsgroepen, kvk_extracts, language, leave_confirmations, leaving, mollie_authorizations,
     mollie_connections, mollie_days, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers,
     ontvanger_gegevens, ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys,
     penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings, recurring_skips, redactions,
@@ -121,6 +121,10 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(Authenticate).group(|route| {
         route.get("/home", home::show);
+        // One extract of at most 5 MB, with room for the form around it.
+        route
+            .post("/kvk-uittreksel", kvk_extracts::store)
+            .middleware(LimitUploads::megabytes(6));
         route.get("/beginbalans", beginbalans::show);
         route.post("/beginbalans", beginbalans::store);
         // One audit file of at most 32 MB, with room for the form around it.

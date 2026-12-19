@@ -27,8 +27,9 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
 
 - **Verenigingen only, Dutch market only.** Not stichtingen (their
   bookkeeping has no leden and no contributie), BVs or other legal forms;
-  never ZZP or eenmanszaak. The free KvK check cannot tell a vereniging
-  apart yet; OpenKvK's rechtsvorm will. A vereniging without KvK
+  never ZZP or eenmanszaak. The free KvK lookup cannot tell a vereniging
+  apart; the signed KvK extract a bestuurslid may upload after signup
+  gives the rechtsvorm (owner, 2026-12-18). A vereniging without KvK
   registration may join too, without the KvK check.
 - **Kostenplaatsen** are cost centres (dimensions) in one ledger, with a
   budget per financial year, a three-digit number, an "Actief" switch and
@@ -62,8 +63,8 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
   X25519MLKEM768, AES-256-GCM at rest, ML-DSA (FIPS 204) for any signature OpenCash makes.
 - **Integrations:** Mollie, Congressus, bank statements by manual upload
   first (camt.053, MT940, bank-specific profiles; PSD2 later), and a KvK
-  check (free.bedrijfsdata.nl now, OpenKvK v3
-  later). The rules of the Belastingdienst and other bodies are vendored
+  check (the free.bedrijfsdata.nl lookup at signup, then an optional
+  signed extract verified against the Dutch trusted list; no OpenKvK). The rules of the Belastingdienst and other bodies are vendored
   and turned into generated code ("rules as code").
 - **Own brand identity, direction "B · Euro"** (not derived from
   OpenHospi or any other project): an open ring that reads as O,
