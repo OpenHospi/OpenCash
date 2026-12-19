@@ -128,6 +128,13 @@ pub(crate) fn account(id: &str, reference: &str) -> Value {
     account_in(id, reference, "IBAN", "EUR")
 }
 
+/// A card account on IBAN `reference`.
+fn card(id: &str, reference: &str) -> Value {
+    let mut card = account(id, reference);
+    card["attributes"]["subtype"] = json!("card");
+    card
+}
+
 /// An account with a reference of `reference_type` held in `currency`.
 fn account_in(id: &str, reference: &str, reference_type: &str, currency: &str) -> Value {
     json!({
@@ -276,7 +283,8 @@ async fn the_penningmeester_links_ponto_and_the_token_stays_encrypted(app: Appli
         ORGANIZATION,
         vec![
             account(ACCOUNT, &iban(1)),
-            account("00000000-0000-4000-8000-0000000acc02", &iban(2)),
+            // A card account OpenCash does not register by itself.
+            card("00000000-0000-4000-8000-0000000acc02", &iban(2)),
             // The same IBAN's pocket in another currency, as the sandbox bank offers one.
             account_in("00000000-0000-4000-8000-0000000acc03", &iban(1), "IBAN", "GBP"),
             account_in(
@@ -343,7 +351,7 @@ async fn the_penningmeester_links_ponto_and_the_token_stays_encrypted(app: Appli
     assert!(linked[0].bank_account_id.is_some(), "the registered IBAN links");
     assert!(
         linked[1].bank_account_id.is_none(),
-        "an IBAN the vereniging did not register links to nothing"
+        "a card account the vereniging did not register links to nothing"
     );
     assert!(
         linked[2].bank_account_id.is_none(),

@@ -13,11 +13,14 @@ use laravel::validation::invalid;
 
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, BankAccount, BankAccountId, IntegrationPolicy, User, UserId, VerenigingId, today,
-    typed_iban,
+    Account, AccountId, AuditAction, AuditRecord, BankAccount, BankAccountId, IntegrationPolicy, NewAccount, User,
+    UserId, VerenigingId, today, typed_iban,
 };
 use crate::ponto::{self, PontoClient, PontoError, Tokens, UserInfo};
 use opencash_bank::Iban;
+
+/// The source an audit record names for what Ponto's list registers.
+const SOURCE: &str = "ponto";
 
 /// The vereniging's Ponto Connect integration, through which OpenCash reads its bank accounts
 /// (`docs/ARCHITECTURE.md` 5.2). A vereniging has at most one, and an organisation of Ponto serves
@@ -337,10 +340,11 @@ impl PontoAccount {
                 Some(at) => stored.swap_remove(at),
                 None => Self::store(connection, &read).await?,
             };
-            let bank_account_id = match (row.decrypt_iban().await?, row.currency.as_str()) {
-                (Some(iban), "EUR") => match typed_iban(&iban) {
-                    Some(iban) => BankAccount::by_iban(vereniging, &iban).await?.map(|found| found.id),
-                    None => None,
+            let iban = row.decrypt_iban().await?.as_deref().and_then(typed_iban);
+            let bank_account_id = match (iban, row.currency.as_str()) {
+                (Some(iban), "EUR") => match BankAccount::by_iban(vereniging, &iban).await? {
+                    Some(found) => Some(found.id),
+                    None => Self::register(connection, &iban, &read).await?,
                 },
                 _ => None,
             };
@@ -363,6 +367,56 @@ impl PontoAccount {
         }
 
         Ok(())
+    }
+
+    /// Registers a checking or savings account Ponto lists as a bank account of the vereniging, on
+    /// the first free enabled ledger account of its kind, else on a new one after the bank
+    /// accounts; another kind of account stays unregistered.
+    // NOTE: decision of 2026-12-19 on #181 (#982): the penningmeester chose the account at Ponto, so
+    // it needs no step at Bankrekeningen; Ponto Connect v2 API reference, "Account", `subtype`.
+    async fn register(
+        connection: &PontoConnection,
+        iban: &Iban,
+        read: &Listed<'_>,
+    ) -> laravel::Result<Option<BankAccountId>> {
+        // NOTE: RGS 3.9: BLimBanRba is the rekening-courant, BLimBanSpa the spaarrekening.
+        let (rgs_code, kind) = match read.subtype {
+            Some("checking") => ("BLimBanRba", "Bank"),
+            Some("savings") => ("BLimBanSpa", "Spaarrekening"),
+            _ => return Ok(None),
+        };
+        let vereniging = connection.vereniging_id;
+        let free = db::query!(
+            "SELECT a.id FROM accounts a
+              WHERE a.vereniging_id = {vereniging} AND a.rgs_code = {rgs_code} AND a.enabled
+                AND NOT EXISTS (SELECT 1 FROM bank_accounts b WHERE b.vereniging_id = {vereniging} AND b.account_id = a.id)
+              ORDER BY a.number LIMIT 1"
+        )
+        .scalar::<AccountId>()
+        .await?;
+        let account = match free {
+            Some(id) => id,
+            None => {
+                let name = read
+                    .description
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or(kind);
+                let new = NewAccount {
+                    number: Account::next_bank_number(vereniging).await?,
+                    name: name.to_owned(),
+                    name_en: name.to_owned(),
+                    rgs_code: rgs_code.to_owned(),
+                    kostenplaats_id: None,
+                };
+                Account::insert_new(vereniging, connection.connected_by, new, Some(SOURCE))
+                    .await?
+                    .id
+            }
+        };
+        let bank = BankAccount::declare(vereniging, account, iban, connection.connected_by, Some(SOURCE)).await?;
+
+        Ok(Some(bank.id))
     }
 
     /// Stores an account Ponto listed, unlinked, with its IBAN sealed; another reference is not kept.
@@ -482,6 +536,8 @@ struct Listed<'a> {
     /// The IBAN of an account whose reference is one.
     iban: Option<Iban>,
     currency: &'a str,
+    subtype: Option<&'a str>,
+    description: Option<&'a str>,
     authorization_expires_at: Option<Timestamp>,
     deprecated: bool,
     current_balance_cents: Option<i64>,
@@ -519,6 +575,8 @@ impl<'a> Listed<'a> {
                 .then(|| typed_iban(&attributes.reference))
                 .flatten(),
             currency,
+            subtype: attributes.subtype.as_deref(),
+            description: attributes.description.as_deref(),
             authorization_expires_at: timestamp(
                 &attributes.authorization_expiration_expected_at,
                 "authorizationExpirationExpectedAt",
