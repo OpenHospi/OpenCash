@@ -165,7 +165,7 @@ pub use reserve::{
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::SecondFactor;
-pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
+pub use sign_in_domain::{Dns, DomainError, ListedVereniging, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CODE_LIFETIME, CodeCheck, Signup, SignupCode, SignupSignIn,
     SignupVereniging, VerenigingKind,

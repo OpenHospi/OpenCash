@@ -39,6 +39,7 @@ use crate::verenigingen::{give_role, vereniging};
 mod connection;
 mod domains;
 pub(crate) mod link;
+mod picker;
 mod reauthentication;
 mod sign_in;
 
@@ -251,10 +252,21 @@ pub(crate) async fn callback(app: &Application, start: &TestResponse, query: &st
         .await
 }
 
-/// Starts a sign-in on the sign-in page with the address of an account that signs in through the
-/// issuer, which sends the browser there.
+/// Starts a sign-in at the issuer: by "Inloggen via je vereniging" with the vereniging of the
+/// address's account, or by the e-mail page for an address at a verified domain without one.
 pub(crate) async fn start(app: &Application, email: &str) -> TestResponse {
-    app.post("/sign-in").form([("email", email)]).await
+    let accounts = User::signing_in(email).await.expect("the lookup");
+    match accounts.first() {
+        Some(user) => pick(app, user.vereniging_id).await,
+        None => app.post("/sign-in").form([("email", email)]).await,
+    }
+}
+
+/// Picks a vereniging in "Inloggen via je vereniging".
+pub(crate) async fn pick(app: &Application, vereniging: VerenigingId) -> TestResponse {
+    app.post("/sign-in/verenigingen")
+        .json(json!({ "vereniging": i64::from(vereniging) }))
+        .await
 }
 
 /// Signs in with `email` on the sign-in page and comes back from the issuer as `sub`.

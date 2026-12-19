@@ -10,7 +10,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{DiscoverableAuthentication, PublicKeyCredential, RequestChallengeResponse, Webauthn};
 
-use crate::http::handlers::home;
+use crate::http::handlers::{home, sign_in_verenigingen};
 use crate::http::middleware::SignedIn;
 use crate::models::{DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, User, Vereniging, VerenigingId};
 
@@ -81,7 +81,9 @@ pub async fn store(
             SignedIn::hardware_key_due(&session, due);
             let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Send).await?;
 
-            Ok(Redirect::intended(home::show, ()).with_cookie(device))
+            Ok(Redirect::intended(home::show, ())
+                .with_cookie(device)
+                .with_cookie(sign_in_verenigingen::remember(user.vereniging_id)))
         }
         Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
             laravel::validation::invalid!(credential => "hardwareKey");
