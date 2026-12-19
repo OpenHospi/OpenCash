@@ -5,7 +5,7 @@
 [workspace]
 members = ["crates/*"]
 # Plain cargo commands cover the crates listed here; CI passes --workspace.
-default-members = [".", "crates/opencash-bank", "crates/opencash-money", "crates/opencash-xaf", "crates/opencash-xml"]
+default-members = [".", "crates/opencash-bank", "crates/opencash-money", "crates/opencash-pades", "crates/opencash-xaf", "crates/opencash-xml"]
 
 [workspace.package]
 edition = "2024"
@@ -35,9 +35,11 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 laravel-rust = { version = "0.4", features = ["database-postgres", "opentelemetry", "redis"] }
 lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
+lopdf = { version = "0.47.0", default-features = false }
 mimalloc = "0.1"
 opencash-bank = { version = "0.1.0", path = "crates/opencash-bank" }
 opencash-money = { version = "0.1.0", path = "crates/opencash-money" }
+opencash-pades = { version = "0.1.0", path = "crates/opencash-pades" }
 opencash-xaf = { version = "0.1.0", path = "crates/opencash-xaf" }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
@@ -71,9 +73,13 @@ debug = false
 debug = "line-tables-only"
 
 [dev-dependencies]
+cms = { version = "0.2.3", default-features = false }
+der = { version = "0.7.10", features = ["alloc", "derive", "oid"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "crypto"] }
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
 sentry = { version = "0.49.6", default-features = false, features = ["test"] }
 tokio-rustls = { version = "0.26.6", default-features = false }
 tracing-subscriber = { version = "0.3.23", features = ["fmt"] }
+x509-cert = { version = "0.2.5", default-features = false }
+x509-tsp = "0.1.0"

@@ -26,7 +26,7 @@ CREATE VIEW admin_verenigingen WITH (security_barrier) AS
         (v.leaves_on IS NOT NULL OR v.liquidation_ended_on IS NOT NULL
             OR v.status = 'rejected' OR v.suspended_from IS NOT DISTINCT FROM 'rejected') AS leaving,
         s.submitted_at, coalesce(v.kvk_number, s.kvk_number) AS kvk_number, s.kvk_check, s.city,
-        s.sign_in, s.email_domain, s.board_role, s.about, s.link, s.fast_lane,
+        s.sign_in, s.email_domain, s.board_role, s.about, s.link,
         s.kind, s.btw_plichtig,
         coalesce((SELECT h.action = 'hold_started' FROM admin_audit_records h
                    WHERE h.vereniging_id = v.id AND h.action IN ('hold_started', 'hold_lifted')
@@ -327,14 +327,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "admin_audit_records_action_check",
                 db::raw!(
                     "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
-                                'deletion_started', 'hold_started', 'hold_lifted')"
+                                'hold_started', 'hold_lifted')"
                 ),
             );
             // NOTE: docs/ARCHITECTURE.md 4.14: only the bestuur decides, a hold included.
             table.check(
                 "admin_audit_records_decision_check",
                 db::raw!(
-                    "action NOT IN ('vereniging_suspended', 'suspension_lifted', 'deletion_started', 'hold_started', 'hold_lifted')
+                    "action NOT IN ('vereniging_suspended', 'suspension_lifted', 'hold_started', 'hold_lifted')
                      OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
                 ),
             );
@@ -388,17 +388,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .default(db::raw!("current_vereniging()"))
                 .references("verenigingen");
             table.foreign_id("boekjaar_id");
-            table.text("notice");
             table.date("sent_on");
-            table.unique(["vereniging_id", "boekjaar_id", "notice"]);
+            table.unique(["vereniging_id", "boekjaar_id"]);
             table
                 .foreign(["vereniging_id", "boekjaar_id"])
                 .references("boekjaren", ["vereniging_id", "id"])
                 .cascade_on_delete();
-            table.check(
-                "retention_notices_notice_check",
-                db::raw!("notice IN ('three_months', 'one_month', 'one_week')"),
-            );
         })
         .await?;
     // The files of a deleted boekjaar leave the storage after the commit; a row waits until its

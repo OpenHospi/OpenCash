@@ -15,8 +15,10 @@ import {
 import { useState } from 'react';
 
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
+import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
 import { FormDialog } from '@/components/form-dialog';
 import { type MollieDay, MollieDays } from '@/components/mollie-days';
+import { type MollieSettlement, MollieSettlements } from '@/components/mollie-settlements';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { PossibleDuplicate } from '@/components/possible-duplicate';
@@ -47,19 +49,34 @@ interface Props {
     due: Recurring[];
     /** The days of Mollie payments that wait for their proposal. */
     mollie: MollieDay[];
+    settlements: MollieSettlement[];
     accounts: BankAccount[];
     lines: BankLine[];
     parked: number;
     ledgerAccounts: LedgerAccount[];
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
+    /** The Congressus sale invoices that wait for a booking, a write-off or Overslaan. */
+    invoices: InvoiceProposal[];
+    receivables: Receivables | null;
 }
 
 const TE_VERWERKEN = '/te-verwerken';
 
 // The imported bank lines that wait for a booking, under each bank account's bank and ledger
 // balance (docs/ARCHITECTURE.md 6). Only the penningmeester uploads and books.
-export default function TeVerwerken({ canBook, due, mollie, accounts, lines, parked, ...choices }: Props) {
+export default function TeVerwerken({
+    canBook,
+    due,
+    accounts,
+    lines,
+    parked,
+    mollie,
+    settlements,
+    invoices,
+    receivables,
+    ...choices
+}: Props) {
     const t = useMessages();
     const v = t.teVerwerken;
     const format = useFormat();
@@ -79,6 +96,10 @@ export default function TeVerwerken({ canBook, due, mollie, accounts, lines, par
             )}
             {due.length > 0 && <Due due={due} />}
             {mollie.length > 0 && <MollieDays days={mollie} canBook={canBook} {...choices} />}
+            {invoices.length > 0 && (
+                <CongressusInvoices invoices={invoices} receivables={receivables} canBook={canBook} {...choices} />
+            )}
+            {settlements.length > 0 && <MollieSettlements settlements={settlements} canBook={canBook} {...choices} />}
             {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{v.noAccounts}</p>
             ) : (
@@ -373,6 +394,7 @@ function Upload() {
             title={v.uploadTitle}
             line={v.uploadLine}
             submit={v.upload}
+            disabled={form.processing}
             onSubmit={() => form.post(TE_VERWERKEN, { onSuccess: () => setOpen(false) })}
         >
             <Field data-invalid={form.errors.file ? true : undefined}>

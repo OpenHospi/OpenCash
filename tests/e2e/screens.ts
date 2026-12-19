@@ -14,10 +14,11 @@ export const screens: Screen[] = [
     { slug: 'overzicht', path: '/_fixtures/home' },
     { slug: 'overzicht-leeg', path: '/_fixtures/home?state=empty' },
     ...roles.map((role) => ({ slug: `overzicht-${role}`, path: `/_fixtures/home?role=${role}` })),
-    ...['pending', 'readonly', 'dormant', 'leaving'].map((banner) => ({
+    ...['suspended', 'pending', 'readonly', 'leaving'].map((banner) => ({
         slug: `banner-${banner}`,
         path: `/_fixtures/home?banner=${banner}`,
     })),
+    { slug: 'kvk-uittreksel-afgekeurd', path: '/_fixtures/home?banner=pending&kvk=other_legal_form' },
     { slug: 'boekingen', path: '/_fixtures/boekingen' },
     { slug: 'boekingen-leeg', path: '/_fixtures/boekingen?state=empty' },
     { slug: 'boekingen-zoeken', path: '/_fixtures/boekingen?zoek=drukwerk&verberg=1' },
@@ -47,6 +48,9 @@ export const screens: Screen[] = [
         path: '/_fixtures/boekingen/nieuw?soort=memoriaal&state=split',
     },
     { slug: 'kostenplaats', path: '/_fixtures/kostenplaatsen/3' },
+    { slug: 'congressus-leden', path: '/_fixtures/instellingen/congressus-leden' },
+    { slug: 'congressus-leden-leeg', path: '/_fixtures/instellingen/congressus-leden?state=leeg' },
+    { slug: 'congressus-leden-fout', path: '/_fixtures/instellingen/congressus-leden?state=fout' },
     { slug: 'kostenplaats-subkostenplaats', path: '/_fixtures/kostenplaatsen/5?subkostenplaats=Borrel+november' },
     { slug: 'kostenplaats-zonder-subkostenplaats', path: '/_fixtures/kostenplaatsen/5?subkostenplaats=zonder' },
     { slug: 'kostenplaats-zonder-subkostenplaatsen', path: '/_fixtures/kostenplaatsen/3?subkostenplaatsen=uit' },
@@ -139,6 +143,5 @@ export const screens: Screen[] = [
     { slug: 'beheer-vereniging-aanmelding', path: '/_fixtures/beheer/vereniging?state=pending' },
     { slug: 'beheer-vereniging-bestuur', path: '/_fixtures/beheer/vereniging' },
     { slug: 'beheer-vereniging-support', path: '/_fixtures/beheer/vereniging?role=support' },
-    { slug: 'beheer-vereniging-verwijderen', path: '/_fixtures/beheer/vereniging?state=deleting' },
     { slug: 'onderdelen', path: '/_fixtures/components' },
 ];

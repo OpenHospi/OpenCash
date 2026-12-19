@@ -193,10 +193,12 @@ async fn the_opening_books_only_the_difference_with_the_books(app: Application) 
     Ok(())
 }
 
+// NOTE: Mollie OpenAPI, `get-balance-report`: the balance at the start does not change, so an
+// opening that agrees is settled once and Mollie is not asked again (#736).
 #[laravel::test(app = with_mollie)]
-async fn balances_that_agree_book_nothing(app: Application) -> laravel::Result<()> {
+async fn balances_that_agree_book_nothing_and_settle_the_opening(app: Application) -> laravel::Result<()> {
     on_18_december(&app)?;
-    let _http = mollie(tokens(GRANTED)).with(
+    let http = mollie(tokens(GRANTED)).with(
         "api.mollie.com/v2/balances/primary/report*",
         json!({ "totals": { "open": { "available": amount("10.00"), "pending": amount("0.00") } } }),
     );
@@ -216,10 +218,24 @@ async fn balances_that_agree_book_nothing(app: Application) -> laravel::Result<(
 
     let page = setup(&as_user(app.get(SETTINGS), a, &pen).await);
     assert_eq!(page["opening"]["state"], json!("agrees"));
+    let settled = connection(a).await?;
+    assert!(settled.opening_agreed_at.is_some());
+    assert_eq!(actions(a, AuditAction::MollieOpeningAgreed).await?, 1);
     as_user(app.post(OPENING).json(json!({ "account": reserve })), a, &pen)
         .await
         .assert_invalid_messages(&[("account", "mollieOpeningNone")]);
     assert_eq!(connection(a).await?.opening_entry_id, None);
+
+    let reports = |http: &client::HttpFake| {
+        http.sent()
+            .iter()
+            .filter(|request| request.url().contains("balances/primary/report"))
+            .count()
+    };
+    let asked = reports(&http);
+    assert_eq!(setup(&as_user(app.get(SETTINGS), a, &pen).await), json!({}));
+    assert_eq!(reports(&http), asked, "a settled opening asks Mollie nothing");
+    assert_eq!(actions(a, AuditAction::MollieOpeningAgreed).await?, 1);
 
     Ok(())
 }

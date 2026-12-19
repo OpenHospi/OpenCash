@@ -106,24 +106,24 @@
     "deletion_confirmed": {
         "subject": "The records of :vereniging have been deleted",
         "title": "Deleted from OpenCash",
-        "body": "OpenCash deleted the records of :vereniging, from the backups as well. The key went first, so nothing of them can be read any more.",
+        "body": "OpenCash deleted the records of :vereniging. The key went first, so nothing of them can be read any more. The backups that still hold them expire within 35 days.",
         "bewaarplicht": "The vereniging keeps its records itself, with the export the board downloaded.",
         "why": "You get this e-mail because you were on the board of :vereniging when the end date was set, or because the vereniging signed up with this address."
     },
     "boekjaar_retention": {
-        "subject": "A financial year of :vereniging leaves OpenCash on :date",
+        "subject": "A financial year of :vereniging leaves OpenCash on or after :date",
         "title": "A financial year will be deleted",
-        "body": "The financial year :from to :to of :vereniging was kept for 7 years after its end and one more year as an export. On :date OpenCash deletes it, with its documents and bank files. A document that is still current stays until its own date.",
+        "body": "OpenCash kept the financial year :from to :to of :vereniging for 8 years after its end. On or after :date OpenCash deletes it, with its documents and bank files. A document that is still current stays until its own date.",
         "export": "Download the export before that date if the association wants to keep the financial year longer.",
         "button": "Go to the export",
         "why": "You get this e-mail because you are on the board of :vereniging, or because :vereniging signed up with this address.",
         "open": "These entries have a document and post to debtors or creditors, and that account is not at zero. Does one of them belong to a claim or debt that is still open? Then set Current until on the document, and it stays.",
-        "xaf_body": "The XAF of boekjaar :from to :to from the previous package of :vereniging was kept for 7 years after its end and then for a year as an export. On :date OpenCash deletes that XAF."
+        "xaf_body": "OpenCash kept the XAF of boekjaar :from to :to from the previous package of :vereniging for 8 years after its end. On or after :date OpenCash deletes that XAF."
     },
     "kept_retention": {
-        "subject": "Documents of :vereniging leave OpenCash on :date",
+        "subject": "Documents of :vereniging leave OpenCash on or after :date",
         "title": "Documents will be deleted",
-        "body": "OpenCash kept these entries of :vereniging with their documents past their financial year, because a document was still current. Their retention has ended: on :date OpenCash deletes them.",
+        "body": "OpenCash kept these entries of :vereniging with their documents past their financial year, because a document was still current. Their retention is ending: on or after :date OpenCash deletes them.",
         "export": "Download the export before that date if the association wants to keep the documents longer.",
         "button": "Go to the export",
         "why": "You get this e-mail because you are on the board of :vereniging, or because :vereniging signed up with this address."
@@ -135,17 +135,10 @@
         "unexpected": "Wasn't you? Change your password at your association right away, remove any passkey you don't recognise under My account, and contact the board.",
         "why": "You get this e-mail because a sign-in to your account at :vereniging failed at the passkey."
     },
-    "dormancy_notice": {
-        "subject": "Nobody with a role signs in at :vereniging",
-        "title": "Nobody with a role signs in",
-        "body": "Nobody with a role at :vereniging has signed in to OpenCash since :since. If nobody with a role signs in before :dormant_on, the books become read-only and the Mollie connection stops. One sign-in by someone with a role is enough.",
-        "retention": "The retention periods run on; OpenCash deletes nothing early.",
-        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
-    },
     "dormant": {
-        "subject": "The books of :vereniging are read-only",
-        "title": "Books read-only",
-        "body": "Nobody with a role at :vereniging has signed in to OpenCash since :since. So the books have been read-only since :dormant_on and the Mollie connection has stopped. One sign-in by someone with a role makes them active again; connect Mollie again after that.",
+        "subject": "Nobody with a role signs in at :vereniging",
+        "title": "Integrations stopped",
+        "body": "Nobody with a role at :vereniging has signed in to OpenCash since :since. So the Mollie connection has stopped and OpenCash reads nothing more from Congressus. Everything else keeps working. Once someone with a role signs in, Congressus runs again; connect Mollie again.",
         "retention": "The retention periods run on; OpenCash deletes nothing early.",
         "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
     },
@@ -174,5 +167,47 @@
         },
         "button": "View signup",
         "why": "You get this e-mail because this address receives the signups for the OpenCash team."
+    },
+    "team_kvk_extract": {
+        "subject": "KvK extract checked: :vereniging",
+        "title": "KvK extract checked",
+        "body": ":vereniging uploaded a valid KvK extract of a vereniging and is now at the front of the queue.",
+        "city": "City",
+        "button": "View signup",
+        "why": "You get this e-mail because this address receives the signups for the OpenCash team."
+    },
+    "agreement_confirmed": {
+        "subject": "Processing agreement and terms of use accepted for :vereniging",
+        "title": "Processing agreement and terms of use accepted",
+        "body": ":name accepted the OpenCash processing agreement (version :agreement) and terms of use (version :terms) for :vereniging, as :function. Both Dutch texts, which are binding, are attached to this e-mail.",
+        "functions": {
+            "voorzitter": "chair",
+            "secretaris": "secretary",
+            "penningmeester": "treasurer",
+            "bestuurslid": "board member"
+        },
+        "keep": "Keep this e-mail and pass it on to a new board at the handover. If anything is wrong, tell us right away.",
+        "why": "You get this e-mail because you signed :vereniging up for OpenCash, or because :vereniging signed up with this address."
+    },
+    "notice": {
+        "subject": "Notice from OpenCash",
+        "intro": "The foundation behind OpenCash sends this notice to the board of :vereniging.",
+        "why": "You get this notice because you hold a board role at :vereniging in OpenCash, or because this is the general address of :vereniging."
+    },
+    "suspended": {
+        "subject": "OpenCash has limited the books of :vereniging",
+        "title": "Books limited",
+        "body": "The board of Stichting OpenHospi has limited the books of :vereniging in OpenCash to reading and exporting. Everything stays visible and the export works; nothing can change until the limit ends.",
+        "reason": "Reason",
+        "reply": "Do you disagree or have a question? Reply to this e-mail.",
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "suspension_lifted": {
+        "subject": "The books of :vereniging work fully again",
+        "title": "Limit lifted",
+        "body": "The board of Stichting OpenHospi has lifted the limit on the books of :vereniging. Everything works as before.",
+        "reason": "Note",
+        "reply": "Have a question? Reply to this e-mail.",
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
     }
 }

@@ -131,16 +131,18 @@ policies exist (`bao token revoke -self`); a new one needs the recovery key
 
 ### The app's token
 
-The app calls four paths (`src/encryption.rs`): it creates and rotates a
-vereniging's key, asks for a wrapped data key, unwraps it, and rewraps it
-under the newest key version. Its token carries this policy and nothing
-else:
+The app calls these paths (`src/encryption.rs`): it creates and rotates a
+vereniging's key, asks for a wrapped data key, unwraps it, rewraps it under
+the newest key version, and deletes the key of a vereniging that left. Its
+token carries this policy and nothing else
+(`deploy/hetzner/root/etc/opencash/openbao/opencash-app.hcl`):
 
 ```hcl
 path "transit/keys/vereniging-*" {
-  capabilities = ["update"]
+  capabilities = ["update", "delete"]
   allowed_parameters = {
     "type" = ["aes256-gcm96"]
+    "deletion_allowed" = ["true"]
   }
 }
 path "transit/datakey/wrapped/vereniging-*" {
@@ -198,17 +200,22 @@ What the drill showed about this policy:
   `transit/keys/vereniging-*` gets a 403 on the create.
 - A trailing `*` also matches the key's sub-paths (`config`, `rotate`,
   `trim`). Without `allowed_parameters` the app token could set
-  `exportable=true` or `deletion_allowed=true` through `config`; the drill
-  did exactly that. With the parameter list, those writes get a 403. A
-  `rotate` takes no parameters and stays allowed; it adds a key version and
-  removes none.
+  `exportable=true` through `config`; the drill did exactly that. With the
+  parameter list that write gets a 403, and so does `deletion_allowed=false`
+  or any other `config` parameter; only `deletion_allowed="true"` passes.
+  The value is compared as a string, so the app sends the string `"true"`;
+  a JSON `true` gets a 403 (checked against OpenBao 2.7.3). A `rotate`
+  takes no parameters and stays allowed; it adds a key version and removes
+  none.
 - A `*` in the middle of a path (`transit/keys/vereniging-*/*`) does not
   match: OpenBao globs only at the end.
 - `allowed_parameters` compares values as strings, so `"bits" = [512]`
   refuses the app's JSON number 512; the policy allows any `bits`.
-- The token cannot delete or read a key, encrypt, export, ask for a
-  plaintext data key, or touch a key whose name does not start with
-  `vereniging-` (each checked: 403).
+- The token cannot read a key, encrypt, export, ask for a plaintext data
+  key, or touch a key whose name does not start with `vereniging-` (each
+  checked: 403). It deletes a `vereniging-` key only after setting
+  `deletion_allowed`; a key created with that parameter still refuses the
+  delete (checked: 400).
 
 ### Rotating a vereniging's keys
 
@@ -250,67 +257,56 @@ records with the job id as the source.
 ### Deleting a key at exit
 
 The key of a vereniging goes first when it leaves (`docs/ARCHITECTURE.md`
-4.11). The app's token can never delete a key: its policy has no `delete`,
-and `allowed_parameters` refuses `deletion_allowed` on `config` (checked
-in the drill: 403 on both). The person who starts the deletion makes a
-separate token for this one key and throws it away after:
+4.11). The app's scheduler deletes it by itself, every day, for each
+vereniging whose read-only days passed (30 after the end date, 90 after a
+vereffening that `vereniging:liquidated` recorded), unless the stichting's
+bestuur recorded a hold (4.14). In one database transaction a function of
+the schema owner checks the days and the hold again and writes a
+`key_deleted` record in the admin chain; the app then sends the two
+requests below with its own token and commits only when OpenBao accepts:
 
-1. **Make a root token with the recovery key.** On the server, with
-   `BAO_ADDR` and `BAO_CACERT` as in `opencash-backup`:
-   `bao operator generate-root -init`, then
-   `bao operator generate-root -nonce=<nonce>` with the recovery key, then
-   `bao operator generate-root -decode=<encoded> -otp=<otp>`.
-2. **Write the policy for this vereniging only.** Copy
-   `deploy/hetzner/opencash-key-delete.hcl` to the server, then, as root:
+```sh
+bao write "transit/keys/vereniging-$id/config" deletion_allowed=true
+bao delete "transit/keys/vereniging-$id"
+```
 
-   ```sh
-   id=<vereniging id>
-   sed "s/VERENIGING_ID/$id/g" opencash-key-delete.hcl | bao policy write "opencash-key-delete-$id" -
-   bao token create -policy="opencash-key-delete-$id" -no-default-policy -orphan -ttl=15m -use-limit=2
-   bao token revoke -self
-   ```
+Then it deletes the documents, the vereniging's queued jobs and its rows,
+and queues the confirmation of verwerkersovereenkomst art. 16 lid 4, which
+says the backups expire within 35 days. A step that fails is finished by
+the next day's run; a backup restored later brings the vereniging back,
+and the next run deletes it again.
 
-   The policy names the exact key, with no glob: `update` on its `config`
-   with `deletion_allowed=true` only, and `delete` on the key.
-3. **Delete with that token.** Run `vereniging:delete <id>` as the app's
-   user with `DB_MIGRATIONS_URL` set to the schema owner, since only the
-   owner may switch off the triggers that keep the books. The command
-   refuses before the last day of the export (30 days after the end date,
-   90 after a vereffening that `vereniging:liquidated` recorded) and until
-   the stichting's bestuur started the deletion on the admin dashboard, asks
-   again whether you checked that no order to preserve data runs
-   (`docs/ARCHITECTURE.md` 4.14), and reads the token hidden. It makes the
-   two requests below with it, then deletes every row of the vereniging in
-   one transaction and its documents and bank files from the storage:
+What limits a compromised app:
 
-   ```sh
-   BAO_TOKEN=<token> bao write "transit/keys/vereniging-$id/config" deletion_allowed=true
-   BAO_TOKEN=<token> bao delete "transit/keys/vereniging-$id"
-   ```
+- **Only the scheduled job deletes a key.** No handler does, and the
+  database writes the `key_deleted` record only for a vereniging whose
+  days passed and that no hold keeps.
+- **At most 3 keys in 24 hours.** The database counts the `key_deleted`
+  records; a fourth vereniging waits for the next run, and the run fails,
+  so `opencash-schedule.service` mails `ALERT_TO`.
+- **Every deleted key alerts.** `opencash-bao-watch` reports each `delete`
+  on `transit/keys/` as "key deleted"; compare it with the admin chain.
+- **Recovery from the snapshot.** A key deleted by mistake comes back from
+  the OpenBao snapshot of the night before, kept 35 days (restore runbook
+  below).
 
-   A third request is refused; so is any other key, `exportable` and
-   `rotate` (each checked against OpenBao 2.7.3). Before the key goes, the
-   command reads the addresses of the bestuur of the day the end date was
-   confirmed and of the first penningmeester, and queues the confirmation
-   of verwerkersovereenkomst art. 16 lid 4 to them for the day the last
-   backup that holds the vereniging expires (35 days); it prints that day.
-   A backup restored before that day brings the vereniging back; run the
-   command again for it. That run finds the key gone, queues no
-   confirmation and says so.
-4. **Expect the alert and record it.** The root token, `generate-root` and
-   the deletion token each raise the audit alert. Write the date, the
-   vereniging's id and the alert on the tracker issue of the exit. The
-   policy stays; it names a key that no longer exists.
+The residual risk: a compromised app can destroy up to 3 keys a day before
+anyone acts. It can already delete the rows of a vereniging, which the
+database backups restore the same way, so the deletion right adds little.
 
-The key stays in the snapshots until the last one expires, within 35 days.
+After a change to `opencash-app.hcl`, write it again on the server; the
+running token picks it up at its next request:
+
+```sh
+bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl
+```
 
 ### A key left by a failed `vereniging:create`
 
 `vereniging:create` makes the Transit key before it stores anything of the
-vereniging. When the founding fails after that, the command asks for a
-one-off token for `vereniging-<id>` and deletes the key with it, as in step
-3 above; make the token as in steps 1 and 2. Run without a terminal, it
-cannot ask: it says the key stays, and you delete it with steps 1 to 3.
+vereniging. When the founding fails after that, the command deletes the key
+with the app's token and reports the founding error. If OpenBao refuses,
+the command says the key stays; delete it with the two requests above.
 
 ## Restore runbook
 

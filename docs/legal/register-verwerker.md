@@ -31,7 +31,7 @@ Elke vereniging die de verwerkersovereenkomst accepteerde, is een verwerkingsver
 - het KvK-nummer, of "geen";
 - het algemene e-mailadres dat de vereniging bij de aanmelding gaf, het contact over privacy en datalekken;
 - de functionaris gegevensbescherming van de vereniging, als zij die in bijlage I invulde;
-- dat bestuursleden accepteerden zoals artikel 2 vraagt, met de datum waarop de stichting dat met het handelsregister vergeleek.
+- welk bestuurslid accepteerde zoals artikel 2 vraagt, met de datum.
 
 Het e-mailadres van een rol binnen de vereniging staat versleuteld met haar sleutel. Dit register heeft het niet nodig, en de stichting leest het er nooit voor.
 
@@ -54,15 +54,15 @@ Voor elke vereniging doet de stichting dezelfde verwerkingen, zoals bijlage II v
   - van gebruikers: taal, passkeys, herstelcodes als hash, sessies met IP-adres en browser, en bij inloggen via het inlogsysteem van de vereniging een kenmerk van het account daar;
   - een geboortedatum, alleen als de Belastingdienst die van de vereniging vraagt voor een betaling aan iemand.
 - **Bijzondere gegevens:** OpenCash vraagt er niet om, maar ze kunnen op een document staan. Bij een vereniging met een religieus, politiek of vakbondsdoel verraadt al een account, een uitnodiging of een contributiebetaling iets over een lid. De vereniging beslist of zij ze verwerkt en draagt zelf de grond van AVG art. 9 lid 2 (verwerkersovereenkomst artikel 9).
-- **Bewaren en wissen:** volgens het bewaarschema in bijlage II van de verwerkersovereenkomst. Een boekjaar met zijn documenten blijft 7 jaar na het einde van het boekjaar en daarna nog 1 jaar alleen als export. Vertrekt een vereniging, dan wist de stichting alles 30 dagen na de einddatum (artikel 15 en 16); bestaat zij niet meer, 90 dagen na de vereffening (artikel 17). Back-ups blijven hoogstens 35 dagen.
+- **Bewaren en wissen:** volgens het bewaarschema in bijlage II van de verwerkersovereenkomst. Een boekjaar met zijn documenten blijft 7 jaar na het einde van het boekjaar en daarna nog 1 jaar. Vertrekt een vereniging, dan wist de stichting alles 30 dagen na de einddatum (artikel 15 en 16); bestaat zij niet meer, 90 dagen na de vereffening (artikel 17). Back-ups blijven hoogstens 35 dagen.
 
 ## 4. Subverwerkers
 
 | Bedrijf | Waarvoor | Waar |
 |---|---|---|
 | Hetzner Online GmbH, Industriestraße 25, 91710 Gunzenhausen, Duitsland | servers, database, sleutels, documenten en back-ups | Duitsland (Falkenstein en Neurenberg) |
-| Google Cloud EMEA Limited, Ierland (Google Workspace) | e-mail van OpenCash: namen, e-mailadressen en de tekst van berichten. Het logboek van verzonden e-mail blijft 90 dagen. | Google kiest zelf de plek, ook buiten Europa |
-| Functional Software, Inc. (Sentry), Verenigde Staten | foutmeldingen. Er horen geen gegevens uit een boekhouding in te staan; het register noemt Sentry voor de zekerheid. Foutmeldingen blijven 90 dagen. | opslag in de EU |
+| Google Cloud EMEA Limited, 70 Sir John Rogerson's Quay, Dublin 2, Ierland (Google Workspace) | e-mail van OpenCash: namen, e-mailadressen en de tekst van berichten, met daarin soms de omschrijving en het bedrag van bijvoorbeeld een declaratie. Het logboek van verzonden e-mail blijft 90 dagen; daarna verwijdert Google het binnen 180 dagen. | Google kiest zelf de plek, ook buiten Europa |
+| Functional Software, Inc. (Sentry), 45 Fremont Street, San Francisco, Verenigde Staten | foutmeldingen en metingen: alleen het soort fout, de statuscode en de plek in de code, of de route en de duur van een verzoek; geen namen, e-mailadressen, bedragen of boekingen. Het register noemt Sentry voor de zekerheid. Foutmeldingen blijven 90 dagen. | opslag in Frankfurt, Duitsland |
 
 Mollie, Congressus en de bank van een vereniging zijn geen subverwerkers: met hen heeft de vereniging zelf een overeenkomst.
 

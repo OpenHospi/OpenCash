@@ -1,0 +1,22 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+
+    The notice to the OpenCash team that a pending vereniging's KvK extract passed: admin metadata only.
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.team_kvk_extract -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":vereniging", vereniging) }}</p>
+{% call mail.table() %}
+<table role="presentation">
+<tr><th scope="row">{{ m.city }}</th><td>{{ city }}</td></tr>
+</table>
+{% endcall %}
+{{ mail.button(m.button, link) }}
+{% endblock %}
+
+{% block footer %}{% call mail.footer() %}{{ why }}{% endcall %}{% endblock %}

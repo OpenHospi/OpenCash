@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use webauthn_rs::prelude::Passkey as Credential;
 
+use super::agreement::{self, AgreementAcceptance};
 use super::passkey::six_digits;
 use super::{
     BtwPlicht, BtwStatus, Invitation, Length, Passkey, Person, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
@@ -71,7 +72,6 @@ pub struct Signup {
     pub board_role: BoardRole,
     pub about: Option<String>,
     pub link: Option<String>,
-    pub fast_lane: bool,
     pub kind: Option<VerenigingKind>,
     pub btw_plichtig: Option<bool>,
 }
@@ -101,38 +101,6 @@ pub struct Application<'a> {
     pub board_role: BoardRole,
     pub registration: &'a SignupVereniging,
     pub sign_in: SignupSignIn,
-}
-
-/// The words of a legal form other than a vereniging in a name.
-const OTHER_LEGAL_FORMS: [&str; 10] = [
-    "stichting",
-    "bv",
-    "b.v.",
-    "b.v",
-    "nv",
-    "n.v.",
-    "n.v",
-    "coöperatie",
-    "cooperatie",
-    "coop.",
-];
-
-/// Tells whether a name names a legal form other than a vereniging, such as "Stichting" or "B.V.".
-#[must_use]
-pub fn names_another_legal_form(name: &str) -> bool {
-    name.to_lowercase()
-        .split(|char: char| char.is_whitespace() || char == ',' || char == '(' || char == ')')
-        .any(|word| OTHER_LEGAL_FORMS.contains(&word))
-}
-
-/// Tells whether a signup goes to the front of the review queue: the KvK check passed, the number
-/// is in no other administration, the name names no other legal form, and the applicant signed in
-/// through the vereniging's Congressus issuer. It never activates a vereniging by itself.
-// NOTE: docs/ARCHITECTURE.md 4.3 (owner, 2026-12-15): a Congressus sign-in does not prove that the
-// site belongs to the KvK number, so a person still decides. The daily cap refuses the signup itself.
-#[must_use]
-pub fn fast_lane(check: KvkCheck, name: &str, sign_in: SignupSignIn) -> bool {
-    check == KvkCheck::Passed && sign_in == SignupSignIn::Congressus && !names_another_legal_form(name)
 }
 
 impl Signup {
@@ -184,7 +152,6 @@ impl Signup {
             board_role: application.board_role,
             about: registration.about.as_deref(),
             link: registration.link.as_deref(),
-            fast_lane: fast_lane(registration.kvk_check, &registration.name, application.sign_in),
             kind: registration.kind,
             btw_plichtig: registration.btw_plichtig,
         })
@@ -200,6 +167,9 @@ impl Signup {
         // vereniging is niet btw-plichtig.
         if registration.btw_plichtig {
             BtwStatus::set(&user, registration.boekjaar_start, BtwPlicht::BtwPlichtig).await?;
+        }
+        if agreement::required() {
+            AgreementAcceptance::record(&user, application.board_role).await?;
         }
 
         Ok((user, codes))
@@ -391,7 +361,7 @@ pub struct TeamSignupMail {
 
 impl TeamSignupMail {
     /// Writes the notice of the signup of `vereniging` from `city`, with what its `kind` and KvK
-    /// `check` are and a `link` to it in the admin dashboard.
+    /// `check` are, and a `link` to it in the admin dashboard.
     ///
     /// # Errors
     ///

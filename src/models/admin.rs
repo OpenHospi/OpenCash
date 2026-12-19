@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{BoardRole, SignupSignIn, VerenigingId, VerenigingKind, VerenigingStatus};
 use crate::kvk::KvkCheck;
+use crate::kvk::extract::Outcome;
 
 /// What a person of the OpenCash team may do on the admin dashboard, from the Workspace group
 /// they are in at sign-in (`docs/ARCHITECTURE.md` 4.4).
@@ -18,8 +19,10 @@ pub enum AdminRole {
     /// Reads the review queue and the metadata of each vereniging.
     Support,
     /// Reads what support reads, and takes the decisions of the stichting's bestuur: suspending a
-    /// vereniging, lifting its suspension and starting its deletion.
+    /// vereniging, lifting its suspension and recording a preservation order.
     Bestuur,
+    /// The scheduled exit deletion; never a person who signs in.
+    Schedule,
 }
 
 impl AdminRole {
@@ -65,14 +68,17 @@ pub enum AdminAction {
     /// The bestuur lifted a suspension, with a reason; the database returns the vereniging to the
     /// status it had before the suspension in the same transaction.
     SuspensionLifted,
-    /// The bestuur started the deletion of a vereniging, after checking that no preservation order
-    /// runs (`docs/ARCHITECTURE.md` 4.11 and 4.14).
-    DeletionStarted,
     /// The bestuur recorded that an order to preserve the vereniging's data runs; the retention
     /// schedule deletes nothing of it until the hold is lifted (`docs/ARCHITECTURE.md` 4.14).
     HoldStarted,
     /// The bestuur recorded that the order to preserve the vereniging's data ended.
     HoldLifted,
+    /// The bestuur sent a notice to one vereniging, or to every vereniging when the record names
+    /// none; the app sends it (verwerkersovereenkomst artikel 10, 12, 13, 18 and 19).
+    NoticeSent,
+    /// The scheduled exit deletion destroyed the key of a vereniging that left; its rows follow in
+    /// the same run (`docs/ARCHITECTURE.md` 4.11).
+    KeyDeleted,
 }
 
 /// One link in the admin audit chain. The database numbers and hashes it on insert and refuses to
@@ -130,6 +136,44 @@ impl AdminAuditRecord {
     }
 }
 
+impl AdminAuditRecord {
+    /// Records that `admin` sends a notice with `subject` and `body` to `vereniging`, or to every
+    /// vereniging, in one transaction. The app sends it within a minute; the database refuses a
+    /// notice by the support role.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn send_notice(
+        admin: &Admin,
+        vereniging: Option<VerenigingId>,
+        subject: &str,
+        body: &str,
+    ) -> laravel::Result<Self> {
+        db::transaction(async |_| {
+            let record = Self::record(admin, AdminAction::NoticeSent, vereniging).await?;
+            create!(AdminNotice {
+                record_id: record.id,
+                subject,
+                body
+            })
+            .await?;
+            Ok(record)
+        })
+        .await
+    }
+}
+
+/// A notice of the stichting's bestuur: its subject and text beside its record in the admin audit
+/// chain. The app reads it to send it; the admin writes it and never sees an address.
+#[model(table = "admin_notices")]
+pub struct AdminNotice {
+    pub id: i64,
+    pub record_id: i64,
+    pub subject: String,
+    pub body: String,
+}
+
 /// Why the bestuur took a decision. It lies beside its record, outside the hash chain, because free
 /// text may name a person: deleting it leaves the chain whole (AVG art. 17).
 #[model(table = "admin_audit_reasons")]
@@ -168,4 +212,20 @@ pub struct AdminVereniging {
     pub btw_plichtig: Option<bool>,
     /// Whether an order to preserve its data runs, so its retention schedule deletes nothing.
     pub held: bool,
+    /// What the check of its uploaded KvK extract found, if one was uploaded.
+    pub kvk_extract: Option<Outcome>,
+}
+
+impl AdminVereniging {
+    /// Counts the signups waiting for review, which the dashboard's sidebar shows on every page.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn pending_count() -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::status.eq(VerenigingStatus::Pending))
+            .count()
+            .await
+    }
 }

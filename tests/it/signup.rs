@@ -7,9 +7,10 @@
 //! signup limits (docs/ARCHITECTURE.md 4.3 and 4.4).
 
 use app::kvk::KvkCheck;
+use app::models::agreement::{AgreementMail, version_of};
 use app::models::{
-    BoardRole, BtwStatus, Role, RoleKind, Signup, SignupCodeMail, SignupSignIn, TeamSignupMail, User, Vereniging,
-    VerenigingKind, VerenigingStatus, fast_lane, names_another_legal_form,
+    AgreementAcceptance, AuditAction, AuditRecord, BoardRole, BtwStatus, LegalText, Role, RoleKind, Signup,
+    SignupCodeMail, SignupSignIn, TeamSignupMail, User, Vereniging, VerenigingKind, VerenigingStatus,
 };
 use laravel::http::client;
 use laravel::mail;
@@ -135,7 +136,7 @@ impl<'a> Applicant<'a> {
         let mail = mail::fake();
         self.post(
             "/aanmelden/account",
-            json!({ "name": "Pen", "email": email, "board_role": "secretaris" }),
+            json!({ "name": "Pen", "email": email, "board_role": "secretaris", "accepted": true }),
         )
         .await
         .assert_redirect_to("/aanmelden/code");
@@ -202,7 +203,7 @@ async fn signed_up_without_kvk(app: &Application, name: &str, email: &str, ip: i
 }
 
 /// Reads the vereniging the signup signed its applicant in to, with its signup.
-async fn founded(response: &TestResponse) -> laravel::Result<(Vereniging, Signup)> {
+pub(crate) async fn founded(response: &TestResponse) -> laravel::Result<(Vereniging, Signup)> {
     let id = response
         .session("signed_in")
         .and_then(|signed_in| signed_in["vereniging"].as_i64())
@@ -235,7 +236,6 @@ async fn a_signup_founds_a_pending_vereniging_with_its_penningmeester(app: Appli
     assert_eq!(signup.board_role, BoardRole::Secretaris);
     assert_eq!(signup.kind, Some(VerenigingKind::Studievereniging));
     assert_eq!(signup.btw_plichtig, Some(false));
-    assert!(!signup.fast_lane, "a passkey signup never takes the fast lane");
     vereniging
         .id
         .scope(async || {
@@ -809,6 +809,8 @@ async fn a_signup_mails_the_team_its_metadata_only(app: Application) -> laravel:
             "Secretaris",
             "secretaris",
             KVK,
+            // A signup alone never moves up the queue (docs/ARCHITECTURE.md 4.3).
+            "Snelle route",
         ] {
             assert!(!part.contains(personal), "holds {personal}: {part}");
         }
@@ -937,58 +939,144 @@ async fn an_ipv6_client_counts_as_its_64(app: Application) -> laravel::Result<()
     Ok(())
 }
 
-// NOTE: docs/ARCHITECTURE.md 4.3 (owner, 2026-12-15): the fast lane needs a passed check, no other
-// legal form in the name and a sign-in through the vereniging's Congressus issuer.
-#[test]
-fn the_fast_lane_needs_every_condition() {
-    assert!(fast_lane(
-        KvkCheck::Passed,
-        "Studievereniging Synthetica",
-        SignupSignIn::Congressus
-    ));
-    assert!(!fast_lane(
-        KvkCheck::Passed,
-        "Studievereniging Synthetica",
-        SignupSignIn::Passkey
-    ));
-    assert!(!fast_lane(
-        KvkCheck::Passed,
-        "Stichting Synthetica",
-        SignupSignIn::Congressus
-    ));
-    for check in [
-        KvkCheck::NotFound,
-        KvkCheck::Inactive,
-        KvkCheck::OtherType,
-        KvkCheck::Unexpected,
-        KvkCheck::Unavailable,
-        KvkCheck::None,
-    ] {
-        assert!(
-            !fast_lane(check, "Studievereniging Synthetica", SignupSignIn::Congressus),
-            "{check:?}"
-        );
+/// The app that asks to accept the texts while they are a concept.
+fn accepting() -> Application {
+    app::testing::configure()
+        .with_envs([("PROCESSING_AGREEMENT_REQUIRED", "true")])
+        .create()
+}
+
+// NOTE: #759 decision 2, AVG art. 28 lid 9, BW 2:45 and 6:227c: the applicant accepts both texts
+// for the vereniging; each acceptance keeps the version and the hash, and the confirmation with
+// both texts goes to the applicant and the role address.
+#[laravel::test(app = accepting)]
+async fn the_signup_records_the_acceptance_of_both_texts_and_mails_them(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(found());
+    let mut applicant = Applicant::new(&app);
+    applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+    applicant.describe(vereniging("Synthetica", json!({}))).await;
+    applicant
+        .get("/aanmelden/account")
+        .await
+        .assert_inertia()
+        .equals("accepting", true);
+    let code = applicant.account("pen@example.test").await;
+    applicant.confirm(&code).await;
+    let mail = mail::fake();
+    let enrolled = applicant.enrol().await;
+    enrolled.assert_redirect_to("/recovery-codes");
+
+    let (vereniging, _) = founded(&enrolled).await?;
+    let (acceptances, audited, pen) = vereniging
+        .id
+        .scope(async || {
+            let acceptances = AgreementAcceptance::query()
+                .order_by(AgreementAcceptance::id.asc())
+                .get()
+                .await?;
+            let audited = AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::AgreementAccepted))
+                .count()
+                .await?;
+            Ok((acceptances, audited, User::query().first_or_fail().await?))
+        })
+        .await?;
+    assert_eq!(acceptances.len(), 2);
+    for (acceptance, text) in acceptances.iter().zip(LegalText::ALL) {
+        assert_eq!(acceptance.document, text);
+        assert_eq!(acceptance.version, text.version().expect("a version").label);
+        assert_eq!(acceptance.sha256, text.sha256());
+        assert_eq!(acceptance.function, BoardRole::Secretaris);
+        assert_eq!(acceptance.user_id, pen.id);
     }
+    assert_eq!(audited, 2);
+
+    mail.assert_sent_times::<AgreementMail>(2);
+    for address in ["pen@example.test", "bestuur@example.test"] {
+        mail.assert_sent_where::<AgreementMail>(|sent| {
+            sent.has_to(address)
+                && sent.attachments().len() == 2
+                && sent
+                    .text()
+                    .is_some_and(|text| text.contains("Pen") && text.contains("secretaris"))
+        });
+    }
+
+    Ok(())
+}
+
+#[laravel::test(app = accepting)]
+async fn the_account_step_refuses_without_the_acceptance(app: Application) -> laravel::Result<()> {
+    let mut applicant = Applicant::new(&app);
+    applicant.post("/aanmelden/zonder-kvk", json!({})).await;
+    applicant.describe(without_kvk("Synthetica")).await;
+    for accepted in [json!(false), json!(null)] {
+        applicant
+            .post(
+                "/aanmelden/account",
+                json!({ "name": "Pen", "email": "pen@example.test", "board_role": "voorzitter", "accepted": accepted }),
+            )
+            .await
+            .assert_invalid(&["accepted"]);
+    }
+    applicant
+        .get("/aanmelden/code")
+        .await
+        .assert_redirect_to("/aanmelden/account");
+
+    Ok(())
+}
+
+// NOTE: verwerkersovereenkomst, opening note: nobody accepts a concept, so the signup asks
+// nothing and records nothing while the text carries the concept line.
+#[laravel::test]
+async fn a_concept_text_is_neither_asked_nor_recorded(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(found());
+    let mut applicant = Applicant::new(&app);
+    applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+    applicant.describe(vereniging("Synthetica", json!({}))).await;
+    applicant
+        .get("/aanmelden/account")
+        .await
+        .assert_inertia()
+        .equals("accepting", false);
+    let code = applicant.account("pen@example.test").await;
+    applicant.confirm(&code).await;
+    let mail = mail::fake();
+    let enrolled = applicant.enrol().await;
+    enrolled.assert_redirect_to("/recovery-codes");
+
+    let (vereniging, _) = founded(&enrolled).await?;
+    let recorded = vereniging
+        .id
+        .scope(async || AgreementAcceptance::query().count().await)
+        .await?;
+    assert_eq!(recorded, 0);
+    mail.assert_sent_times::<AgreementMail>(0);
+
+    Ok(())
 }
 
 #[test]
-fn a_name_with_another_legal_form_is_seen() {
-    for name in [
-        "Stichting Synthetica",
-        "Synthetica B.V.",
-        "Synthetica BV",
-        "Synthetica N.V.",
-        "Coöperatie Synthetica",
-        "Synthetica (Stichting)",
+fn the_version_comes_from_the_version_line() {
+    let read = |text: &str| version_of(text).map(|version| (version.label, version.day.to_string()));
+    assert_eq!(
+        read("> **Concept.** Versie van 18 december 2026. Geen jurist."),
+        Some(("2026-12-18".to_owned(), "2026-12-18".to_owned()))
+    );
+    assert_eq!(
+        read("Versie 1.0 van 3 maart 2027."),
+        Some(("1.0".to_owned(), "2027-03-03".to_owned()))
+    );
+    for text in [
+        "Versie van 31 februari 2027.",
+        "Versie 1.0 op 3 maart 2027.",
+        "Versie van 3 march 2027.",
+        "Geen versie.",
     ] {
-        assert!(names_another_legal_form(name), "{name}");
+        assert_eq!(read(text), None, "{text}");
     }
-    for name in [
-        "Studievereniging Synthetica",
-        "S.V. Bevers",
-        "NVSV Synthetica",
-        "Stichtse Vereniging",
-    ] {
-        assert!(!names_another_legal_form(name), "{name}");
+    for text in LegalText::ALL {
+        assert!(text.version().is_ok(), "{text:?}");
     }
 }

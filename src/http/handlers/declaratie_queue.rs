@@ -30,6 +30,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             "cents": declaratie.cents,
             "iban": declaratie.payee().await?.map(|payee| te_verwerken::grouped(&payee.iban)),
             "newIban": declaratie.new_iban,
+            "late": declaratie.late_reason.is_some(),
             "own": declaratie.submitted_by == user.id,
             "receipt": receipt.map(|_| format!("{DECLARATIES}/{}/bon/1", declaratie.id)),
         }));

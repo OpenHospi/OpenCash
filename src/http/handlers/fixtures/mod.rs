@@ -14,6 +14,7 @@ pub mod publiek;
 pub mod rapporten;
 pub mod werk;
 
+use crate::kvk::extract::Outcome;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Deserialize;
@@ -32,6 +33,8 @@ pub struct Variant {
     /// `uit` shows the vereniging with subkostenplaatsen off (docs/ARCHITECTURE.md 4.5).
     #[default]
     subkostenplaatsen: String,
+    /// The outcome of the last check of a KvK extract on a pending overview, such as `altered`.
+    kvk: Option<Outcome>,
 }
 
 /// Whether the role reads the whole ledger: the penningmeester, the aspirant-penningmeester, the
@@ -121,9 +124,11 @@ fn shell(variant: &Variant) -> Value {
         _ => ("Sam de Penningmeester", "penningmeester@example.org"),
     };
     let banner = match variant.banner.as_str() {
-        "pending" => json!({ "kind": "pending" }),
+        "pending" => json!({ "kind": "pending", "extract": true }),
         "readonly" => json!({ "kind": "readonly", "date": "2026-11-12" }),
-        "dormant" => json!({ "kind": "dormant" }),
+        "suspended" => {
+            json!({ "kind": "suspended", "reason": "Er ging spam via OpenCash uit naar adressen buiten de vereniging." })
+        }
         "leaving" => json!({ "kind": "leaving", "date": "2026-10-31" }),
         _ => Value::Null,
     };
@@ -312,6 +317,11 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     };
     Ok(inertia::render(
         "Fixtures/Home",
-        props! { shell => shell(&variant), boekjaar => "2026-2027", view },
+        props! {
+            shell => shell(&variant),
+            boekjaar => "2026-2027",
+            view,
+            kvkUittreksel => (variant.banner == "pending").then(|| json!({ "outcome": variant.kvk })),
+        },
     ))
 }

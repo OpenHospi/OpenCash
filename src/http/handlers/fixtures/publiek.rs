@@ -14,7 +14,9 @@ use serde_json::json;
 use super::Variant;
 use crate::http::handlers::language::Locale;
 use crate::kvk::KvkCheck;
-use crate::models::{InvitationMail, Reopened, ReopenedMail, SignupCodeMail, TeamSignupMail, VerenigingKind};
+use crate::models::{
+    InvitationMail, Reopened, ReopenedMail, SignupCodeMail, TeamKvkExtractMail, TeamSignupMail, VerenigingKind,
+};
 
 /// Picks the step of the signup (`?stap=2`), a vereniging without KvK number (`?kvk=geen`) and a
 /// refused code (`?code=fout`, `verlopen` or `geblokkeerd`).
@@ -64,6 +66,7 @@ pub async fn admin(Query(variant): Query<Variant>) -> laravel::Result<Page> {
         props! {
             base => "/admin",
             admin => json!({ "email": "beheer@example.test", "role": "bestuur" }),
+            "pendingCount" => 3,
             tab => if variant.state == "bezwaren" { "bezwaren" } else { "aanmeldingen" },
             queue => json!([
                 { "id": "a1", "name": "Studievereniging Voorbeeld", "city": "Utrecht", "kvk": "ok", "login": "Congressus", "domain": "svvoorbeeld.example.org", "role": "Penningmeester", "secondBoard": true, "dpa": "S. de Penningmeester, R. de Voorzitter", "submitted": "2026-12-15T10:12:00Z", "fast": true },
@@ -84,7 +87,8 @@ pub struct MailQuery {
 }
 
 /// Renders an e-mail as the HTML a mail client receives, with synthetic data: `uitnodiging`,
-/// `boekjaar-heropend`, the signup `code` (#172) or the team's notice of an `aanmelding` (#722).
+/// `boekjaar-heropend`, the signup `code` (#172), the team's notice of an `aanmelding` (#722) or of
+/// a passed `kvk-uittreksel` (#726).
 pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) -> laravel::Result<Email> {
     let (locale, vereniging) = (query.lang, "Studievereniging Voorbeeld");
     match name.as_str() {
@@ -120,6 +124,12 @@ pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) 
             "Utrecht",
             Some(VerenigingKind::Studievereniging),
             KvkCheck::Passed,
+            url::to("/admin/verenigingen/3"),
+        )?),
+        "kvk-uittreksel" => mail::render(TeamKvkExtractMail::new(
+            locale,
+            vereniging,
+            "Utrecht",
             url::to("/admin/verenigingen/3"),
         )?),
         _ => Err(laravel::abort(404)),

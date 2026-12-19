@@ -95,6 +95,9 @@ pub enum AuditAction {
     /// The penningmeester set or cleared the floor of the algemene reserve; the subject is the
     /// vereniging.
     BufferFloorSet,
+    /// The penningmeester set the days after the expense within which a declaratie is on time; the
+    /// subject is the vereniging.
+    DeclaratieDeadlineSet,
     /// A journal entry was posted; the subject is the entry.
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.
@@ -161,6 +164,9 @@ pub enum AuditAction {
     LeaveDateWithdrawn,
     /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
     LiquidationEnded,
+    /// A bestuurslid accepted a text for the vereniging in the signup; the subject is the
+    /// acceptance.
+    AgreementAccepted,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.
@@ -283,23 +289,46 @@ pub enum AuditAction {
     CongressusKeySaved,
     /// The penningmeester removed the Congressus API key; the subject is the key's row.
     CongressusKeyRemoved,
+    /// A bestuurslid uploaded the KvK extract and OpenCash checked it; the subject is the
+    /// extract's row, which keeps what the check found.
+    KvkExtractChecked,
     /// The penningmeester chose the day the Mollie pull starts and the Mollie-saldo account; the
     /// subject is the connection.
     MollieStartChosen,
     /// The penningmeester posted the entry that brings the Mollie-saldo account to Mollie's
     /// balance at the start; the subject is the connection.
     MollieOpeningPosted,
+    /// The penningmeester booked a Congressus sale invoice from its proposal; the subject is the
+    /// invoice.
+    CongressusInvoiceBooked,
+    /// The penningmeester wrote off what an uncollectible Congressus invoice had open; the subject
+    /// is the invoice.
+    CongressusInvoiceWrittenOff,
+    /// The penningmeester skipped a Congressus invoice without an entry; the subject is the invoice.
+    CongressusInvoiceSkipped,
+    /// The penningmeester remembered a revenue account for an invoice type and btw percentage; the
+    /// subject is the account.
+    CongressusRevenueAccountRemembered,
+    /// Mollie's balance at the start agreed with the books, so no opening entry is due; the
+    /// subject is the connection.
+    MollieOpeningAgreed,
     /// The penningmeester confirmed a day's proposal of Mollie payments; the subject is the entry.
     MollieDayBooked,
     /// The penningmeester kept the coding of a Mollie recognition key with Onthouden; the subject
     /// is the coding.
     MollieCodingRemembered,
+    /// The penningmeester booked the costs Mollie withheld from a settlement; the subject is the
+    /// settlement.
+    MollieSettlementBooked,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.
     RecurringBookingSkipped,
     /// The penningmeester stopped a recurring booking.
     RecurringBookingStopped,
+    /// The penningmeester took a personal-data item out of a posted entry or its document; the
+    /// subject is the redaction.
+    PersonalDataRedacted,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

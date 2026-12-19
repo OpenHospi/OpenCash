@@ -33,6 +33,61 @@ pub enum VerenigingStatus {
     Suspended,
 }
 
+/// A mail OpenCash sends for a vereniging, by what it is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MailKind {
+    Invitation,
+    SignupCode,
+    RecoveryCode,
+    UnknownDevice,
+    FailedSecondFactor,
+    PasskeyChanged,
+    HardwareKeyRequired,
+    TeamSignupNotice,
+    TeamKvkExtractNotice,
+    Dormancy,
+    RetentionNotice,
+    DeletionConfirmed,
+    DeclaratieSubmitted,
+    BoekjaarReopened,
+}
+
+impl MailKind {
+    /// Tells whether a vereniging sends this mail while it waits for its review.
+    // NOTE: docs/ARCHITECTURE.md 4.3 (#558): a pending vereniging reaches no third party; it sends
+    // the invitation, the codes, security notices and the warnings before its data is deleted.
+    #[must_use]
+    pub const fn while_pending(self) -> bool {
+        match self {
+            Self::Invitation
+            | Self::SignupCode
+            | Self::RecoveryCode
+            | Self::UnknownDevice
+            | Self::FailedSecondFactor
+            | Self::PasskeyChanged
+            | Self::HardwareKeyRequired
+            | Self::TeamSignupNotice
+            | Self::TeamKvkExtractNotice
+            | Self::Dormancy
+            | Self::RetentionNotice
+            | Self::DeletionConfirmed => true,
+            Self::DeclaratieSubmitted | Self::BoekjaarReopened => false,
+        }
+    }
+
+    /// Tells whether vereniging `id` sends this mail now.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn sent_by(self, id: VerenigingId) -> laravel::Result<bool> {
+        let status = id
+            .scope(async || Ok(Vereniging::find_or_fail(id).await?.status))
+            .await?;
+        Ok(status != VerenigingStatus::Pending || self.while_pending())
+    }
+}
+
 /// A vereniging: the tenant every other row belongs to.
 #[model(table = "verenigingen")]
 pub struct Vereniging {
@@ -232,6 +287,21 @@ async fn next_id() -> laravel::Result<KostenplaatsId> {
 }
 
 impl VerenigingId {
+    /// Locks the vereniging's row until the transaction ends, so the work that counts or numbers
+    /// the rows under it runs one at a time.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a 404 when the vereniging does not exist.
+    pub async fn lock(self) -> laravel::Result<()> {
+        Vereniging::query()
+            .filter(Vereniging::id.eq(self))
+            .lock_for_update()
+            .first_or_fail()
+            .await
+            .map(drop)
+    }
+
     /// Runs a request or a job inside this vereniging, in one transaction.
     ///
     /// Every query on the default connection joins the transaction, and row-level security shows

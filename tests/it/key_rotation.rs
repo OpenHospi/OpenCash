@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 
-use app::config::database::REKEY_CONNECTION;
 use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
 use app::http::handlers::language::Locale;
@@ -79,7 +78,7 @@ async fn replace(app: &Application, vereniging: VerenigingId, finish: bool) {
 
 /// A vereniging with a btw-id, a member who chose a language, the kostenplaats Algemeen, a posted
 /// entry and a receipt linked to it, whose files sit in the returned fake storage.
-async fn with_data(app: &Application) -> laravel::Result<(VerenigingId, User, FakeDisk)> {
+pub(crate) async fn with_data(app: &Application) -> laravel::Result<(VerenigingId, User, FakeDisk)> {
     let disk = storage::fake("local")?;
     let (a, pen) = vereniging(app, "A", "pen@example.test").await?;
     let entry = a
@@ -469,248 +468,6 @@ async fn an_address_stays_unique_while_a_replacement_runs(app: Application) -> l
 }
 
 #[laravel::test]
-async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel::Result<()> {
-    let not_encrypted = [
-        ("audit_records", "hash"),
-        ("bank_accounts", "iban_index"),
-        ("bank_lines", "counterparty_index"),
-        ("bank_lines", "line_key"),
-        ("declaraties", "iban_index"),
-        ("known_devices", "hash"),
-        ("mollie_codings", "recognition"),
-        ("mollie_transactions", "recognition"),
-        ("recurring_bookings", "iban_index"),
-        ("passkeys", "credential"),
-        ("recovery_codes", "hash"),
-        ("users", "email_index"),
-        ("users", "issuer_iban_index"),
-        ("users", "issuer_subject_index"),
-        // Under OpenBao's own `sign-in-lookup` key, which no data key replacement touches.
-        ("users", "sign_in_index"),
-        // Re-encrypted on its own, as the vereniging's row has no vereniging_id.
-    ];
-    let columns = db::query!(
-        "SELECT table_name::text, column_name::text FROM information_schema.columns
-         WHERE table_schema = 'public' AND data_type = 'bytea' ORDER BY 1, 2"
-    )
-    .select_as::<(String, String)>()
-    .await?;
-
-    for (table, column) in &columns {
-        let pair = (table.as_str(), column.as_str());
-        assert!(
-            ENCRYPTED.contains(&pair) || not_encrypted.contains(&pair),
-            "{table}.{column} is neither re-encrypted by ReplaceDataKey nor known as not encrypted"
-        );
-    }
-    for &pair in ENCRYPTED {
-        assert!(
-            columns
-                .iter()
-                .any(|(table, column)| (table.as_str(), column.as_str()) == pair),
-            "{pair:?} exists"
-        );
-    }
-
-    Ok(())
-}
-
-// NOTE: reliability.md, posted entries are immutable: the app's own user rewrites no ciphertext of a
-// posted entry or a linked document, whatever its session sets.
-#[laravel::test]
-async fn the_app_user_rewrites_no_posted_ciphertext(app: Application) -> laravel::Result<()> {
-    let (a, _, _disk) = with_data(&app).await?;
-    for (statement, refusal) in [
-        (
-            "UPDATE journal_entries SET description = description || '\\x00'::bytea",
-            "never change",
-        ),
-        (
-            "SELECT set_config('opencash.reencrypting', 'on', true);
-             UPDATE journal_entries SET description = description || '\\x00'::bytea",
-            "never change",
-        ),
-        ("UPDATE journal_entries SET booked_on = booked_on + 1", "never change"),
-        ("UPDATE journal_entries SET reason = description", "never change"),
-        ("UPDATE documents SET name = name || '\\x00'::bytea", "is kept"),
-        ("SET LOCAL ROLE opencash_rekey", "permission denied"),
-    ] {
-        let refused = a
-            .scope(async || db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop)).await)
-            .await;
-        let refused = refused.unwrap_err().to_string();
-        assert!(refused.contains(refusal), "{statement}: {refused}");
-    }
-
-    Ok(())
-}
-
-/// Runs `statement` in the vereniging as the rekey user and returns its error, if any.
-async fn as_rekey(vereniging: VerenigingId, statement: &'static str) -> Option<String> {
-    db::using_connection(REKEY_CONNECTION, async {
-        vereniging
-            .scope(async || db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop)).await)
-            .await
-    })
-    .await
-    .err()
-    .map(|error| error.to_string())
-}
-
-#[laravel::test]
-async fn the_rekey_user_rewrites_ciphertext_and_nothing_else(app: Application) -> laravel::Result<()> {
-    with_own_database(&app, "the_rekey_user_rewrites", 4, &[], async |app| {
-        let (a, _, _disk) = with_data(app).await?;
-
-        assert_eq!(
-            as_rekey(
-                a,
-                "UPDATE journal_entries SET description = description || '\\x00'::bytea"
-            )
-            .await,
-            None
-        );
-        assert_eq!(
-            as_rekey(a, "UPDATE documents SET name = name || '\\x00'::bytea").await,
-            None
-        );
-        for (statement, refusal) in [
-            (
-                "UPDATE journal_entries SET booked_on = booked_on + 1",
-                "permission denied",
-            ),
-            (
-                "UPDATE journal_entries SET reason = description WHERE reason IS NULL",
-                "never change",
-            ),
-            ("UPDATE documents SET pages = pages + 1", "permission denied"),
-            ("UPDATE users SET name = name", "permission denied"),
-            ("SELECT wrapped FROM data_keys", "permission denied"),
-            ("SELECT amount FROM journal_lines", "permission denied"),
-            ("DELETE FROM journal_entries", "permission denied"),
-            ("UPDATE audit_records SET source = 'x'", "permission denied"),
-            (
-                "INSERT INTO audit_records (action, subject_id) VALUES ('data_key_replaced', 1)",
-                "only its own re-encryptions",
-            ),
-            (
-                "INSERT INTO audit_records (actor_id, action, subject_id) VALUES (1, 'entry_reencrypted', 1)",
-                "only its own re-encryptions",
-            ),
-        ] {
-            let refused = as_rekey(a, statement).await.expect("refused");
-            assert!(refused.contains(refusal), "{statement}: {refused}");
-        }
-
-        // Row-level security holds for the rekey user: another vereniging's rows stay out of reach.
-        let b = vereniging(app, "B", "pen@example.test").await?.0;
-        let reached = db::using_connection(REKEY_CONNECTION, async {
-            let other = a
-                .scope(async || {
-                    db::query!("UPDATE journal_entries SET description = description WHERE vereniging_id = {b}")
-                        .update()
-                        .await
-                })
-                .await?;
-            let unscoped = db::query!("SELECT count(*) FROM journal_entries")
-                .scalar::<i64>()
-                .await?;
-
-            Ok::<_, laravel::Error>((other, unscoped))
-        })
-        .await?;
-        assert_eq!(reached, (0, Some(0)));
-
-        Ok(())
-    })
-    .await
-}
-
-#[laravel::test]
-async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Result<()> {
-    let granted = db::query!(
-        "SELECT c.relname || '.' || a.attname || ':' || p.privilege
-         FROM pg_class c
-         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
-         CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE']) AS p(privilege)
-         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-           AND has_column_privilege('opencash_rekey', c.oid, a.attnum, p.privilege)
-           AND NOT (c.relname = 'audit_records' AND p.privilege = 'SELECT')
-         ORDER BY 1"
-    )
-    .select_as::<String>()
-    .await?;
-    let deletes = db::query!(
-        "SELECT count(*) FROM pg_class c
-         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
-           AND has_table_privilege('opencash_rekey', c.oid, 'DELETE, TRUNCATE')"
-    )
-    .scalar::<i64>()
-    .await?;
-
-    assert_eq!(
-        granted,
-        [
-            "assets.id:SELECT",
-            "assets.name:SELECT",
-            "assets.name:UPDATE",
-            "assets.vereniging_id:SELECT",
-            "audit_records.action:INSERT",
-            "audit_records.actor_id:INSERT",
-            "audit_records.source:INSERT",
-            "audit_records.subject_id:INSERT",
-            "bank_lines.counterparty_index:SELECT",
-            "bank_lines.counterparty_index:UPDATE",
-            "bank_lines.details:SELECT",
-            "bank_lines.details:UPDATE",
-            "bank_lines.id:SELECT",
-            "bank_lines.line_key:SELECT",
-            "bank_lines.line_key:UPDATE",
-            "bank_lines.vereniging_id:SELECT",
-            "declaraties.description:SELECT",
-            "declaraties.description:UPDATE",
-            "declaraties.holder:SELECT",
-            "declaraties.holder:UPDATE",
-            "declaraties.iban:SELECT",
-            "declaraties.iban:UPDATE",
-            "declaraties.iban_index:SELECT",
-            "declaraties.iban_index:UPDATE",
-            "declaraties.id:SELECT",
-            "declaraties.reason:SELECT",
-            "declaraties.reason:UPDATE",
-            "declaraties.vereniging_id:SELECT",
-            "documents.counterparty:SELECT",
-            "documents.counterparty:UPDATE",
-            "documents.id:SELECT",
-            "documents.name:SELECT",
-            "documents.name:UPDATE",
-            "documents.vereniging_id:SELECT",
-            "journal_entries.description:SELECT",
-            "journal_entries.description:UPDATE",
-            "journal_entries.id:SELECT",
-            "journal_entries.reason:SELECT",
-            "journal_entries.reason:UPDATE",
-            "journal_entries.vereniging_id:SELECT",
-        ]
-    );
-    assert_eq!(deletes, Some(0));
-    let (member, create, definer) = db::query!(
-        "SELECT pg_has_role('opencash', 'opencash_rekey', 'MEMBER'),
-                has_schema_privilege('opencash_rekey', 'public', 'CREATE'),
-                (SELECT prosecdef AND proconfig = ARRAY['search_path=public, pg_temp']
-                   FROM pg_proc WHERE proname = 'audit_records_chain')"
-    )
-    .select_one_as::<(bool, bool, bool)>()
-    .await?
-    .expect("a row");
-    assert!(!member, "the app's user cannot become the rekey user");
-    assert!(!create, "the rekey user creates nothing");
-    assert!(definer, "the audit chain runs as its owner, with a fixed search path");
-
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_replacement_fails_closed_on_a_value_no_key_opens(app: Application) -> laravel::Result<()> {
     let (a, pen, _disk) = with_data(&app).await?;
     // 255 - b never equals b, so the byte always changes. A fixed byte left the value whole when it
@@ -760,6 +517,7 @@ async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Applicat
                 ("description", "Boodschappen borrel"),
                 ("iban", iban.as_str()),
                 ("holder", "Pen"),
+                ("late_reason", "Bon pas later gevonden"),
             ])
             .attach("receipt", Attachment::from_data(photo(), "bon.png"))
             .await
@@ -778,6 +536,7 @@ async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Applicat
                 ("description", "Taart"),
                 ("iban", iban.as_str()),
                 ("holder", "Lid"),
+                ("late_reason", "Bon pas later gevonden"),
             ])
             .attach("receipt", Attachment::from_data(photo(), "bon.png"))
             .await

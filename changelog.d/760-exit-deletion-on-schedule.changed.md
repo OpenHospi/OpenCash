@@ -1,0 +1,1 @@
+- A vereniging that left OpenCash is deleted by itself once its 30 read-only days (90 after a vereffening) have passed, unless an order to preserve its data runs. The key goes first, and the confirmation goes at once and says the backups expire within 35 days. The admin dashboard no longer has a "Verwijderen starten" step.

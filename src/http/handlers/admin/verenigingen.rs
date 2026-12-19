@@ -20,7 +20,12 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
 
     Ok(inertia::render(
         "Admin/Verenigingen",
-        props! { base => dashboard.base(), admin => admin.shown(), verenigingen => verenigingen },
+        props! {
+            base => dashboard.base(),
+            admin => admin.shown(),
+            pendingCount => AdminVereniging::pending_count().await?,
+            verenigingen => verenigingen,
+        },
     ))
 }
 
@@ -32,20 +37,14 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     let admin = Admin::of(&session)?;
     AdminAuditRecord::record(&admin, AdminAction::VerenigingViewed, Some(vereniging.id)).await?;
-    let deletion = AdminAuditRecord::query()
-        .filter(AdminAuditRecord::vereniging_id.eq(vereniging.id))
-        .filter(AdminAuditRecord::action.eq(AdminAction::DeletionStarted))
-        .first()
-        .await?
-        .map(|record| record.at);
 
     Ok(inertia::render(
         "Admin/Vereniging",
         props! {
             base => dashboard.base(),
             admin => admin.shown(),
+            pendingCount => AdminVereniging::pending_count().await?,
             vereniging => vereniging,
-            deletionStartedAt => deletion,
         },
     ))
 }
