@@ -19,11 +19,10 @@ use zip::write::{SimpleFileOptions, StreamWriter, ZipWriter};
 
 use super::super::reports::export::{decimal, neutralised};
 use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
-use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::xaf_switch::FileKind;
-use crate::models::{Boekjaar, Boekjaren, BtwStatus, VerenigingId, XafFile, XafSwitch};
+use crate::models::{Boekjaar, Boekjaren, BtwStatus, XafFile, XafSwitch};
 use crate::rules::BtwForm;
 use crate::rules::btw_tarieven::TARIEVEN;
 
@@ -373,13 +372,6 @@ fn periods(boekjaar: &Boekjaar) -> Vec<Vec<String>> {
     }
 
     periods
-}
-
-/// Opens a field that the models encrypted as record `<table>/<id>/<column>`.
-async fn open(vereniging: VerenigingId, record: String, sealed: &[u8]) -> laravel::Result<String> {
-    let plaintext = encryption::decrypt(vereniging, &record, sealed).await?;
-
-    String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
 }
 
 /// Says whether a field is a plain number such as `-40.50`, which a spreadsheet never runs as a

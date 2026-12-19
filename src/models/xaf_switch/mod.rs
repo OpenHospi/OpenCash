@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 pub use confirm::{AccountChoice, CodeChoice, Confirmation, FiledChoice, FiledTijdvak, Mapping, Proposal};
 pub use history::{HistoryRow, PriorYear, history, prior_year};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::beginbalans::first_boekjaar;
 use crate::models::{
     AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, JournalEntryId, KostenplaatsId,
@@ -195,7 +195,7 @@ impl XafSwitch {
     /// current file that is not the first boekjaar or has a line on or after the switch date, a
     /// switch date outside the boekjaar, a beginbalans of the current file that does not follow
     /// from the closed one, an account that is a balans account in one file and not in the other,
-    /// and an account number that is no number of at most 6 digits; a [`KeyError`] and the
+    /// and an account number that is no number of at most 6 digits; a [`KeyError`](encryption::KeyError) and the
     /// database's error.
     // NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-18 on #107 and #599): before the first entry
     // in OpenCash, on any date of the first boekjaar; 4.8 (2026-12-16): the longest number of the
@@ -326,7 +326,7 @@ impl XafFile {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) and the database's error.
     pub async fn file(&self) -> laravel::Result<Vec<u8>> {
         let (vereniging, id) = (self.vereniging_id, self.id);
         let sealed = db::query!("SELECT file FROM xaf_files WHERE vereniging_id = {vereniging} AND id = {id}")
@@ -334,7 +334,7 @@ impl XafFile {
             .await?
             .or_abort(404)?;
 
-        encryption::decrypt(vereniging, &format!("xaf_files/{id}/file"), &sealed).await
+        encryption::decrypt(vereniging, &encryption::record("xaf_files", id, "file"), &sealed).await
     }
 }
 
@@ -343,11 +343,11 @@ impl XafAccount {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the name does not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt.
     pub async fn decrypt_name(&self) -> laravel::Result<String> {
-        text(
+        encryption::decrypt_text(
             self.vereniging_id,
-            &format!("xaf_accounts/{}/name", self.id),
+            &encryption::record("xaf_accounts", self.id, "name"),
             &self.name,
         )
         .await
@@ -359,22 +359,27 @@ impl XafCode {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the code does not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when the code does not decrypt.
     pub async fn decrypt_code(&self) -> laravel::Result<String> {
-        text(self.vereniging_id, &format!("xaf_codes/{}/code", self.id), &self.code).await
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("xaf_codes", self.id, "code"),
+            &self.code,
+        )
+        .await
     }
 
     /// Decrypts the `vatDesc` of a btw code.
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the description does not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when the description does not decrypt.
     pub async fn decrypt_description(&self) -> laravel::Result<Option<String>> {
         match &self.description {
             Some(sealed) => Ok(Some(
-                text(
+                encryption::decrypt_text(
                     self.vereniging_id,
-                    &format!("xaf_codes/{}/description", self.id),
+                    &encryption::record("xaf_codes", self.id, "description"),
                     sealed,
                 )
                 .await?,
@@ -389,20 +394,15 @@ impl XafLine {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the description does not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when the description does not decrypt.
     pub async fn decrypt_description(&self) -> laravel::Result<String> {
-        text(
+        encryption::decrypt_text(
             self.vereniging_id,
-            &format!("xaf_lines/{}/description", self.id),
+            &encryption::record("xaf_lines", self.id, "description"),
             &self.description,
         )
         .await
     }
-}
-
-async fn text(vereniging: VerenigingId, record: &str, sealed: &[u8]) -> laravel::Result<String> {
-    let plaintext = encryption::decrypt(vereniging, record, sealed).await?;
-    String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
 }
 
 /// Finds the first boekjaar of `vereniging` when a switch may still start it: open, and without
@@ -525,7 +525,7 @@ async fn store_accounts(
     for (id, account) in ids.into_iter().map(XafAccountId::from).zip(sorted) {
         let name = encryption::encrypt(
             vereniging,
-            &format!("xaf_accounts/{id}/name"),
+            &encryption::record("xaf_accounts", id, "name"),
             account.description.as_bytes(),
         )
         .await?;
@@ -582,11 +582,21 @@ async fn store_codes(
     let mut rows = Vec::with_capacity(ids.len());
     let mut codes = Codes::with_capacity(ids.len());
     for (id, (kind, code, description)) in ids.into_iter().map(XafCodeId::from).zip(found) {
-        let sealed = encryption::encrypt(vereniging, &format!("xaf_codes/{id}/code"), code.as_bytes()).await?;
+        let sealed = encryption::encrypt(
+            vereniging,
+            &encryption::record("xaf_codes", id, "code"),
+            code.as_bytes(),
+        )
+        .await?;
         let description = match description {
-            Some(text) => {
-                Some(encryption::encrypt(vereniging, &format!("xaf_codes/{id}/description"), text.as_bytes()).await?)
-            }
+            Some(text) => Some(
+                encryption::encrypt(
+                    vereniging,
+                    &encryption::record("xaf_codes", id, "description"),
+                    text.as_bytes(),
+                )
+                .await?,
+            ),
             None => None,
         };
         codes.insert((kind, code.to_owned()), id);
@@ -625,7 +635,7 @@ async fn store_file(
         .next()
         .map(XafFileId::from)
         .or_abort(500)?;
-    let file = encryption::encrypt(vereniging, &format!("xaf_files/{id}/file"), bytes).await?;
+    let file = encryption::encrypt(vereniging, &encryption::record("xaf_files", id, "file"), bytes).await?;
     db::query!(
         "INSERT INTO xaf_files (id, xaf_switch_id, kind, file, fiscal_year, starts_on, ends_on, rgs_version)
          VALUES ({id}, {switch}, {kind}, {file}, {imported.fiscal_year}, {imported.starts_on}, {imported.ends_on},
@@ -658,7 +668,12 @@ async fn store_file(
             project_id: None,
             vat_id: None,
             amount: line.cents.get(),
-            description: encryption::encrypt(vereniging, &format!("xaf_lines/{line_id}/description"), b"").await?,
+            description: encryption::encrypt(
+                vereniging,
+                &encryption::record("xaf_lines", line_id, "description"),
+                b""
+            )
+            .await?,
             account_id: None,
             kostenplaats_id: None,
             subkostenplaats_id: None,
@@ -669,7 +684,7 @@ async fn store_file(
         let line_id = ids.next().or_abort(500)?;
         let description = encryption::encrypt(
             vereniging,
-            &format!("xaf_lines/{line_id}/description"),
+            &encryption::record("xaf_lines", line_id, "description"),
             line.description.as_bytes(),
         )
         .await?;

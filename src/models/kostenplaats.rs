@@ -11,7 +11,7 @@ use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::validation::{Sometimes, invalid};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     Account, AccountChange, AccountId, AuditAction, AuditRecord, Kostenplaats, KostenplaatsId, LedgerPolicy,
     Subkostenplaats, User, VerenigingId,
@@ -40,7 +40,7 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when a name does not decrypt, and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) when a name does not decrypt, and the database's error.
     pub async fn labels(vereniging: VerenigingId) -> laravel::Result<HashMap<KostenplaatsId, String>> {
         let places = Self::query().filter(Self::vereniging_id.eq(vereniging)).get().await?;
         let mut labels = HashMap::with_capacity(places.len());
@@ -57,7 +57,7 @@ impl Kostenplaats {
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a validation error on `name` when it
     /// is blank and on `number` outside 100 to 999 or when another kostenplaats has it, and a
-    /// [`KeyError`].
+    /// [`KeyError`](encryption::KeyError).
     pub async fn add(actor: &User, number: i32, name: &str) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
@@ -91,14 +91,19 @@ impl Kostenplaats {
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a validation error on a blank
-    /// `name`, and a [`KeyError`].
+    /// `name`, and a [`KeyError`](encryption::KeyError).
     pub async fn rename(&mut self, actor: &User, name: &str) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let name = name.trim();
         if name.is_empty() {
             invalid!(name => "required");
         }
-        let name = encryption::encrypt(self.vereniging_id, &Self::name_record(self.id), name.as_bytes()).await?;
+        let name = encryption::encrypt(
+            self.vereniging_id,
+            &encryption::record("kostenplaatsen", self.id, "name"),
+            name.as_bytes(),
+        )
+        .await?;
         update!(self { name }).await?;
 
         self.audit(actor).await
@@ -280,13 +285,17 @@ impl Kostenplaatsgroep {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when a name does not decrypt, and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) when a name does not decrypt, and the database's error.
     pub async fn names(vereniging: VerenigingId) -> laravel::Result<BTreeMap<i16, String>> {
         let groups = Self::query().filter(Self::vereniging_id.eq(vereniging)).get().await?;
         let mut names = BTreeMap::new();
         for group in groups {
-            let plaintext = encryption::decrypt(vereniging, &name_record(group.id), &group.name).await?;
-            let name = String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable)?;
+            let name = encryption::decrypt_text(
+                vereniging,
+                &encryption::record("kostenplaatsgroepen", group.id, "name"),
+                &group.name,
+            )
+            .await?;
             names.insert(group.start, name);
         }
 
@@ -298,7 +307,7 @@ impl Kostenplaatsgroep {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` is not the penningmeester, and a [`KeyError`].
+    /// Returns a `403` when `actor` is not the penningmeester, and a [`KeyError`](encryption::KeyError).
     pub async fn name_all(actor: &User, names: &BTreeMap<i16, String>) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
@@ -319,7 +328,12 @@ impl Kostenplaatsgroep {
                         .await?;
                 }
                 (Some(group), false) => {
-                    let name = encryption::encrypt(vereniging, &name_record(group.id), wanted.as_bytes()).await?;
+                    let name = encryption::encrypt(
+                        vereniging,
+                        &encryption::record("kostenplaatsgroepen", group.id, "name"),
+                        wanted.as_bytes(),
+                    )
+                    .await?;
                     let row = Self::query().filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(group.id));
                     update!(row { name }).await?;
                 }
@@ -329,7 +343,12 @@ impl Kostenplaatsgroep {
                         .scalar::<KostenplaatsgroepId>()
                         .await?
                         .or_abort(500)?;
-                    let name = encryption::encrypt(vereniging, &name_record(id), wanted.as_bytes()).await?;
+                    let name = encryption::encrypt(
+                        vereniging,
+                        &encryption::record("kostenplaatsgroepen", id, "name"),
+                        wanted.as_bytes(),
+                    )
+                    .await?;
                     create!(Self {
                         id,
                         vereniging_id: vereniging,
@@ -366,8 +385,4 @@ async fn ensure_free(vereniging: VerenigingId, except: Option<KostenplaatsId>, n
     }
 
     Ok(())
-}
-
-fn name_record(id: KostenplaatsgroepId) -> String {
-    format!("kostenplaatsgroepen/{id}/name")
 }

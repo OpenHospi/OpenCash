@@ -259,14 +259,12 @@ impl MollieConnection {
     ///
     /// Returns a [`KeyError`] when it does not decrypt for this connection.
     pub async fn decrypt_refresh_token(&self) -> laravel::Result<String> {
-        let plain = encryption::decrypt(
+        encryption::decrypt_text(
             self.vereniging_id,
-            &record(self.id, "refresh_token"),
+            &encryption::record("mollie_connections", self.id, "refresh_token"),
             &self.refresh_token,
         )
-        .await?;
-
-        String::from_utf8(plain).map_err(|_| KeyError::Undecryptable.into())
+        .await
     }
 
     /// Decrypts the name of the Mollie organisation.
@@ -275,8 +273,12 @@ impl MollieConnection {
     ///
     /// Returns a [`KeyError`] when it does not decrypt for this connection.
     pub async fn organization_name(&self) -> laravel::Result<String> {
-        let plain =
-            encryption::decrypt(self.vereniging_id, &record(self.id, "organization"), &self.organization).await?;
+        let plain = encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("mollie_connections", self.id, "organization"),
+            &self.organization,
+        )
+        .await?;
         let stored: StoredOrganization = serde_json::from_slice(&plain).map_err(|_| KeyError::Undecryptable)?;
 
         Ok(stored.name)
@@ -625,10 +627,11 @@ impl MollieConnection {
     }
 }
 
-fn record(id: i64, field: &str) -> String {
-    format!("mollie_connections/{id}/{field}")
-}
-
 async fn seal(vereniging: VerenigingId, id: i64, field: &str, plaintext: &[u8]) -> laravel::Result<Vec<u8>> {
-    encryption::encrypt(vereniging, &record(id, field), plaintext).await
+    encryption::encrypt(
+        vereniging,
+        &encryption::record("mollie_connections", id, field),
+        plaintext,
+    )
+    .await
 }

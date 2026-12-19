@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, BankLine, Invitation, InvitationId, Notice, Passkey, PasskeyChange, User, UserId,
     VerenigingId,
@@ -100,7 +100,7 @@ impl Issuer {
     /// # Errors
     ///
     /// Returns [`IssuerError::SecretMissing`] for a first connection without a secret, a
-    /// [`KeyError`] when the data key cannot be unwrapped, and the database's error.
+    /// [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped, and the database's error.
     pub async fn connect(actor: &User, connection: Connection<'_>) -> laravel::Result<Self> {
         let vereniging = actor.vereniging_id;
         let Connection {
@@ -185,12 +185,10 @@ impl Issuer {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when it does not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt.
     pub async fn secret(&self) -> laravel::Result<String> {
-        let record = format!("issuers/{}/client_secret", self.id);
-        let plain = encryption::decrypt(self.vereniging_id, &record, &self.client_secret).await?;
-
-        String::from_utf8(plain).map_err(|_| KeyError::Undecryptable.into())
+        let record = encryption::record("issuers", self.id, "client_secret");
+        encryption::decrypt_text(self.vereniging_id, &record, &self.client_secret).await
     }
 
     /// Returns the scopes a sign-in asks.
@@ -230,7 +228,7 @@ impl Issuer {
     ///
     /// Returns [`IssuerError::NotInvited`] for an unknown subject without an invitation,
     /// [`IssuerError::OtherAccount`] when the subject or the invited user is linked to another
-    /// account, an [`InvitationError`](crate::models::InvitationError) for a used or voided invitation, a [`KeyError`] when the
+    /// account, an [`InvitationError`](crate::models::InvitationError) for a used or voided invitation, a [`KeyError`](encryption::KeyError) when the
     /// data key cannot be unwrapped, and the database's error.
     // NOTE: ASVS 5.0 6.8.1 and OIDC Core 1.0 section 5.7: an account is keyed by issuer plus `sub`, and
     // an e-mail address links nothing. Owner decision on #707 and #709 (2026-12-18): joining is by
@@ -273,7 +271,7 @@ impl Issuer {
     /// # Errors
     ///
     /// Returns [`IssuerError::OtherAccount`] when `user` has an issuer account already or another
-    /// account holds this one, a [`KeyError`] when the data key cannot be unwrapped, and the
+    /// account holds this one, a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped, and the
     /// database's error.
     // NOTE: OIDC Core 1.0 section 5.7 and ASVS 5.0 6.8.1: the link is issuer plus `sub`, never the
     // e-mail address; ASVS 5.0 6.3.7: a new way to sign in is notified (decision on #480, 2026-12-18).
@@ -296,7 +294,7 @@ impl Issuer {
     /// Keeps the issuer's `subject` on `user`, encrypted and with its blind index, with an audit
     /// record.
     async fn keep_subject(&self, user: &mut User, subject: &str, indexes: &[Vec<u8>]) -> laravel::Result<()> {
-        let record = format!("users/{}/issuer_subject", user.id);
+        let record = encryption::record("users", user.id, "issuer_subject");
         let sealed = encryption::encrypt(self.vereniging_id, &record, subject.as_bytes()).await?;
         update!(user {
             issuer_subject: Some(sealed),
@@ -312,7 +310,7 @@ impl Issuer {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped, and the database's error.
     // NOTE: Congressus kennisbank 2637210: the `bank` scope gives `IBAN` and `BIC`, no holder.
     pub async fn keep_iban(&self, user: &mut User, info: &UserInfo) -> laravel::Result<()> {
         if self.kind != IssuerKind::Congressus || !self.prefill_iban {
@@ -324,7 +322,7 @@ impl Issuer {
         });
         let (issuer_iban, issuer_iban_index) = match iban {
             Some(iban) => {
-                let record = format!("users/{}/issuer_iban", user.id);
+                let record = encryption::record("users", user.id, "issuer_iban");
                 let sealed = encryption::encrypt(self.vereniging_id, &record, iban.as_str().as_bytes()).await?;
                 let index = BankLine::index_of_counterparty(self.vereniging_id, iban.as_str()).await?;
                 (Some(sealed), Some(index))
@@ -388,7 +386,7 @@ impl Issuer {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped.
+    /// Returns a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped.
     pub async fn signs_in_as(&self, token: &IdToken, user: &User) -> laravel::Result<bool> {
         let Some(index) = &user.issuer_subject_index else {
             return Ok(false);
@@ -400,5 +398,10 @@ impl Issuer {
 }
 
 async fn seal(vereniging: VerenigingId, id: i64, secret: &str) -> laravel::Result<Vec<u8>> {
-    encryption::encrypt(vereniging, &format!("issuers/{id}/client_secret"), secret.as_bytes()).await
+    encryption::encrypt(
+        vereniging,
+        &encryption::record("issuers", id, "client_secret"),
+        secret.as_bytes(),
+    )
+    .await
 }
