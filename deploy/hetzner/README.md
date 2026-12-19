@@ -44,7 +44,7 @@ Nuremberg (NBG1).
 | `opencash-schedule.timer` | `opencash schedule:run` every minute | none |
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
-| `backup-new-key.timer` | `opencash-backup-new-key` every five minutes: starts `backup.service` when OpenBao lists a key the last backup did not, a new vereniging key or the `sign-in-lookup` key | none |
+| `backup-new-key.timer` | `opencash-backup-new-key` every five minutes: starts `backup.service` when the database holds a vereniging the last backup did not, so its Transit key is in a backup within minutes | none |
 | `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours, no restore test passed in the last 35 days, or the disk is fuller than 70% | none |
 | `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster here and a throwaway OpenBao on the OpenBao server, checks them, removes both | none |
 | `key-deletion.timer` | `opencash vereniging:delete-departed` at 03:30, as its own user `opencash-keys` with the only OpenBao token that deletes a key (`/etc/opencash/key-deletion.env`): deletes each vereniging that left, its key first, at most three a day | none |
@@ -130,12 +130,14 @@ first boot. The files go to:
   2026-12-19). The bucket restores in minutes, and the freed disk is room
   for the database.
 
-Before the snapshot, the backup lists OpenBao's key names
-(`LIST transit/keys`, names only, no key material) into
-`/var/lib/opencash-backup/keys`. Every five minutes `opencash-backup-new-key`
-lists them again and starts `backup.service` when a name is new, so a new
-vereniging key, or the `sign-in-lookup` key at the first sign-in, is in a
-backup within minutes. The OpenBao server holds no bucket key and no backup
+Before the snapshot, the backup writes the ids of the verenigingen into
+`/var/lib/opencash-backup/verenigingen`. The app makes a vereniging's
+Transit key before it stores the vereniging, so each of them has its key in
+that snapshot. Every five minutes `opencash-backup-new-key` reads the ids
+again and starts `backup.service` when one is new, so a new vereniging's key
+is in a backup within minutes. The `sign-in-lookup` key, made once at the
+first sign-in, waits for the nightly run. The backup token reaches no key
+names, so its policy stays as small as before. The OpenBao server holds no bucket key and no backup
 passphrase.
 
 The script fails when a step fails, and a failed `backup.service` mails
@@ -730,12 +732,16 @@ Ran on 2026-12-19 against OpenBao 2.7.3 on macOS with raft storage, a static
 seal and a certificate under a name-constrained CA made as
 `opencash-bao-tls` makes it: `bao operator init -format=json` answers
 `recovery_keys_b64`; the backup token renews itself, encrypts the canary,
-lists the key names (`transit/keys/` in its policy) and takes the snapshot
-over the HTTP API, and gets 403 on a `sys/` list and on a vereniging key;
+and takes the snapshot over the HTTP API, and gets 403 on a `sys/` list and
+on a vereniging key;
 the snapshot, the canary's ciphertext and the token sent as a tar to
 `opencash-bao-restore-test` (with macOS tar and no `setpriv`) restored and
 decrypted to the canary's text, a wrong token and a stdin that is no tar
-failed, and no folder or process stayed behind; OpenSSL 4.1 negotiated
+failed, and no folder or process stayed behind; the move as
+`opencash-bao-migrate` does it (a second instance with the first one's
+static key, a throwaway init, `raft snapshot restore -force`) left it
+unsealed, the old app token renewed, decrypted its old ciphertext and made a
+new key, both root tokens were gone, and a restart unsealed it again; OpenSSL 4.1 negotiated
 X25519MLKEM768 with TLS 1.3. OpenSSL 4.1 and rustls-webpki 0.103.17 accepted
 the certificate for `10.0.0.3` and `127.0.0.1` and refused one for
 `example.com` or `10.0.0.2` under that CA. `opencash-bao-tokens` set the
@@ -745,7 +751,7 @@ no token and a partial set.
 Not run anywhere: a real cloud-init boot on Hetzner, either first-boot
 script of the two-server design, the private network and `ufw`'s rule for
 port 8200, `curl --curves X25519MLKEM768` from Ubuntu 26.04 to OpenBao, the
-restore test over SSH between the servers, `opencash-bao-init` and
+restore test over SSH between the servers, `opencash-bao-init`, `opencash-bao-migrate` and
 `opencash-backup-new-key` on a server, the audit log's rotation with OpenBao
 reopening it, systemd starting the units and timers and their sandboxing,
 certbot against Let's Encrypt, an upload to Hetzner Object Storage, the

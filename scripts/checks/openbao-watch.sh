@@ -78,7 +78,6 @@ denied=$'1 error occurred:\n\t* permission denied\n\n'
   both "$app" update transit/decrypt/vereniging-7 $'1 error occurred:\n\t* invalid request\n\n'
   both "$backup" update auth/token/renew-self
   both "$backup" update transit/encrypt/restore-canary
-  both "$backup" list transit/keys/
   both "$backup" read sys/storage/raft/snapshot
 } >"$AUDIT_LOG"
 expect "the app and the backup" 0
