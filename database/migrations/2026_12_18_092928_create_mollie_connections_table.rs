@@ -64,6 +64,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // Who turned on booking Mollie's proposals without a click, and when; off when empty.
             table.foreign_id("automatic_by").nullable();
             table.timestamp_tz("automatic_at").nullable();
+            // The webhook subscription that starts the pull sooner, and its signing secret,
+            // encrypted as record `mollie_connections/<id>/webhook_secret`.
+            table.text("webhook_id").nullable();
+            table.binary("webhook_secret").nullable();
+            table.check(
+                "mollie_connections_webhook_check",
+                db::raw!("(webhook_id IS NULL) = (webhook_secret IS NULL) AND (webhook_secret IS NULL OR (length(webhook_secret) > 29 AND get_byte(webhook_secret, 0) = 1))"),
+            );
             table.unique(["vereniging_id"]);
             table
                 .foreign(["vereniging_id", "automatic_by"])
