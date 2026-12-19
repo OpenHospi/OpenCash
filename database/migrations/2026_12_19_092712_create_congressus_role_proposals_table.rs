@@ -82,6 +82,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("decided_by").nullable();
             table.timestamp_tz("decided_at").nullable();
             table.timestamp_tz("proposed_at").use_current();
+            // For a confirmed proposal, the day OpenCash found the membership behind it ended.
+            table.date("ended_on").nullable();
             table.unique(["vereniging_id", "membership_id", "kind"]);
             table
                 .foreign(["vereniging_id", "mapping_id"])
@@ -104,6 +106,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "congressus_role_proposals_decision_check",
                 db::raw!("(outcome IS NULL AND decided_by IS NULL AND decided_at IS NULL) OR (outcome IN ('confirmed', 'dismissed') AND decided_by IS NOT NULL AND decided_at IS NOT NULL)"),
+            );
+            table.check(
+                "congressus_role_proposals_ended_check",
+                db::raw!("ended_on IS NULL OR outcome = 'confirmed'"),
             );
             table.check(
                 "congressus_role_proposals_match_check",

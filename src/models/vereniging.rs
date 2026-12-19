@@ -63,6 +63,7 @@ pub enum MailKind {
     DeletionConfirmed,
     DeclaratieSubmitted(VerenigingId),
     BoekjaarReopened(VerenigingId),
+    CongressusRoleEnded(VerenigingId),
 }
 
 impl MailKind {
@@ -93,7 +94,9 @@ impl MailKind {
             | Self::RetentionNotice
             | Self::LeavingSet
             | Self::DeletionConfirmed => None,
-            Self::DeclaratieSubmitted(vereniging) | Self::BoekjaarReopened(vereniging) => Some(vereniging),
+            Self::DeclaratieSubmitted(vereniging)
+            | Self::BoekjaarReopened(vereniging)
+            | Self::CongressusRoleEnded(vereniging) => Some(vereniging),
         }
     }
 

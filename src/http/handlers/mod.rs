@@ -43,6 +43,7 @@ pub mod congressus_keys;
 pub mod congressus_role_syncs;
 pub mod congressus_roles;
 pub mod congressus_syncs;
+pub mod congressus_webhooks;
 pub mod corrections;
 pub mod csp_reports;
 pub mod current_session;

@@ -1876,6 +1876,8 @@ const nl = {
         confirm: 'Bevestigen',
         dismiss: 'Afwijzen',
         appointedOn: 'Benoemd door de ALV op',
+        ended: (name: string, role: string, date: string) =>
+            `${name} is sinds ${date} geen lid meer van de groep in Congressus. De rol ${role} blijft tot je die wijzigt.`,
         notConnected: 'Koppel eerst Congressus onder Koppelingen.',
     },
     congressusInvite: {
