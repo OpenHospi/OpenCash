@@ -3,8 +3,7 @@
 
 # Verwerkersovereenkomst OpenCash
 
-> **Concept, nog niet vastgesteld.** Versie van 18 december 2026. Geen jurist heeft deze tekst nagekeken en niemand kan hem al accepteren.
-> De tekst beschrijft OpenCash zoals het bij de start van de proef moet zijn. Werkt een maatregel dan nog niet, dan gaat hij uit de tekst voordat een vereniging accepteert.
+> Versie 1.0 van 19 december 2026. Vastgesteld door het bestuur van Stichting OpenHospi op 19 december 2026. Geen jurist heeft deze tekst nagekeken.
 
 In OpenCash staan gegevens van mensen: leden, leveranciers, vrijwilligers. De AVG vraagt dat jullie daarover afspraken maken met wie die gegevens voor jullie bewaart. Dat zijn deze afspraken.
 
@@ -155,12 +154,12 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 
 | | OpenCash | De vereniging |
 |---|---|---|
-| Naam | Stichting OpenHospi | vullen jullie in bij het accepteren |
-| Adres | Groningen. Het volledige adres staat in het handelsregister onder KvK-nummer 42025113. | vullen jullie in |
-| KvK-nummer | 42025113 | vullen jullie in, of "geen" |
+| Naam | Stichting OpenHospi | de naam die jullie bij de aanmelding gaven |
+| Adres | Groningen. Het volledige adres staat in het handelsregister onder KvK-nummer 42025113. | de plaats die jullie bij de aanmelding gaven; met een KvK-nummer staat het volledige adres in het handelsregister |
+| KvK-nummer | 42025113 | het KvK-nummer van de aanmelding, of geen |
 | Contact over privacy en datalekken | <privacy@opencash.nl>; telefoon: geen | het algemene e-mailadres van de vereniging, dat jullie bij de aanmelding gaven |
 | Namens de partij | Ruben Talstra, voorzitter | een bestuurslid: naam, functie, de verklaring dat die bevoegd is, datum |
-| Functionaris gegevensbescherming | geen | als jullie er een hebben: naam en e-mailadres (niet verplicht) |
+| Functionaris gegevensbescherming | geen | als jullie er een hebben, mailen jullie naam en e-mailadres aan <privacy@opencash.nl> (niet verplicht) |
 
 ## Bijlage II: de gegevens en hoelang ze blijven
 
@@ -189,9 +188,9 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 | Een boekjaar met de documenten | 7 jaar na het einde van het boekjaar, daarna nog 1 jaar. Dan verwijderen wij het. 3 maanden vooraf krijgt het bestuur bericht dat het op of na een datum verwijderd wordt. |
 | Een document dat nog nodig is, zoals een lopend contract of een openstaande factuur | 7 jaar na het einde van het boekjaar waarin het afliep, daarna nog 1 jaar als export |
 | Documenten over een gebouw of grond, als jullie btw-ondernemer zijn | tot 9 jaar na het jaar waarin jullie het gingen gebruiken, als dat later is dan hierboven; daarna nog 1 jaar als export |
-| Een account | zolang het bestaat; een gesloten account 30 dagen na het sluiten |
+| Een account | zolang jullie OpenCash gebruiken. Boekingen en het logboek verwijzen ernaar; moet een naam of e-mailadres weg, dan gaat dat zoals artikel 7 zegt. |
 | Een afgewezen declaratie | de bon en het rekeningnummer 12 maanden, de beslissing 7 jaar |
-| Jullie gebruiken OpenCash lang niet | Logt 24 maanden niemand met een rol in, dan mailen wij jullie en zetten wij de koppelingen met Mollie en Congressus uit. Alles blijft verder werken, en jullie zetten de koppelingen zelf weer aan. Wij verwijderen daarom niets eerder. |
+| Jullie gebruiken OpenCash lang niet | Logt 24 maanden niemand met een rol in, dan mailen wij jullie en zetten wij de koppelingen met Mollie en Congressus uit. Alles blijft verder werken. Logt iemand met een rol weer in, dan loopt Congressus weer; Mollie koppelt de penningmeester zelf opnieuw. Wij verwijderen daarom niets eerder. |
 | Jullie vertrekken | 30 dagen na de einddatum, dan verwijderen (artikel 15 en 16) |
 | De vereniging bestaat niet meer | 90 dagen na de vereffening, dan verwijderen (artikel 17) |
 | Back-ups | hoogstens 35 dagen |

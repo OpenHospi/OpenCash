@@ -15,8 +15,8 @@ use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
-    KvkExtractPolicy, LedgerPolicy, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging,
-    VerenigingStatus, today,
+    KvkExtractPolicy, LedgerPolicy, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, TakeoverPolicy,
+    TakeoverRequest, User, Vereniging, VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -72,6 +72,7 @@ pub async fn show(
             shell => shell(&user).await?,
             aanDeSlag => start(&user).await?,
             kvkUittreksel => kvk_extract(&user).await?,
+            overname => takeover(&user).await?,
             boekjaren,
             ledger,
             kascommissie,
@@ -94,6 +95,29 @@ async fn kvk_extract(user: &User) -> laravel::Result<Option<Value>> {
     };
 
     Ok(Some(json!({ "outcome": last })))
+}
+
+/// The open takeover request a role holder may object to, with the applicant and the last moment
+/// to object.
+async fn takeover(user: &User) -> laravel::Result<Option<Value>> {
+    if !user.can(TakeoverPolicy::object, ()).await? {
+        return Ok(None);
+    }
+    let Some(request) = TakeoverRequest::open(user.vereniging_id).await? else {
+        return Ok(None);
+    };
+    let until = request.objections_end()?;
+    if request.approved_at.is_some() || laravel::now().timestamp() >= until {
+        return Ok(None);
+    }
+    let applicant = request.applicant().await?.or_abort(500)?;
+
+    Ok(Some(json!({
+        "name": applicant.name,
+        "boardRole": request.board_role,
+        "requestedAt": request.requested_at,
+        "until": until,
+    })))
 }
 
 /// The "Aan de slag" list for the penningmeester and the aspirant-penningmeester, until every item

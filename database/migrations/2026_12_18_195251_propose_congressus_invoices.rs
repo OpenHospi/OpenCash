@@ -22,6 +22,29 @@ END $$;
 CREATE TRIGGER congressus_invoices_erase AFTER UPDATE OF erased_on ON boekjaren
     FOR EACH ROW WHEN (OLD.erased_on IS NULL AND NEW.erased_on IS NOT NULL)
     EXECUTE FUNCTION congressus_invoices_erase();
+
+-- A redaction of the description of an invoice's entry rewrites its details once, in the
+-- redaction's transaction; after that only a new data key changes them, and the sync leaves them
+-- (redacted() comes with the redactions table).
+CREATE FUNCTION congressus_invoice_redacted() RETURNS trigger LANGUAGE plpgsql
+    SET search_path = public, pg_temp AS $$
+BEGIN
+    IF current_user = 'opencash_rekey' THEN
+        RETURN NEW;
+    END IF;
+    IF (NEW.details, NEW.redacted_at) IS NOT DISTINCT FROM (OLD.details, OLD.redacted_at)
+        OR OLD.redacted_at IS NULL AND NEW.redacted_at IS NOT NULL
+           AND (redacted(OLD.vereniging_id, OLD.journal_entry_id, NULL, 'description')
+                OR redacted(OLD.vereniging_id, OLD.write_off_entry_id, NULL, 'description'))
+        OR OLD.redacted_at IS NULL AND NEW.redacted_at IS NULL THEN
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'the details of a redacted Congressus invoice are kept'
+        USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'congressus_invoices_redacted';
+END $$;
+CREATE TRIGGER redacted BEFORE UPDATE ON congressus_invoices
+    FOR EACH ROW EXECUTE FUNCTION congressus_invoice_redacted();
+GRANT SELECT (id, vereniging_id, details), UPDATE (details) ON congressus_invoices TO opencash_rekey;
 ";
 
 // What became of each Congressus sale invoice in Te verwerken, and the revenue account the
@@ -32,6 +55,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("journal_entry_id").nullable();
             table.foreign_id("write_off_entry_id").nullable();
             table.timestamp_tz("skipped_at").nullable();
+            // When a redaction took the personal data out of the details.
+            table.timestamp_tz("redacted_at").nullable();
             table.unique(["vereniging_id", "journal_entry_id"]);
             table.unique(["vereniging_id", "write_off_entry_id"]);
             table
@@ -49,6 +74,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "congressus_invoices_write_off_check",
                 db::raw!("write_off_entry_id IS NULL OR journal_entry_id IS NOT NULL"),
+            );
+            table.check(
+                "congressus_invoices_redacted_check",
+                db::raw!("redacted_at IS NULL OR journal_entry_id IS NOT NULL"),
             );
         })
         .await?;

@@ -1,0 +1,1 @@
+- A bank line that collects Congressus invoices by direct debit, named by invoice number or end-to-end id or as a batch of one day's direct debits, is proposed in Te verwerken and booked against the receivable with one click. A storno opens the invoice again. A line that differs from its invoices shows the difference and is booked by hand.

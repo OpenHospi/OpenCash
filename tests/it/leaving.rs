@@ -634,6 +634,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         // Lifts a preservation order, a line in the admin chain.
         "/admin/verenigingen/{admin_vereniging}/hold",
         "/admin/verenigingen/{admin_vereniging}/suspension",
+        // Refuses a takeover request, a line in the admin chain; the request stays.
+        "/admin/verenigingen/{admin_vereniging}/takeover",
         // A payment recorded in error in the register of payments to people, which books nothing.
         "/betalingen-aan-personen/{betaling}",
         // A read-in XAF before its confirmation, which books nothing; the database keeps a confirmed one.

@@ -52,6 +52,9 @@ pub enum MailKind {
     TeamAnswerNotice,
     DecisionNotice,
     TeamKvkExtractNotice,
+    TeamTakeoverNotice,
+    TakeoverRequested,
+    TakeoverObjected,
     AgreementConfirmed,
     AdminNotice,
     Dormancy,
@@ -81,6 +84,9 @@ impl MailKind {
             | Self::TeamAnswerNotice
             | Self::DecisionNotice
             | Self::TeamKvkExtractNotice
+            | Self::TeamTakeoverNotice
+            | Self::TakeoverRequested
+            | Self::TakeoverObjected
             | Self::AgreementConfirmed
             | Self::AdminNotice
             | Self::Dormancy

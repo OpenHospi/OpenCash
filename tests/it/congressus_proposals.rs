@@ -9,7 +9,7 @@ use app::congressus::money::Euros;
 use app::congressus::proposal::{Rate, Split, SplitError, split};
 use app::models::{
     Account, AccountId, AuditAction, AuditRecord, Boekjaar, BtwPlicht, BtwStatus, CongressusInvoice,
-    CongressusInvoiceId, CongressusSync, JournalLine, User, VerenigingId,
+    CongressusInvoiceId, CongressusSync, JournalLine, REDACTED, User, VerenigingId,
 };
 use laravel::http::client::HttpFake;
 use laravel::testing::prelude::*;
@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use crate::congressus_sync::{congressus, invoice, page, with_key};
 use crate::database::check_now;
+use crate::redactions::{redact, refusal};
 use crate::retention::{boekjaar_exists, run_on};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
@@ -118,7 +119,7 @@ fn an_invoice_that_does_not_add_up_is_refused() {
 
 /// A vereniging with a Congressus key whose sync read `invoices`; btw-plichtig from 1 September
 /// 2026 when `plichtig`.
-async fn synced(
+pub(crate) async fn synced(
     app: &Application,
     invoices: Vec<Value>,
     plichtig: bool,
@@ -135,7 +136,7 @@ async fn synced(
     Ok((a, pen, http))
 }
 
-async fn row(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<CongressusInvoice> {
+pub(crate) async fn row(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<CongressusInvoice> {
     vereniging
         .scope(async || {
             CongressusInvoice::query()
@@ -146,7 +147,7 @@ async fn row(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<Co
         .await
 }
 
-async fn id_of(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<CongressusInvoiceId> {
+pub(crate) async fn id_of(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<CongressusInvoiceId> {
     Ok(row(vereniging, congressus_id).await?.id)
 }
 
@@ -163,7 +164,7 @@ async fn account(vereniging: VerenigingId, number: &str) -> laravel::Result<Acco
 }
 
 /// The lines of an entry as (account number, signed cents, btw code).
-async fn entry_lines(
+pub(crate) async fn entry_lines(
     vereniging: VerenigingId,
     entry: app::models::JournalEntryId,
 ) -> laravel::Result<Vec<(String, i64, Option<String>)>> {
@@ -188,7 +189,7 @@ async fn entry_lines(
         .await
 }
 
-fn of(number: &str, cents: i64, code: Option<&str>) -> (String, i64, Option<String>) {
+pub(crate) fn of(number: &str, cents: i64, code: Option<&str>) -> (String, i64, Option<String>) {
     (number.to_owned(), cents, code.map(str::to_owned))
 }
 
@@ -201,7 +202,7 @@ async fn proposals(app: &Application, vereniging: VerenigingId, user: &User) -> 
         .expect("the invoices")
 }
 
-fn book(app: &Application, invoice: CongressusInvoiceId, body: Value) -> TestRequest {
+pub(crate) fn book(app: &Application, invoice: CongressusInvoiceId, body: Value) -> TestRequest {
     app.post(format!("/te-verwerken/congressus/{invoice}/boeking"))
         .json(body)
 }
@@ -211,7 +212,7 @@ fn write_off(app: &Application, invoice: CongressusInvoiceId) -> TestRequest {
         .json(json!({}))
 }
 
-async fn audited(vereniging: VerenigingId, action: AuditAction) -> laravel::Result<usize> {
+pub(crate) async fn audited(vereniging: VerenigingId, action: AuditAction) -> laravel::Result<usize> {
     vereniging
         .scope(async || {
             Ok(AuditRecord::query()
@@ -632,6 +633,54 @@ async fn the_invoices_go_with_their_boekjaar(app: Application) -> laravel::Resul
     assert!(!boekjaar_exists(a, first).await?, "the boekjaar is deleted");
     let left = a.scope(async || CongressusInvoice::query().get().await).await?;
     assert!(left.is_empty(), "no invoice of the boekjaar stays");
+
+    Ok(())
+}
+
+// NOTE: AVG art. 17 lid 1: the invoice the entry booked names the addressee and may describe its
+// lines; a redaction of the entry's description takes them out, and the next sync leaves them out.
+#[laravel::test]
+async fn a_redaction_takes_the_addressee_out_of_the_booked_invoice(app: Application) -> laravel::Result<()> {
+    let described = json!({
+        "items": [{ "name": "Contributie", "description": "Lid Synthetisch", "quantity": 1, "price": 10.0, "vat_percentage": 21 }],
+    });
+    let (a, pen, _http) = synced(&app, vec![invoice(301, described)], true).await?;
+    let id = id_of(a, 301).await?;
+    as_user(book(&app, id, json!({})), a, &pen)
+        .await
+        .assert_redirect_to("/settings/users");
+    let entry = row(a, 301).await?.journal_entry_id.expect("the invoice is booked");
+    let posted = a
+        .scope(async || app::models::JournalEntry::find_or_fail(entry).await)
+        .await?;
+
+    redact(
+        &app,
+        a,
+        &pen,
+        &posted,
+        json!({ "part": "description", "ground": "niet_nodig" }),
+    )
+    .await
+    .assert_redirect();
+    CongressusSync::run(a).await?;
+
+    let kept = row(a, 301).await?;
+    assert!(kept.redacted_at.is_some());
+    let details = a.scope(async || kept.decrypt_details().await).await?;
+    assert_eq!(details.addressee.as_deref(), Some(REDACTED));
+    assert_eq!(details.items[0].description.as_deref(), Some(REDACTED));
+    assert_eq!(
+        (details.member_id, details.number.as_deref()),
+        (Some(7), Some("SYN-301")),
+        "the write-off still finds the receivable"
+    );
+    let rewritten = refusal(
+        a,
+        &format!("UPDATE congressus_invoices SET details = details || '\\x00'::bytea WHERE id = {id}"),
+    )
+    .await;
+    assert!(rewritten.is_some(), "the redacted details are kept");
 
     Ok(())
 }

@@ -12,19 +12,20 @@ use crate::http::handlers::{
     accounts, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts, bank_line_bookings,
     bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen, boekjaar_adoptions,
     boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
-    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_invitations, congressus_invoice_bookings,
-    congressus_invoice_skips, congressus_invoice_write_offs, congressus_keys, congressus_syncs, corrections,
-    current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
-    declaratie_rejections, declaratie_settings, declaraties, document_currents, document_details, document_files,
-    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home,
-    iban_prefill, integrations, invitation_issuer, invitations, issuer_links, issuer_reauthentications, issuer_sign_in,
-    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, kvk_extracts, language, leaving,
-    mollie_authorizations, mollie_congressus_profiles, mollie_connections, mollie_days, mollie_invoices,
-    mollie_movements, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers, ontvanger_gegevens,
-    ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
-    recovery_codes, recurring_bookings, recurring_skips, redactions, reports, review_answers, rgs_moves, roles,
-    second_factor, sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings, signup, site,
-    skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_collections, congressus_invitations,
+    congressus_invoice_bookings, congressus_invoice_skips, congressus_invoice_write_offs, congressus_keys,
+    congressus_syncs, corrections, current_session, declaratie_approvals, declaratie_overview, declaratie_queue,
+    declaratie_receipts, declaratie_rejections, declaratie_settings, declaraties, document_currents, document_details,
+    document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key,
+    herziening_ratios, home, iban_prefill, integrations, invitation_issuer, invitations, issuer_links,
+    issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
+    kostenplaatsgroepen, kvk_extracts, language, leaving, mollie_authorizations, mollie_congressus_profiles,
+    mollie_connections, mollie_days, mollie_invoices, mollie_movements, mollie_openings, mollie_settlements,
+    mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
+    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings,
+    recurring_skips, redactions, reports, review_answers, rgs_moves, roles, second_factor, sessions, sign_in,
+    sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen,
+    subkostenplaatsen_layer, takeover, takeover_objections, te_verwerken, user_invitations, users,
     vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
@@ -102,6 +103,26 @@ pub fn routes(route: &mut Router) {
         route
             .post("/aanmelden/passkey", signup::passkey::store)
             .middleware(throttle_sign_in);
+        route.get("/overname", takeover::applicant::show);
+        route
+            .post("/overname", takeover::applicant::store)
+            .middleware(throttle_sign_in);
+        route.get("/overname/code", takeover::code::show);
+        route
+            .post("/overname/code", takeover::code::store)
+            .middleware(throttle_sign_in);
+        route
+            .put("/overname/code", takeover::code::update)
+            .middleware(throttle_sign_in);
+        route.get("/overname/uittreksel", takeover::extract::show);
+        // One extract of at most 5 MB, with room for the form around it, three a minute per IP address.
+        // NOTE: OWASP ASVS 5.0 2.4.1: each check reads a PDF and may fetch CRLs.
+        route
+            .post("/overname/uittreksel", takeover::extract::store)
+            .middleware(throttle_sign_in)
+            .middleware(LimitUploads::megabytes(6))
+            .middleware(Throttle::per_minute(3).bucket("kvk-extract"));
+        route.get("/overname/verstuurd", takeover::show);
     });
 
     // A signed-in user comes back here from a re-authentication at the issuer.
@@ -128,6 +149,7 @@ pub fn routes(route: &mut Router) {
             .post("/kvk-uittreksel", kvk_extracts::store)
             .middleware(LimitUploads::megabytes(6))
             .middleware(Throttle::per_minute(3).bucket("kvk-extract"));
+        route.post("/overname/bezwaar", takeover_objections::store);
         route.get("/beginbalans", beginbalans::show);
         route.post("/beginbalans", beginbalans::store);
         // One audit file of at most 32 MB, with room for the form around it.
@@ -202,6 +224,7 @@ pub fn routes(route: &mut Router) {
             "/te-verwerken/mollie-uitbetalingen/{settlement}",
             mollie_settlements::store,
         );
+        route.post("/te-verwerken/{line}/incasso", congressus_collections::store);
         route.post("/te-verwerken/mollie-facturen/{invoice}", mollie_invoices::store);
         route.post("/te-verwerken/mollie-bewegingen/{movement}", mollie_movements::store);
         route.post("/te-verwerken/congressus/overslaan", congressus_invoice_skips::store);

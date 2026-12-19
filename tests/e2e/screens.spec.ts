@@ -680,6 +680,23 @@ test('the Congressus invoices wait as proposals to book, write off or skip', asy
     );
 });
 
+test('a bank line that collects or returns Congressus invoices is booked with one click only without a difference', async ({
+    page,
+}) => {
+    await page.goto('/_fixtures/te-verwerken');
+    const lines = page.getByRole('table', { name: 'Bankregels te verwerken' });
+    const batch = lines.getByRole('row', { name: /SEPA incasso batch/ });
+    await expect(batch).toContainText('Incasso Congressus: 2026-0412, 2026-0418');
+    await batch.getByRole('button', { name: /Studievereniging Voorbeeld/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Boeken als incasso' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    const storno = lines.getByRole('row', { name: /Storno 2026-0412/ });
+    await expect(storno).toContainText('Storno Congressus: 2026-0412, weer open');
+    await expect(storno).toContainText(/Verschil -€\s5,00 met de facturen/);
+    await storno.getByRole('button', { name: /J\. Bakker/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Boeken als storno' })).toHaveCount(0);
+});
+
 test('a rejected vereniging sees the reason and the way to its export', async ({ page }) => {
     await page.goto('/_fixtures/home?banner=rejected');
     await expect(page.getByRole('main').getByText('Jullie aanmelding is afgewezen.', { exact: false })).toBeVisible();

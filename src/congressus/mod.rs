@@ -4,6 +4,7 @@
 //! The Congressus API, called with the API key a vereniging gave OpenCash (`docs/ARCHITECTURE.md`
 //! 4.4, "Congressus-API").
 
+pub mod collection;
 pub mod invoices;
 pub mod members;
 pub mod money;

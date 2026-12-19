@@ -52,7 +52,7 @@ END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_switches
     FOR EACH ROW EXECUTE FUNCTION xaf_switch_kept();
 
--- The encrypted columns of each table, which a new data key rewrites.
+-- The encrypted columns of each table, which a new data key rewrites as the rekey user.
 CREATE FUNCTION xaf_part_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     switch bigint := CASE TG_TABLE_NAME
@@ -64,7 +64,8 @@ DECLARE
         WHEN 'xaf_codes' THEN ARRAY['code', 'description'] ELSE ARRAY['description'] END;
 BEGIN
     IF xaf_switch_confirmed(OLD.vereniging_id, switch)
-        AND (TG_OP = 'DELETE' OR to_jsonb(OLD) - encrypted <> to_jsonb(NEW) - encrypted) THEN
+        AND (TG_OP = 'DELETE' OR to_jsonb(OLD) - encrypted <> to_jsonb(NEW) - encrypted
+             OR current_user <> 'opencash_rekey' AND to_jsonb(OLD) <> to_jsonb(NEW)) THEN
         RAISE EXCEPTION '% % of a confirmed xaf switch is kept', TG_TABLE_NAME, OLD.id
             USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = TG_TABLE_NAME || '_kept';
     END IF;
@@ -75,6 +76,14 @@ CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_files FOR EACH ROW EXECUTE FU
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_accounts FOR EACH ROW EXECUTE FUNCTION xaf_part_kept();
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_codes FOR EACH ROW EXECUTE FUNCTION xaf_part_kept();
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_lines FOR EACH ROW EXECUTE FUNCTION xaf_part_kept();
+-- The rekey user rewrites the encrypted columns of a confirmed switch, and reads what the trigger
+-- above needs to find the switch.
+GRANT SELECT (id, vereniging_id, journal_entry_id) ON xaf_switches TO opencash_rekey;
+GRANT SELECT (id, vereniging_id, xaf_switch_id, file), UPDATE (file) ON xaf_files TO opencash_rekey;
+GRANT SELECT (id, vereniging_id, xaf_switch_id, name), UPDATE (name) ON xaf_accounts TO opencash_rekey;
+GRANT SELECT (id, vereniging_id, xaf_switch_id, code, description), UPDATE (code, description)
+    ON xaf_codes TO opencash_rekey;
+GRANT SELECT (id, vereniging_id, xaf_file_id, description), UPDATE (description) ON xaf_lines TO opencash_rekey;
 
 -- A confirmed switch takes no new part either.
 CREATE FUNCTION xaf_part_added() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$

@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     CircleCheckIcon,
     CopyCheckIcon,
     CopyXIcon,
+    LandmarkIcon,
     NotebookPenIcon,
     RepeatIcon,
     SkipForwardIcon,
@@ -15,6 +16,7 @@ import {
 import { useState } from 'react';
 
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
+import { Collection } from '@/components/congressus-collection';
 import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
 import { FormDialog } from '@/components/form-dialog';
 import { type MollieDay, MollieDays } from '@/components/mollie-days';
@@ -93,6 +95,8 @@ export default function TeVerwerken({
     const v = t.teVerwerken;
     const format = useFormat();
     const decisions = useDecisions();
+    const { errors } = usePage().props;
+    const refused = errors.line ?? errors.invoices;
 
     return (
         <Page
@@ -180,6 +184,12 @@ export default function TeVerwerken({
                     ))}
                 </div>
             )}
+            {refused && (
+                <Alert variant="destructive" role="alert">
+                    <TriangleAlertIcon />
+                    <AlertDescription>{validationMessage(t, refused)}</AlertDescription>
+                </Alert>
+            )}
             {lines.length > 0 && (
                 <div className="overflow-x-auto rounded-lg border">
                     <Table>
@@ -237,7 +247,9 @@ export default function TeVerwerken({
                                             {format.money(line.cents)}
                                         </TableCell>
                                         <TableCell className="hidden md:table-cell">
-                                            {line.recurring ? (
+                                            {line.congressus ? (
+                                                <Collection collection={line.congressus} />
+                                            ) : line.recurring ? (
                                                 <div className="flex items-center gap-1">
                                                     <RepeatIcon className="size-4" aria-hidden />
                                                     {line.recurring.description}
@@ -262,6 +274,22 @@ export default function TeVerwerken({
                                                 <RowActions
                                                     name={who}
                                                     actions={[
+                                                        ...(line.congressus?.difference === 0
+                                                            ? [
+                                                                  {
+                                                                      label: line.congressus.storno
+                                                                          ? v.bookStorno
+                                                                          : v.bookCollection,
+                                                                      icon: LandmarkIcon,
+                                                                      onSelect: () =>
+                                                                          router.post(
+                                                                              `${TE_VERWERKEN}/${line.id}/incasso`,
+                                                                              {},
+                                                                              { preserveScroll: true },
+                                                                          ),
+                                                                  },
+                                                              ]
+                                                            : []),
                                                         ...(line.recurring
                                                             ? [
                                                                   {
