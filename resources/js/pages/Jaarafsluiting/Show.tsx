@@ -92,7 +92,8 @@ export default function Show({ boekjaren, boekjaar, checklist, open, term, canEd
                     {error('boekjaar')}
                 </p>
             )}
-            <Alert>
+            {/* The action button is wider than the room shadcn's alert keeps for it. */}
+            <Alert className="has-data-[slot=alert-action]:pr-28">
                 <CalendarClockIcon />
                 <AlertTitle>{j.due(date(term.due))}</AlertTitle>
                 <AlertDescription>
@@ -182,7 +183,7 @@ function CloseYear({ boekjaar, open }: { boekjaar: Props['boekjaar']; open: numb
                     <AlertDialogDescription>{j.closeLine}</AlertDialogDescription>
                 </AlertDialogHeader>
                 {open > 0 && (
-                    <p role="alert" className="text-sm text-destructive">
+                    <p role="alert" className="text-center text-sm text-destructive sm:text-left">
                         {j.closeOpen(open)}
                     </p>
                 )}

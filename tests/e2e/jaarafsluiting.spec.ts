@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { screenshot, signInAsPenningmeester } from './session';
 
-test('the penningmeester ticks the year-end checklist and records an extension of the term', async ({
+test('the penningmeester ticks the year-end checklist and sets the term of the jaarstukken', async ({
     page,
 }, testInfo) => {
     test.setTimeout(180_000);
