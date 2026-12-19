@@ -92,6 +92,7 @@ mod recovery;
 mod recurring_bookings;
 mod redactions;
 mod rekey_user;
+mod relaties;
 mod reports;
 mod reserves;
 mod retention;

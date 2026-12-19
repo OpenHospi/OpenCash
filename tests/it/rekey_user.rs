@@ -27,6 +27,8 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("mollie_codings", "recognition"),
         ("mollie_transactions", "recognition"),
         ("recurring_bookings", "iban_index"),
+        ("relaties", "congressus_member_index"),
+        ("relaties", "iban_index"),
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
         ("users", "congressus_member_index"),

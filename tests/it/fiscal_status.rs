@@ -129,6 +129,7 @@ async fn claim(pen: &User, on: Date, cents: i64) -> laravel::Result<()> {
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     };
     let lines = vec![line(id(to).await?, Side::Debit), line(id(from).await?, Side::Credit)];
     JournalEntry::post(pen, "fiscal-status-test", NewEntry::new(on, "Btw".to_owned(), lines)?).await?;
@@ -385,6 +386,7 @@ async fn sale(pen: &User, on: Date, btw: bool) -> laravel::Result<JournalEntry> 
         subkostenplaats: None,
         btw_code,
         rgs_mutatie: None,
+        relatie: None,
     };
     let lines = vec![
         line(id("1100").await?, Side::Debit, 12_100, None),

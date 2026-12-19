@@ -30,7 +30,7 @@ super::super::id! {
 /// The field of the blind index on a line key.
 pub(super) const KEY_INDEX: &str = "bank_lines.line_key";
 /// The field of the blind index on a counterparty's IBAN.
-const COUNTERPARTY_INDEX: &str = "bank_lines.counterparty";
+pub const COUNTERPARTY_INDEX: &str = "bank_lines.counterparty";
 
 /// A line of an imported statement. It waits in Te verwerken until the penningmeester books it,
 /// which gives it its entry.
@@ -378,6 +378,7 @@ impl BankLine {
                         btw_cents: form.btw_cents,
                         rubriek: None,
                         rgs_mutatie: None,
+                        relatie: None,
                     }],
                     concept: None,
                     recurring: None,
@@ -412,6 +413,7 @@ impl BankLine {
                             btw_cents: None,
                             rubriek: None,
                             rgs_mutatie: None,
+                            relatie: None,
                         },
                         BookingLine {
                             account: bank.account_id,
@@ -424,6 +426,7 @@ impl BankLine {
                             btw_cents: None,
                             rubriek: None,
                             rgs_mutatie: None,
+                            relatie: None,
                         },
                     ],
                     concept: None,

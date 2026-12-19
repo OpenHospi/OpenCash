@@ -15,6 +15,7 @@ pub mod rapporten;
 pub mod werk;
 
 use crate::kvk::extract::Outcome;
+use crate::models::relatie;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Deserialize;
@@ -206,6 +207,7 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
                 "number": format!("{:0<digits$}", row.number),
                 "name": row.name,
                 "kind": row.kind(),
+                "openItems": relatie::holds_open_items(&row.rgs),
             })
         })
         .collect();

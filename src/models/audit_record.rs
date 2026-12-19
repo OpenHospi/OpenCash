@@ -390,6 +390,13 @@ pub enum AuditAction {
     RecurringBookingSkipped,
     /// The penningmeester stopped a recurring booking.
     RecurringBookingStopped,
+    /// A relatie was added; the subject is the relatie.
+    RelatieAdded,
+    /// A relatie was renamed, given another kind or IBAN, or marked inactive; the subject is the
+    /// relatie.
+    RelatieChanged,
+    /// The name, IBAN and member id of a relatie were erased; the subject is the relatie.
+    RelatieForgotten,
     /// The penningmeester took a personal-data item out of a posted entry or its document; the
     /// subject is the redaction.
     PersonalDataRedacted,

@@ -45,6 +45,7 @@ pub(crate) async fn post(pen: &User, on: Date, debit: &str, credit: &str, cents:
             subkostenplaats: None,
             btw_code: None,
             rgs_mutatie: None,
+            relatie: None,
         })
     };
     let lines = vec![line(debit, Side::Debit).await?, line(credit, Side::Credit).await?];
