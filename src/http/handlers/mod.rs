@@ -20,7 +20,6 @@ pub mod bank_line_duplicates;
 pub mod bank_statements;
 pub mod beginbalans;
 pub mod begrotingen;
-pub mod bestuurswissels;
 pub mod betalingen_aan_personen;
 pub mod boekjaar_adoptions;
 pub mod boekjaar_closings;

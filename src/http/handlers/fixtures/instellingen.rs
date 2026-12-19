@@ -101,7 +101,6 @@ fn users(variant: &Variant) -> Page {
             hardwareKey => false,
             startSkipped => false,
             congressus => books,
-            wissel => "2026-06-24",
             tooFew => false,
         },
     )

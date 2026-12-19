@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 mod aan_de_slag;
+mod account_handovers;
 mod account_postings;
 mod accounts;
 mod admin;
@@ -16,7 +17,6 @@ mod bank_import;
 mod bank_zip;
 mod beginbalans;
 mod begroting;
-mod bestuurswissel;
 mod betalingen_aan_personen;
 mod boekjaren;
 mod bookings;

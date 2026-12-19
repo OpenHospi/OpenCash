@@ -1929,12 +1929,6 @@ const en: Messages = {
         confirmHandover: (name: string) => `Confirm the handover to ${name}`,
         handoverProposed: (name: string) => `Handover to ${name} proposed`,
         ownHandover: 'Hand over your own account',
-        wissel: 'Board change',
-        wisselTitle: 'Record a board change',
-        wisselDate: 'Date of the ALV',
-        wisselSubmit: 'Record',
-        wisselDone: (date: string) =>
-            `Board change of the ALV of ${date} recorded. Hand over below the accounts that go to a new person.`,
         tooFew: 'Give at least two people access, for example the treasurer and the chair.',
     },
     rekeningschema: {

@@ -363,7 +363,6 @@ pub const TENANT_TABLES: &[&str] = &[
     "sign_in_domains",
     "recovery_codes",
     "known_devices",
-    "bestuurswissels",
     "passkey_resets",
     "passkeys",
     "reserve_transfers",
