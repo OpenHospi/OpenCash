@@ -23,7 +23,7 @@ use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 use opencash_money::Cents;
 
-const SETTINGS: &str = "/settings/koppelingen";
+const SETTINGS: &str = "/settings/koppelingen/mollie";
 
 fn amount(value: &str) -> Value {
     json!({ "currency": "EUR", "value": value })
@@ -103,7 +103,7 @@ async fn connected(app: &Application, vereniging: VerenigingId, pen: &app::model
 
 fn balance(page: &TestResponse) -> Value {
     page.assert_inertia()
-        .prop("mollie")
+        .prop("details")
         .and_then(|mollie| mollie.get("balance"))
         .cloned()
         .unwrap_or_default()
@@ -199,7 +199,7 @@ async fn another_vereniging_never_sees_the_balance(app: Application) -> laravel:
     let http = holding("15.00", "0.00", "0.00");
 
     let page = as_user(app.get(SETTINGS), b, &pen_b).await;
-    assert_eq!(page.assert_inertia().prop("mollie"), Some(&Value::Null));
+    assert_eq!(page.assert_inertia().prop("details"), Some(&Value::Null));
     http.assert_not_sent(|request: &Request| request.url().contains("/v2/balances"));
 
     // B, without Mollie, closes its boekjaar without a word about A's difference.

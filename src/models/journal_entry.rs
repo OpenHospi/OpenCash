@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use crate::encryption;
 use crate::models::btw_aangifte::is_aangegeven;
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, BoekjaarId, BookingKind, Draft, DraftLine, KostenplaatsId, LedgerPolicy,
-    SubkostenplaatsId, User, UserId, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, BoekjaarId, BookingKind, Draft, DraftLine, KostenplaatsId,
+    LedgerPolicy, RelatieId, SubkostenplaatsId, User, UserId, VerenigingId, relatie,
 };
 
 super::id! {
@@ -53,6 +53,9 @@ pub enum PostingError {
     #[error("{0} lies before the switch to OpenCash; the XAF of the package before holds that part")]
     #[status(422)]
     BeforeSwitch(Date),
+    #[error("only a line on an account with open items per relatie names a relatie")]
+    #[status(422)]
+    RelatieElsewhere,
 }
 
 /// A line of an entry still to be posted.
@@ -68,6 +71,8 @@ pub struct NewLine {
     /// The RGS mutatie code: a level-5 code under the code of a balans account, which the database
     /// checks.
     pub rgs_mutatie: Option<String>,
+    /// Who owes or is owed the amount, on an account with open items per relatie only.
+    pub relatie: Option<RelatieId>,
 }
 
 /// An entry that balances, ready to post. Only [`NewEntry::new`] makes one.
@@ -164,6 +169,7 @@ impl NewEntry {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             });
         }
 
@@ -254,6 +260,8 @@ pub struct JournalLine {
     /// The RGS version of `rgs_mutatie`: the account's when the line was posted.
     pub rgs_version: Option<String>,
     pub rgs_mutatie: Option<String>,
+    /// Who owes or is owed the amount, on an account with open items per relatie only.
+    pub relatie_id: Option<RelatieId>,
 }
 
 impl JournalEntry {
@@ -420,6 +428,7 @@ impl JournalEntry {
                     btw_cents: None,
                     rubriek: line.btw_code,
                     rgs_mutatie: line.rgs_mutatie,
+                    relatie: line.relatie_id,
                 })
             })
             .collect::<laravel::Result<Vec<_>>>()?;
@@ -438,6 +447,7 @@ impl JournalEntry {
 
     async fn book(actor: &User, source: &str, entry: NewEntry, link: Link<'_>) -> laravel::Result<Self> {
         let vereniging = actor.vereniging_id;
+        check_relaties(vereniging, &entry.lines).await?;
         // The id comes first, because it is bound into the ciphertext.
         let id = db::query!("SELECT nextval('journal_entries_id_seq')")
             .scalar::<JournalEntryId>()
@@ -503,6 +513,7 @@ impl JournalEntry {
                     btw_code: line.btw_code,
                     rgs_version: None,
                     rgs_mutatie: line.rgs_mutatie,
+                    relatie_id: line.relatie,
                 })
             })
             .collect::<Vec<_>>();
@@ -520,6 +531,31 @@ impl JournalEntry {
 }
 
 /// The lines of `original` on the other side, for its reversal.
+/// Refuses a relatie on a line whose account holds no open items per relatie. The foreign key keeps
+/// the relatie in the vereniging.
+async fn check_relaties(vereniging: VerenigingId, lines: &[NewLine]) -> laravel::Result<()> {
+    let named: Vec<AccountId> = lines
+        .iter()
+        .filter(|line| line.relatie.is_some())
+        .map(|line| line.account)
+        .collect();
+    if named.is_empty() {
+        return Ok(());
+    }
+    let accounts = Account::query()
+        .filter(Account::vereniging_id.eq(vereniging) & Account::id.is_in(named))
+        .get()
+        .await?;
+    if accounts
+        .iter()
+        .all(|account| relatie::holds_open_items(&account.rgs_code))
+    {
+        Ok(())
+    } else {
+        Err(PostingError::RelatieElsewhere.into())
+    }
+}
+
 async fn reversal_lines(vereniging: VerenigingId, original: JournalEntryId) -> laravel::Result<Vec<NewLine>> {
     let lines = JournalLine::query()
         .filter(JournalLine::vereniging_id.eq(vereniging))
@@ -542,6 +578,7 @@ async fn reversal_lines(vereniging: VerenigingId, original: JournalEntryId) -> l
                 subkostenplaats: line.subkostenplaats_id,
                 btw_code: line.btw_code,
                 rgs_mutatie: line.rgs_mutatie,
+                relatie: line.relatie_id,
             })
         })
         .collect::<Result<Vec<_>, Overflow>>()

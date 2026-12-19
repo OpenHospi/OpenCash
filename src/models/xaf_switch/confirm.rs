@@ -345,6 +345,7 @@ impl XafSwitch {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             });
         }
         if lines.is_empty() {

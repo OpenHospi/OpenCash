@@ -110,7 +110,15 @@ export const screens: Screen[] = [
         'koppelingen',
         'export',
     ].map((section) => ({ slug: `instellingen-${section}`, path: `/_fixtures/instellingen/${section}` })),
-    { slug: 'instellingen-koppelingen-geen-sleutel', path: '/_fixtures/instellingen/koppelingen?state=geen-sleutel' },
+    { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
+    ...['', 'vernieuwen', 'leeg'].map((state) => ({
+        slug: `ponto${state && `-${state}`}`,
+        path: `/_fixtures/instellingen/ponto${state && `?state=${state}`}`,
+    })),
+    ...['', 'verlopen', 'leeg'].map((state) => ({
+        slug: `congressus${state && `-${state}`}`,
+        path: `/_fixtures/instellingen/congressus${state && `?state=${state}`}`,
+    })),
     ...['start', 'rekening', 'beginsaldo', 'onbereikbaar', 'geboekt'].map((state) => ({
         slug: `mollie-${state}`,
         path: `/_fixtures/instellingen/mollie?state=${state}`,

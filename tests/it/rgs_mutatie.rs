@@ -22,6 +22,7 @@ fn line(account: AccountId, side: Side, cents: i64, rgs_mutatie: Option<&str>) -
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: rgs_mutatie.map(str::to_owned),
+        relatie: None,
     }
 }
 

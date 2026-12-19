@@ -1,0 +1,376 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { router } from '@inertiajs/react';
+import { TriangleAlertIcon } from 'lucide-react';
+import { useState } from 'react';
+
+import { DatePicker } from '@/components/DatePicker';
+import { FormDialog } from '@/components/form-dialog';
+import { Hint } from '@/components/hint';
+import { Disconnect, type Integration, IntegrationPage } from '@/components/integration';
+import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { useFormat, useMessages, validationMessage } from '@/lang';
+import { Form, useForm } from '@/lib/form';
+
+/** The Mollie-saldo account beside Mollie's balance now. */
+interface Balance {
+    state: 'agrees' | 'differs' | 'unreachable';
+    mollie?: number;
+    ledger?: number;
+    difference?: number;
+}
+
+interface Opening {
+    state: 'proposed' | 'agrees' | 'unreachable';
+    on?: string;
+    mollie?: number;
+    ledger?: number;
+    difference?: number;
+}
+
+/** The day the pull reads from and the Mollie-saldo account, which change until something is booked. */
+interface Start {
+    proposed: string;
+    on: string;
+    /** Empty while the vereniging has no single Mollie-saldo account to take. */
+    account: string | null;
+    accounts: Numbered[];
+    locked: boolean;
+}
+
+/** What the penningmeester may change or still chooses: the start, then the opening entry. */
+interface Setup {
+    start?: Start;
+    opening?: Opening;
+    ledgerAccounts?: Numbered[];
+    /** The Mollie website profiles, to mark the one Congressus uses; only with a Congressus key. */
+    profiles?: { id: string; name: string }[] | 'unreachable';
+}
+
+/** The connected Mollie organisation; no key or token reaches the page. */
+interface Details {
+    organization: string;
+    connectedAt: string;
+    start: { on: string; account: string | null } | null;
+    congressusProfile: string | null;
+    balance: Balance | null;
+    /** Who turned on booking the proposals without a click, and when; null while it is off. */
+    automatic: { by: string; at: string; standsStill: boolean } | null;
+    /** The penningmeester's choices; empty for the other roles. */
+    setup: Setup;
+}
+
+interface Props {
+    integration: Integration;
+    details: Details | null;
+    canEdit: boolean;
+}
+
+const MOLLIE = '/integrations/mollie';
+
+// The Mollie page of Koppelingen: the vereniging's own Mollie account, connected through Mollie
+// Connect (docs/ARCHITECTURE.md 5.1). Only the penningmeester of an approved vereniging changes it.
+export default function Mollie({ integration, details, canEdit }: Props) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const format = useFormat();
+    const setup = details?.setup ?? {};
+
+    return (
+        <IntegrationPage
+            integration={integration}
+            canEdit={canEdit}
+            line={details ? k.connectedTo(details.organization, format.date(details.connectedAt)) : undefined}
+            actions={<Disconnect action={MOLLIE} confirm={k.disconnectConfirm} />}
+        >
+            {details && (
+                <div className="flex flex-col gap-6">
+                    {details.start && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <p className="text-sm">
+                                {k.startChosen(format.date(details.start.on), details.start.account)}
+                            </p>
+                            {setup.start && !setup.start.locked && setup.start.account && (
+                                <StartDialog start={setup.start} label={k.startChange} />
+                            )}
+                        </div>
+                    )}
+                    {details.balance && <BalanceSection balance={details.balance} />}
+                    {setup.start && !setup.start.account && (
+                        <Alert>
+                            <TriangleAlertIcon />
+                            <AlertDescription className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                {k.saldoAccountMissing}
+                                <StartDialog start={setup.start} label={k.saldoAccountChoose} />
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    {setup.opening && <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />}
+                    {setup.profiles && <ProfileForm profiles={setup.profiles} chosen={details.congressusProfile} />}
+                    {details.start && <AutomaticSwitch automatic={details.automatic} canEdit={canEdit} />}
+                </div>
+            )}
+        </IntegrationPage>
+    );
+}
+
+/**
+ * Books Mollie's proposals without a click; off by default, and only the penningmeester switches it.
+ * A setting whose penningmeester lost the role stands still until a penningmeester turns it on.
+ */
+function AutomaticSwitch({ automatic, canEdit }: { automatic: Details['automatic']; canEdit: boolean }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const format = useFormat();
+
+    return (
+        <div className="flex flex-col gap-4">
+            {automatic?.standsStill && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertDescription>{k.automaticStill(automatic.by)}</AlertDescription>
+                </Alert>
+            )}
+            <Field orientation="horizontal">
+                <Switch
+                    id="mollie-automatic"
+                    checked={automatic !== null && !automatic.standsStill}
+                    disabled={!canEdit}
+                    onCheckedChange={(on) => router.post(`${MOLLIE}/automatic`, { on }, { preserveScroll: true })}
+                />
+                <div className="flex flex-col">
+                    <div className="flex items-center gap-1">
+                        <FieldLabel htmlFor="mollie-automatic" className="font-normal">
+                            {k.automatic}
+                        </FieldLabel>
+                        <Hint text={k.automaticWhy} />
+                    </div>
+                    {automatic && !automatic.standsStill && (
+                        <p className="text-sm text-muted-foreground">
+                            {k.automaticOn(automatic.by, format.date(automatic.at))}
+                        </p>
+                    )}
+                </div>
+            </Field>
+        </div>
+    );
+}
+
+/** Marks the Mollie website profile Congressus takes its payments through, or none. */
+function ProfileForm({
+    profiles,
+    chosen,
+}: {
+    profiles: { id: string; name: string }[] | 'unreachable';
+    chosen: string | null;
+}) {
+    const t = useMessages();
+    const k = t.koppelingen;
+
+    if (profiles === 'unreachable') {
+        return (
+            <Alert>
+                <TriangleAlertIcon />
+                <AlertDescription>{k.profilesUnreachable}</AlertDescription>
+            </Alert>
+        );
+    }
+    return (
+        <Form
+            action={`${MOLLIE}/congressus`}
+            method="post"
+            options={{ preserveScroll: true }}
+            className="flex flex-col gap-4"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <Field data-invalid={errors.profile ? true : undefined}>
+                        <FieldLabel htmlFor="mollie-congressus-profile">{k.congressusProfile}</FieldLabel>
+                        <NativeSelect id="mollie-congressus-profile" name="profile" defaultValue={chosen ?? ''}>
+                            <NativeSelectOption value="">{k.noCongressusProfile}</NativeSelectOption>
+                            {profiles.map((profile) => (
+                                <NativeSelectOption key={profile.id} value={profile.id}>
+                                    {profile.name}
+                                </NativeSelectOption>
+                            ))}
+                        </NativeSelect>
+                        <FieldError>{errors.profile && validationMessage(t, errors.profile)}</FieldError>
+                    </Field>
+                    <Button type="submit" variant="outline" className="self-start" disabled={processing}>
+                        {k.congressusProfileSave}
+                    </Button>
+                </>
+            )}
+        </Form>
+    );
+}
+
+/** Changes the day the pull reads from and the Mollie-saldo account, in a dialog. */
+function StartDialog({ start, label }: { start: Start; label: string }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const [open, setOpen] = useState(false);
+    const form = useForm({ on: start.on, account: start.account ?? start.accounts[0]?.value ?? '', reason: '' });
+    const error = (field: keyof typeof form.data) => form.errors[field] && validationMessage(t, form.errors[field]);
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) form.reset();
+            }}
+            trigger={
+                <Button variant="outline" size="sm">
+                    {label}
+                </Button>
+            }
+            title={k.start}
+            submit={t.common.save}
+            disabled={form.processing}
+            onSubmit={() => form.post(`${MOLLIE}/start`, { preserveScroll: true, onSuccess: () => setOpen(false) })}
+        >
+            <DatePicker
+                name="on"
+                label={k.start}
+                defaultValue={start.on}
+                error={error('on')}
+                onValue={(on) => form.setData('on', on)}
+            />
+            <NumberedSelect
+                id="mollie-saldo"
+                name="account"
+                label={k.saldoAccount}
+                items={start.accounts}
+                defaultValue={form.data.account}
+                onValue={(account) => form.setData('account', account)}
+            />
+            {error('account') && <FieldError>{error('account')}</FieldError>}
+            {form.data.on > start.proposed && (
+                <>
+                    <Alert>
+                        <TriangleAlertIcon />
+                        <AlertDescription>{k.startLater}</AlertDescription>
+                    </Alert>
+                    <Field data-invalid={form.errors.reason ? true : undefined}>
+                        <FieldLabel htmlFor="mollie-reason">{k.startReason}</FieldLabel>
+                        <Textarea
+                            id="mollie-reason"
+                            name="reason"
+                            required
+                            value={form.data.reason}
+                            onChange={(event) => form.setData('reason', event.target.value)}
+                            aria-invalid={form.errors.reason ? true : undefined}
+                        />
+                        <FieldError>{error('reason')}</FieldError>
+                    </Field>
+                </>
+            )}
+        </FormDialog>
+    );
+}
+
+/** Shows the Mollie-saldo account beside Mollie's balance now, and the difference. */
+function BalanceSection({ balance }: { balance: Balance }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const { money, signed } = useFormat();
+
+    if (balance.state === 'unreachable') {
+        return (
+            <Alert variant="destructive">
+                <AlertDescription>{k.balanceUnreachable}</AlertDescription>
+            </Alert>
+        );
+    }
+
+    return (
+        <section aria-labelledby="mollie-balance" className="flex flex-col gap-2">
+            <h3 id="mollie-balance" className="font-medium">
+                {k.balance}
+            </h3>
+            <dl className="grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+                <dt>{k.openingMollie}</dt>
+                <dd className="text-right tabular-nums">{money(balance.mollie ?? 0)}</dd>
+                <dt>{k.openingLedger}</dt>
+                <dd className="text-right tabular-nums">{money(balance.ledger ?? 0)}</dd>
+                {balance.state === 'differs' && (
+                    <>
+                        <dt className="flex items-center gap-1 font-medium">
+                            <TriangleAlertIcon aria-hidden className="size-4 text-destructive" />
+                            {k.balanceDifference}
+                        </dt>
+                        <dd className="text-right font-medium tabular-nums">{signed(balance.difference ?? 0)}</dd>
+                    </>
+                )}
+            </dl>
+            {balance.state === 'agrees' && <p className="text-sm">{k.balanceAgrees}</p>}
+        </section>
+    );
+}
+
+/** Shows Mollie's balance at the start beside the books, and books the difference. */
+function OpeningForm({ opening, accounts }: { opening: Opening; accounts: Numbered[] }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const { date, money } = useFormat();
+
+    if (opening.state === 'unreachable') {
+        return (
+            <Alert variant="destructive">
+                <AlertDescription>{k.openingUnreachable}</AlertDescription>
+            </Alert>
+        );
+    }
+
+    return (
+        <section aria-labelledby="mollie-opening" className="flex flex-col gap-4">
+            <div>
+                <h3 id="mollie-opening" className="font-medium">
+                    {k.opening}
+                </h3>
+                {opening.on && <p className="text-sm text-muted-foreground">{k.openingAt(date(opening.on))}</p>}
+            </div>
+            <dl className="grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+                <dt>{k.openingMollie}</dt>
+                <dd className="text-right tabular-nums">{money(opening.mollie ?? 0)}</dd>
+                <dt>{k.openingLedger}</dt>
+                <dd className="text-right tabular-nums">{money(opening.ledger ?? 0)}</dd>
+                <dt className="font-medium">{k.openingDifference}</dt>
+                <dd className="text-right font-medium tabular-nums">{money(opening.difference ?? 0)}</dd>
+            </dl>
+            {opening.state === 'agrees' ? (
+                <p className="text-sm">{k.openingAgrees}</p>
+            ) : (
+                <Form
+                    action={`${MOLLIE}/opening`}
+                    method="post"
+                    options={{ preserveScroll: true }}
+                    className="flex flex-col gap-4"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <NumberedSelect
+                                id="mollie-opening-account"
+                                name="account"
+                                label={k.openingAgainst}
+                                items={accounts}
+                            />
+                            {errors.account && <FieldError>{validationMessage(t, errors.account)}</FieldError>}
+                            <Button type="submit" className="self-start" disabled={processing}>
+                                {k.openingPost}
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            )}
+        </section>
+    );
+}

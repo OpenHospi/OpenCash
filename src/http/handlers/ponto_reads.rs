@@ -8,6 +8,7 @@ use laravel::inertia::Inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::integrations;
+use crate::integrations::Integration;
 use crate::models::{IntegrationPolicy, PontoConnection, PontoRead, User};
 
 /// Queues a read that first has Ponto synchronize the accounts with the bank, with the address of
@@ -30,5 +31,5 @@ pub async fn store(
 
     inertia.flash("ponto", "reading");
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Ponto.slug()))
 }

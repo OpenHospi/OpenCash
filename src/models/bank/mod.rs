@@ -27,7 +27,7 @@ mod line;
 
 pub use file::{BankFile, BankFileId};
 pub use import::{BankStatement, BankStatements, Imported, PONTO, UPLOAD};
-pub use line::{BankLine, BankLineId, Duplicate, LineDetails, Processing, Proposal};
+pub use line::{BankLine, BankLineId, COUNTERPARTY_INDEX, Duplicate, LineDetails, Processing, Proposal};
 
 super::id! {
     /// Identifies a bank account of the vereniging.
@@ -161,25 +161,7 @@ impl BankAccount {
                 invalid!(kostenplaats => "kostenplaats");
             }
         }
-        // The id comes first, because it is bound into the ciphertext.
-        let id = db::query!("SELECT nextval('bank_accounts_id_seq')")
-            .scalar::<BankAccountId>()
-            .await?
-            .or_abort(500)?;
-        let bank = create!(BankAccount {
-            id,
-            vereniging_id: vereniging,
-            account_id: form.account,
-            iban: encryption::encrypt(
-                vereniging,
-                &encryption::record("bank_accounts", id, "iban"),
-                iban.as_str().as_bytes()
-            )
-            .await?,
-            iban_index: encryption::blind_index(vereniging, IBAN_INDEX, iban.as_str().as_bytes()).await?,
-            declared_by: actor.id,
-        })
-        .await?;
+        let bank = Self::declare(vereniging, form.account, &iban, actor.id, None).await?;
         let mut account = Account::query()
             .filter(Account::vereniging_id.eq(vereniging) & Account::id.eq(form.account))
             .first_or_fail()
@@ -191,7 +173,44 @@ impl BankAccount {
             .await?;
             AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await?;
         }
-        AuditRecord::write(Some(actor.id), AuditAction::BankAccountRegistered, id.into(), None).await?;
+
+        Ok(bank)
+    }
+
+    /// Stores bank account `iban` of `vereniging` on ledger account `account`, declared by
+    /// `declared_by`, from `source` when no request made it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's refusal of an IBAN or a ledger account that has a bank account, and a
+    /// [`KeyError`](encryption::KeyError).
+    pub async fn declare(
+        vereniging: VerenigingId,
+        account: AccountId,
+        iban: &Iban,
+        declared_by: UserId,
+        source: Option<&str>,
+    ) -> laravel::Result<Self> {
+        // The id comes first, because it is bound into the ciphertext.
+        let id = db::query!("SELECT nextval('bank_accounts_id_seq')")
+            .scalar::<BankAccountId>()
+            .await?
+            .or_abort(500)?;
+        let bank = create!(BankAccount {
+            id,
+            vereniging_id: vereniging,
+            account_id: account,
+            iban: encryption::encrypt(
+                vereniging,
+                &encryption::record("bank_accounts", id, "iban"),
+                iban.as_str().as_bytes()
+            )
+            .await?,
+            iban_index: encryption::blind_index(vereniging, IBAN_INDEX, iban.as_str().as_bytes()).await?,
+            declared_by,
+        })
+        .await?;
+        AuditRecord::write(Some(declared_by), AuditAction::BankAccountRegistered, id.into(), source).await?;
 
         Ok(bank)
     }

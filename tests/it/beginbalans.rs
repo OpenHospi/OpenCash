@@ -149,7 +149,9 @@ async fn the_penningmeester_posts_the_beginbalans_as_one_opening_entry(app: Appl
         .equals("saldi.1.cents", 50_000)
         .equals("saldi.1.credit", true)
         .equals("saldi.7.number", "1410")
-        .equals("saldi.7.cents", -100_000);
+        .equals("saldi.7.cents", -100_000)
+        // The debit lines above: 1.500,00 + 180,00 + 9.056,17 + 1.000,00, equal to the credit lines.
+        .equals("total", 1_173_617);
     app.get("/boekingen")
         .acting_as(&pen)
         .with_session(session(a))

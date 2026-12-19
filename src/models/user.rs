@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, Locale, PasskeyError, Role, VerenigingId};
 
+/// The field of the blind index of a Congressus member id, for a user and a relatie alike.
+pub const CONGRESSUS_MEMBER_INDEX: &str = "users.congressus_member";
+
 super::id! {
     /// Identifies a user.
     UserId
@@ -207,7 +210,7 @@ impl User {
     ///
     /// Returns a [`KeyError`] when the data key cannot be unwrapped.
     pub async fn index_of_congressus_member(vereniging: VerenigingId, member: i64) -> laravel::Result<Vec<u8>> {
-        encryption::blind_index(vereniging, "users.congressus_member", member.to_string().as_bytes()).await
+        encryption::blind_index(vereniging, CONGRESSUS_MEMBER_INDEX, member.to_string().as_bytes()).await
     }
 
     /// Links the user to a Congressus member, so the member's group memberships find the user,

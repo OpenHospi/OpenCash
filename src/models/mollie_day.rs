@@ -496,6 +496,7 @@ fn group_booking(
         btw_cents: None,
         rubriek: None,
         rgs_mutatie: None,
+        relatie: None,
     };
     let (kind, lines) = match coding.btw {
         Some(btw) => (

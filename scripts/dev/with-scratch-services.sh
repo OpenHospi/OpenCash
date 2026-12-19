@@ -9,7 +9,7 @@
 #   scripts/dev/with-scratch-services.sh <dir> -- npm run test:e2e
 #   scripts/dev/with-scratch-services.sh <dir> -- laravel make:migration <name>
 #
-# Both services listen on free ports on localhost and keep their data in a
+# Both services listen on free ports on 127.0.0.1 and keep their data in a
 # new folder under <dir>. PostgreSQL takes TLS 1.3 only, with the certificate
 # of scripts/dev/postgres-tls.sh, and DATABASE_URL verifies it
 # (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR,
@@ -81,23 +81,21 @@ echo "include '$run/tls/tls.conf'" >>"$run/pgdata/postgresql.conf"
 printf '%s\n' "fsync = off" "synchronous_commit = off" "full_page_writes = off" "autovacuum = off" \
   >>"$run/pgdata/postgresql.conf"
 # free_port closes the port it found before a server binds it, so another run can take it in
-# between; a server that cannot bind its port is started again on a new one. PostgreSQL starts when
-# it binds either localhost address, so one taken address counts as taken: localhost could reach
-# the other run's server.
+# between; a server that cannot bind its port is started again on a new one. Every scratch server
+# listens on 127.0.0.1 only, where free_port looks: on localhost PostgreSQL would also take ::1,
+# where the browser of another run's journeys tries its server first and read PostgreSQL's answer
+# as net::ERR_INVALID_HTTP_RESPONSE.
 for attempt in 1 2 3 4 5; do
   pg_port="$(free_port)"
   : >"$run/postgres.log"
-  if pg_ctl -D "$run/pgdata" -o "-p $pg_port -k ''" -l "$run/postgres.log" -w start >/dev/null; then
-    grep -q "could not bind" "$run/postgres.log" || break
-    pg_ctl -D "$run/pgdata" -m immediate -w stop >/dev/null
-  fi
+  pg_ctl -D "$run/pgdata" -o "-p $pg_port -k '' -c listen_addresses=127.0.0.1" -l "$run/postgres.log" -w start >/dev/null && break
   grep -q "Address already in use" "$run/postgres.log" && [[ $attempt -lt 5 ]] || {
     echo "$0: PostgreSQL did not start:" >&2
     tail -n 20 "$run/postgres.log" >&2
     exit 1
   }
 done
-admin="host=localhost port=$pg_port user=postgres dbname=postgres sslmode=verify-full sslrootcert=$run/tls/ca.crt"
+admin="host=127.0.0.1 port=$pg_port user=postgres dbname=postgres sslmode=verify-full sslrootcert=$run/tls/ca.crt"
 psql "$admin" -q -v ON_ERROR_STOP=1 -f "$root/database/roles.sql" -c "ALTER ROLE opencash_owner CREATEDB" -c "CREATE DATABASE opencash OWNER opencash_owner"
 
 token="$(openssl rand -hex 24)"
@@ -132,7 +130,7 @@ for attempt in 1 2 3 4 5; do
 done
 unset BAO_ADDR BAO_TOKEN
 
-export DATABASE_URL="postgres://opencash@localhost:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
+export DATABASE_URL="postgres://opencash@127.0.0.1:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
 export OPENBAO_ADDR="http://127.0.0.1:$bao_port" OPENBAO_TOKEN="$token"
 # The tests run only against an OpenBao named as thrown away after the run (src/testing.rs).
 export OPENBAO_THROWAWAY_ADDR="$OPENBAO_ADDR"

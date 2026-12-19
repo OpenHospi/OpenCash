@@ -125,6 +125,12 @@ pub struct AccountAttributes {
     pub reference: String,
     pub reference_type: String,
     pub currency: String,
+    /// `checking`, `savings`, `securities`, `card` or `psp`.
+    #[serde(default)]
+    pub subtype: Option<String>,
+    /// The bank's description of the account.
+    #[serde(default)]
+    pub description: Option<String>,
     /// When the bank's consent ends, as Ponto expects it.
     #[serde(default)]
     pub authorization_expiration_expected_at: Option<String>,

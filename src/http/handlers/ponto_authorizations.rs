@@ -11,6 +11,7 @@ use laravel::url;
 use serde::{Deserialize, Serialize};
 
 use crate::http::handlers::integrations;
+use crate::integrations::Integration;
 use crate::models::{IntegrationPolicy, PontoConnection, PontoConnectionError, User};
 use crate::oidc;
 use crate::ponto::{Access, PontoClient, PontoError};
@@ -70,7 +71,7 @@ pub async fn show(
     };
     inertia.flash("ponto", outcome);
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Ponto.slug()))
 }
 
 async fn connect(user: &User, ponto: &PontoClient, code: &str, verifier: &str, source: &str) -> laravel::Result<()> {

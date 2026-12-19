@@ -81,6 +81,7 @@ fn line(
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie,
+        relatie: None,
     })
 }
 

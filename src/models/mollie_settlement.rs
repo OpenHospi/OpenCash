@@ -241,6 +241,7 @@ impl MollieSettlement {
                         btw_cents: None,
                         rubriek: None,
                         rgs_mutatie: None,
+                        relatie: None,
                     }],
                     concept: None,
                     recurring: None,

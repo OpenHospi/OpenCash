@@ -493,6 +493,7 @@ impl Declaratie {
                 btw_cents: btw.and(form.btw_cents),
                 rubriek: None,
                 rgs_mutatie: None,
+                relatie: None,
             }],
             concept: None,
             recurring: None,

@@ -1,0 +1,1 @@
+- A euro checking or savings account the penningmeester links through Ponto becomes a bank account of the vereniging by itself, on a free bank or savings account of the chart or a new one after the bank accounts.

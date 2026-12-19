@@ -268,6 +268,7 @@ fn equity_line(account: AccountId, side: Side, amount: Amount, rgs_mutatie: Opti
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie,
+        relatie: None,
     }
 }
 

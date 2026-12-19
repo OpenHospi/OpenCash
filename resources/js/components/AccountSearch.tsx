@@ -27,6 +27,8 @@ export interface Account {
     name: string;
     kostenplaats?: string | null;
     kind?: AccountKind;
+    /** Whether a line on the account names a relatie: the debiteuren and crediteuren. */
+    openItems?: boolean;
 }
 
 interface Props {

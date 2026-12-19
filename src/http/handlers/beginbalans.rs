@@ -112,24 +112,37 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
         }
         _ => Value::Null,
     };
-    let saldi: Vec<Value> = if entry.is_none() && !can_enter {
+    let rows = if entry.is_none() && !can_enter {
         Vec::new()
     } else {
-        beginbalans::saldi(&boekjaar, entry.as_ref())
-            .await?
-            .into_iter()
-            .map(|saldo| {
-                json!({
-                    "account": saldo.account,
-                    "number": saldo.number,
-                    "name": if english { saldo.name_en } else { saldo.name },
-                    "kind": saldo.kind,
-                    "credit": saldo.side == Side::Credit,
-                    "cents": saldo.cents,
-                })
-            })
-            .collect()
+        beginbalans::saldi(&boekjaar, entry.as_ref()).await?
     };
+    // The posted opening entry balances, so its debit total is its credit total.
+    let total: Option<i64> = entry.is_some().then(|| {
+        rows.iter()
+            .map(|saldo| {
+                if saldo.side == Side::Credit {
+                    -saldo.cents
+                } else {
+                    saldo.cents
+                }
+            })
+            .filter(|signed| *signed > 0)
+            .sum()
+    });
+    let saldi: Vec<Value> = rows
+        .into_iter()
+        .map(|saldo| {
+            json!({
+                "account": saldo.account,
+                "number": saldo.number,
+                "name": if english { saldo.name_en } else { saldo.name },
+                "kind": saldo.kind,
+                "credit": saldo.side == Side::Credit,
+                "cents": saldo.cents,
+            })
+        })
+        .collect();
 
     Ok(inertia::render(
         "Beginbalans/Show",
@@ -141,6 +154,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
             canAddDocument => can_add_document,
             documents,
             saldi,
+            total,
             assetLines => asset_lines,
             kostenplaatsen => if can_add_document { journal_entries::kostenplaatsen(user.vereniging_id).await? } else { Vec::new() },
             assetLife => Asset::settings(user.vereniging_id).await?.afschrijvingstermijn,

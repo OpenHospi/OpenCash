@@ -1,0 +1,1 @@
+- Gebruikers en rollen no longer offers Rol intrekken or Rol wijzigen where OpenCash would refuse it: not on the only penningmeester's row, and not on the penningmeester's own row. A penningmeester hands their role over in a bestuurswissel.
