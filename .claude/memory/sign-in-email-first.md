@@ -1,6 +1,6 @@
 ---
 name: sign-in-email-first
-description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's OIDC issuer; each vereniging has its own sign-in link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15)
+description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's OIDC issuer; joining is by invitation only, with no per-vereniging link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15)
 metadata:
   type: project
 ---
@@ -15,12 +15,12 @@ or any generic issuer); the vereniging registers that app itself. OpenCash
 registers no platform-wide Google or Microsoft app. Without an issuer
 the user signs in with a passkey (WebAuthn with user verification), which
 is how the first penningmeester signs up: confirm the e-mail address by a
-link, then create a passkey and receive recovery codes. Each vereniging also gets its
-own fixed, readable sign-in link (`/v/<slug>`, chosen once, never following a
-name change, changed only by the OpenCash team with a redirect from the old
-one; owner 2026-12-16) that goes straight to its issuer (or the passkey), for
-members with a gmail or university address; invitations use it (owner,
-2026-12-15). Full-ledger roles (penningmeester, bestuur, kascommissie,
+link, then create a passkey and receive recovery codes. Joining is by invitation only (owner, 2026-12-18, #707): a sign-in at an
+issuer without an invitation creates no account. The address lookup finds
+gmail and university addresses too, so there is one sign-in screen and no
+link per vereniging; nothing lives under `/v/`. The invitation offers the
+vereniging's issuer next to the passkey, and that sign-in links the account
+on `iss` plus `sub`. Full-ledger roles (penningmeester, bestuur, kascommissie,
 aspirant-penningmeester) signing in through an issuer add a passkey or
 a hardware security key in OpenCash, never TOTP (owner, 2026-12-15; ASVS
 5.0 6.3.3 at level 3; issue #57). Synced passkeys count, under the
