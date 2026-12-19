@@ -151,31 +151,45 @@ pub async fn personen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     ))
 }
 
-/// Shows the beginbalans of a boekjaar: one start balance per balance account, checked against the
-/// eindsaldo of last year where that exists.
+/// Shows the beginbalans of the first boekjaar as posted, with the fixed assets made of its line on
+/// Inventaris; `?state=invoer` shows the form before it is posted.
 pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let row = |number: &str, name: &str, kind: &str, cents: i64, previous: Option<i64>| json!({ "number": number, "name": name, "kind": kind, "cents": cents, "previous": previous, "matches": previous.is_none_or(|p| p == cents) });
+    let entering = variant.state == "invoer" && writes(&variant.role);
+    let saldo = |account: u32, number: &str, name: &str, kind: &str, cents: i64| {
+        json!({
+            "account": account, "number": number, "name": name, "kind": kind,
+            "credit": matches!(kind, "eigenVermogen" | "schuld"), "cents": cents,
+        })
+    };
+    let posted = !entering;
     Ok(inertia::render(
-        "Fixtures/Beginbalans",
+        "Beginbalans/Show",
         props! {
             shell => shell(&variant),
-            "canBook" => writes(&variant.role),
-            kostenplaatsen => kostenplaatsen(),
-            // Start balances on an asset account and how many fixed assets were made from each.
-            assetLines => json!([{ "line": 1, "account": "0100", "date": "2026-09-01", "cost": 150000, "assets": 2 }]),
-            boekjaar => "2026-2027",
-            rows => json!([
-                row("0100", "Inventaris", "bezitting", 150000, Some(150000)),
-                row("1000", "Kas", "bezitting", 18000, Some(18000)),
-                row("1100", "Bank", "bezitting", 905617, Some(905617)),
-                row("1200", "Debiteuren", "bezitting", 30000, Some(32500)),
-                row("0500", "Algemene reserve", "eigenVermogen", 500000, Some(500000)),
-                row("0510", "Bestemmingsreserve lustrum", "eigenVermogen", 300000, Some(300000)),
-                row("0520", "Reserve nieuwe tap", "eigenVermogen", 250000, Some(250000)),
-                row("0530", "Reserve jubileumboek", "eigenVermogen", 50000, Some(50000)),
-                row("1410", "Te betalen declaraties", "schuld", 3617, None),
+            boekjaar => json!({ "id": 3, "label": "2026-2027", "date": "2026-09-01" }),
+            entry => posted.then(|| json!({ "id": 1, "number": "2026-0001" })),
+            canEnter => entering,
+            xaf => Value::Null,
+            canAddDocument => posted && writes(&variant.role),
+            documents => json!([]),
+            saldi => json!([
+                saldo(1, "0100", "Inventaris", "bezitting", 150000),
+                saldo(10, "1000", "Kas", "bezitting", 18000),
+                saldo(11, "1100", "Bank", "bezitting", 905617),
+                saldo(14, "1200", "Debiteuren", "bezitting", 30000),
+                saldo(3, "0500", "Algemene reserve", "eigenVermogen", 500000),
+                saldo(4, "0510", "Bestemmingsreserve lustrum", "eigenVermogen", 300000),
+                saldo(5, "0520", "Reserve nieuwe tap", "eigenVermogen", 250000),
+                saldo(6, "0530", "Reserve jubileumboek", "eigenVermogen", 50000),
+                saldo(22, "1410", "Te betalen declaraties", "schuld", 3617),
             ]),
-            total => json!({ "debit": 1103617, "credit": 1103617 }),
+            assetLines => if posted {
+                json!([{ "line": 1, "account": "0100 Inventaris", "date": "2026-09-01", "cost": 150000, "assets": 2 }])
+            } else {
+                json!([])
+            },
+            kostenplaatsen => kostenplaatsen(),
+            assetLife => 5,
         },
     ))
 }
