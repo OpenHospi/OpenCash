@@ -8,6 +8,9 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use crate::http::handlers::reports::export::Table;
+use crate::models::Locale;
+
 use super::{
     KOSTENPLAATSEN, Variant, accounts, bank_lines, kostenplaats_ids, kostenplaatsen, numbered, shell,
     subkostenplaats_ids, writes,
@@ -268,6 +271,7 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
             }),
             open,
             term => json!({ "months": 6, "due": "2027-02-28", "extension": null }),
+            grondslagen => Table::new(Locale::Nl, "grondslagen", String::new())?.text("grondslagenDefault")?,
             bestemming => json!({
                 "result": 95000,
                 "lines": [{ "account": 4, "name": "0510 Bestemmingsreserve lustrum", "added": 150000, "withdrawn": 184000 }],
