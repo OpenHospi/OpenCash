@@ -184,7 +184,7 @@ test('a booking dated in a closed boekjaar says so under Datum', async ({ page }
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
-    // The boekjaar that holds today closes once the next one is open.
+    // The boekjaar that holds today closes once the next one is open, with a reason for the open year-end points.
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('link', { name: 'Boekjaren' }).click();
     await page.getByRole('button', { name: 'Volgend boekjaar openen' }).click();
@@ -194,7 +194,11 @@ test('a booking dated in a closed boekjaar says so under Datum', async ({ page }
         .getByRole('button', { name: /afsluiten\?$/ })
         .last()
         .click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Afsluiten' }).click();
+    const closing = page.getByRole('alertdialog');
+    await closing.getByRole('button', { name: 'Afsluiten' }).click();
+    await closing.getByLabel('Reden').fill('Synthetisch: de kas wordt in januari geteld');
+    await closing.getByRole('button', { name: 'Afsluiten' }).click();
+    await expect(closing).toHaveCount(0);
     await expect(page.getByText('Afgesloten')).toBeVisible();
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
