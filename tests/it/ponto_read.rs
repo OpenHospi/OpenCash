@@ -192,7 +192,7 @@ async fn a_refused_refresh_token_asks_for_a_renewed_consent(app: Application) ->
     assert!(connection(a).await?.expect("a connection").reauthorize);
     let page = as_user(app.get(SETTINGS), a, &pen).await;
     assert_eq!(
-        page.assert_inertia().prop("ponto").expect("the connection")["reauthorize"],
+        page.assert_inertia().prop("details").expect("the connection")["reauthorize"],
         true
     );
 
