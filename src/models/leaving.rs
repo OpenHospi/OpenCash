@@ -401,6 +401,7 @@ impl Vereniging {
 /// is not here.
 pub const TENANT_TABLES: &[&str] = &[
     "congressus_invoices",
+    "congressus_revenue_accounts",
     "herziening_ratios",
     "congressus_keys",
     "dormancy_notices",
@@ -425,6 +426,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "ontvangers",
     "vrijwilligersregeling_jaren",
     "leave_recipients",
+    "agreement_acceptances",
     "leave_dates",
     "payment_file_declaraties",
     "payment_files",

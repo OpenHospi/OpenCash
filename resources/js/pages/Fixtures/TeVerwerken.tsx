@@ -10,6 +10,8 @@ import {
     UploadIcon,
 } from 'lucide-react';
 
+import type { BankChoices } from '@/components/bank-line-dialog';
+import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
 import { PossibleDuplicate } from '@/components/possible-duplicate';
@@ -47,10 +49,15 @@ export default function TeVerwerken({
     canBook,
     accounts,
     lines,
-}: {
+    invoices,
+    receivables,
+    ...choices
+}: BankChoices & {
     canBook: boolean;
     accounts: BankAccount[];
     lines: Line[];
+    invoices: InvoiceProposal[];
+    receivables: Receivables;
 }) {
     const t = useMessages();
     const format = useFormat();
@@ -210,6 +217,7 @@ export default function TeVerwerken({
                     </TableBody>
                 </Table>
             </div>
+            <CongressusInvoices invoices={invoices} receivables={receivables} canBook={canBook} {...choices} />
         </Page>
     );
 }

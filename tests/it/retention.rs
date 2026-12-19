@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The retention schedule: each boekjaar stays 7 years after its end, one more year for the
-//! export only, and then goes after three notices (docs/ARCHITECTURE.md 4.11).
+//! The retention schedule: each boekjaar stays 7 years after its end and one more, on every page
+//! until it goes, after one notice three months before (docs/ARCHITECTURE.md 4.11).
 
 use app::config::database::ADMIN_CONNECTION;
 use app::models::retention::{self, RetentionMail, RetentionMailing};
@@ -135,8 +135,8 @@ pub(crate) async fn run_on(app: &Application, on: Date) -> laravel::Result<()> {
     retention::run().await
 }
 
-// NOTE: BW 2:10 lid 3 and AWR art. 52 lid 4 (7 years); docs/ARCHITECTURE.md 4.11 (owner,
-// 2026-12-15): one more year as an export, notices 3 months, 1 month and 1 week before.
+// NOTE: BW 2:10 lid 3 and AWR art. 52 lid 4 (7 years); docs/ARCHITECTURE.md 4.11 (#759 decision 6):
+// one more year, on every page until it goes, and one notice 3 months before, "op of na <datum>".
 #[laravel::test]
 async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
@@ -156,19 +156,13 @@ async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: 
     let bank = a.scope(async || account("1100").await).await?;
     let pages = reports(&books, bank);
 
-    // The first boekjaar ends 2027-08-31: in the app until 2034-08-31, then the export only.
-    app.travel_to(date(2034, 8, 31).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    // The first boekjaar ends 2027-08-31 and is kept until 2035-08-31, on every page.
+    app.travel_to(date(2035, 8, 31).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
     app.get(format!("/boekingen/{}", books.expense))
         .acting_as(&pen)
         .with_session(session(a))
         .await
         .assert_ok();
-    app.travel_to(date(2034, 9, 1).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
-    app.get(format!("/boekingen/{}", books.expense))
-        .acting_as(&pen)
-        .with_session(session(a))
-        .await
-        .assert_not_found();
     app.get(format!("/exports/{}", books.first))
         .acting_as(&pen)
         .with_session(session(a))
@@ -183,27 +177,30 @@ async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: 
         queue.pushed::<RetentionMailing>().is_empty(),
         "no notice before 3 months"
     );
-    for (on, notices) in [
-        (date(2035, 5, 31), 1),
-        (date(2035, 6, 1), 1),
-        (date(2035, 7, 31), 2),
-        (date(2035, 8, 24), 3),
-        (date(2035, 8, 31), 3),
+    for on in [
+        date(2035, 5, 31),
+        date(2035, 6, 1),
+        date(2035, 7, 31),
+        date(2035, 8, 24),
+        date(2035, 8, 31),
     ] {
         run_on(&app, on).await?;
-        assert_eq!(queue.pushed::<RetentionMailing>().len(), notices, "notices on {on}");
+        assert_eq!(queue.pushed::<RetentionMailing>().len(), 1, "one notice by {on}");
         assert!(boekjaar_exists(a, books.first).await?, "kept on {on}");
     }
     let pushed = queue.pushed::<RetentionMailing>();
     let job = pushed[0].job();
-    assert_eq!((job.vereniging, job.boekjaar), (a, books.first));
+    assert_eq!(
+        (job.vereniging, job.boekjaar, job.deleted_from),
+        (a, books.first, date(2035, 9, 1))
+    );
 
     let mail = mail::fake();
     app.job(RetentionMailing { ..*job }).await.assert_succeeded();
     mail.assert_sent_where::<RetentionMail>(|notice| {
         notice
             .subject()
-            .ends_with(" wordt op 2035-09-01 uit OpenCash verwijderd")
+            .ends_with(" wordt op of na 2035-09-01 uit OpenCash verwijderd")
             && notice.has_to("pen@example.test")
             && notice.text().is_some_and(|text| {
                 text.contains("2026-09-01") && text.contains("2027-08-31") && text.contains("2035-09-01")
@@ -243,7 +240,6 @@ async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: 
     })
     .await?;
 
-    app.travel_to(date(2034, 9, 1).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
     let after = figures(&app, a, &pen, &pages).await;
     assert_eq!(before, after, "every report of a later boekjaar is the same");
 

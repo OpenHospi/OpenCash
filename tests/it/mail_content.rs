@@ -134,15 +134,14 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
     app.job(RetentionMailing {
         vereniging: a,
         boekjaar,
-        first: true,
         xaf_file: None,
+        deleted_from: date(2035, 9, 1),
     })
     .await
     .assert_succeeded();
     app.job(DormancyMailing {
         vereniging: a,
         since: date(2027, 1, 15),
-        months: 18,
     })
     .await
     .assert_succeeded();
@@ -179,7 +178,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         UnknownDeviceMail => 1, [VERENIGING];
         FailedSecondFactorMail => 1, [VERENIGING];
         RetentionMail => 1, [VERENIGING, "2026-09-01", "2027-08-31", "2035-09-01", "/settings/export"];
-        DormancyMail => 1, [VERENIGING, "2027-01-15", "2029-01-15"];
+        DormancyMail => 1, [VERENIGING, "2027-01-15"];
         LeavingMail => 1, [VERENIGING, "2027-06-30", "/settings/export"];
     );
     assert!(
@@ -202,7 +201,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         let email = mail::render(RecoveryCodeMail::new(locale, "482913")?)?;
         assert_carries("RecoveryCodeMail", email.html(), email.text(), &["482913"]);
         let kept = vec!["2026-0003 (D12, D13)".to_owned()];
-        let email = mail::render(KeptMail::new(locale, VERENIGING, kept, date(2036, 8, 31))?)?;
+        let email = mail::render(KeptMail::new(locale, VERENIGING, kept, date(2036, 9, 1))?)?;
         assert!(email.subject().contains(VERENIGING), "{}", email.subject());
         assert_carries(
             "KeptMail",
