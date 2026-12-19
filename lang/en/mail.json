@@ -158,9 +158,6 @@
             "in_use": "Already in use (claim)",
             "none": "No KvK number"
         },
-        "fast_lane": "Fast lane",
-        "yes": "Yes",
-        "no": "No",
         "button": "View signup",
         "why": "You get this e-mail because this address receives the signups for the OpenCash team."
     },

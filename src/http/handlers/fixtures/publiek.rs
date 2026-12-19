@@ -124,7 +124,6 @@ pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) 
             "Utrecht",
             Some(VerenigingKind::Studievereniging),
             KvkCheck::Passed,
-            true,
             url::to("/admin/verenigingen/3"),
         )?),
         "kvk-uittreksel" => mail::render(TeamKvkExtractMail::new(
