@@ -57,7 +57,7 @@ pub async fn callback(
             inertia.flash("signIn", "groups");
             Ok(redirect!(sign_in::show))
         }
-        Err(SignInError::Unreachable(_)) => {
+        Err(SignInError::Unreachable) => {
             tracing::warn!("admin sign-in: Google could not be reached");
             inertia.flash("signIn", "unavailable");
             Ok(redirect!(sign_in::show))
