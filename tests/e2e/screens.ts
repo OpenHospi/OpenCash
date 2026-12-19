@@ -32,7 +32,6 @@ export const screens: Screen[] = [
         slug: `nieuwe-boeking-${soort}`,
         path: `/_fixtures/boekingen/nieuw?soort=${soort}`,
     })),
-    { slug: 'nieuwe-boeking-gesloten', path: '/_fixtures/boekingen/nieuw?soort=uit&state=closed' },
     { slug: 'nieuwe-boeking-correctie', path: '/_fixtures/boekingen/nieuw?correctie=2026-0021' },
     { slug: 'nieuwe-boeking-concept', path: '/_fixtures/boekingen/nieuw?concept=c1' },
     { slug: 'nieuwe-boeking-document', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1' },

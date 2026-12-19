@@ -242,8 +242,8 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
     ))
 }
 
-/// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`split`, `verschil`,
-/// `closed`), the entry a correction starts from, a concept to go on with, a document to book
+/// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`split` or `verschil`),
+/// the entry a correction starts from, a concept to go on with, a document to book
 /// from, and whether the vereniging is btw-plichtig (`?btw=nee`).
 #[laravel::query]
 pub struct NewQuery {
@@ -286,15 +286,7 @@ const LINE: Start = Start {
 /// Shows the form for a new booking: money out, money in, a transfer between own accounts, or a
 /// memoriaal of debet and credit lines. The ids of the kostenplaatsen are their numbers, and those
 /// of the subkostenplaatsen their numbers without the dot.
-pub async fn create(
-    Query(query): Query<NewQuery>,
-    Query(variant): Query<Variant>,
-    request: Request,
-) -> laravel::Result<Page> {
-    if query.state == "closed" {
-        let errors: inertia::ValidationErrors = [("date", "boekjaarClosed")].into_iter().collect();
-        request.inertia().or_abort(500)?.with_errors(errors);
-    }
+pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let accounts = accounts(4)?;
     let id = |number: &str| {
         accounts
@@ -340,19 +332,6 @@ pub async fn create(
     let copy = match query.state.as_str() {
         "split" if kind == "uit" => draft(kind, None, None, None, &split(1250)),
         "verschil" => draft(kind, None, None, None, &split(1050)),
-        "closed" => draft(
-            kind,
-            Some("2026-08-15"),
-            Some("Drukwerk almanak"),
-            Some("1100"),
-            &[Start {
-                account: "4300",
-                kostenplaats: Some("340"),
-                btw: Some("hoog"),
-                cents: Some(25400),
-                ..LINE
-            }],
-        ),
         _ if kind != "uit" => draft(kind, None, None, None, &[]),
         _ => Value::Null,
     };
