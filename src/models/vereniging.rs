@@ -155,6 +155,10 @@ pub struct Vereniging {
     /// The btw-id, encrypted under the vereniging's key as record `verenigingen/<id>/btw_id`.
     #[default]
     pub btw_id: Option<Vec<u8>>,
+    /// The grondslagen of the toelichting the penningmeester wrote, encrypted under the
+    /// vereniging's key as record `verenigingen/<id>/grondslagen`.
+    #[default]
+    pub grondslagen: Option<Vec<u8>>,
     /// The omzetbelastingnummer, encrypted under the vereniging's key as record
     /// `verenigingen/<id>/omzetbelastingnummer`.
     #[default]
