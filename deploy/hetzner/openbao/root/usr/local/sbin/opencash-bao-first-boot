@@ -9,7 +9,7 @@ set -euo pipefail
 umask 077
 grep -qx 'VERSION_ID="26.04"' /etc/os-release ||
   { echo "opencash-bao-first-boot: needs Ubuntu 26.04, as the app server" >&2; exit 1; }
-ip -4 -o addr show | grep -q ' inet 10\.0\.0\.3/' ||
+grep -q ' inet 10\.0\.0\.3/' < <(ip -4 -o addr show) ||
   { echo "opencash-bao-first-boot: no 10.0.0.3; attach the server to the network opencash with --ip 10.0.0.3 before the rebuild" >&2; exit 1; }
 
 work="$(mktemp -d)"
