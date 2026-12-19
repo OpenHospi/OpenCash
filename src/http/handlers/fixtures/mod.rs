@@ -19,6 +19,7 @@ use crate::kvk::extract::Outcome;
 use crate::models::relatie;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -44,6 +45,20 @@ pub struct Variant {
 /// bestuur and the kascommissie.
 fn reads_ledger(role: &str) -> bool {
     matches!(role, "" | "penningmeester" | "aspirant" | "bestuur" | "kascommissie")
+}
+
+/// Adds synthetic amounts as checked cents, as the real reports do.
+fn total(amounts: impl IntoIterator<Item = i64>) -> laravel::Result<i64> {
+    let mut sum = Cents::ZERO;
+    for cents in amounts {
+        sum = sum.checked_add(Cents::new(cents)?)?;
+    }
+    Ok(sum.get())
+}
+
+/// Subtracts one synthetic amount from another as checked cents.
+fn minus(from: i64, cents: i64) -> laravel::Result<i64> {
+    Ok(Cents::new(from)?.checked_sub(Cents::new(cents)?)?.get())
 }
 
 /// Whether the role books and changes things: only the penningmeester.
@@ -506,6 +521,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 "requestedAt": "2026-12-15T09:12:00Z",
                 "until": "2026-12-29T09:12:00Z",
             })),
+            pontoConsent => Value::Null,
             ledger,
             kascommissie,
             declaraties,
