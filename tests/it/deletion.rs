@@ -270,7 +270,15 @@ async fn the_admin_user_reaches_only_the_definer_triggers_of_its_decisions(_app:
     )
     .select_as::<String>()
     .await?;
-    assert_eq!(reachable, ["admin_audit_records_lift", "admin_audit_records_suspend",]);
+    assert_eq!(
+        reachable,
+        [
+            // Copies the reason of a suspension or its lift to the vereniging's own notice (#745).
+            "admin_audit_reasons_tell",
+            "admin_audit_records_lift",
+            "admin_audit_records_suspend",
+        ]
+    );
     let executable = db::query!(
         "SELECT p.proname::text FROM pg_proc p
           WHERE p.prosecdef AND p.pronamespace = 'public'::regnamespace
