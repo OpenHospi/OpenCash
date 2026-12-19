@@ -1,0 +1,1 @@
+- OpenCash now hears Ponto's webhooks. When a bank account is added in Ponto, a synchronization finishes or the consent is renewed, the accounts are read right away instead of at the next scheduled read. Every call is checked against Ponto's signature first.

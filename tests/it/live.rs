@@ -16,18 +16,40 @@ pub struct Keys {
     pub mollie_client_secret: Option<String>,
     pub mollie_test_api_key: Option<String>,
     pub mollie_test_access_token: Option<String>,
+    /// The Ponto Connect sandbox application, as `PONTO_*` in `.env.example` names it.
+    pub ponto: Vec<(&'static str, String)>,
+    /// The checkout the relative Ponto certificate paths start from.
+    pub dir: String,
 }
+
+/// The settings of the Ponto Connect application, by their environment names.
+const PONTO: [&str; 9] = [
+    "PONTO_CLIENT_ID",
+    "PONTO_CLIENT_SECRET",
+    "PONTO_APPLICATION_ID",
+    "PONTO_CERTIFICATE_PATH",
+    "PONTO_PRIVATE_KEY_PATH",
+    "PONTO_PRIVATE_KEY_PASSPHRASE",
+    "PONTO_CA_CHAIN_PATH",
+    "PONTO_API_URL",
+    "PONTO_AUTHORIZATION_URL",
+];
 
 static KEYS: LazyLock<Keys> = LazyLock::new(|| {
     let dir = std::env::var("OPENCASH_LIVE_ENV_DIR").unwrap_or_else(|_| env!("CARGO_MANIFEST_DIR").to_owned());
     laravel::Application::configure()
-        .for_testing(dir)
-        .with_config(|config, env| {
+        .for_testing(dir.clone())
+        .with_config(move |config, env| {
             config.set(Keys {
                 mollie_client_id: env.get("MOLLIE_CLIENT_ID"),
                 mollie_client_secret: env.get("MOLLIE_CLIENT_SECRET"),
                 mollie_test_api_key: env.get("MOLLIE_TEST_API_KEY"),
                 mollie_test_access_token: env.get("MOLLIE_TEST_ACCESS_TOKEN"),
+                ponto: PONTO
+                    .into_iter()
+                    .filter_map(|name| env.get(name).map(|value| (name, value)))
+                    .collect(),
+                dir: dir.clone(),
             });
         })
         .create()

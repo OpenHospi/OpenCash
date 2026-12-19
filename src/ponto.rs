@@ -27,8 +27,10 @@ use crate::config::ponto::{Ponto, Settings};
 use crate::outbound::{Answer, Api, Unanswered};
 
 mod transaction;
+mod webhook;
 
 pub use transaction::{Transaction, TransactionAttributes, cents};
+pub use webhook::{Webhook, WebhookKeys};
 
 /// The scopes OpenCash asks: account information, the organisation's name at user info, and a
 /// refresh token. Never `pi`: OpenCash initiates no payment.
@@ -61,6 +63,9 @@ pub enum PontoError {
     /// Ponto's answer is not the document the call expects; the field names it, never a value.
     #[error("Ponto's answer has no valid {0}")]
     Unreadable(&'static str),
+    /// A webhook call fails a check of its signature; the field names the check.
+    #[error("the webhook call fails the check of its {0}")]
+    Unsigned(&'static str),
 }
 
 impl From<Unanswered> for PontoError {
@@ -266,7 +271,10 @@ struct Link {
     api: Api,
     client_id: String,
     client_secret: String,
+    application_id: String,
     authorization_url: String,
+    /// The Isabel API Hub's keys that sign webhook calls, outside the Ponto Connect base.
+    webhook_keys: String,
 }
 
 /// Why the Ponto application could not be set up; the server does not start then.
@@ -342,7 +350,9 @@ impl Link {
             },
             client_id: settings.client_id.to_owned(),
             client_secret: settings.client_secret.to_owned(),
+            application_id: settings.application_id.to_owned(),
             authorization_url: settings.authorization_url.to_owned(),
+            webhook_keys: format!("{}/webhooks/keys", settings.api_url),
         })
     }
 }
