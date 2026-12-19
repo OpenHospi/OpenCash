@@ -6,7 +6,7 @@ use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::http::middleware::ABSOLUTE;
 use crate::models::{AuditAction, AuditRecord, Issuer, User, UserId, VerenigingId};
 use crate::oidc::{self, Standing};
@@ -45,7 +45,7 @@ impl IssuerGrant {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) when the data key cannot be unwrapped, and the database's error.
     pub async fn keep(user: &User, refresh_token: &str) -> laravel::Result<()> {
         let vereniging = user.vereniging_id;
         // The id comes first, because it is bound into the ciphertext.
@@ -53,7 +53,12 @@ impl IssuerGrant {
             .scalar::<i64>()
             .await?
             .or_abort(500)?;
-        let sealed = encryption::encrypt(vereniging, &record(id), refresh_token.as_bytes()).await?;
+        let sealed = encryption::encrypt(
+            vereniging,
+            &encryption::record("issuer_grants", id, "refresh_token"),
+            refresh_token.as_bytes(),
+        )
+        .await?;
         create!(IssuerGrant {
             id,
             vereniging_id: vereniging,
@@ -70,7 +75,7 @@ impl IssuerGrant {
     ///
     /// # Errors
     ///
-    /// Returns the database's error and a [`KeyError`]; an issuer that does not answer is asked
+    /// Returns the database's error and a [`KeyError`](encryption::KeyError); an issuer that does not answer is asked
     /// again at the next run.
     pub async fn check_due() -> laravel::Result<()> {
         let before = laravel::now().minus(CHECK_EVERY.seconds()).timestamp();
@@ -144,13 +149,16 @@ impl IssuerGrant {
                 .await?;
             return Ok(None);
         };
-        let plain = encryption::decrypt(vereniging, &record(self.id), &self.refresh_token).await?;
-
         Ok(Some(Due {
             token_endpoint: issuer.token_endpoint.clone(),
             client_id: issuer.client_id.clone(),
             secret: issuer.secret().await?,
-            refresh_token: String::from_utf8(plain).map_err(|_| KeyError::Undecryptable)?,
+            refresh_token: encryption::decrypt_text(
+                vereniging,
+                &encryption::record("issuer_grants", self.id, "refresh_token"),
+                &self.refresh_token,
+            )
+            .await?,
         }))
     }
 }
@@ -169,8 +177,4 @@ async fn revoked(vereniging: VerenigingId, user: UserId) -> laravel::Result<()> 
         .await?;
 
     AuditRecord::write(None, AuditAction::IssuerRevoked, user.into(), None).await
-}
-
-fn record(id: i64) -> String {
-    format!("issuer_grants/{id}/refresh_token")
 }

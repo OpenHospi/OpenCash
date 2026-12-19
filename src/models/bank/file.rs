@@ -60,7 +60,12 @@ impl BankFile {
             ends_on,
         })
         .await?;
-        let sealed = encryption::encrypt(file.vereniging_id, &record(id), bytes).await?;
+        let sealed = encryption::encrypt(
+            file.vereniging_id,
+            &encryption::record("bank_files", id, "original"),
+            bytes,
+        )
+        .await?;
         storage::put(&file.path(), sealed).await?;
         AuditRecord::write(Some(actor.id), AuditAction::BankFileKept, id.into(), None).await?;
 
@@ -90,7 +95,12 @@ impl BankFile {
     pub async fn original(&self) -> laravel::Result<Vec<u8>> {
         let sealed = storage::get_with_limit(&self.path(), LIMIT).await?;
 
-        encryption::decrypt(self.vereniging_id, &record(self.id), &sealed).await
+        encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("bank_files", self.id, "original"),
+            &sealed,
+        )
+        .await
     }
 
     /// Moves the stored file to the vereniging's current data key during a data key replacement,
@@ -102,7 +112,13 @@ impl BankFile {
     /// the storage's error.
     pub(crate) async fn reencrypt(&self) -> laravel::Result<bool> {
         let sealed = storage::get_with_limit(&self.path(), LIMIT).await?;
-        let Some(resealed) = encryption::reseal(self.vereniging_id, &record(self.id), &sealed).await? else {
+        let Some(resealed) = encryption::reseal(
+            self.vereniging_id,
+            &encryption::record("bank_files", self.id, "original"),
+            &sealed,
+        )
+        .await?
+        else {
             return Ok(false);
         };
         storage::put(&self.path(), resealed).await?;
@@ -113,8 +129,4 @@ impl BankFile {
     fn path(&self) -> String {
         format!("bank_files/{}/{}/original", self.vereniging_id, self.id)
     }
-}
-
-fn record(id: BankFileId) -> String {
-    format!("bank_files/{id}/original")
 }

@@ -166,7 +166,14 @@ impl RecurringBooking {
             .or_abort(500)?;
         let (iban, iban_index) = match iban {
             Some(iban) => (
-                Some(encryption::encrypt(vereniging, &record(id, "iban"), iban.as_bytes()).await?),
+                Some(
+                    encryption::encrypt(
+                        vereniging,
+                        &encryption::record("recurring_bookings", id, "iban"),
+                        iban.as_bytes(),
+                    )
+                    .await?,
+                ),
                 Some(BankLine::index_of_counterparty(vereniging, &iban).await?),
             ),
             None => (None, None),
@@ -174,7 +181,7 @@ impl RecurringBooking {
         let recurring = create!(Self {
             id,
             vereniging_id: vereniging,
-            form: encryption::encrypt(vereniging, &record(id, "form"), &form).await?,
+            form: encryption::encrypt(vereniging, &encryption::record("recurring_bookings", id, "form"), &form).await?,
             iban,
             iban_index,
             account_id,
@@ -368,7 +375,12 @@ impl RecurringBooking {
     ///
     /// Returns a [`KeyError`] when the form does not decrypt for this template.
     pub async fn draft(&self) -> laravel::Result<Draft> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id, "form"), &self.form).await?;
+        let plaintext = encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("recurring_bookings", self.id, "form"),
+            &self.form,
+        )
+        .await?;
         let mut draft: Draft = serde_json::from_slice(&plaintext).map_err(|_| KeyError::Undecryptable)?;
         draft.date = Some(self.next_on);
 
@@ -382,12 +394,13 @@ impl RecurringBooking {
     /// Returns a [`KeyError`] when the IBAN does not decrypt for this template.
     pub async fn decrypt_iban(&self) -> laravel::Result<Option<String>> {
         let Some(iban) = &self.iban else { return Ok(None) };
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id, "iban"), iban).await?;
-
-        Ok(Some(String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable)?))
+        Ok(Some(
+            encryption::decrypt_text(
+                self.vereniging_id,
+                &encryption::record("recurring_bookings", self.id, "iban"),
+                iban,
+            )
+            .await?,
+        ))
     }
-}
-
-fn record(id: RecurringBookingId, field: &str) -> String {
-    format!("recurring_bookings/{id}/{field}")
 }

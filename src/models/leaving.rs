@@ -214,6 +214,20 @@ impl Vereniging {
             .transpose()?)
     }
 
+    /// Returns the day the bezwaar against its rejection came in, while that bezwaar runs; the
+    /// scheduled deletion skips the vereniging until then (verwerkersovereenkomst artikel 15 lid 6).
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn objection_received_on(&self) -> laravel::Result<Option<Date>> {
+        let id = self.id;
+        Ok(db::query!("SELECT objection_received_on({id})")
+            .scalar::<Option<Date>>()
+            .await?
+            .flatten())
+    }
+
     /// The first day on which the deletion may start: after the 30 days after the end date, or the
     /// 90 days after the vereffening ended or was recorded, whichever is later.
     pub fn deletable_from(&self) -> Option<Date> {
@@ -466,6 +480,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "sign_in_domains",
     "recovery_codes",
     "known_devices",
+    "bestuurswissels",
     "passkey_resets",
     "passkeys",
     "carried_saldi",
@@ -473,6 +488,8 @@ pub const TENANT_TABLES: &[&str] = &[
     "kept_entries",
     "journal_entries",
     "boekjaar_closing_reasons",
+    "year_end_checks",
+    "jaarstukken_extensions",
     "boekjaar_reopenings",
     "boekjaar_accounts",
     "rgs_moves",

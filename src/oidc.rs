@@ -128,10 +128,10 @@ pub async fn discover(entered: &str) -> Result<Discovery, OidcError> {
         .trim_end_matches('/');
     issuer_url(base)?;
 
-    let mut document: Document = fetch::json(fetch::get(&format!("{base}{WELL_KNOWN}"))).await?;
+    let mut document: Document = fetch::json(fetch::CLIENT.get(format!("{base}{WELL_KNOWN}"))).await?;
     if document.issuer != base {
         issuer_url(&document.issuer)?;
-        let again: Document = fetch::json(fetch::get(&format!("{}{WELL_KNOWN}", document.issuer)))
+        let again: Document = fetch::json(fetch::CLIENT.get(format!("{}{WELL_KNOWN}", document.issuer)))
             .await
             .map_err(|_| OidcError::IssuerMismatch)?;
         if again.issuer != document.issuer {
@@ -314,8 +314,10 @@ pub enum Standing {
 ///
 /// # Errors
 ///
-/// Returns [`OidcError::Refused`] when the issuer refuses the code, and [`OidcError::Unreachable`]
-/// when it does not answer.
+/// Returns [`OidcError::Refused`] when the issuer refuses the code or answers no tokens, and
+/// [`OidcError::Unreachable`] when it does not answer.
+// NOTE: RFC 6749 section 5.2: a refusal carries an `error` code; the log keeps it with the status, and
+// never the `error_description`, which an issuer may fill with the request's values.
 pub async fn exchange(
     token_endpoint: &str,
     client: &Client<'_>,
@@ -330,10 +332,18 @@ pub async fn exchange(
         ("code_verifier", verifier),
     ]);
 
-    fetch::json(request).await.map_err(|error| match error {
-        OidcError::Unreachable => OidcError::Refused,
-        other => other,
-    })
+    let (status, body) = fetch::answer(request).await?;
+    if !(200..300).contains(&status) {
+        let answer = serde_json::from_slice::<Value>(&body).unwrap_or_default();
+        let error = answer["error"]
+            .as_str()
+            .filter(|code| code.len() <= 64 && code.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+            .unwrap_or("none");
+        tracing::info!(status, error = %error, "an issuer refused the code");
+        return Err(OidcError::Refused);
+    }
+
+    serde_json::from_slice(&body).map_err(|_| OidcError::Refused)
 }
 
 /// Asks the issuer for a new access token with a refresh token, to learn whether it still admits
@@ -372,7 +382,9 @@ fn token_request(token_endpoint: &str, client_id: &str, secret: &str) -> Result<
     endpoint(token_endpoint)?;
     let encode = |value: &str| url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
 
-    Ok(fetch::post(token_endpoint).basic_auth(encode(client_id), encode(secret)))
+    Ok(fetch::CLIENT
+        .post(token_endpoint)
+        .basic_auth(encode(client_id), encode(secret)))
 }
 
 /// The claims of an ID token OpenCash reads, after its signature and claims were checked.
@@ -382,6 +394,11 @@ pub struct IdToken {
     /// The `amr` values (RFC 8176), empty when the issuer sends none.
     pub amr: Vec<String>,
     pub name: Option<String>,
+    /// The `email` claim, which proves nothing unless `email_verified` (OIDC Core 1.0 section 5.1).
+    pub email: Option<String>,
+    pub email_verified: bool,
+    /// Google's `hd` claim: the Workspace domain of the account, absent for a personal account.
+    pub hosted_domain: Option<String>,
 }
 
 /// What the ID token must have been issued for.
@@ -411,7 +428,7 @@ const MAX_AGE: i64 = 600;
 // `iat` and `nonce`; RFC 8725 section 3.1 for the algorithm.
 pub async fn verify(jwks_uri: &str, id_token: &str, expected: &Expected<'_>) -> Result<IdToken, OidcError> {
     endpoint(jwks_uri)?;
-    let jwks: jwt::Jwks = fetch::json(fetch::get(jwks_uri)).await?;
+    let jwks: jwt::Jwks = fetch::json(fetch::CLIENT.get(jwks_uri)).await?;
     let claims = jwt::verify(id_token, &jwks, expected.algorithms)?;
 
     claims_of(&claims, expected)
@@ -467,6 +484,9 @@ fn claims_of(claims: &Value, expected: &Expected<'_>) -> Result<IdToken, OidcErr
             .map(|amr| amr.iter().filter_map(Value::as_str).map(str::to_owned).collect())
             .unwrap_or_default(),
         name: claims["name"].as_str().map(str::to_owned),
+        email: claims["email"].as_str().map(str::to_owned),
+        email_verified: claims["email_verified"] == true,
+        hosted_domain: claims["hd"].as_str().map(str::to_owned),
     })
 }
 
@@ -489,7 +509,7 @@ pub struct UserInfo {
 // NOTE: OIDC Core 1.0 section 5.3.4: the `sub` of the userinfo must equal the ID token's.
 pub async fn userinfo(userinfo_endpoint: &str, access_token: &str, subject: &str) -> Result<UserInfo, OidcError> {
     endpoint(userinfo_endpoint)?;
-    let claims: Value = fetch::json(fetch::get(userinfo_endpoint).token(access_token)).await?;
+    let claims: Value = fetch::json(fetch::CLIENT.get(userinfo_endpoint).token(access_token)).await?;
     if claims["sub"] != subject {
         return Err(OidcError::Invalid("userinfo sub"));
     }

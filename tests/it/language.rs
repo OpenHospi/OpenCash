@@ -61,3 +61,13 @@ async fn a_signed_in_user_keeps_the_chosen_language_for_e_mail(app: Application)
 
     Ok(())
 }
+
+#[test]
+fn money_reads_as_the_language_writes_it() {
+    use app::http::handlers::language::Locale;
+
+    assert_eq!(Locale::Nl.money(123_456_789), "€ 1.234.567,89");
+    assert_eq!(Locale::Nl.money(-5), "-€ 0,05");
+    assert_eq!(Locale::En.money(100_000), "€1,000.00");
+    assert_eq!(Locale::En.money(99_900), "€999.00");
+}

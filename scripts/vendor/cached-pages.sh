@@ -18,6 +18,9 @@
 #   signature-sources      the ETSI standards on PAdES, signature validation,
 #                          QC statements and trusted lists, and the KvK and
 #                          Logius pages the KvK extract check rests on
+#   ponto-connect          the Ponto Connect v2 services, API reference,
+#                          webhook and security pages of the Isabel API Hub,
+#                          and Ponto's terms v5.0 and Connect integration page
 #
 # Every file is pinned below by URL and sha256, and each tree by the digest
 # its row of docs/VERSIONS.md records. These sites put a fresh nonce or
@@ -53,7 +56,7 @@ cd "$root"
 # shellcheck disable=SC1091 # shellcheck is not run with -x; the library is checked on its own
 . "$root/scripts/vendor/lib/corpus.sh"
 
-trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources)
+trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources ponto-connect)
 
 # The docs/VERSIONS.md row that pins tree $1.
 row_of() {
@@ -64,6 +67,7 @@ row_of() {
     processor-terms) echo "Processor terms" ;;
     case-law) echo "Case law documents" ;;
     signature-sources) echo "Signature sources" ;;
+    ponto-connect) echo "Ponto Connect documentation" ;;
     *) die "no tree $1" ;;
   esac
 }
@@ -111,6 +115,19 @@ signature-sources etsi/ts_119612v020401p.pdf 83285a1069e369d225cf16a0051a46b1f9d
 signature-sources kvk/uittreksel-handelsregister.html 98b6490ed898ffea401c8afcc0658277fa236e17c347ba8d74e963803e7bd4b2 https://www.kvk.nl/producten-bestellen/uittreksel-handelsregister-kamer-van-koophandel/ main
 signature-sources kvk/digitaal-gewaarmerkte-documenten.html 0e37b18ce49c625e6ae80aa1eae138316ca88806af543c13324e623e5b7a5cef https://www.kvk.nl/producten-bestellen/digitaal-gewaarmerkte-documenten/ main
 signature-sources logius/pkioverheid.html 65c1c4f0fc88465631996e21bdc012d70195f649e9de2ea70df51bdef70babae https://www.logius.nl/onze-dienstverlening/toegang/pkioverheid main
+ponto-connect isabel/index-D8sfIHga.js 9aacec4a76c64d0b367c4601c18fe55d9921930a78b5165faede1c78260c864b https://documentation.isabel.eu/assets/index-D8sfIHga.js
+ponto-connect isabel/Products-BH4OcaSQ.js ab91c852024111433bd5a376521c2151a88b0719aab588e8b9c37c6440429501 https://documentation.isabel.eu/assets/Products-BH4OcaSQ.js
+ponto-connect isabel/GettingStarted-C4H5761C.js bc14d276002856865c6dc5df172cbcddd0cc77bde5a3f1ed04dbc3324c0c5a61 https://documentation.isabel.eu/assets/GettingStarted-C4H5761C.js
+ponto-connect isabel/GoLive-D-bDRdKt.js ac11ca51f106fcdde40f73a5a072391eba64660ebdf035d4af7b2d6a805486c1 https://documentation.isabel.eu/assets/GoLive-D-bDRdKt.js
+ponto-connect isabel/FAQ-C6mX19Ue.js fc7a5c39cc66177c380dc1095d22f8e18cd94ab805ea2fdec13491d79955c590 https://documentation.isabel.eu/assets/FAQ-C6mX19Ue.js
+ponto-connect isabel/Changelog-DrxlQqPs.js 4d8d27988bf96ae75b734cc1b3615129eeed386fd56bfd4d300778dd96653975 https://documentation.isabel.eu/assets/Changelog-DrxlQqPs.js
+ponto-connect isabel/Api-UPMVYewd.js 4a2884c5f23f7e36abdeaebf278495ae4a2411b0e08a1ecadc6d6ed233f9a993 https://documentation.isabel.eu/assets/Api-UPMVYewd.js
+ponto-connect isabel/TheSynchronizationSection-DsetecCy.js 307a44381a3c363f2f45c176674eb3d914f25ab7ac5e75d4c14ee2e0c1caf093 https://documentation.isabel.eu/assets/TheSynchronizationSection-DsetecCy.js
+ponto-connect isabel/Webhooks-BMM68kLm.js 3141e98e67bc7e3247ca49f5e6d31d8c9ea1da30784fc29c482ea60c98257257 https://documentation.isabel.eu/assets/Webhooks-BMM68kLm.js
+ponto-connect isabel/Api-BObjXPDH.js 41f7517c6b305da1d69ca6532612035a8b7582a8c7481aa01c4a80f74b3ee2f5 https://documentation.isabel.eu/assets/Api-BObjXPDH.js
+ponto-connect isabel/Security-D_kZko2I.js ad9d5d81291f1d660995a505a8362daa7caba093904d8040aa54babd2814a9d9 https://documentation.isabel.eu/assets/Security-D_kZko2I.js
+ponto-connect myponto/v5.0-VoYkJZie.js 2f89a9e44a147a234d9d2338c924c8691be62d22e418390ebb76f6d9711afa2b https://documentation.myponto.com/assets/v5.0-VoYkJZie.js
+ponto-connect myponto/ConnectIntegrations-DDNiipaZ.js 16173df08a720592ebae9bc743bf7f1f871892b0d83d69efd29e565a2d7145c8 https://documentation.myponto.com/assets/ConnectIntegrations-DDNiipaZ.js
 FILES
 }
 
@@ -292,6 +309,32 @@ ABOUT
   written authorization of ETSI"), so the standards
   are cache only; the KvK and Logius pages are kept in this cache with the
   standards they are read with.
+ABOUT
+      ;;
+    ponto-connect)
+      cat << 'ABOUT'
+# Provenance: Ponto Connect documentation (cache only)
+
+- Sources: the Isabel API Hub documentation at
+  <https://documentation.isabel.eu/>, Ponto Connect v2: the services page
+  (`/ponto-connect/2/products`: access authorization, token basics,
+  synchronizations, billing), getting started, go live, the FAQ, the
+  changelog with the v2 migration notes, the API reference
+  (`/ponto-connect/2/api/curl`), the webhook fundamentals and webhook API
+  reference (`/webhooks`) and the security page (`/security`: mutual TLS,
+  HTTP signatures, idempotency); and from <https://documentation.myponto.com/>
+  Ponto's terms and conditions v5.0 (`/en/terms-and-conditions/v5.0`) and
+  the Ponto Connect integrations page (`/developers/connect-integrations`)
+- What it is read for: the Ponto Connect bank link (#181,
+  `docs/ARCHITECTURE.md` 5)
+- Form: both sites are single-page applications whose text ships in
+  JavaScript chunks with a content hash in their name; the cache holds
+  those chunks as served (the API Hub's main bundle carries most of the API
+  reference), each pinned on its bytes. A redeploy renames the chunks, so a
+  refresh first finds the new names from the site's `index.html`.
+- Licence: the API Hub states only "Copyright | Isabel nv/sa", and Ponto's
+  terms keep every intellectual property right with Isabel; no reuse is
+  granted, so it is cache only.
 ABOUT
       ;;
   esac

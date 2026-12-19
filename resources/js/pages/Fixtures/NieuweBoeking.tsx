@@ -23,7 +23,7 @@ import { LineFooter, LineHeader, LineRow, SimpleSelect } from '@/components/book
 import { cn } from 'cn';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
-import receipt from './bon-supermarkt.svg';
+import receipt from '../../../fixtures/bon-supermarkt.svg';
 
 type Kind = keyof Messages['newBooking']['kinds'];
 type BtwCode = keyof Messages['newBooking']['btwCodes'];

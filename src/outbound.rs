@@ -1,20 +1,36 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! What every call OpenCash makes to another server shares: a body read within a size cap, and a
-//! resolver that refuses an address that is not public.
+//! What every call OpenCash makes to another server shares: a body read within a size and a time
+//! cap, the shape of an API called with a key or token, and a resolver that refuses an address
+//! that is not public.
 
 use std::borrow::Cow;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::http::client::reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use laravel::http::client::reqwest::header::HeaderMap;
-use laravel::http::client::{self, PendingRequest};
+use laravel::http::client::{self, Client, PendingRequest, reqwest};
 use laravel::prelude::*;
 use laravel::stream::StreamExt;
 use laravel::task;
 use serde::de::DeserializeOwned;
+
+/// Returns a client for an address a customer or an upload chose: it reaches only a public
+/// address, follows no redirect, retries nothing and uses no proxy from the environment. The
+/// caller sets its timeouts and keeps the client for the life of the process.
+// NOTE: OWASP ASVS 5.0 1.3.6 and the OWASP SSRF Prevention Cheat Sheet, "Case 2".
+pub fn public_client() -> Client {
+    Client::new().user_agent("OpenCash").configure_transport(|transport| {
+        transport
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .dns_resolver(Arc::new(PublicOnly))
+    })
+}
 
 /// An answer read whole, within the cap [`read`] was given.
 pub struct Answer {
@@ -93,6 +109,36 @@ pub async fn read(request: PendingRequest, max: usize, within: Duration) -> Resu
     task::timeout(within, reading)
         .await
         .map_err(|_| Unanswered::Slow(within))?
+}
+
+/// An API OpenCash calls on a vereniging's behalf: its base and the caps its answers are read within.
+/// Each provider keeps its own mapping of an error status to its own error.
+pub struct Api {
+    /// The base URL the paths of [`Api::request`] are relative to.
+    pub base: &'static str,
+    /// How long OpenCash waits for the answer to start, and for each part of it.
+    pub wait: Duration,
+    /// The most one answer may hold.
+    pub max_bytes: usize,
+    /// The longest one answer may take to arrive whole.
+    pub within: Duration,
+}
+
+impl Api {
+    /// Returns a request against the base that asks for JSON; callers add the credentials, the
+    /// method and the path, such as `.get("/organizations/me")`.
+    pub fn request(&self) -> PendingRequest {
+        client::base_url(self.base).accept_json().timeout(self.wait)
+    }
+
+    /// Sends `request` and reads its answer within the API's caps, whatever its status.
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's error for an [`Unanswered`] request.
+    pub async fn send<E: From<Unanswered>>(&self, request: PendingRequest) -> Result<Answer, E> {
+        read(request, self.max_bytes, self.within).await.map_err(E::from)
+    }
 }
 
 /// Resolves a host name and refuses it when any of its addresses is not public.

@@ -335,3 +335,86 @@ test('the penningmeester requires a hardware security key for every role', async
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'passkeys-zonder-back-up');
 });
+
+test('the penningmeester records a bestuurswissel and hands a role account over to a new person', async ({
+    page,
+    browser,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    const { vereniging, link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await page.goto('/settings/users');
+
+    // One person with access: a warning, never a block.
+    const warning = page.getByText(
+        'Geef minstens twee mensen toegang, bijvoorbeeld de penningmeester en de voorzitter.',
+    );
+    await expect(warning).toBeVisible();
+    await page.getByRole('button', { name: 'Bestuurswissel' }).click();
+    const wissel = page.getByRole('dialog', { name: 'Bestuurswissel vastleggen' });
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'bestuurswissel-vastleggen');
+    await wissel.getByRole('button', { name: 'Vastleggen' }).click();
+    await expect(wissel.getByText('Vul een geldige datum in.')).toBeVisible();
+    await wissel.getByRole('button', { name: 'Datum van de ALV' }).click();
+    await page.locator('[data-today]').getByRole('button').click();
+    await wissel.getByRole('button', { name: 'Vastleggen' }).click();
+    await expect(wissel).toBeHidden();
+    await expect(page.getByText(/Bestuurswissel van de ALV van .* vastgelegd\./)).toBeVisible();
+    await expect(warning).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'bestuurswissel-vastgelegd');
+
+    const since = mailLogEnd();
+    await page.getByRole('button', { name: 'Uitnodigen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
+    await dialog.getByLabel('Naam').fill('Noor Lid');
+    await dialog.getByLabel('E-mailadres').fill('noor@example.test');
+    await dialog.getByRole('combobox', { name: 'Rol' }).click();
+    await page.getByRole('option', { name: 'Bestuur' }).click();
+    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await expect(dialog).toBeHidden();
+
+    const enrol = async (invitation: string) => {
+        const person = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
+        await authenticator(person, { transport: 'internal' });
+        await person.goto(invitation);
+        await person.getByRole('button', { name: 'Passkey aanmaken' }).click();
+        await person.getByRole('button', { name: 'Downloaden' }).click();
+        await person.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await expect(person.getByRole('heading', { level: 1 })).toBeVisible();
+        return person;
+    };
+    const noor = await enrol(await queuedInvitation(vereniging, since));
+    await page.reload();
+    await expect(warning).toBeHidden();
+
+    // Noor leaves the bestuur; Jesse takes over her role account.
+    const row = page.getByRole('row', { name: /Noor Lid/ });
+    await row.getByRole('button', { name: 'Acties voor Noor Lid' }).click();
+    await page.getByRole('menuitem', { name: 'Overdragen aan een nieuwe persoon' }).click();
+    const handover = page.getByRole('dialog', { name: 'Account van Noor Lid overdragen?' });
+    await handover.getByLabel('Naam van de nieuwe persoon').fill('Jesse Nieuw');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'account-overdragen');
+    const again = mailLogEnd();
+    await handover.getByRole('button', { name: 'Overdragen aan een nieuwe persoon' }).click();
+    await expect(handover).toBeHidden();
+    const jesse = page.getByRole('row', { name: /Jesse Nieuw/ });
+    await expect(jesse.getByText('Uitgenodigd').filter({ visible: true })).toBeVisible();
+    await expect(jesse.getByText('Bestuur').filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Noor Lid/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    // Noor's session ends at once; Jesse enrols an own passkey through the new invitation.
+    await noor.reload();
+    await expect(noor).toHaveURL(/\/sign-in/);
+    await enrol(await queuedInvitation(vereniging, again));
+    await page.reload();
+    await expect(jesse.getByText('Uitgenodigd')).toHaveCount(0);
+    await expect(jesse.getByText('Bestuur').filter({ visible: true })).toBeVisible();
+});

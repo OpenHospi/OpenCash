@@ -39,6 +39,17 @@ pub enum AuditAction {
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
     BoekjaarVastgesteld,
+    /// The penningmeester ticked a point of the year-end checklist; the subject is the boekjaar.
+    YearEndCheckTicked,
+    /// The penningmeester took the tick off a point of the year-end checklist; the subject is the
+    /// boekjaar.
+    YearEndCheckUnticked,
+    /// The penningmeester set the months the statuten give for the jaarstukken; the subject is the
+    /// vereniging.
+    JaarstukkenTermSet,
+    /// The penningmeester recorded that the ALV extended the term of the jaarstukken; the subject
+    /// is the boekjaar.
+    JaarstukkenTermExtended,
     /// The penningmeester set a row of the btw aangifteschema; the subject is the vereniging.
     AangifteschemaChanged,
     /// The penningmeester set a row of the btw status; the subject is the vereniging.
@@ -183,6 +194,12 @@ pub enum AuditAction {
     /// Every passkey of a user was revoked by someone else, who sent a new invitation; the subject
     /// is the reset.
     PasskeysReset,
+    /// An account went to a new person: its name changed, its passkeys, recovery codes, sessions
+    /// and issuer link went, and a new invitation left; the subject is the reset.
+    AccountHandedOver,
+    /// The penningmeester recorded a bestuurswissel with the date of the ALV; the subject is the
+    /// wissel.
+    BestuurswisselRecorded,
     /// A user signed in; the subject is the user.
     SignedIn,
     /// A user signed in through the vereniging's issuer with one factor (its `amr` proved no more);
