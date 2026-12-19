@@ -6,6 +6,7 @@ import { CheckIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { DatePicker } from '@/components/DatePicker';
+import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 
 import { Hint, HintBadge } from '@/components/hint';
@@ -41,7 +42,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
-import { Form } from '@/lib/form';
+import { Form, useForm } from '@/lib/form';
 
 /** The Mollie-saldo account beside Mollie's balance now. */
 interface Balance {
@@ -59,10 +60,19 @@ interface Opening {
     difference?: number;
 }
 
-/** What the penningmeester still chooses: the start, then the opening entry. */
+/** The day the pull reads from and the Mollie-saldo account, which change until something is booked. */
+interface Start {
+    proposed: string;
+    on: string;
+    /** Empty while the vereniging has no single Mollie-saldo account to take. */
+    account: string | null;
+    accounts: Numbered[];
+    locked: boolean;
+}
+
+/** What the penningmeester may change or still chooses: the start, then the opening entry. */
 interface Setup {
-    proposedStart?: string;
-    saldoAccounts?: Numbered[];
+    start?: Start;
     opening?: Opening;
     ledgerAccounts?: Numbered[];
     /** The Mollie website profiles, to mark the one Congressus uses; only with a Congressus key. */
@@ -173,28 +183,33 @@ export default function Koppelingen({
                               : k.unavailable}
                     </CardDescription>
                 </CardHeader>
-                {mollie &&
-                    (mollie.start || mollie.balance || setup.proposedStart || setup.opening || setup.profiles) && (
-                        <CardContent className="flex flex-col gap-6">
-                            {mollie.start && (
+                {mollie && (mollie.start || mollie.balance || setup.opening || setup.profiles) && (
+                    <CardContent className="flex flex-col gap-6">
+                        {mollie.start && (
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                 <p className="text-sm">
-                                    <span className="font-medium">{k.start}: </span>
-                                    {k.startChosen(format.date(mollie.start.on), mollie.start.account ?? '')}
+                                    {k.startChosen(format.date(mollie.start.on), mollie.start.account)}
                                 </p>
-                            )}
-                            {mollie.balance && <BalanceSection balance={mollie.balance} />}
-                            {setup.proposedStart && (
-                                <StartForm proposed={setup.proposedStart} accounts={setup.saldoAccounts ?? []} />
-                            )}
-                            {setup.opening && (
-                                <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />
-                            )}
-                            {setup.profiles && (
-                                <ProfileForm profiles={setup.profiles} chosen={mollie.congressusProfile} />
-                            )}
-                            {mollie.start && <AutomaticSwitch automatic={mollie.automatic} canEdit={canEdit} />}
-                        </CardContent>
-                    )}
+                                {setup.start && !setup.start.locked && setup.start.account && (
+                                    <StartDialog start={setup.start} label={k.startChange} />
+                                )}
+                            </div>
+                        )}
+                        {mollie.balance && <BalanceSection balance={mollie.balance} />}
+                        {setup.start && !setup.start.account && (
+                            <Alert>
+                                <TriangleAlertIcon />
+                                <AlertDescription className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                    {k.saldoAccountMissing}
+                                    <StartDialog start={setup.start} label={k.saldoAccountChoose} />
+                                </AlertDescription>
+                            </Alert>
+                        )}
+                        {setup.opening && <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />}
+                        {setup.profiles && <ProfileForm profiles={setup.profiles} chosen={mollie.congressusProfile} />}
+                        {mollie.start && <AutomaticSwitch automatic={mollie.automatic} canEdit={canEdit} />}
+                    </CardContent>
+                )}
                 {canEdit && mollieAvailable && (
                     <CardFooter>
                         {mollie ? (
@@ -642,62 +657,68 @@ function ProfileForm({
 }
 
 /** Chooses the day the pull starts and the Mollie-saldo account; a later day asks why. */
-function StartForm({ proposed, accounts }: { proposed: string; accounts: Numbered[] }) {
+/** Changes the day the pull reads from and the Mollie-saldo account, in a dialog. */
+function StartDialog({ start, label }: { start: Start; label: string }) {
     const t = useMessages();
     const k = t.koppelingen;
-    const [on, setOn] = useState(proposed);
+    const [open, setOpen] = useState(false);
+    const form = useForm({ on: start.on, account: start.account ?? start.accounts[0]?.value ?? '', reason: '' });
+    const error = (field: keyof typeof form.data) => form.errors[field] && validationMessage(t, form.errors[field]);
 
     return (
-        <Form
-            action={`${MOLLIE}/start`}
-            method="post"
-            options={{ preserveScroll: true }}
-            className="flex flex-col gap-4"
-        >
-            {({ errors, processing }) => {
-                const error = (field: string) => errors[field] && validationMessage(t, errors[field]);
-                return (
-                    <>
-                        <DatePicker
-                            name="on"
-                            label={k.start}
-                            defaultValue={proposed}
-                            error={error('on')}
-                            onValue={setOn}
-                        />
-                        <NumberedSelect
-                            id="mollie-saldo"
-                            name="account"
-                            label={k.saldoAccount}
-                            items={accounts}
-                            defaultValue={accounts[0]?.value}
-                        />
-                        {error('account') && <FieldError>{error('account')}</FieldError>}
-                        {on > proposed && (
-                            <>
-                                <Alert>
-                                    <TriangleAlertIcon />
-                                    <AlertDescription>{k.startLater}</AlertDescription>
-                                </Alert>
-                                <Field data-invalid={errors.reason ? true : undefined}>
-                                    <FieldLabel htmlFor="mollie-reason">{k.startReason}</FieldLabel>
-                                    <Textarea
-                                        id="mollie-reason"
-                                        name="reason"
-                                        required
-                                        aria-invalid={errors.reason ? true : undefined}
-                                    />
-                                    <FieldError>{error('reason')}</FieldError>
-                                </Field>
-                            </>
-                        )}
-                        <Button type="submit" className="self-start" disabled={processing}>
-                            {k.startSave}
-                        </Button>
-                    </>
-                );
+        <FormDialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) form.reset();
             }}
-        </Form>
+            trigger={
+                <Button variant="outline" size="sm">
+                    {label}
+                </Button>
+            }
+            title={k.start}
+            submit={t.common.save}
+            disabled={form.processing}
+            onSubmit={() => form.post(`${MOLLIE}/start`, { preserveScroll: true, onSuccess: () => setOpen(false) })}
+        >
+            <DatePicker
+                name="on"
+                label={k.start}
+                defaultValue={start.on}
+                error={error('on')}
+                onValue={(on) => form.setData('on', on)}
+            />
+            <NumberedSelect
+                id="mollie-saldo"
+                name="account"
+                label={k.saldoAccount}
+                items={start.accounts}
+                defaultValue={form.data.account}
+                onValue={(account) => form.setData('account', account)}
+            />
+            {error('account') && <FieldError>{error('account')}</FieldError>}
+            {form.data.on > start.proposed && (
+                <>
+                    <Alert>
+                        <TriangleAlertIcon />
+                        <AlertDescription>{k.startLater}</AlertDescription>
+                    </Alert>
+                    <Field data-invalid={form.errors.reason ? true : undefined}>
+                        <FieldLabel htmlFor="mollie-reason">{k.startReason}</FieldLabel>
+                        <Textarea
+                            id="mollie-reason"
+                            name="reason"
+                            required
+                            value={form.data.reason}
+                            onChange={(event) => form.setData('reason', event.target.value)}
+                            aria-invalid={form.errors.reason ? true : undefined}
+                        />
+                        <FieldError>{error('reason')}</FieldError>
+                    </Field>
+                </>
+            )}
+        </FormDialog>
     );
 }
 

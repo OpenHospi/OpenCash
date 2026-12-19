@@ -5,9 +5,11 @@
 //! HTTP fake plays with a synthetic balance report shaped as the Mollie OpenAPI example.
 
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, JournalEntry, JournalLine, MollieConnection, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, JournalEntry, JournalLine, MollieConnection, MollieTransaction,
+    VerenigingId,
 };
 use laravel::http::client::{self, Request};
+use laravel::model::update;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
@@ -15,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::beginbalans::opening;
 use crate::mollie::{GRANTED, connect, mollie, tokens, with_mollie};
+use crate::mollie_day::movement;
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 
@@ -98,10 +101,13 @@ fn setup(page: &TestResponse) -> Value {
     page.assert_inertia().prop("setup").cloned().unwrap_or_default()
 }
 
-// NOTE: decision of 2026-12-18 on #61: the start defaults to the current boekjaar's first day,
-// and OpenCash proposes Mollie's balance of the day before from the balance report.
+// NOTE: decision of 2026-12-18 on #61 and owner rule of 2026-12-19 (#934): the pull reads from the
+// current boekjaar's first day as soon as Mollie is connected, and OpenCash proposes Mollie's
+// balance of the day before from the balance report.
 #[laravel::test(app = with_mollie)]
-async fn the_penningmeester_chooses_the_start_and_books_the_opening_once(app: Application) -> laravel::Result<()> {
+async fn connecting_starts_the_pull_at_the_proposed_day_and_books_the_opening_once(
+    app: Application,
+) -> laravel::Result<()> {
     on_18_december(&app)?;
     let http = balance();
     let (a, pen) = vereniging(&app, "A").await?;
@@ -109,28 +115,28 @@ async fn the_penningmeester_chooses_the_start_and_books_the_opening_once(app: Ap
     let saldo = account(a, "2010").await?;
     let reserve = account(a, "0500").await?;
 
-    let page = setup(&as_user(app.get(SETTINGS), a, &pen).await);
-    assert_eq!(page["proposedStart"], json!("2026-09-01"));
+    let started = connection(a).await?;
+    assert_eq!(
+        (started.pull_from, started.account_id),
+        (Some(date(2026, 9, 1)), Some(saldo))
+    );
+    assert_eq!(started.start_reason, None);
+    assert_eq!(actions(a, AuditAction::MollieStartChosen).await?, 1);
+    let start = setup(&as_user(app.get(SETTINGS), a, &pen).await)["start"].clone();
+    assert_eq!(
+        (&start["proposed"], &start["on"], &start["account"], &start["locked"]),
+        (
+            &json!("2026-09-01"),
+            &json!("2026-09-01"),
+            &json!(saldo.to_string()),
+            &json!(false)
+        )
+    );
     assert!(
-        page["saldoAccounts"]
+        start["accounts"]
             .as_array()
             .is_some_and(|accounts| accounts.iter().any(|item| item["value"] == json!(saldo.to_string())))
     );
-
-    as_user(
-        app.post(START).json(json!({ "on": "2026-09-01", "account": saldo })),
-        a,
-        &pen,
-    )
-    .await
-    .assert_redirect_to(SETTINGS);
-    let chosen = connection(a).await?;
-    assert_eq!(
-        (chosen.pull_from, chosen.account_id),
-        (Some(date(2026, 9, 1)), Some(saldo))
-    );
-    assert_eq!(chosen.start_reason, None);
-    assert_eq!(actions(a, AuditAction::MollieStartChosen).await?, 1);
 
     let page = setup(&as_user(app.get(SETTINGS), a, &pen).await);
     assert_eq!(
@@ -155,7 +161,9 @@ async fn the_penningmeester_chooses_the_start_and_books_the_opening_once(app: Ap
     as_user(app.post(OPENING).json(json!({ "account": reserve })), a, &pen)
         .await
         .assert_invalid_messages(&[("account", "mollieOpeningPosted")]);
-    assert_eq!(setup(&as_user(app.get(SETTINGS), a, &pen).await), json!({}));
+    let page = setup(&as_user(app.get(SETTINGS), a, &pen).await);
+    assert_eq!(page["opening"], Value::Null);
+    assert_eq!(page["start"]["locked"], json!(true), "a posted opening keeps the start");
 
     Ok(())
 }
@@ -236,7 +244,10 @@ async fn balances_that_agree_book_nothing_and_settle_the_opening(app: Applicatio
             .count()
     };
     let asked = reports(&http);
-    assert_eq!(setup(&as_user(app.get(SETTINGS), a, &pen).await), json!({}));
+    assert_eq!(
+        setup(&as_user(app.get(SETTINGS), a, &pen).await)["opening"],
+        Value::Null
+    );
     assert_eq!(reports(&http), asked, "a settled opening asks Mollie nothing");
     assert_eq!(actions(a, AuditAction::MollieOpeningAgreed).await?, 1);
 
@@ -263,7 +274,7 @@ async fn a_later_start_is_kept_only_with_a_reason(app: Application) -> laravel::
         .await
         .assert_invalid_messages(&[("reason", "mollieStartReason")]);
     }
-    assert_eq!(connection(a).await?.pull_from, None);
+    assert_eq!(connection(a).await?.pull_from, Some(date(2026, 9, 1)));
 
     as_user(
         app.post(START)
@@ -315,9 +326,6 @@ async fn a_start_outside_the_books_or_on_another_account_is_refused(app: Applica
             .await
             .assert_invalid_messages(&[(field, message)]);
     }
-    as_user(app.post(OPENING).json(json!({ "account": saldo })), a, &pen)
-        .await
-        .assert_not_found();
 
     as_user(
         app.post(START).json(json!({ "on": "2026-09-01", "account": saldo })),
@@ -326,14 +334,6 @@ async fn a_start_outside_the_books_or_on_another_account_is_refused(app: Applica
     )
     .await
     .assert_redirect_to(SETTINGS);
-    as_user(
-        app.post(START)
-            .json(json!({ "on": "2026-09-02", "account": saldo, "reason": "Opnieuw" })),
-        a,
-        &pen,
-    )
-    .await
-    .assert_invalid_messages(&[("on", "mollieStartChosen")]);
     as_user(app.post(OPENING).json(json!({ "account": saldo })), a, &pen)
         .await
         .assert_invalid_messages(&[("account", "mollieOpeningAccount")]);
@@ -409,8 +409,9 @@ async fn another_vereniging_never_reaches_the_start_or_the_opening(app: Applicat
     .assert_invalid_messages(&[("account", "mollieLedger")]);
     as_user(app.post(OPENING).json(json!({ "account": saldo_a })), b, &pen_b)
         .await
-        .assert_not_found();
-    assert_eq!(connection(a).await?.pull_from, None);
+        .assert_invalid_messages(&[("account", "mollieOpeningAccount")]);
+    assert_eq!(connection(a).await?.pull_from, Some(date(2026, 9, 1)));
+    assert_eq!(connection(a).await?.opening_entry_id, None);
 
     Ok(())
 }
@@ -443,4 +444,75 @@ async fn an_unreachable_mollie_shows_no_opening(app: Application) -> laravel::Re
     assert_eq!(connection(a).await?.opening_entry_id, None);
 
     Ok(())
+}
+
+// NOTE: owner rule of 2026-12-19 (#934): the start is a default the penningmeester may change;
+// a new day drops what the pull read, and once something of Mollie is booked the start stays.
+#[laravel::test(app = with_mollie)]
+async fn a_new_start_reads_again_and_a_booking_keeps_it(app: Application) -> laravel::Result<()> {
+    on_18_december(&app)?;
+    let _http = balance();
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    let saldo = account(a, "2010").await?;
+    movement(a, "payment", "tr_Synthetic01", 1500, date(2026, 9, 2), None).await?;
+    a.scope(async || {
+        let mut read = MollieConnection::of(a).await?.or_abort(404)?;
+        update!(read {
+            pulled_until: Some("baltr_SyntheticNewest".to_owned())
+        })
+        .await
+    })
+    .await?;
+
+    as_user(
+        app.post(START).json(json!({ "on": "2026-09-01", "account": saldo })),
+        a,
+        &pen,
+    )
+    .await
+    .assert_redirect_to(SETTINGS);
+    assert_eq!(movements(a).await?, 1, "the same day keeps what the pull read");
+
+    as_user(
+        app.post(START)
+            .json(json!({ "on": "2026-10-01", "account": saldo, "reason": "Mollie tot oktober met de hand geboekt" })),
+        a,
+        &pen,
+    )
+    .await
+    .assert_redirect_to(SETTINGS);
+    let moved = connection(a).await?;
+    assert_eq!((moved.pull_from, moved.pulled_until), (Some(date(2026, 10, 1)), None));
+    assert_eq!(movements(a).await?, 0, "a new day drops what the pull read");
+    assert_eq!(actions(a, AuditAction::MollieStartChosen).await?, 3);
+
+    let topup = movement(a, "topup", "tr_Synthetic02", 2000, date(2026, 10, 2), None).await?;
+    as_user(app.post(format!("/te-verwerken/mollie-bewegingen/{topup}")), a, &pen)
+        .await
+        .assert_redirect();
+    as_user(
+        app.post(START).json(json!({ "on": "2026-09-01", "account": saldo })),
+        a,
+        &pen,
+    )
+    .await
+    .assert_invalid_messages(&[("on", "mollieStartBooked")]);
+    assert_eq!(connection(a).await?.pull_from, Some(date(2026, 10, 1)));
+    assert_eq!(movements(a).await?, 1);
+    let start = setup(&as_user(app.get(SETTINGS), a, &pen).await)["start"].clone();
+    assert_eq!(start["locked"], json!(true));
+
+    Ok(())
+}
+
+async fn movements(vereniging: VerenigingId) -> laravel::Result<u64> {
+    vereniging
+        .scope(async || {
+            MollieTransaction::query()
+                .filter(MollieTransaction::vereniging_id.eq(vereniging))
+                .count()
+                .await
+        })
+        .await
 }

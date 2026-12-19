@@ -130,8 +130,9 @@ async fn reconciliation(connection: &mut MollieConnection) -> laravel::Result<Va
     }
 }
 
-/// The choices of the penningmeester: the proposed start and the Mollie-saldo accounts until the
-/// start is chosen, then the opening entry until it is posted, or settled once the balances agree.
+/// The choices of the penningmeester: the start and the Mollie-saldo account, which change until
+/// something of Mollie is booked, then the opening entry until it is posted, or settled once the
+/// balances agree.
 async fn start_setup(
     user: &User,
     source: &str,
@@ -139,22 +140,23 @@ async fn start_setup(
     accounts: &[Bookable],
     english: bool,
 ) -> laravel::Result<Value> {
-    if connection.pull_from.is_none() {
-        return Ok(json!({
-            "proposedStart": MollieConnection::proposed_start(connection.vereniging_id).await?,
-            "saldoAccounts": accounts
-                .iter()
-                .filter(|account| account.rgs_code.starts_with("BVorTusTon"))
-                .map(|account| numbered(account, english))
-                .collect::<Vec<_>>(),
-        }));
-    }
+    let start = json!({
+        "proposed": MollieConnection::proposed_start(connection.vereniging_id).await?,
+        "on": connection.pull_from,
+        "account": connection.account_id.map(|id| id.to_string()),
+        "accounts": accounts
+            .iter()
+            .filter(|account| account.rgs_code.starts_with("BVorTusTon"))
+            .map(|account| numbered(account, english))
+            .collect::<Vec<_>>(),
+        "locked": connection.booked().await?,
+    });
     let opening = match connection.opening().await {
         Ok(Some(opening)) => opening,
-        Ok(None) => return Ok(json!({})),
+        Ok(None) => return Ok(json!({ "start": start })),
         // NOTE: reliability: an outage shows as such, never as a zero balance.
         Err(error) if matches!(error.downcast_ref(), Some(MollieConnectionError::Mollie(_))) => {
-            return Ok(json!({ "opening": { "state": "unreachable" } }));
+            return Ok(json!({ "start": start, "opening": { "state": "unreachable" } }));
         }
         Err(error) => return Err(error),
     };
@@ -166,6 +168,7 @@ async fn start_setup(
     }
 
     Ok(json!({
+        "start": start,
         "opening": {
             "state": if difference == 0 { "agrees" } else { "proposed" },
             "on": opening.on,
