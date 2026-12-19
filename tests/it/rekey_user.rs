@@ -35,6 +35,8 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("users", "issuer_subject_index"),
         // Under OpenBao's own `sign-in-lookup` key, which no data key replacement touches.
         ("users", "sign_in_index"),
+        // A logo is public brand, and the team reviews it without the vereniging's key (#992).
+        ("vereniging_logos", "image"),
         // Re-encrypted on its own, as the vereniging's row has no vereniging_id.
     ];
     let columns = db::query!(

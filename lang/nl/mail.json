@@ -273,6 +273,14 @@
         },
         "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
     },
+    "logo_rejected": {
+        "subject": "Het logo van :vereniging is afgewezen",
+        "title": "Jullie logo is afgewezen",
+        "body": "Het OpenCash-team heeft het nieuwe logo van :vereniging afgewezen, dus de inlogpagina toont het niet. Een nieuw logo upload je onder Instellingen, Logo.",
+        "reason": "Reden",
+        "reply": "Vragen? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+    },
     "team_answer": {
         "subject": "Antwoord van :vereniging",
         "title": "Antwoord op een vraag",

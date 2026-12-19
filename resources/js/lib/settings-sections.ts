@@ -20,6 +20,7 @@ export function useVerenigingSections(canViewUsers = true) {
         { href: '/settings/btw', label: sections.btw, staff: true },
         { href: '/settings/sign-in', label: sections.inloggen, staff: true },
         { href: '/settings/koppelingen', label: sections.koppelingen, staff: true },
+        { href: '/settings/logo', label: sections.logo, staff: true },
         { href: '/settings/export', label: sections.export, staff: true },
     ];
 

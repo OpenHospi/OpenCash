@@ -304,6 +304,7 @@ impl Vereniging {
 /// `the_deletion_knows_every_table_of_a_vereniging` fails for a table with a `vereniging_id` that
 /// is not here.
 pub const TENANT_TABLES: &[&str] = &[
+    "vereniging_logos",
     "congressus_role_proposals",
     "congressus_role_mappings",
     "congressus_collections",

@@ -149,6 +149,7 @@ fn shell(variant: &Variant) -> Value {
     };
     json!({
         "vereniging": "Studievereniging Voorbeeld",
+        "logo": Value::Null,
         "user": { "name": name, "email": email },
         "account": "/_fixtures/account",
         "navigation": navigation,

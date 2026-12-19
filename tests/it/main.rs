@@ -62,6 +62,7 @@ mod language;
 mod leaving;
 mod live;
 mod log;
+mod logos;
 mod mail;
 mod mail_content;
 mod mailables;
