@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { PaperclipIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -11,6 +10,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 /** Adds a new file, or a document still to link, to the posted entry; it then stays with it. */
 export function AddDocument({

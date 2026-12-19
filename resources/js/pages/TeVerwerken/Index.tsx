@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     CircleCheckIcon,
     CopyCheckIcon,
@@ -42,6 +42,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from 'cn';
 import { bankTransactionFamilyLabel, useFormat, useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 interface BankAccount {
     id: number;
