@@ -52,11 +52,14 @@ pub async fn vereniging(
 /// The real Gebruikers en rollen: the penningmeester changes roles and booking rights, the bestuur
 /// proposes, every other role reads.
 fn users(variant: &Variant) -> Page {
+    let books = writes(&variant.role);
+    // The only penningmeester, the signed-in user, has no revoke on their own row.
     let person = |id: u32, name: &str, email: &str, role: &str, may_book: bool| {
         json!({
             "id": id, "name": name, "email": email, "role": role, "mayBook": may_book,
             "appointedOn": (role != "declaratieIndiener").then_some("2026-06-24"), "proposedBy": null,
             "invited": false, "resend": false, "passkey": true, "resetProposedBy": null, "handoverTo": null,
+            "canRevoke": books && role != "declaratieIndiener" && role != "penningmeester",
         })
     };
     let people = [
@@ -79,7 +82,6 @@ fn users(variant: &Variant) -> Page {
         ),
         person(6, "Eva Visser", "eva@example.org", "declaratieIndiener", false),
     ];
-    let books = writes(&variant.role);
     let bestuur = variant.role == "bestuur";
     let invites: &[&str] = if books || bestuur {
         &["bestuur", "aspirant", "kascommissie", "declaratieIndiener"]
