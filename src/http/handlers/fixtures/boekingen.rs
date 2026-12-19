@@ -8,7 +8,8 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::{
-    Variant, account_id, accounts, kostenplaats_ids, kostenplaatsen, numbered, shell, subkostenplaats_ids, writes,
+    Variant, account_id, accounts, kostenplaats_ids, kostenplaatsen, numbered, shell, subkostenplaats_ids, total,
+    writes,
 };
 
 /// Searches the descriptions and numbers of the boekjaar (`?zoek=`).
@@ -481,15 +482,17 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
     let lines: Vec<Value> = rows
         .into_iter()
         .filter(|row| !hide_corrected || !row.5)
-        .map(|(date, number, description, kostenplaats, cents, corrected)| {
-            saldo += cents;
-            json!({
-                "id": number[5..].parse::<u32>().ok(), "number": number, "date": date, "description": description,
-                "kostenplaats": kostenplaats.map(numbered), "debit": cents.max(0), "credit": (-cents).max(0),
-                "saldo": saldo, "corrected": corrected,
-            })
-        })
-        .collect();
+        .map(
+            |(date, number, description, kostenplaats, cents, corrected)| -> laravel::Result<Value> {
+                saldo = total([saldo, cents])?;
+                Ok(json!({
+                    "id": number[5..].parse::<u32>().ok(), "number": number, "date": date, "description": description,
+                    "kostenplaats": kostenplaats.map(numbered), "debit": cents.max(0), "credit": (-cents).max(0),
+                    "saldo": saldo, "corrected": corrected,
+                }))
+            },
+        )
+        .collect::<laravel::Result<_>>()?;
     Ok(inertia::render(
         "Rapporten/Rekening",
         props! {
