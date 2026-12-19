@@ -19,7 +19,7 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 
 use crate::config::declaraties::DeclaratieLimits;
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarState, Booking, BookingKind, BookingLine,
     Categories, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy,
@@ -202,7 +202,7 @@ impl Declaratie {
     ///
     /// Returns a `429` past the member's limit, a validation error on `iban` for an IBAN that
     /// fails its check or is missing, on `holder` when it is missing, on `late_reason` for a late
-    /// declaratie without one, on `receipt` for a file OpenCash does not keep, a [`KeyError`], and
+    /// declaratie without one, on `receipt` for a file OpenCash does not keep, a [`KeyError`](encryption::KeyError), and
     /// the error of the file storage.
     // NOTE: docs/ARCHITECTURE.md 4.4 and 4.5 (owner, 2026-12-15 and 2026-12-16): every member hands
     // in the receipt, date, amount, description, IBAN and holder; ASVS 5.0 2.4.1 limits how often.
@@ -281,7 +281,12 @@ impl Declaratie {
             .await?
             .or_abort(500)?;
         let seal = async |column: &str, value: &str| {
-            encryption::encrypt(vereniging, &record(id, column), value.as_bytes()).await
+            encryption::encrypt(
+                vereniging,
+                &encryption::record("declaraties", id, column),
+                value.as_bytes(),
+            )
+            .await
         };
         let declaratie = create!(Self {
             id,
@@ -523,14 +528,19 @@ impl Declaratie {
     ///
     /// Returns a `403` when `actor` is not the penningmeester, [`DeclaratieError::Own`] for the
     /// actor's own declaratie, [`DeclaratieError::Decided`] for one decided before, and a
-    /// [`KeyError`].
+    /// [`KeyError`](encryption::KeyError).
     pub async fn reject(actor: &User, id: DeclaratieId, form: Rejection) -> laravel::Result<()> {
         let mut declaratie = Self::decidable(actor, id).await?;
         let reason = form.reason.trim();
         if reason.is_empty() {
             invalid!(reason => "required");
         }
-        let reason = encryption::encrypt(actor.vereniging_id, &record(id, "reason"), reason.as_bytes()).await?;
+        let reason = encryption::encrypt(
+            actor.vereniging_id,
+            &encryption::record("declaraties", id, "reason"),
+            reason.as_bytes(),
+        )
+        .await?;
         update!(declaratie {
             status: DeclaratieStatus::Afgewezen,
             decided_by: Some(actor.id),
@@ -713,7 +723,7 @@ impl Declaratie {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when they do not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when they do not decrypt.
     pub async fn last_payee(user: &User) -> laravel::Result<Option<Payee>> {
         let last = Self::query()
             .filter(
@@ -732,7 +742,7 @@ impl Declaratie {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when they do not decrypt for this declaratie.
+    /// Returns a [`KeyError`](encryption::KeyError) when they do not decrypt for this declaratie.
     pub async fn payee(&self) -> laravel::Result<Option<Payee>> {
         let (Some(iban), Some(holder)) = (&self.iban, &self.holder) else {
             return Ok(None);
@@ -748,7 +758,7 @@ impl Declaratie {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when it does not decrypt for this declaratie.
+    /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt for this declaratie.
     pub async fn decrypt_description(&self) -> laravel::Result<String> {
         self.open("description", &self.description).await
     }
@@ -757,7 +767,7 @@ impl Declaratie {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when it does not decrypt for this declaratie.
+    /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt for this declaratie.
     pub async fn decrypt_reason(&self) -> laravel::Result<Option<String>> {
         match &self.reason {
             Some(reason) => self.open("reason", reason).await.map(Some),
@@ -769,7 +779,7 @@ impl Declaratie {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when it does not decrypt for this declaratie.
+    /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt for this declaratie.
     pub async fn decrypt_late_reason(&self) -> laravel::Result<Option<String>> {
         match &self.late_reason {
             Some(reason) => self.open("late_reason", reason).await.map(Some),
@@ -811,9 +821,12 @@ impl Declaratie {
     }
 
     async fn open(&self, column: &str, sealed: &[u8]) -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id, column), sealed).await?;
-
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("declaraties", self.id, column),
+            sealed,
+        )
+        .await
     }
 }
 
@@ -839,8 +852,4 @@ impl DeclaratiePolicy {
     pub async fn view(user: &User, declaratie: &Declaratie) -> laravel::Result<bool> {
         Ok(declaratie.submitted_by == user.id || Self::view_any(user).await?)
     }
-}
-
-fn record(id: DeclaratieId, column: &str) -> String {
-    format!("declaraties/{id}/{column}")
 }
