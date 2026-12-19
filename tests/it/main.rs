@@ -50,6 +50,7 @@ mod invitations;
 mod issuer_iban;
 mod issuer_revocation;
 mod issuer_sign_in;
+mod jaarstukken;
 mod journal;
 mod kept_documents;
 mod key_rotation;

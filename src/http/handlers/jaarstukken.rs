@@ -1,0 +1,130 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The jaarstukken of a boekjaar as one download: the balans and the staat van baten en lasten to
+//! sign, and the figures of the toelichting OpenCash holds (docs/ARCHITECTURE.md 4.12).
+
+use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::IntoResponse;
+use laravel::prelude::*;
+
+use crate::http::handlers::language::Locale;
+use crate::http::handlers::reports::account_name;
+use crate::http::handlers::reports::export::{Bundle, Cell, Format, Table};
+use crate::http::handlers::reports::{balans, staat_van_baten_en_lasten};
+use crate::models::{Asset, Boekjaar, BoekjaarId, Boekjaren, LedgerPolicy, User, equity};
+
+/// Picks the boekjaar and the file.
+#[laravel::query]
+pub struct JaarstukkenQuery {
+    boekjaar: Option<BoekjaarId>,
+    formaat: Format,
+}
+
+/// Sends the jaarstukken of the boekjaar to every role that reads the books. OpenCash writes no
+/// toelichting or bestuursverslag text; the bestuur adds its own.
+// NOTE: BW 2:48 lid 1: the bestuur presents the balans and the staat van baten en lasten with a
+// toelichting, signed by the bestuurders; BW 2:378 lid 1 and 2:368 lid 1 name the movements.
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<JaarstukkenQuery>,
+    request: Request,
+) -> laravel::Result<Response> {
+    user.authorize(LedgerPolicy::view, ()).await?;
+    let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
+    let locale = Locale::of(&request);
+    let boekjaar = boekjaren.shown();
+    let equity = equity_table(boekjaar, locale).await?;
+    let title = equity.text("jaarstukken")?;
+    let mut tables = vec![
+        balans::table(&boekjaren, locale).await?,
+        staat_van_baten_en_lasten::table(&boekjaren, locale).await?,
+        equity,
+    ];
+    let assets = assets_table(boekjaar, locale).await?;
+    if !assets.rows.is_empty() {
+        tables.push(assets);
+    }
+    let bundle = Bundle {
+        title,
+        boekjaar: boekjaar.label(),
+        tables,
+    };
+
+    Ok(bundle.download(query.formaat)?.into_response())
+}
+
+/// Writes the movement of every reserve and of the result in the boekjaar, with the totals of the
+/// eigen vermogen.
+async fn equity_table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Table> {
+    let mut table = Table::new(locale, "verloopEigenVermogen", boekjaar.label())?.columns(&[
+        "account",
+        "beginsaldo",
+        "toevoegingen",
+        "onttrekkingen",
+        "overboekingen",
+        "eindsaldo",
+    ])?;
+    let mut totals = [0_i64; 5];
+    for row in equity(boekjaar).await? {
+        let movement = row.movement;
+        let amounts = [
+            movement.begin,
+            movement.added,
+            movement.withdrawn,
+            movement.moved,
+            movement.end,
+        ];
+        for (total, amount) in totals.iter_mut().zip(amounts) {
+            *total = total.checked_add(amount).or_abort(500)?;
+        }
+        let name = if row.number.is_empty() {
+            table.text("resultBoekjaar")?
+        } else {
+            format!("{} {}", row.number, account_name(locale, &row.name, &row.name_en))
+        };
+        table.rows.push(
+            std::iter::once(Cell::Text(name))
+                .chain(amounts.map(Cell::Cents))
+                .collect(),
+        );
+    }
+    let label = table.text("total")?;
+    table.rows.push(
+        std::iter::once(Cell::Text(label))
+            .chain(totals.map(Cell::Cents))
+            .collect(),
+    );
+
+    Ok(table)
+}
+
+/// Writes the movement of every asset group in the boekjaar.
+async fn assets_table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Table> {
+    let mut table = Table::new(locale, "verloopVasteActiva", boekjaar.label())?.columns(&[
+        "account",
+        "boekwaardeBegin",
+        "investeringen",
+        "desinvesteringen",
+        "afschrijvingen",
+        "boekwaardeEind",
+        "cumulatief",
+    ])?;
+    for group in Asset::overview(boekjaar).await? {
+        table.rows.push(vec![
+            Cell::Text(format!(
+                "{} {}",
+                group.number,
+                account_name(locale, &group.name, &group.name_en)
+            )),
+            Cell::Cents(group.begin),
+            Cell::Cents(group.bought),
+            Cell::Cents(group.disposed),
+            Cell::Cents(group.depreciated),
+            Cell::Cents(group.end),
+            Cell::Cents(group.cumulative),
+        ]);
+    }
+
+    Ok(table)
+}
