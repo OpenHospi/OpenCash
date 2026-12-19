@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -44,6 +45,8 @@ interface Setup {
     saldoAccounts?: Numbered[];
     opening?: Opening;
     ledgerAccounts?: Numbered[];
+    /** The Mollie website profiles, to mark the one Congressus uses; only with a Congressus key. */
+    profiles?: { id: string; name: string }[] | 'unreachable';
 }
 
 interface Props {
@@ -59,6 +62,7 @@ interface Props {
         organization: string;
         connectedAt: string;
         start: { on: string; account: string | null } | null;
+        congressusProfile: string | null;
     } | null;
     setup: Setup;
     mollieAvailable: boolean;
@@ -116,7 +120,7 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
                               : k.unavailable}
                     </CardDescription>
                 </CardHeader>
-                {mollie && (mollie.start || setup.proposedStart || setup.opening) && (
+                {mollie && (mollie.start || setup.proposedStart || setup.opening || setup.profiles) && (
                     <CardContent className="flex flex-col gap-6">
                         {mollie.start && (
                             <p className="text-sm">
@@ -128,6 +132,7 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
                             <StartForm proposed={setup.proposedStart} accounts={setup.saldoAccounts ?? []} />
                         )}
                         {setup.opening && <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />}
+                        {setup.profiles && <ProfileForm profiles={setup.profiles} chosen={mollie.congressusProfile} />}
                     </CardContent>
                 )}
                 {canEdit && mollieAvailable && (
@@ -286,6 +291,55 @@ function SyncStatus({ congressus }: { congressus: NonNullable<Props['congressus'
                 </Alert>
             )}
         </CardContent>
+    );
+}
+
+/** Marks the Mollie website profile Congressus takes its payments through, or none. */
+function ProfileForm({
+    profiles,
+    chosen,
+}: {
+    profiles: { id: string; name: string }[] | 'unreachable';
+    chosen: string | null;
+}) {
+    const t = useMessages();
+    const k = t.koppelingen;
+
+    if (profiles === 'unreachable') {
+        return (
+            <Alert>
+                <TriangleAlertIcon />
+                <AlertDescription>{k.profilesUnreachable}</AlertDescription>
+            </Alert>
+        );
+    }
+    return (
+        <Form
+            action={`${MOLLIE}/congressus`}
+            method="post"
+            options={{ preserveScroll: true }}
+            className="flex flex-col gap-4"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <Field data-invalid={errors.profile ? true : undefined}>
+                        <FieldLabel htmlFor="mollie-congressus-profile">{k.congressusProfile}</FieldLabel>
+                        <NativeSelect id="mollie-congressus-profile" name="profile" defaultValue={chosen ?? ''}>
+                            <NativeSelectOption value="">{k.noCongressusProfile}</NativeSelectOption>
+                            {profiles.map((profile) => (
+                                <NativeSelectOption key={profile.id} value={profile.id}>
+                                    {profile.name}
+                                </NativeSelectOption>
+                            ))}
+                        </NativeSelect>
+                        <FieldError>{errors.profile && validationMessage(t, errors.profile)}</FieldError>
+                    </Field>
+                    <Button type="submit" variant="outline" className="self-start" disabled={processing}>
+                        {k.congressusProfileSave}
+                    </Button>
+                </>
+            )}
+        </Form>
     );
 }
 

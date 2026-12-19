@@ -31,3 +31,25 @@ test('an unreachable Mollie shows no amount', async ({ page }) => {
     await expect(page.getByText('Mollie is niet bereikbaar, dus het beginsaldo is nu niet te lezen.')).toBeVisible();
     await expect(page.getByText(/€/)).toHaveCount(0);
 });
+
+test('the penningmeester marks the Mollie profile Congressus uses', async ({ page }, testInfo) => {
+    await page.goto('/_fixtures/instellingen/mollie?state=geboekt');
+    const profile = page.getByLabel('Websiteprofiel van Congressus');
+    await expect(profile).toHaveValue('pfl_Synthetic01');
+    await expect(profile.getByRole('option')).toHaveText([
+        'Geen',
+        'Synthetische webshop',
+        'Synthetische ledenadministratie',
+    ]);
+    await expect(page.getByRole('button', { name: 'Profiel opslaan' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'mollie-congressus-profile');
+});
+
+test('an unreachable Mollie lists no profile', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/mollie?state=onbereikbaar');
+    await expect(
+        page.getByText('Mollie is niet bereikbaar, dus de websiteprofielen zijn nu niet te tonen.'),
+    ).toBeVisible();
+    await expect(page.getByLabel('Websiteprofiel van Congressus')).toHaveCount(0);
+});

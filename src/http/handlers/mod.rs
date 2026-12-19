@@ -74,6 +74,7 @@ pub mod kvk_extracts;
 pub mod language;
 pub mod leaving;
 pub mod mollie_authorizations;
+pub mod mollie_congressus_profiles;
 pub mod mollie_connections;
 pub mod mollie_days;
 pub mod mollie_invoices;

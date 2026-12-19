@@ -60,6 +60,7 @@ mod mail;
 mod mail_content;
 mod mailables;
 mod mollie;
+mod mollie_congressus;
 mod mollie_day;
 mod mollie_invoice;
 mod mollie_live;
