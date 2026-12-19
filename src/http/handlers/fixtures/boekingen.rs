@@ -381,7 +381,10 @@ pub async fn create(
         _ => Value::Null,
     };
     let document = (query.document == "d1").then(|| {
-        json!({ "id": 4, "name": "bon-supermarkt.jpg", "pages": ["/_fixtures/bon/supermarkt"], "file": "/_fixtures/bon/supermarkt" })
+        json!({
+            "id": 4, "name": "bon-supermarkt.jpg", "pages": ["/_fixtures/bon/supermarkt"],
+            "file": "/_fixtures/bon/supermarkt", "date": "2026-10-04", "cents": 3495,
+        })
     });
     let kostenplaatsen: Vec<Value> = KOSTENPLAATSEN
         .iter()

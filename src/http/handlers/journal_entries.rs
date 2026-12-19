@@ -320,7 +320,10 @@ pub async fn create(
         Some(id) => {
             let document = Document::of(&user, id).await?;
             (document.journal_entry_id.is_none()).then_some(()).or_abort(404)?;
-            document.shown().await?
+            let mut shown = document.shown().await?;
+            shown["date"] = json!(document.dated_on);
+            shown["cents"] = json!(document.cents);
+            shown
         }
         None => Value::Null,
     };
