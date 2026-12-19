@@ -1,1 +1,0 @@
-- The penningmeester saves the vereniging's Congressus API key under Instellingen, Koppelingen. OpenCash checks the key with Congressus before it stores it, keeps it encrypted and never shows it again; an expired key is refused with the step to extend it. The key can be replaced or removed.

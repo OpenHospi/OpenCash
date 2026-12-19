@@ -1,1 +1,0 @@
-- The bestuur gets one notice three months before a financial year, a kept document or an old XAF is deleted, saying it goes on or after a date, and a financial year stays on every page until it is deleted.
