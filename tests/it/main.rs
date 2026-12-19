@@ -85,6 +85,7 @@ mod pending_vereniging;
 mod ponto;
 mod ponto_live;
 mod ponto_read;
+mod ponto_register;
 mod ponto_webhooks;
 mod recovery;
 mod recurring_bookings;
