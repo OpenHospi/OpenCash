@@ -9,7 +9,7 @@
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption;
 use app::models::decision::{self, DecisionMail, DecisionMailing, TeamAnswerMail, TeamAnswerNotice};
-use app::models::{AdminQuestion, Boekjaar, User, Vereniging, VerenigingId, VerenigingStatus};
+use app::models::{AdminAuditReason, AdminQuestion, Boekjaar, User, Vereniging, VerenigingId, VerenigingStatus, today};
 use laravel::db;
 use laravel::mail;
 use laravel::model::update;
@@ -394,6 +394,60 @@ async fn a_rejected_vereniging_reads_and_exports_and_hears_why(app: Application)
         assert_eq!(banner["kind"], "rejected");
         assert_eq!(banner["reason"], "not_a_vereniging");
         as_user(app.get("/settings/export"), a.id, &a.pen).await.assert_ok();
+
+        Ok(())
+    })
+    .await
+}
+
+async fn rejection_reasons() -> laravel::Result<usize> {
+    let reasons = db::using_connection(ADMIN_CONNECTION, async { AdminAuditReason::query().get().await }).await?;
+    Ok(reasons.iter().filter(|reason| reason.note.is_some()).count())
+}
+
+// NOTE: AVG art. 5 lid 1 onder e; docs/ARCHITECTURE.md 4.3: the reason and note of a rejection go
+// after 12 months, also for a vereniging a preservation order keeps; a suspension's reason stays.
+#[laravel::test]
+async fn the_reason_of_a_rejection_goes_after_twelve_months(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "review_erase", 4, &[], async |app| {
+        let a = Cast::new(app, "A").await?;
+        let b = Cast::new(app, "B").await?;
+        set_status(a.id, VerenigingStatus::Pending).await?;
+        decide_with(
+            a.id,
+            "vereniging_rejected",
+            Some("abuse"),
+            Some("Synthetische toelichting."),
+        )
+        .await?;
+        decide(b.id, "vereniging_suspended", "Synthetische schorsing.").await?;
+        let suspensions = async || {
+            db::using_connection(ADMIN_CONNECTION, async { AdminAuditReason::query().get().await })
+                .await
+                .map(|reasons| reasons.into_iter().filter(|reason| reason.note.is_none()).count())
+        };
+        let decided = today()?;
+
+        app.travel_to(
+            decided
+                .checked_add(12.months())?
+                .checked_sub(1.day())?
+                .at(12, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        decision::erase_rejection_reasons().await?;
+        assert_eq!(rejection_reasons().await?, 1, "kept the day before the 12 months");
+
+        app.travel_to(
+            decided
+                .checked_add(12.months())?
+                .checked_add(1.day())?
+                .at(12, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        decision::erase_rejection_reasons().await?;
+        assert_eq!(rejection_reasons().await?, 0);
+        assert_eq!(suspensions().await?, 1, "a suspension keeps its reason");
 
         Ok(())
     })

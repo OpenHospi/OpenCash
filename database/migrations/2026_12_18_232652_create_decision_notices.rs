@@ -83,6 +83,20 @@ END $$;
 
 REVOKE ALL ON FUNCTION decision_notices_due() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION decision_notices_due() TO opencash;
+
+-- A rejected vereniging goes 30 days after the decision, its reasons with it; one a preservation
+-- order keeps loses the reason and note of its rejection after 12 months all the same.
+CREATE FUNCTION erase_rejection_reasons(first_kept timestamptz) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+    IF first_kept IS NULL OR NOT isfinite(first_kept) THEN
+        RAISE EXCEPTION 'the moment % is not finite', first_kept USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    DELETE FROM admin_audit_reasons WHERE record_id IN
+        (SELECT id FROM admin_audit_records WHERE action = 'vereniging_rejected' AND at < first_kept);
+END $$;
+REVOKE ALL ON FUNCTION erase_rejection_reasons(timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION erase_rejection_reasons(timestamptz) TO opencash;
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

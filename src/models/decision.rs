@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::config::admin::AdminDashboard;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::sign_in;
-use crate::models::{LedgerPolicy, Role, RoleKind, User, Vereniging, VerenigingId};
+use crate::models::{LedgerPolicy, Role, RoleKind, User, Vereniging, VerenigingId, today};
 
 /// Why a suspended vereniging refuses a change.
 #[derive(Debug, thiserror::Error, Status)]
@@ -128,6 +128,27 @@ pub async fn send_due() -> laravel::Result<()> {
             })
             .await?;
     }
+
+    Ok(())
+}
+
+/// Erases the reason and note of every rejection decided 12 months ago or longer, counted in Dutch
+/// calendar days.
+///
+/// # Errors
+///
+/// Fails when the database refuses the erase.
+// NOTE: AVG art. 5 lid 1 onder e; docs/ARCHITECTURE.md 4.3: the decision on a rejected signup goes
+// after at most 12 months, also for a vereniging a preservation order keeps.
+pub async fn erase_rejection_reasons() -> laravel::Result<()> {
+    let first_kept = today()?
+        .checked_sub(12.months())?
+        .checked_add(1.day())?
+        .in_tz("Europe/Amsterdam")?
+        .timestamp();
+    db::query!("SELECT erase_rejection_reasons({first_kept})")
+        .statement()
+        .await?;
 
     Ok(())
 }
