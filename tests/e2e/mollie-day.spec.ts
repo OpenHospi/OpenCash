@@ -87,3 +87,18 @@ test('the aspirant-penningmeester reads Mollie invoices and handles nothing', as
     await expect(page.getByRole('button', { name: /Btw van factuur/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Afgehandeld' })).toHaveCount(0);
 });
+
+test('a bank line paying a Mollie invoice is proposed without btw and btw asks why', async ({ page }, testInfo) => {
+    await page.goto('/_fixtures/te-verwerken/mollie');
+    await page.getByRole('button', { name: /Mollie B\.V\./ }).click();
+    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    const book = page.getByRole('dialog');
+    const warning = book.getByText('De btw van Mollie-factuur 2026.10001 is al afgetrokken op de factuurdatum.');
+    await expect(warning).toHaveCount(0);
+    await book.getByRole('combobox', { name: 'Btw' }).click();
+    await page.getByRole('option', { name: '21%' }).click();
+    await expect(warning).toBeVisible();
+    await expect(book.getByLabel('Waarom toch met btw?')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'mollie-factuur-bank');
+});

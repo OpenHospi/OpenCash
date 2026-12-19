@@ -320,6 +320,29 @@ async fn the_90_days_of_a_dissolved_vereniging_start_when_the_vereffening_ends(
     Ok(())
 }
 
+// NOTE: verwerkersovereenkomst art. 17 lid 3 and #809: a vereffening recorded long after it ended,
+// or with a mistyped date, still gets its 90 days of export from the day it is recorded.
+#[laravel::test]
+async fn a_vereffening_recorded_late_still_gets_its_90_days(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    let long_ago = today()?.checked_sub(200.days())?;
+    app.command_args(["vereniging:liquidated", &a.to_string(), &long_ago.to_string()])
+        .await
+        .assert_successful();
+
+    let found = a.scope(async || Vereniging::find_or_fail(a).await).await?;
+    assert_eq!(found.liquidation_recorded_on, Some(today()?));
+    assert_eq!(found.deletable_from(), Some(later(91)));
+    for day in [later(1), later(90)] {
+        let due = db::query!("SELECT verenigingen_to_delete({day})")
+            .select_as::<VerenigingId>()
+            .await?;
+        assert!(!due.contains(&a), "not due on {day}");
+    }
+
+    Ok(())
+}
+
 #[derive(db::FromRow)]
 struct Table {
     name: String,
@@ -551,9 +574,10 @@ async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Applica
     .await
 }
 
-// A founding that fails deletes the key it made for nothing, with the app's own token.
+// NOTE: #809: the app's token cannot delete a key, so a founding that fails leaves its key, which
+// wraps no data key, and says so.
 #[laravel::test]
-async fn a_failed_founding_deletes_the_key_it_made(app: Application) -> laravel::Result<()> {
+async fn a_failed_founding_leaves_no_vereniging_and_says_its_key_stays(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "a_failed_founding_deletes_its_key", 1, &[], async |own| {
         let start = unique_id();
         db::query!("SELECT setval('verenigingen_id_seq', {start})")
@@ -563,22 +587,24 @@ async fn a_failed_founding_deletes_the_key_it_made(app: Application) -> laravel:
         let bao = own.config().section::<app::config::services::OpenBao>().clone();
 
         // A first boekjaar that ends in the middle of a month is refused after the key was made.
-        own.command_args([
-            "vereniging:create",
-            "Mis",
-            "Pen",
-            "pen@example.test",
-            "2026-11-14",
-            "--first-ends-on",
-            "2027-08-15",
-        ])
-        .await
-        .assert_failed();
+        let run = own
+            .command_args([
+                "vereniging:create",
+                "Mis",
+                "Pen",
+                "pen@example.test",
+                "2026-11-14",
+                "--first-ends-on",
+                "2027-08-15",
+            ])
+            .await;
+        run.assert_failed()
+            .assert_error_output_contains("stays in OpenBao and wraps nothing");
 
         let key = client::get(format!("{}/v1/transit/keys/vereniging-{failed}", bao.address))
             .token(&bao.token)
             .await?;
-        assert_eq!(key.status().as_u16(), 404, "no orphan key stays behind");
+        assert_eq!(key.status().as_u16(), 200, "the key stays");
         let id = VerenigingId::from(failed);
         assert!(id.scope(async || Vereniging::find(id).await).await?.is_none());
 

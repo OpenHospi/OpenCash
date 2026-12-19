@@ -217,7 +217,7 @@ function CongressusCard({ congressus, canEdit }: { congressus: Props['congressus
                             </Field>
                         </form>
                     </CardContent>
-                    <CardFooter className="gap-2">
+                    <CardFooter className="flex-wrap gap-2">
                         <Button type="submit" form="congressus-key">
                             {congressus ? k.congressusReplace : k.congressusSave}
                         </Button>

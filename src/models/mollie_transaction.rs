@@ -15,7 +15,7 @@ use super::mollie_day::PROPOSED;
 use crate::encryption::{self, KeyError};
 use crate::models::{
     AccountId, AuditAction, AuditRecord, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, MollieInvoice,
-    MollieSettlement, SubkostenplaatsId, User, VerenigingId,
+    MollieSettlement, SubkostenplaatsId, User, VerenigingId, today,
 };
 use crate::mollie::{self, Access, BalanceTransaction, MollieError, Payment};
 use crate::rules::BtwTariefKind;
@@ -167,14 +167,16 @@ pub fn recognition_key(payment_link: Option<&str>, profile: &str, description: &
 }
 
 impl MollieTransaction {
-    /// Pulls the new movements of every vereniging with a Mollie connection.
+    /// Pulls the new movements of every active vereniging with a Mollie connection that has not
+    /// reached its read-only days.
     ///
     /// # Errors
     ///
     /// Returns the first vereniging's error after the others have been pulled, so one account
     /// Mollie refuses holds up nobody else.
     pub async fn pull_all() -> laravel::Result<()> {
-        let verenigingen = db::query!("SELECT verenigingen_with_mollie()")
+        let today = today()?;
+        let verenigingen = db::query!("SELECT verenigingen_with_mollie({today})")
             .select_as::<VerenigingId>()
             .await?;
         let mut first = None;

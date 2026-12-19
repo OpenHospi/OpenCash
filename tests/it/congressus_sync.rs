@@ -409,6 +409,25 @@ async fn the_daily_run_queues_only_approved_verenigingen_with_a_key(app: Applica
     Ok(())
 }
 
+// NOTE: docs/ARCHITECTURE.md 4.11 (#809): a vereniging past its end date reads only, so the daily
+// run queues nothing for it.
+#[laravel::test]
+async fn the_daily_run_skips_a_vereniging_past_its_end(app: Application) -> laravel::Result<()> {
+    let _http = congressus(page(Vec::new(), None));
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen_a).await;
+    let yesterday = app::models::today()?.yesterday()?;
+    a.scope(async || Vereniging::liquidated(a, yesterday, "vereffenaar").await)
+        .await?;
+    let queue = queue::fake();
+
+    CongressusSync::dispatch_all().await?;
+
+    queue.assert_pushed_times::<CongressusSync>(0);
+
+    Ok(())
+}
+
 // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): a dormant vereniging has its koppelingen off.
 #[laravel::test]
 async fn a_dormant_vereniging_reads_nothing_from_congressus(app: Application) -> laravel::Result<()> {
