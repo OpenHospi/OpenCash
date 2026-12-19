@@ -653,6 +653,8 @@ const en: Messages = {
         reason: 'Reason:',
         rejected: (date: string) =>
             `Your sign-up is rejected. Read only until ${date}; after that OpenCash deletes everything. Objection? Reply to our e-mail.`,
+        objection: (date: string) =>
+            `Your objection was received on ${date}. Until the decision OpenCash deletes nothing.`,
         question: 'Question from the OpenCash team:',
         answered: 'Your answer has been sent.',
         answer: 'Answer',

@@ -66,14 +66,15 @@ CREATE CONSTRAINT TRIGGER tell AFTER INSERT ON admin_audit_records DEFERRABLE IN
 CREATE POLICY objections ON admin_audit_records FOR SELECT TO opencash_owner
     USING (action IN ('objection_received', 'objection_upheld', 'objection_dismissed'));
 
-CREATE FUNCTION objection_open(vereniging bigint) RETURNS boolean
+-- The day the running bezwaar came in, or NULL when none runs; the banner shows it.
+CREATE FUNCTION objection_received_on(vereniging bigint) RETURNS date
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
-    RETURN coalesce((SELECT action = 'objection_received' FROM admin_audit_records
-                      WHERE vereniging_id = vereniging
-                        AND action IN ('objection_received', 'objection_upheld', 'objection_dismissed')
-                      ORDER BY seq DESC LIMIT 1), false);
-REVOKE EXECUTE ON FUNCTION objection_open(bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION objection_open(bigint) TO opencash;
+    RETURN (SELECT received_on FROM admin_audit_records
+             WHERE vereniging_id = vereniging
+               AND action IN ('objection_received', 'objection_upheld', 'objection_dismissed')
+             ORDER BY seq DESC LIMIT 1);
+REVOKE EXECUTE ON FUNCTION objection_received_on(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION objection_received_on(bigint) TO opencash;
 
 CREATE FUNCTION admin_audit_records_object() RETURNS trigger LANGUAGE plpgsql
     SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -153,7 +154,7 @@ BEGIN
     END IF;
     DELETE FROM admin_audit_reasons WHERE record_id IN
         (SELECT id FROM admin_audit_records WHERE action = 'vereniging_rejected' AND at < first_kept
-            AND NOT objection_open(vereniging_id));
+            AND objection_received_on(vereniging_id) IS NULL);
 END $$;
 REVOKE ALL ON FUNCTION erase_rejection_reasons(timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION erase_rejection_reasons(timestamptz) TO opencash;

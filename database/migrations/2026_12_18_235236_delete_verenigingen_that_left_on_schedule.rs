@@ -55,7 +55,7 @@ BEGIN
     IF least(leaving.leaves_on + 31, greatest(leaving.liquidation_ended_on, leaving.liquidation_recorded_on) + 91) IS NULL
        OR least(leaving.leaves_on + 31, greatest(leaving.liquidation_ended_on, leaving.liquidation_recorded_on) + 91) > today THEN
         RETURN 'not_due';
-    ELSIF vereniging_held(v) OR objection_open(v) THEN
+    ELSIF vereniging_held(v) OR objection_received_on(v) IS NOT NULL THEN
         RETURN 'held';
     END IF;
     PERFORM set_config('opencash.exit_deletion', 'on', true);
@@ -96,7 +96,7 @@ BEGIN
     PERFORM set_config('opencash.exit_deletion', '', true);
     IF NOT gone THEN
         RAISE EXCEPTION 'the key of vereniging % is not deleted', v USING ERRCODE = 'check_violation';
-    ELSIF vereniging_held(v) OR objection_open(v) THEN
+    ELSIF vereniging_held(v) OR objection_received_on(v) IS NOT NULL THEN
         RAISE EXCEPTION 'an order to preserve the data of vereniging % or its bezwaar runs', v USING ERRCODE = 'check_violation';
     END IF;
     FOREACH t IN ARRAY tables LOOP

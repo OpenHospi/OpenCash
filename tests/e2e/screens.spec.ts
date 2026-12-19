@@ -705,6 +705,18 @@ test('a rejected vereniging sees the reason and the way to its export', async ({
     );
 });
 
+test('a rejected vereniging whose bezwaar runs sees the day it came in and no last day', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=objection');
+    const alert = page.getByRole('main').locator('[data-slot=alert]').first();
+    await expect(alert).toContainText(
+        'Jullie bezwaar is ontvangen op 20 okt 2026. Tot de beslissing verwijdert OpenCash niets.',
+    );
+    await expect(alert).not.toContainText('Alleen lezen tot');
+    await expect(alert.getByText('Reden: Geen vereniging')).toBeVisible();
+    await expect(alert.getByRole('link', { name: 'Naar export' })).toHaveAttribute('href', '/settings/export');
+    await expectNoAxeViolations(page);
+});
+
 test('the penningmeester answers the team question from the banner', async ({ page }) => {
     await page.goto('/_fixtures/home?banner=question');
     await expect(page.getByText('Vraag van het OpenCash-team:')).toBeVisible();
@@ -748,7 +760,7 @@ for (const width of [320, 390]) {
         await screenshot(page, testInfo, `beheer-vereniging-${width}`);
     });
 
-    for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected']) {
+    for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected', 'objection']) {
         test(`the ${banner} banner's link stays clear of its text at ${width} px`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width, height: 844 });
             await page.goto(`/_fixtures/home?banner=${banner}`);
@@ -778,7 +790,7 @@ for (const width of [320, 390]) {
 }
 
 // NOTE: WCAG 2.2 SC 4.1.2: a banner's action goes to another page, so it is a link, never a button.
-for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected']) {
+for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected', 'objection']) {
     test(`the ${banner} banner's action is a link`, async ({ page }) => {
         await page.goto(`/_fixtures/home?banner=${banner}`);
         const alert = page.locator('[data-slot=alert]').first();

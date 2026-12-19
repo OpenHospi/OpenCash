@@ -660,6 +660,8 @@ const nl = {
         reason: 'Reden:',
         rejected: (date: string) =>
             `Jullie aanmelding is afgewezen. Alleen lezen tot ${date}; daarna verwijdert OpenCash alles. Bezwaar? Antwoord op onze e-mail.`,
+        objection: (date: string) =>
+            `Jullie bezwaar is ontvangen op ${date}. Tot de beslissing verwijdert OpenCash niets.`,
         question: 'Vraag van het OpenCash-team:',
         answered: 'Jullie antwoord is verstuurd.',
         answer: 'Beantwoorden',

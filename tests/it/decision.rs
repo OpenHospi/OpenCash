@@ -658,6 +658,18 @@ async fn an_upheld_bezwaar_makes_the_rejected_vereniging_active_and_tells_the_be
         submit(app, a.id, &a.lid, 1_250, 7).await.assert_forbidden();
 
         object(a.id, "objection_received", Some(today()?)).await?;
+        // The banner names the day the bezwaar came in and no last day, as nothing goes until the
+        // decision.
+        let banner = as_user(app.get("/home"), a.id, &a.pen)
+            .await
+            .assert_inertia()
+            .prop("shell")
+            .map(|shell| shell["banner"].clone())
+            .expect("a banner");
+        assert_eq!(
+            banner,
+            json!({ "kind": "objection", "reason": "wrong_details", "date": today()? })
+        );
         object(a.id, "objection_upheld", None).await?;
         let found = a.id.scope(async || Vereniging::find_or_fail(a.id).await).await?;
         assert_eq!(found.status, VerenigingStatus::Active);
@@ -668,6 +680,11 @@ async fn an_upheld_bezwaar_makes_the_rejected_vereniging_active_and_tells_the_be
             sent.subject() == format!("De aanmelding van {name} is goedgekeurd") && sent.has_to("bestuur@example.test")
         });
         submit(app, a.id, &a.lid, 1_250, 8).await.assert_redirect();
+        let home = as_user(app.get("/home"), a.id, &a.pen).await;
+        assert_eq!(
+            home.assert_inertia().prop("shell").map(|shell| shell["banner"].clone()),
+            Some(json!(null))
+        );
 
         Ok(())
     })
