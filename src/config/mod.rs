@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MIT
 
 pub mod admin;
-pub mod agreement;
 mod cache;
 mod cors;
 pub mod database;

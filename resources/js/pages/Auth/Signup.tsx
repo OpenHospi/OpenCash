@@ -259,7 +259,8 @@ function KvkStep({ kvk }: { kvk: string | null }) {
 
 /** The page for a KvK number that has an administration in OpenCash already. */
 function InUseStep() {
-    const s = useMessages().signup;
+    const t = useMessages();
+    const s = t.signup;
 
     return (
         <>
@@ -267,9 +268,9 @@ function InUseStep() {
                 <p>{s.inUseLine}</p>
                 <p className="mt-4 text-muted-foreground">
                     {s.inUseNewBestuur}{' '}
-                    <a href="mailto:support@opencash.nl" className="text-primary underline underline-offset-4">
-                        support@opencash.nl
-                    </a>
+                    <Link href="/overname" className="text-primary underline underline-offset-4">
+                        {t.takeover.title}
+                    </Link>
                 </p>
             </CardContent>
             <CardFooter className="justify-between gap-2">

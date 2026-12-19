@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 
 import { AccountLink, KindBadge, type AccountKind } from '@/components/account-link';
 import { KvkExtractCard, type KvkExtractAsk } from '@/components/kvk-extract-card';
+import { type TakeoverAsk, TakeoverNotice } from '@/components/takeover-notice';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -65,14 +66,17 @@ export default function Home({
     boekjaar,
     view,
     kvkUittreksel,
+    overname,
 }: {
     boekjaar: string;
     view: View;
     kvkUittreksel: KvkExtractAsk | null;
+    overname: TakeoverAsk | null;
 }) {
     const t = useMessages();
     return (
         <Page title={t.navigation.overzicht} action={<Badge variant="outline">{boekjaar}</Badge>}>
+            <TakeoverNotice ask={overname} />
             <KvkExtractCard ask={kvkUittreksel} />
             <Body view={view} />
         </Page>

@@ -58,11 +58,11 @@ pub(crate) fn pdf() -> Vec<u8> {
 }
 
 /// A synthetic one-page PDF that repeats its text outside the page: a form field value, the
-/// replacement text of its structure tree, an outline entry, the XMP metadata and the document
-/// information.
+/// replacement text of its structure tree, an outline entry, an embedded file and a script in
+/// its name tree, the XMP metadata and the document information.
 pub(crate) fn form_pdf() -> Vec<u8> {
     let objects = [
-        b"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> /StructTreeRoot 6 0 R /Metadata 7 0 R /Outlines 9 0 R >>".to_vec(),
+        b"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> /StructTreeRoot 6 0 R /Metadata 7 0 R /Outlines 9 0 R /Names 12 0 R >>".to_vec(),
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 8 0 R >> >> /Annots [5 0 R] /StructParents 0 >>".to_vec(),
         stream("", b"BT /F1 24 Tf 40 100 Td (Bon synthetisch 12,34) Tj ET"),
@@ -73,6 +73,10 @@ pub(crate) fn form_pdf() -> Vec<u8> {
         b"<< /Type /Outlines /First 10 0 R /Last 10 0 R /Count 1 >>".to_vec(),
         b"<< /Title (Kop synthetisch) /Parent 9 0 R /Dest [3 0 R /Fit] >>".to_vec(),
         b"<< /Author (Auteur synthetisch) /Title (Titel synthetisch) >>".to_vec(),
+        b"<< /EmbeddedFiles << /Names [(bijlage.txt) 13 0 R] >> /JavaScript << /Names [(js) 14 0 R] >> >>".to_vec(),
+        b"<< /Type /Filespec /F (bijlage.txt) /EF << /F 15 0 R >> >>".to_vec(),
+        b"<< /S /JavaScript /JS (app.alert('Script synthetisch')) >>".to_vec(),
+        stream("/Type /EmbeddedFile", b"Bijlage synthetisch"),
     ];
     assemble(&objects, "/Info 11 0 R")
 }

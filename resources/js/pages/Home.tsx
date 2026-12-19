@@ -11,6 +11,7 @@ import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { BudgetWarningMark } from '@/components/budget-report';
 import { type KvkExtractAsk, KvkExtractCard } from '@/components/kvk-extract-card';
 import { Page } from '@/components/page';
+import { type TakeoverAsk, TakeoverNotice } from '@/components/takeover-notice';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Card,
@@ -89,6 +90,7 @@ interface Kascommissie {
 export default function Home({
     aanDeSlag,
     kvkUittreksel,
+    overname,
     boekjaren,
     ledger,
     kascommissie,
@@ -97,6 +99,8 @@ export default function Home({
     aanDeSlag: AanDeSlag | null;
     /** The ask for the KvK extract, while it can still speed up the review. */
     kvkUittreksel: KvkExtractAsk | null;
+    /** An open takeover request the user may object to, as a role holder. */
+    overname: TakeoverAsk | null;
     boekjaren: Boekjaren | null;
     ledger: Ledger | null;
     kascommissie: Kascommissie | null;
@@ -111,6 +115,7 @@ export default function Home({
             title={t.navigation.overzicht}
             filters={boekjaren && <BoekjaarSelect boekjaren={boekjaren} href="/home" />}
         >
+            <TakeoverNotice ask={overname} />
             <KvkExtractCard ask={kvkUittreksel} />
             {aanDeSlag && <Start list={aanDeSlag} />}
             {boekjaren && ledger ? (

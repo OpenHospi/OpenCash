@@ -16,7 +16,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{AuditAction, AuditRecord, BoardRole, MailKind, User, UserId, Vereniging, VerenigingId};
-use crate::config::agreement::ProcessingAgreement;
 use crate::http::handlers::language::Locale;
 
 /// The line that marks a text a concept nobody can accept yet.
@@ -112,12 +111,15 @@ pub fn version_of(text: &str) -> Option<Version> {
     })
 }
 
-/// Tells whether the signup asks to accept the texts: once the verwerkersovereenkomst is adopted,
-/// or before when the configuration turns it on.
-// NOTE: verwerkersovereenkomst, opening note: nobody accepts a concept.
+/// Tells whether the signup asks to accept the texts: whenever the verwerkersovereenkomst is
+/// adopted.
 pub fn required() -> bool {
-    !LegalText::Verwerkersovereenkomst.text().contains(CONCEPT)
-        || laravel::config().section::<ProcessingAgreement>().required
+    !is_concept(LegalText::Verwerkersovereenkomst.text())
+}
+
+/// Tells whether `text` carries the concept line, which nobody can accept.
+pub fn is_concept(text: &str) -> bool {
+    text.contains(CONCEPT)
 }
 
 /// Why an acceptance fails.

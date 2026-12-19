@@ -120,13 +120,13 @@ async fn a_legal_page_renders_the_repository_text_with_its_language_and_draft_ma
         .satisfies("text.markdown", |markdown: String| {
             markdown == include_str!("../../docs/legal/privacy-statement.md")
         });
-    // The verwerkersovereenkomst exists in Dutch only.
+    // The verwerkersovereenkomst exists in Dutch only, and version 1.0 is adopted.
     app.get("/juridisch/verwerkersovereenkomst")
         .with_cookies_from(&chosen)
         .await
         .assert_inertia()
         .equals("text.lang", "nl")
-        .equals("text.draft", true);
+        .equals("text.draft", false);
 
     app.get("/juridisch/kwetsbaarheid-melden")
         .await
