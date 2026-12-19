@@ -34,6 +34,7 @@ Nuremberg (NBG1).
 | `openbao-snapshot.path` | starts `backup.service` when the watch marked a new key | none |
 | logrotate | rotates `/var/log/openbao/audit.log` every day and keeps 90 days, OpenBao reopens the file on the reload's SIGHUP; rotates `/var/log/nginx/*.log` every day and deletes them after 14 days, nginx reopens them on USR1 | none |
 | `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `restore-test`, `key-deletion`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
+| journald | keeps the logs of every service at most a year (`/etc/systemd/journald.conf.d/opencash.conf`), as the privacy statement says | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
 The app speaks plain HTTP only to nginx on the same host; the framework has no

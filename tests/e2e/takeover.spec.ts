@@ -9,6 +9,12 @@ import { screenshot } from './session';
 test('a new bestuur starts a takeover request from the page for a number in use', async ({ page }, testInfo) => {
     await page.goto('/overname');
     await expect(page.getByRole('heading', { level: 1, name: 'Jullie vereniging en jij' })).toBeVisible();
+    // AVG art. 21 lid 4: the right to object stands apart from the rest.
+    await expect(page.getByText('Je mag bezwaar maken tegen dit gebruik van je gegevens: mail')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'privacy@opencash.nl' })).toHaveAttribute(
+        'href',
+        'mailto:privacy@opencash.nl',
+    );
     await page.getByLabel('KvK-nummer').fill('90000099');
     await page.getByLabel('Naam', { exact: true }).fill('Iemand Voorbeeld');
     await page.getByLabel('E-mailadres').fill('nieuw@example.test');

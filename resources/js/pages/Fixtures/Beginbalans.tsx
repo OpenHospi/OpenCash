@@ -9,7 +9,7 @@ import { AmountInput } from '@/components/AmountInput';
 import { type AssetLine, MakeAssetDialog } from '@/components/make-asset-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Table,
     TableBody,
@@ -96,15 +96,16 @@ export default function Beginbalans({
                                                     key={line.account}
                                                     className="mt-1 flex flex-wrap items-center gap-2"
                                                 >
-                                                    <Button
-                                                        variant="link"
-                                                        size="sm"
-                                                        className="h-auto px-0"
-                                                        nativeButton={false}
-                                                        render={<Link href="/_fixtures/vaste-activa" />}
+                                                    <Link
+                                                        href="/_fixtures/vaste-activa"
+                                                        className={buttonVariants({
+                                                            variant: 'link',
+                                                            size: 'sm',
+                                                            className: 'h-auto px-0',
+                                                        })}
                                                     >
                                                         {v.count(line.assets)}
-                                                    </Button>
+                                                    </Link>
                                                     {canBook && (
                                                         <MakeAssetDialog
                                                             opening

@@ -10,7 +10,7 @@ import { MakeAssetDialog } from '@/components/make-asset-dialog';
 import { RedactDialog, type Redacted } from '@/components/redact-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
@@ -124,20 +124,19 @@ export default function Show({
                             />
                         )}
                         {canCopy && (
-                            <Button
-                                variant="outline"
-                                nativeButton={false}
-                                render={<Link href={`${BOEKINGEN}/nieuw?copy=${entry.id}`} />}
+                            <Link
+                                href={`${BOEKINGEN}/nieuw?copy=${entry.id}`}
+                                className={buttonVariants({ variant: 'outline' })}
                             >
                                 <CopyIcon data-icon="inline-start" />
                                 {t.boekingen.copy}
-                            </Button>
+                            </Link>
                         )}
                         {canCorrect && (
-                            <Button nativeButton={false} render={<Link href={`${BOEKINGEN}/${entry.id}/correctie`} />}>
+                            <Link href={`${BOEKINGEN}/${entry.id}/correctie`} className={buttonVariants()}>
                                 <Undo2Icon data-icon="inline-start" />
                                 {t.boekingen.correct}
-                            </Button>
+                            </Link>
                         )}
                     </div>
                 )
@@ -221,15 +220,16 @@ export default function Show({
                                             {line.asset && (
                                                 <div className="mt-1">
                                                     {line.asset.id !== null ? (
-                                                        <Button
-                                                            variant="link"
-                                                            size="sm"
-                                                            className="h-auto px-0"
-                                                            nativeButton={false}
-                                                            render={<Link href="/vaste-activa" />}
+                                                        <Link
+                                                            href="/vaste-activa"
+                                                            className={buttonVariants({
+                                                                variant: 'link',
+                                                                size: 'sm',
+                                                                className: 'h-auto px-0',
+                                                            })}
                                                         >
                                                             {t.vasteActiva.view}
-                                                        </Button>
+                                                        </Link>
                                                     ) : (
                                                         canCorrect && (
                                                             <MakeAssetDialog

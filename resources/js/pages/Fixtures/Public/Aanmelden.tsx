@@ -9,7 +9,7 @@ import { useEffect, useId, useState } from 'react';
 import mark from '../../../../../assets/brand/opencash-mark.svg';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { RecoveryCodesList } from '@/components/recovery-codes';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -183,14 +183,15 @@ export default function Aanmelden({ step, noKvk, roles, email, code, recoveryCod
                                 )}
                                 {step === 7 && (
                                     <FieldGroup>
-                                        <Button
-                                            variant="link"
-                                            className="self-start px-0"
-                                            nativeButton={false}
-                                            render={<a href="/_fixtures/aanmelden?stap=7" />}
+                                        <a
+                                            href="/_fixtures/aanmelden?stap=7"
+                                            className={buttonVariants({
+                                                variant: 'link',
+                                                className: 'self-start px-0',
+                                            })}
                                         >
                                             {s.read}
-                                        </Button>
+                                        </a>
                                         <Field>
                                             <FieldLabel htmlFor="authority">{s.authority}</FieldLabel>
                                             <Input id="authority" required />
@@ -217,13 +218,9 @@ export default function Aanmelden({ step, noKvk, roles, email, code, recoveryCod
                             </CardContent>
                             <CardFooter className="justify-between gap-2">
                                 {step > 1 && step < TOTAL ? (
-                                    <Button
-                                        variant="ghost"
-                                        nativeButton={false}
-                                        render={<Link href={href(step - 1)} />}
-                                    >
+                                    <Link href={href(step - 1)} className={buttonVariants({ variant: 'ghost' })}>
                                         {s.back}
-                                    </Button>
+                                    </Link>
                                 ) : (
                                     <span />
                                 )}
@@ -238,16 +235,13 @@ export default function Aanmelden({ step, noKvk, roles, email, code, recoveryCod
                                         {s.next}
                                     </Button>
                                 ) : step < TOTAL ? (
-                                    <Button nativeButton={false} render={<Link href={href(step + 1)} />}>
+                                    <Link href={href(step + 1)} className={buttonVariants()}>
                                         {s.next}
-                                    </Button>
+                                    </Link>
                                 ) : (
-                                    <Button
-                                        nativeButton={false}
-                                        render={<Link href="/_fixtures/home?banner=pending" />}
-                                    >
+                                    <Link href="/_fixtures/home?banner=pending" className={buttonVariants()}>
                                         {s.start}
-                                    </Button>
+                                    </Link>
                                 )}
                             </CardFooter>
                         </form>

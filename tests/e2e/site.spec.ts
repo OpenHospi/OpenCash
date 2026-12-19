@@ -106,16 +106,14 @@ test('planned work is marked as coming, never as built', async ({ page }) => {
     }
 });
 
-test('a draft legal text carries the Concept mark and its links go to the repository', async ({ page }) => {
+test('a legal text points its relative links at the repository and names its language', async ({ page }) => {
     await page.goto('/juridisch/privacyverklaring');
-    await expect(page.getByText('Concept', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'belangenafweging' })).toHaveAttribute(
         'href',
         'https://github.com/OpenHospi/OpenCash/blob/main/docs/legal/belangenafweging.md',
     );
 
     await page.goto('/juridisch/kwetsbaarheid-melden');
-    await expect(page.getByText('Concept', { exact: true })).toHaveCount(0);
     await expect(page.locator('article')).toHaveAttribute('lang', 'en');
     await expect(page.getByText('Deze tekst is er alleen in het Engels.')).toBeVisible();
 });
@@ -125,7 +123,6 @@ test('the title and the text follow a language switch without a reload', async (
     await chooseLanguage(page, 'English');
     await expect(page).toHaveTitle('Privacy statement - OpenCash');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('OpenCash privacy statement');
-    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.goto('/juridisch/verwerkersovereenkomst');

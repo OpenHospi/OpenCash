@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The reports.
+
+use laravel::prelude::*;
+
+use crate::http::handlers::{herziening_ratios, reports};
+
+/// Registers the routes of this area.
+pub fn routes(route: &mut Router) {
+    route.get("/rapporten/grootboek", reports::grootboek::index);
+    route.get("/rapporten/grootboek/{account}", reports::grootboek::show);
+    route.get("/rapporten/saldibalans", reports::saldibalans::show);
+    route.get("/rapporten/balans", reports::balans::show);
+    route.get("/rapporten/btw", reports::btw::show);
+    route.get("/rapporten/herziening", reports::herziening::show);
+    route.put("/rapporten/herziening/verhouding", herziening_ratios::update);
+    route.get(
+        "/rapporten/staat-van-baten-en-lasten",
+        reports::staat_van_baten_en_lasten::show,
+    );
+    route.get("/rapporten/kostenplaatsen", reports::kostenplaatsen::index);
+    route.get(
+        "/rapporten/kostenplaatsen/{kostenplaats}",
+        reports::kostenplaatsen::show,
+    );
+}

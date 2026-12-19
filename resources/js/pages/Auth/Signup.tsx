@@ -10,7 +10,7 @@ import mark from '../../../../assets/brand/opencash-mark.svg';
 import { DatePicker } from '@/components/DatePicker';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { PasskeyCard } from '@/components/passkey-card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -175,9 +175,9 @@ function Footer({ back, processing }: { back?: string; processing: boolean }) {
     return (
         <CardFooter className="justify-between gap-2">
             {back ? (
-                <Button variant="ghost" nativeButton={false} render={<Link href={back} />}>
+                <Link href={back} className={buttonVariants({ variant: 'ghost' })}>
                     {s.back}
-                </Button>
+                </Link>
             ) : (
                 <span />
             )}
@@ -274,12 +274,12 @@ function InUseStep() {
                 </p>
             </CardContent>
             <CardFooter className="justify-between gap-2">
-                <Button variant="ghost" nativeButton={false} render={<Link href="/aanmelden" />}>
+                <Link href="/aanmelden" className={buttonVariants({ variant: 'ghost' })}>
                     {s.back}
-                </Button>
-                <Button nativeButton={false} render={<Link href="/sign-in" />}>
+                </Link>
+                <Link href="/sign-in" className={buttonVariants()}>
                     {s.signIn}
-                </Button>
+                </Link>
             </CardFooter>
         </>
     );
@@ -565,6 +565,15 @@ function AccountStep({
                                     {link('/juridisch/gebruiksvoorwaarden', s.terms)}
                                 </>
                             )}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                            {s.objection}{' '}
+                            <a
+                                href="mailto:privacy@opencash.nl"
+                                className="text-foreground underline underline-offset-4"
+                            >
+                                privacy@opencash.nl
+                            </a>
                         </p>
                     </CardContent>
                     <Footer back="/aanmelden/vereniging" processing={processing} />

@@ -1,0 +1,1 @@
+- The privacy statement and its balancing test are adopted as version 1.0: they now cover a takeover by a new board, say who on the team sees what, and give the retention of every log as it is built. The signup form and the takeover request state the right to object on a line of its own, and the server keeps its service logs at most a year (`deploy/hetzner/README.md`).
