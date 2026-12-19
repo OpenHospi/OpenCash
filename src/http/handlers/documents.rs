@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{home, journal_entries, te_verwerken};
+use crate::http::handlers::{journal_entries, te_verwerken};
 use crate::models::retention::Retention;
 use crate::models::{
     BankLine, BankLineId, Boekjaar, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId,
@@ -201,7 +201,6 @@ pub async fn index(
     Ok(inertia::render(
         "Documenten/Index",
         props! {
-            shell => home::shell(&user).await?,
             canBook => user.can(LedgerPolicy::book, ()).await?,
             boekjaren => boekjaren
                 .all

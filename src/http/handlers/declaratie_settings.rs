@@ -8,7 +8,6 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::http::handlers::home;
 use crate::models::{Declaratie, LedgerPolicy, RolePolicy, User};
 
 #[laravel::input]
@@ -25,7 +24,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render(
         "Settings/Declaraties",
         props! {
-            shell => home::shell(&user).await?,
             canViewUsers => user.can(RolePolicy::view, ()).await?,
             canConfigure => user.can(LedgerPolicy::configure, ()).await?,
             deadlineDays => Declaratie::deadline_days(user.vereniging_id).await?,

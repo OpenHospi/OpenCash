@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 
 use jiff::civil::Date;
-use opencash_money::Cents;
+use opencash_money::{Cents, scaled};
 
 use crate::error::{ErrorKind, XafError};
 use crate::model::{AccountKind, HistoryLine, LedgerAccount, OpeningLine, VatCode};
@@ -341,16 +341,7 @@ fn vat_lines(lines: &mut [HistoryLine], codes: &[VatCode]) {
 fn cents(el: El<'_>) -> Result<Cents, XafError> {
     let out_of_range = || el.error(ErrorKind::AmountRange);
     let number = Number::parse(el.text().trim_matches([' ', '\t', '\r', '\n'])).ok_or_else(out_of_range)?;
-    let whole: i64 = if number.integer.is_empty() {
-        0
-    } else {
-        number.integer.parse().map_err(|_| out_of_range())?
-    };
-    let fraction: i64 = format!("{:0<2}", number.fraction).parse().map_err(|_| out_of_range())?;
-    let magnitude = whole
-        .checked_mul(100)
-        .and_then(|cents| cents.checked_add(fraction))
-        .ok_or_else(out_of_range)?;
+    let magnitude = scaled(number.integer, number.fraction, 2).ok_or_else(out_of_range)?;
     let cents = Cents::new(magnitude).map_err(|_| out_of_range())?;
 
     Ok(if number.negative { cents.negated() } else { cents })

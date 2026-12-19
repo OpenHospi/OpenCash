@@ -14,7 +14,6 @@ use serde::Serialize;
 
 use crate::congressus::CongressusError;
 use crate::congressus::members::{Member, Selection};
-use crate::http::handlers::home;
 use crate::models::{CongressusKey, Invitation, InvitationPolicy, Invitee, Person, User};
 
 /// The member status or saved filter whose members the page lists.
@@ -70,7 +69,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(pick): Query<
     Ok(inertia::render(
         "Settings/CongressusInvite",
         props! {
-            shell => home::shell(&user).await?,
             statuses,
             filters,
             selection,

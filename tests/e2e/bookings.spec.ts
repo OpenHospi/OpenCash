@@ -224,6 +224,12 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await page.getByRole('link', { name: /€ 21,05, Regels van rubriek 5b openen/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Regels van rubriek 5b' })).toBeVisible();
     await expectNoAxeViolations(page);
+    // Another tijdvak opens without the lines of this one.
+    await page.getByRole('combobox', { name: 'Tijdvak' }).click();
+    await page.getByRole('option', { selected: false }).first().click();
+    await expect(page).toHaveURL(/\/rapporten\/btw\?tijdvak=\d{4}-\d{2}-\d{2}$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Regels van rubriek 5b' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Regels van rubriek/ })).toHaveCount(0);
 
     // A correction keeps the rubriek of each line, which the form shows and does not let change.
     await page.getByRole('link', { name: 'Boekingen' }).click();

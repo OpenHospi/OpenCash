@@ -12,7 +12,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use super::declaraties::DECLARATIES;
-use crate::http::handlers::{home, te_verwerken};
+use crate::http::handlers::te_verwerken;
 use crate::models::{BoekjaarId, Boekjaren, Declaratie, DeclaratieStatus, User};
 
 /// Picks the boekjaar, by the date of the expense, and optionally one status.
@@ -55,7 +55,6 @@ pub async fn index(
     Ok(inertia::render(
         "Declaraties/Alle",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             status => query.status,
             declaraties,

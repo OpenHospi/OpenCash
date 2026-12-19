@@ -13,11 +13,12 @@ use std::sync::{Arc, Mutex};
 
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::http::Sender;
+use opencash_money::decimal;
 use opencash_xaf::FiscalYear;
 use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, StreamWriter, ZipWriter};
 
-use super::super::reports::export::{decimal, neutralised};
+use super::super::reports::export::neutralised;
 use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
 use crate::http::handlers::language::Locale;
 use crate::models::report;

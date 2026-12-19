@@ -8,7 +8,6 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::home;
 use crate::models::{BookingKind, Concept, ConceptId, Draft, User};
 
 /// Lists the concepts of the signed-in user, the last saved first.
@@ -39,10 +38,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         }));
     }
 
-    Ok(inertia::render(
-        "Boekingen/Concepten",
-        props! { shell => home::shell(&user).await?, concepts => list },
-    ))
+    Ok(inertia::render("Boekingen/Concepten", props! { concepts => list }))
 }
 
 /// Saves the form as a new concept.

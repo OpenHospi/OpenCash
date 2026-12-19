@@ -9,7 +9,6 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{Account, LedgerPolicy, RgsMove, RolePolicy, User, Vereniging, today};
 
@@ -44,7 +43,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     Ok(inertia::render(
         "Settings/Rekeningschema",
         props! {
-            shell => home::shell(&user).await?,
             accounts,
             rgsMove => rgs_move,
             numberLength => Vereniging::find_or_fail(vereniging).await?.account_number_length,

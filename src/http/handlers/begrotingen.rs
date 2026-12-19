@@ -15,7 +15,6 @@ use laravel::validation::invalid;
 use opencash_money::Amount;
 use serde_json::json;
 
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::reports::account_name;
 use crate::models::{
@@ -100,18 +99,14 @@ pub async fn index(
         Some(version) => version.reserve_lines().await?,
         None => HashMap::new(),
     };
-    let accounts = Begroting::reserve_accounts(vereniging).await?;
+    let accounts = Begroting::reserves(vereniging).await?;
     let mut reserves = Vec::with_capacity(accounts.len());
     for account in &accounts {
         let line = planned.get(&account.id);
-        if !account.enabled && line.is_none() {
-            continue;
-        }
-        let (name, name_en) = account.names().await?;
         reserves.push(json!({
             "id": account.id,
             "number": account.number,
-            "name": account_name(Locale::of(&request), &name, &name_en),
+            "name": account_name(Locale::of(&request), &account.name, &account.name_en),
             "toevoeging": line.map_or(0, |line| line.toevoeging),
             "onttrekking": line.map_or(0, |line| line.onttrekking),
         }));
@@ -129,7 +124,6 @@ pub async fn index(
     Ok(inertia::render(
         "Settings/Begroting",
         props! {
-            shell => home::shell(&user).await?,
             canViewUsers => user.can(RolePolicy::view, ()).await?,
             boekjaren => boekjaren.props(),
             versions => listed,

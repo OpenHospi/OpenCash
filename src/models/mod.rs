@@ -46,6 +46,7 @@ mod payment_file;
 mod recurring_booking;
 mod redaction;
 pub mod report;
+mod reserve;
 pub mod retention;
 pub mod rgs;
 mod role;
@@ -136,7 +137,7 @@ pub use mollie_day::{
 pub use mollie_invoice::{BankPaid, BankPaidProposal, MollieInvoice, MollieInvoiceId, ProposedInvoice};
 pub use mollie_settlement::{
     MollieSettlement, MollieSettlementBooking, MollieSettlementId, Payouts, ProposedSettlement, SettlementFigures,
-    cost_coding, to_cents,
+    cost_coding,
 };
 pub use mollie_transaction::{Handling, MollieTransaction, MollieTransactionId, RefusedMovement, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
@@ -147,6 +148,11 @@ pub use passkey::{
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
+pub use reserve::{
+    Bestemming, BestemmingError, BestemmingLine, BestemmingProposal, DecidedBy, EquityRow, Movement, NamedReserve,
+    Reserve, ReserveAccount, ReserveDetails, ReserveTransfer, Resultaatbestemming, Target, Transfer, TransferError,
+    TransferKind, equity, movements, reserve_accounts,
+};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};

@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 
 use super::export::{Cell, Format, Table};
 use super::{ReportQuery, account_name};
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, Descriptions, Nature, Selection};
 use crate::models::{Account, AccountId, AccountKind, LedgerPolicy, User};
@@ -65,11 +64,7 @@ pub async fn index(
         .filter(|group| group["lines"].as_array().is_some_and(|lines| !lines.is_empty()))
         .collect();
 
-    Ok(inertia::render(
-        "Rapporten/Grootboek",
-        props! { shell => home::shell(&user).await?, boekjaren => boekjaren.props(), groups },
-    )
-    .into_response())
+    Ok(inertia::render("Rapporten/Grootboek", props! { boekjaren => boekjaren.props(), groups }).into_response())
 }
 
 /// Picks the boekjaar, the file to export to, and the lines an account page shows: a month of the
@@ -193,7 +188,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Rekening",
         props! {
-            shell => home::shell(&user).await?,
             account => json!({
                 "id": account.id,
                 "number": account.number,

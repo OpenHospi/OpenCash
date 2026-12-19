@@ -64,8 +64,8 @@ export const screens: Screen[] = [
     { slug: 'beoordelen-aspirant', path: '/_fixtures/declaraties/beoordelen?role=aspirant' },
     { slug: 'instellingen-gebruikers-aspirant', path: '/_fixtures/instellingen/gebruikers?role=aspirant' },
     { slug: 'kostenplaats-inactief', path: '/_fixtures/kostenplaatsen/7' },
-    { slug: 'rapport-btw-rubriek', path: '/_fixtures/rapporten/btw?tijdvak=2026+K3&rubriek=5b' },
-    { slug: 'rapport-btw-leeg', path: '/_fixtures/rapporten/btw?tijdvak=2026+K4' },
+    { slug: 'rapport-btw-rubriek', path: '/_fixtures/rapporten/btw?tijdvak=2026-07-01&rubriek=5b' },
+    { slug: 'rapport-btw-leeg', path: '/_fixtures/rapporten/btw?tijdvak=2026-10-01' },
     { slug: 'rekening', path: '/_fixtures/rekening' },
     { slug: 'rekening-bank', path: '/_fixtures/rekening?nummer=1100' },
     { slug: 'te-verwerken', path: '/_fixtures/te-verwerken' },
@@ -92,7 +92,6 @@ export const screens: Screen[] = [
     })),
     { slug: 'rapport-kostenplaatsen-vergelijken', path: '/_fixtures/rapporten/kostenplaatsen?versie=vergelijken' },
     { slug: 'rapport-kostenplaatsen-herbegroting', path: '/_fixtures/rapporten/kostenplaatsen?versie=herbegroting' },
-    { slug: 'rapport-saldibalans-debiteuren', path: '/_fixtures/rapporten/saldibalans?rekeningen=debiteuren' },
     { slug: 'beginbalans', path: '/_fixtures/beginbalans' },
     { slug: 'jaarafsluiting', path: '/_fixtures/jaarafsluiting' },
     ...[

@@ -14,7 +14,7 @@ use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{home, journal_entries, recurring_bookings};
+use crate::http::handlers::{journal_entries, recurring_bookings};
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
     Declaratie, InvoiceProposal, LedgerPolicy, MollieConnection, MollieInvoice, MollieSettlement, MollieTransaction,
@@ -108,7 +108,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     Ok(inertia::render(
         "TeVerwerken/Index",
         props! {
-            shell => home::shell(&user).await?,
             canBook => can_book,
             due,
             mollie,

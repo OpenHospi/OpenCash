@@ -225,9 +225,7 @@ impl DecisionMailing {
                     return Ok(None);
                 };
                 let found = Vereniging::find_or_fail(vereniging).await?;
-                let recipients = found
-                    .notice_recipients(&[RoleKind::Penningmeester, RoleKind::Bestuur])
-                    .await?;
+                let recipients = found.notice_recipients(&RoleKind::BESTUUR).await?;
                 let until = found
                     .deletable_from()
                     .filter(|_| notice.kind == DecisionKind::Rejected)

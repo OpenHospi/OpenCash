@@ -23,6 +23,17 @@ pub enum RoleKind {
     AspirantPenningmeester,
 }
 
+impl RoleKind {
+    /// The roles of the bestuur: the penningmeester and the other bestuursleden.
+    pub const BESTUUR: [Self; 2] = [Self::Penningmeester, Self::Bestuur];
+
+    /// Tells whether the role is one of the bestuur.
+    #[must_use]
+    pub const fn is_bestuur(self) -> bool {
+        matches!(self, Self::Penningmeester | Self::Bestuur)
+    }
+}
+
 /// The one role a user holds in the vereniging.
 #[model]
 pub struct Role {
@@ -75,6 +86,24 @@ impl Role {
     /// The roles in force, without the revoked and changed ones.
     pub fn current() -> Builder<Self> {
         Self::query().filter(Role::ended_at.is_null())
+    }
+
+    /// Returns the users of `vereniging` who hold one of `kinds` now.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn holders(vereniging: VerenigingId, kinds: &[RoleKind]) -> laravel::Result<Vec<User>> {
+        let holders = Self::current()
+            .filter(Role::vereniging_id.eq(vereniging))
+            .filter(Role::kind.is_in(kinds.iter().copied()))
+            .select_column(Role::user_id);
+
+        User::query()
+            .filter(User::vereniging_id.eq(vereniging))
+            .filter(User::id.is_in(holders))
+            .get()
+            .await
     }
 
     /// Changes the role of a user into another one, which a penningmeester never is: that takes
@@ -253,7 +282,7 @@ impl RolePolicy {
     pub async fn appoint(user: &User) -> laravel::Result<bool> {
         let role = user.role().await?;
 
-        Ok(role.is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur)))
+        Ok(role.is_some_and(|role| role.kind.is_bestuur()))
     }
 }
 

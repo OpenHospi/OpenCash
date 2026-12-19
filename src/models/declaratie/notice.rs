@@ -11,7 +11,6 @@ use serde_json::Value;
 use super::{Declaratie, DeclaratieId};
 use crate::http::handlers::declaraties;
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::reports::export::money;
 use crate::models::{MailKind, User, Vereniging, VerenigingId};
 
 /// The e-mail to the submitter of a declaratie, with its amount, its description and a link to it.
@@ -46,7 +45,7 @@ impl DeclaratieMail {
             why,
             locale,
             vereniging: vereniging.to_owned(),
-            amount: money(cents, locale),
+            amount: locale.money(cents),
             description: description.to_owned(),
             link,
         })

@@ -4,10 +4,10 @@
 //! The declaraties of the boekjaar with their decisions.
 
 use laravel::db;
+use opencash_money::decimal;
 
 use super::Archive;
 use crate::encryption;
-use crate::http::handlers::reports::export::decimal;
 use crate::models::Boekjaar;
 
 #[derive(db::FromRow)]

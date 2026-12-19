@@ -120,6 +120,20 @@ impl Cents {
         }
     }
 
+    /// Rounds ten-thousandths of a euro to cents, half a cent away from zero.
+    ///
+    /// 31 450 ten-thousandths is 315 cents and -31 449 is -314.
+    // NOTE: no specification governs this: our own design. A hundredth of any i64 lies far inside
+    // the range, so the rounded quotient never overflows.
+    pub const fn from_ten_thousandths(ten_thousandths: i64) -> Self {
+        let quotient = ten_thousandths.wrapping_div(100);
+        Self(match ten_thousandths.wrapping_rem(100) {
+            50.. => quotient.wrapping_add(1),
+            ..=-50 => quotient.wrapping_sub(1),
+            _ => quotient,
+        })
+    }
+
     /// Splits the value into `parts` values that sum to it exactly.
     ///
     /// Every part is the value divided by `parts`, truncated toward zero. The
@@ -143,6 +157,48 @@ impl Cents {
             without_remainder: parts.get().saturating_sub(remainder),
         }
     }
+}
+
+/// Reads `whole` and `fraction`, two runs of ASCII digits, as a whole number of units of
+/// 10<sup>-places</sup>: `12` and `5` at four places is 125 000, and an empty `whole` is zero.
+///
+/// Returns `None` for another character, a fraction longer than `places`, or a value beyond
+/// `i64`. The caller checks the sign and the rest of its own grammar first.
+pub fn scaled(whole: &str, fraction: &str, places: usize) -> Option<i64> {
+    let padding = places.checked_sub(fraction.len())?;
+    whole
+        .bytes()
+        .chain(fraction.bytes())
+        .chain(std::iter::repeat_n(b'0', padding))
+        .try_fold(0_i64, |value, byte| {
+            let digit = i64::from(char::from(byte).to_digit(10)?);
+            value.checked_mul(10)?.checked_add(digit)
+        })
+}
+
+/// Writes `cents` as decimal euros with a point and no grouping, as `-1234.05`.
+pub fn decimal(cents: i64) -> String {
+    grouped(cents, None, '.')
+}
+
+/// Writes `cents` as euros with `thousands` between each group of three euro digits, if any, and
+/// `point` before the two cent digits, as `-1.234,05` with `.` and `,`.
+pub fn grouped(cents: i64, thousands: Option<char>, point: char) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let magnitude = cents.unsigned_abs();
+    let whole = magnitude.wrapping_div(100).to_string();
+    let mut euros = String::with_capacity(whole.len().saturating_mul(2));
+    for (index, digit) in whole.chars().enumerate() {
+        if let Some(separator) = thousands
+            && index > 0
+            && whole.len().saturating_sub(index).is_multiple_of(3)
+        {
+            euros.push(separator);
+        }
+        euros.push(digit);
+    }
+
+    format!("{sign}{euros}{point}{:02}", magnitude.wrapping_rem(100))
 }
 
 /// The parts of [`Cents::split`], those with a remainder cent first.

@@ -13,7 +13,6 @@ use laravel::prelude::*;
 use laravel::task;
 use tokio::sync::oneshot;
 
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
     AuditAction, AuditRecord, BoekjaarId, Boekjaren, LeavePolicy, LedgerPolicy, RolePolicy, User, Vereniging, today,
@@ -40,7 +39,6 @@ pub async fn index(
     Ok(inertia::render(
         "Settings/Export",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             canExport => user.can(LedgerPolicy::export, ()).await?,
             leaving => serde_json::json!({

@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 
 use super::account_name;
 use super::export::{Cell, Format, Table};
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, Descriptions, Lines};
 use crate::models::{
@@ -307,7 +306,6 @@ pub async fn index(
     Ok(inertia::render(
         "Rapporten/Kostenplaatsen",
         props! {
-            shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             versions => names,
             version => if overview.compare { Some(COMPARE.to_owned()) } else { keys.first().cloned() },
@@ -337,10 +335,9 @@ async fn reserveringen(
     }
     let booked = booked_reserves(boekjaar).await?;
     let mut listed = Vec::new();
-    for account in Begroting::reserve_accounts(boekjaar.vereniging_id).await? {
+    for account in Begroting::reserves(boekjaar.vereniging_id).await? {
         let lines: Vec<_> = planned.iter().map(|lines| lines.get(&account.id)).collect();
         let (added, withdrawn) = booked.get(&account.id).copied().unwrap_or_default();
-        let mut name = None;
         for (kind, booked, budget) in [
             (
                 "toevoeging",
@@ -362,10 +359,7 @@ async fn reserveringen(
             if booked == 0 && budget.iter().all(|&cents| cents == 0) {
                 continue;
             }
-            if name.is_none() {
-                name = Some(account.names().await?);
-            }
-            let reserve = name.as_ref().map(|(nl, en)| account_name(locale, nl, en));
+            let reserve = account_name(locale, &account.name, &account.name_en);
             let budgets: serde_json::Map<String, Value> =
                 keys.iter().cloned().zip(budget.into_iter().map(Value::from)).collect();
             listed.push(json!({ "kind": kind, "reserve": reserve, "budgets": budgets, "booked": booked }));
@@ -522,7 +516,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Kostenplaats",
         props! {
-            shell => home::shell(&user).await?,
             kostenplaats => json!({
                 "id": place.id,
                 "number": format!("{:03}", place.number),

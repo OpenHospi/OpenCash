@@ -404,14 +404,13 @@ pub fn report(variant: &Variant, version: &str) -> Value {
     };
     json!({
         "version": if versions.len() > 1 { "vergelijken" } else { versions[0] },
-        "versions": VERSIONS.map(|(key, ..)| json!({ "key": key, "name": names(key) })),
-        "shown": versions.iter().map(|&key| json!({ "key": key, "name": names(key) })).collect::<Vec<_>>(),
+        "versions": VERSIONS.map(|(key, _, adopted)| json!({ "key": key, "name": names(key), "adoptedOn": adopted })),
+        "shown": versions,
         "total": total,
         "rows": rows,
         "onvoorzien": budget_row(versions, onvoorzien, 0, 0),
         "reserveringen": [
-            { "kind": "toevoeging", "reserve": "Bestemmingsreserve lustrum", "budgets": { "begroting": 150000, "herbegroting": 150000 }, "booked": 0 },
-            { "kind": "onttrekking", "reserve": "Reserve nieuwe tap", "budgets": { "begroting": 0, "herbegroting": 250000 }, "booked": 0 },
+            { "kind": "toevoeging", "reserve": "Bestemmingsreserve lustrum", "budgets": versions.iter().map(|&key| (key.to_owned(), json!(150000))).collect::<serde_json::Map<_, _>>(), "booked": 0 },
         ],
     })
 }
@@ -441,9 +440,7 @@ pub async fn show(
     Query(drill): Query<Drill>,
     Query(variant): Query<Variant>,
 ) -> laravel::Result<Page> {
-    let Some(&((id, number, name, commissie, active), (begrote_baten, begrote_lasten, ..))) =
-        PLACES.iter().find(|(place, _)| place.0 == id)
-    else {
+    let Some(&((id, number, name, commissie, active), figures)) = PLACES.iter().find(|(place, _)| place.0 == id) else {
         return Err(laravel::abort(404));
     };
     let subkostenplaatsen = split(&variant, id);
@@ -458,19 +455,21 @@ pub async fn show(
             Some(name) => line.1 == Some(name),
         })
         .map(|&(_, subkostenplaats, number, date, description, account, cents)| {
-            json!({ "number": number, "date": date, "description": description, "account": account, "subkostenplaats": subkostenplaats.map(numbered), "cents": cents })
+            json!({ "id": number[5..].parse::<u32>().ok(), "number": number, "date": date, "description": description, "account": account, "subkostenplaats": subkostenplaats.map(numbered), "cents": cents })
         })
         .collect();
     let (baten, lasten) = totals(id);
+    let current = budget_row(&["herbegroting"], figures, baten, lasten);
     Ok(inertia::render(
-        "Fixtures/Kostenplaats",
+        "Rapporten/Kostenplaats",
         props! {
             shell => shell(&variant),
             kostenplaats => json!({ "id": id, "number": number, "name": name, "commissie": commissie, "active": active }),
-            boekjaar => "2026-2027",
-            totals => json!({ "budget": begrote_baten - begrote_lasten, "baten": baten, "lasten": lasten, "saldo": baten - lasten }),
+            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 }),
+            totals => json!({ "baten": baten, "lasten": lasten, "saldo": baten - lasten }),
+            budget => json!({ "saldo": figures.2 - figures.3, "left": current["verschil"], "warning": current["warning"] }),
             subkostenplaatsen,
-            filter,
+            filter => filter.map(|name| json!({ "name": (name != "zonder").then_some(name) })),
             lines,
         },
     ))

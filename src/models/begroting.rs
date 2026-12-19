@@ -19,8 +19,8 @@ use serde::Serialize;
 use crate::encryption;
 use crate::models::report;
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy,
-    User, Vereniging, VerenigingId,
+    AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy,
+    NamedReserve, User, Vereniging, VerenigingId, reserve_accounts,
 };
 
 super::id! {
@@ -368,7 +368,7 @@ impl Begroting {
         if usize::try_from(known).ok() != Some(ids.len()) {
             invalid!(kostenplaatsen => "kostenplaatsUnknown");
         }
-        let known: Vec<AccountId> = Self::reserve_accounts(vereniging)
+        let known: Vec<AccountId> = Self::reserves(vereniging)
             .await?
             .iter()
             .map(|account| account.id)
@@ -454,22 +454,17 @@ impl Begroting {
         .collect())
     }
 
-    /// Lists the reserves of `vereniging` a begroting plans for, by number: every account of the
-    /// eigen vermogen but the result and the algemene reserve, which takes what is left.
+    /// Lists the reserves of `vereniging` a begroting plans for, by number: every reserve account
+    /// but the algemene reserve, which takes what is left of the result.
     ///
     /// # Errors
     ///
-    /// Returns the database's error.
+    /// Returns the database's error, and a key error when a name does not decrypt.
     // NOTE: decision on #859 (2026-12-19); the database refuses another account as well.
-    pub async fn reserve_accounts(vereniging: VerenigingId) -> laravel::Result<Vec<Account>> {
-        Account::query()
-            .filter(Account::vereniging_id.eq(vereniging))
-            .filter(db::raw!(
-                "rgs_code LIKE 'BEiv%' AND rgs_code <> 'BEivOreRvh' AND rgs_code NOT LIKE 'BEivOvrAlr%'"
-            ))
-            .order_by(Account::number)
-            .get()
-            .await
+    pub async fn reserves(vereniging: VerenigingId) -> laravel::Result<Vec<NamedReserve>> {
+        let mut reserves = reserve_accounts(vereniging).await?;
+        reserves.retain(|reserve| !reserve.rgs_code.starts_with("BEivOvrAlr"));
+        Ok(reserves)
     }
 
     /// Decrypts the name of the version, such as "Herbegroting H-ALV".

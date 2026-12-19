@@ -58,7 +58,7 @@ impl LeavePolicy {
     pub async fn leave(user: &User) -> laravel::Result<bool> {
         let role = user.role().await?;
 
-        Ok(role.is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur)))
+        Ok(role.is_some_and(|role| role.kind.is_bestuur()))
     }
 }
 
@@ -297,15 +297,7 @@ impl LeavingNotice {
         let vereniging = self.vereniging;
         let (people, named, role_address) = vereniging
             .scope(async || {
-                let holders = Role::current()
-                    .filter(Role::vereniging_id.eq(vereniging))
-                    .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
-                    .select_column(Role::user_id);
-                let users = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.is_in(holders))
-                    .get()
-                    .await?;
+                let users = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
                 let mut people = Vec::with_capacity(users.len());
                 for user in &users {
                     people.push((user.person().await?, user.language().await?));
@@ -484,6 +476,9 @@ pub const TENANT_TABLES: &[&str] = &[
     "bestuurswissels",
     "passkey_resets",
     "passkeys",
+    "reserve_transfers",
+    "resultaatbestemmingen",
+    "reserves",
     "carried_saldi",
     "journal_lines",
     "kept_entries",

@@ -63,7 +63,7 @@ impl Vereniging {
         .await?;
         let bestuur = Role::current()
             .filter(Role::vereniging_id.eq(id))
-            .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
+            .filter(Role::kind.is_in(RoleKind::BESTUUR))
             .get()
             .await?;
         for role in bestuur {
