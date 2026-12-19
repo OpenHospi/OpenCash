@@ -433,6 +433,7 @@ const nl = {
         mollieOpeningPosted: 'Het beginsaldo van Mollie is al geboekt.',
         mollieOpeningAccount: 'Kies een andere ingeschakelde rekening dan het Mollie-saldo.',
         mollieDayBooked: 'Deze dag van Mollie is al geboekt.',
+        mollieSettlementBooked: 'De kosten van deze uitbetaling zijn al geboekt.',
         mollieDayChanged: 'De betalingen van deze dag zijn veranderd. Laad de pagina opnieuw.',
         mollieSaldoCoding: 'Kies een andere rekening dan het Mollie-saldo.',
         mollieOpeningNone: 'Het Mollie-saldo sluit al aan; er is niets te boeken.',
@@ -1465,6 +1466,14 @@ const nl = {
         mollieCount: (count: number) => (count === 1 ? '1 regel' : `${count} regels`),
         mollieBook: (date: string) => `Mollie ${date} boeken`,
         mollieConfirm: 'Bevestigen',
+        settlements: 'Mollie-uitbetalingen',
+        settlementOn: (date: string) => `Uitbetaling van ${date}`,
+        settlementFigures: (revenue: string, costs: string, amount: string) =>
+            `Opbrengst ${revenue} · kosten ${costs} · uitbetaald ${amount}`,
+        settlementBook: (date: string) => `Kosten van de uitbetaling van ${date} boeken`,
+        settlementCosts: 'Kosten',
+        settlementBtw: 'Btw',
+        settlementConfirm: 'Kosten boeken',
         mollieRemember: 'Onthouden',
         mollieFixed: 'Op de rekening van de betaling',
         mollieKinds: {

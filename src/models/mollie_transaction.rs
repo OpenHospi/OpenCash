@@ -11,8 +11,8 @@ use laravel::time::civil::Date;
 
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, JournalEntryId, KostenplaatsId, MollieConnection, SubkostenplaatsId,
-    VerenigingId,
+    AccountId, AuditAction, AuditRecord, JournalEntryId, KostenplaatsId, MollieConnection, MollieSettlement,
+    SubkostenplaatsId, VerenigingId,
 };
 use crate::mollie::{self, Access, BalanceTransaction, MollieError, Payment};
 use crate::rules::BtwTariefKind;
@@ -147,6 +147,7 @@ impl MollieTransaction {
         };
         let payments = payments(&access, &movements).await?;
         let links = links(&access, &payments).await?;
+        let settlements = settlements(&access, &movements).await?;
 
         vereniging
             .scope(async || {
@@ -160,6 +161,9 @@ impl MollieTransaction {
                     .collect();
                 for movement in movements.iter().filter(|movement| !known.contains(&movement.id)) {
                     store(vereniging, movement, &payments, &links).await?;
+                }
+                for (settlement, on) in &settlements {
+                    MollieSettlement::store(vereniging, settlement, *on).await?;
                 }
                 let id = connection.id;
                 update!(connection {
@@ -222,6 +226,31 @@ async fn new_movements(access: &Access, until: Option<&str>, start: Date) -> lar
     movements.reverse();
 
     Ok(movements)
+}
+
+/// Reads the settlement behind each transfer to the bank, with the day the transfer left the
+/// balance, which is the day its costs are booked.
+// NOTE: Mollie OpenAPI, schema `entity-balance-transaction`: an `outgoing-transfer` names its
+// `settlementId`; the settlement's periods give the costs Mollie withheld.
+async fn settlements(
+    access: &Access,
+    movements: &[BalanceTransaction],
+) -> laravel::Result<Vec<(mollie::Settlement, Date)>> {
+    let mut settlements = Vec::new();
+    // NOTE: Mollie OpenAPI, schema `settlement-mode`: "Settlements are always in live mode", so a
+    // test-mode pull has none to read and never asks for a live one.
+    if !access.live() {
+        return Ok(settlements);
+    }
+    for movement in movements.iter().filter(|movement| movement.kind == "outgoing-transfer") {
+        let Some(id) = &movement.context.settlement_id else {
+            continue;
+        };
+        let on = timestamp(&movement.created_at)?.in_tz("Europe/Amsterdam")?.date();
+        settlements.push((mollie::settlement(access, id).await?, on));
+    }
+
+    Ok(settlements)
 }
 
 /// Reads the payment behind each new payment movement, for the day it was paid and its profile.

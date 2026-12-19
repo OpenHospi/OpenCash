@@ -18,6 +18,7 @@ import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/
 import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
 import { FormDialog } from '@/components/form-dialog';
 import { type MollieDay, MollieDays } from '@/components/mollie-days';
+import { type MollieSettlement, MollieSettlements } from '@/components/mollie-settlements';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { PossibleDuplicate } from '@/components/possible-duplicate';
@@ -48,6 +49,7 @@ interface Props {
     due: Recurring[];
     /** The days of Mollie payments that wait for their proposal. */
     mollie: MollieDay[];
+    settlements: MollieSettlement[];
     accounts: BankAccount[];
     lines: BankLine[];
     parked: number;
@@ -70,6 +72,7 @@ export default function TeVerwerken({
     lines,
     parked,
     mollie,
+    settlements,
     invoices,
     receivables,
     ...choices
@@ -96,6 +99,7 @@ export default function TeVerwerken({
             {invoices.length > 0 && (
                 <CongressusInvoices invoices={invoices} receivables={receivables} canBook={canBook} {...choices} />
             )}
+            {settlements.length > 0 && <MollieSettlements settlements={settlements} canBook={canBook} {...choices} />}
             {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{v.noAccounts}</p>
             ) : (
