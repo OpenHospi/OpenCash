@@ -36,6 +36,9 @@ process.env.VIES_URL = 'http://127.0.0.1:9';
 process.env.SIGN_IN_LIMIT_PER_ADDRESS = String(60 * availableParallelism());
 // Every signup journey founds a vereniging from 127.0.0.1 too.
 process.env.SIGNUP_LIMIT_PER_ADDRESS = '1000';
+// The signup asks to accept the verwerkersovereenkomst and the gebruiksvoorwaarden while they are
+// still a concept, so the journey ticks the box.
+process.env.PROCESSING_AGREEMENT_REQUIRED = 'true';
 
 export default defineConfig({
     testDir: 'tests/e2e',

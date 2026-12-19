@@ -8,7 +8,6 @@ use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, U
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::models::dormancy::DormancyError;
 use crate::models::{LeaveError, SecondFactor, User, UserId, Vereniging, VerenigingId, today};
 
 /// How long a signed-in session may sit idle.
@@ -41,17 +40,15 @@ const OPEN_WHILE_DUE: [&str; 6] = [
 const STILL_WRITABLE: [&str; 4] = ["/sign-in", "/sessions", "/sessions/others", "/language"];
 
 /// Returns why nothing changes any more in the vereniging: it is past its end date or its
-/// vereffening, or it is dormant.
+/// vereffening.
 // NOTE: verwerkersovereenkomst art. 15 lid 4 and art. 17 lid 3: after the end date everything stays
-// readable and the export downloads, but nothing changes; docs/ARCHITECTURE.md 4.11 ("Inactief").
+// readable and the export downloads, but nothing changes.
 async fn read_only(vereniging: VerenigingId) -> laravel::Result<Option<laravel::Error>> {
     let vereniging = Vereniging::find_or_fail(vereniging).await?;
     let today = today()?;
 
     Ok(if vereniging.read_only_from().is_some_and(|from| from <= today) {
         Some(LeaveError::ReadOnly.into())
-    } else if vereniging.is_dormant()? {
-        Some(DormancyError::Dormant.into())
     } else {
         None
     })

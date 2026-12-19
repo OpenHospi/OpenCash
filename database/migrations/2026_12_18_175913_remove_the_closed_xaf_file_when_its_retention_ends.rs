@@ -11,7 +11,7 @@ use laravel::db::Transaction;
 const ERASE: &str = "
 ALTER TABLE retention_notices DROP CONSTRAINT retention_notices_once;
 ALTER TABLE retention_notices ADD CONSTRAINT retention_notices_once
-    UNIQUE NULLS NOT DISTINCT (vereniging_id, boekjaar_id, journal_entry_id, xaf_file_id, notice);
+    UNIQUE NULLS NOT DISTINCT (vereniging_id, boekjaar_id, journal_entry_id, xaf_file_id);
 ALTER TABLE retention_notices ADD CONSTRAINT retention_notices_subject_check
     CHECK (journal_entry_id IS NULL OR xaf_file_id IS NULL);
 
