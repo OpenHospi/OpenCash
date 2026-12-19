@@ -1,1 +1,0 @@
-- The OpenCash team gets a short mail when the KvK extract of a vereniging awaiting review passes.

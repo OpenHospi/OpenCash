@@ -1,1 +1,0 @@
-- On a narrow phone the page title in the admin header shortens with an ellipsis and no longer runs under the "Alleen metadata" badge.

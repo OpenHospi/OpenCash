@@ -1,1 +1,0 @@
-- A btw-plichtige vereniging deducts the btw on Mollie's monthly invoice in the tijdvak of the invoice, from Te verwerken. The bank line of a Mollie payout proposes the Mollie balance, and Te verwerken lists the Mollie movements OpenCash does not book until the penningmeester marks them handled.
