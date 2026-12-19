@@ -9,6 +9,7 @@ mod console;
 pub mod encryption;
 pub mod google_workspace;
 pub mod http;
+pub mod integrations;
 pub mod kvk;
 pub mod listeners;
 pub mod mail;

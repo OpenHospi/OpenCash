@@ -349,8 +349,7 @@ fn months(first: laravel::time::civil::Date, last: laravel::time::civil::Date) -
     }
 }
 
-/// Writes minutes as hours with two decimals and a point: "12.50".
+/// Writes minutes as hours and minutes, "12:30", exact to what was entered.
 fn hours(minutes: i32) -> String {
-    let hundredths = i64::from(minutes) * 100 / 60;
-    format!("{}.{:02}", hundredths / 100, hundredths % 100)
+    format!("{}:{:02}", minutes / 60, minutes % 60)
 }

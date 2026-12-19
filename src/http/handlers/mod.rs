@@ -115,6 +115,7 @@ pub mod recovery_codes;
 pub mod recurring_bookings;
 pub mod recurring_skips;
 pub mod redactions;
+pub mod relaties;
 pub mod reports;
 pub mod reserves;
 pub mod resultaatbestemmingen;

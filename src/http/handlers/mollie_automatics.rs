@@ -8,6 +8,7 @@ use laravel::http::RequestId;
 use laravel::prelude::*;
 
 use crate::http::handlers::integrations;
+use crate::integrations::Integration;
 use crate::models::{MollieAutomatic, MollieConnection, User};
 
 /// Turns the setting on or off as the penningmeester chose.
@@ -18,5 +19,5 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     MollieConnection::turn_automatic(&user, form, &request_id.to_string()).await?;
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Mollie.slug()))
 }

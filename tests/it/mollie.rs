@@ -24,7 +24,7 @@ const CLIENT_ID: &str = "app_SyntheticClient01";
 const CLIENT_SECRET: &str = "synthetic-client-secret";
 const REFRESH: &str = "refresh_SyntheticRefreshToken01";
 const ACCESS: &str = "access_SyntheticAccessToken01";
-const SETTINGS: &str = "/settings/koppelingen";
+const SETTINGS: &str = "/settings/koppelingen/mollie";
 const MOLLIE: &str = "/integrations/mollie";
 /// Every scope OpenCash asks, as Mollie lists the granted ones.
 pub(crate) const GRANTED: &str = "payments.read refunds.read settlements.read balances.read balance-reports.read invoices.read organizations.read profiles.read payment-links.read webhooks.read webhooks.write";
@@ -205,7 +205,7 @@ async fn the_penningmeester_connects_mollie_and_the_token_stays_encrypted(app: A
     assert_eq!(actions(a, AuditAction::MollieConnected).await?, 1);
 
     let page = as_user(app.get(SETTINGS), a, &pen).await;
-    let mollie = page.assert_inertia().prop("mollie").cloned().expect("the connection");
+    let mollie = page.assert_inertia().prop("details").cloned().expect("the connection");
     assert_eq!(mollie["organization"], "Synthetische Studievereniging");
     assert!(
         !page.text().contains(REFRESH) && !page.text().contains(ACCESS),
@@ -345,7 +345,7 @@ async fn another_vereniging_never_sees_or_ends_the_connection(app: Application) 
     connect(&app, a, &pen_a).await;
 
     let page = as_user(app.get(SETTINGS), b, &pen_b).await;
-    assert_eq!(page.assert_inertia().prop("mollie"), Some(&Value::Null));
+    assert_eq!(page.assert_inertia().prop("details"), Some(&Value::Null));
     as_user(app.delete(MOLLIE), b, &pen_b).await.assert_not_found();
 
     assert!(connection(a).await?.is_some());
@@ -411,7 +411,12 @@ async fn a_server_without_a_mollie_app_offers_no_connection(app: Application) ->
     let (a, pen) = vereniging(&app, "A").await?;
 
     let page = as_user(app.get(SETTINGS), a, &pen).await;
-    assert_eq!(page.assert_inertia().prop("mollieAvailable"), Some(&json!(false)));
+    assert_eq!(
+        page.assert_inertia()
+            .prop("integration")
+            .map(|integration| &integration["available"]),
+        Some(&json!(false))
+    );
     as_user(app.post(MOLLIE), a, &pen).await.assert_status(503);
     http.assert_not_sent(|request: &Request| request.url().contains("mollie.com"));
 

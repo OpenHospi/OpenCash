@@ -17,8 +17,8 @@ use crate::models::report;
 use crate::models::{
     Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,
     Categories, Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, RecurringBooking, RecurringBookingId, Redaction, Subkostenplaats, SubkostenplaatsId,
-    User, Vereniging, VerenigingId, today,
+    KostenplaatsId, LedgerPolicy, RecurringBooking, RecurringBookingId, Redaction, Relatie, Subkostenplaats,
+    SubkostenplaatsId, User, Vereniging, VerenigingId, relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -387,8 +387,15 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             "name": name,
             "kind": account.kind,
             "kostenplaats": account.kostenplaats_id.and_then(|id| names.get(&id)),
+            "openItems": relatie::holds_open_items(&account.rgs_code),
         }));
     }
+    let mut relaties: Vec<Value> = Relatie::names(vereniging)
+        .await?
+        .into_iter()
+        .map(|(id, name)| json!({ "value": id.to_string(), "number": "", "name": name }))
+        .collect();
+    relaties.sort_by_cached_key(|relatie| relatie["name"].as_str().map(str::to_lowercase));
 
     Ok(inertia::render(
         "Boekingen/Create",
@@ -400,6 +407,8 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             btw => BtwStatus::plichtig_on(vereniging, today).await?,
             tarieven => json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }),
             budgets => budgets(Boekjaren::of(vereniging, None).await?.shown()).await?,
+            relaties,
+            lastRelaties => relatie::last_relaties(vereniging).await?,
             today,
             concept => start.concept,
             correction => start.correction,

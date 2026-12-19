@@ -12,6 +12,7 @@ use laravel::url;
 
 use crate::config::mollie::Mollie;
 use crate::http::handlers::{integrations, mollie_authorizations};
+use crate::integrations::Integration;
 use crate::models::{IntegrationPolicy, MollieConnection, MollieConnectionError, User};
 use crate::mollie::{self, MollieError};
 
@@ -49,5 +50,5 @@ pub async fn destroy(
         result => result?,
     }
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Mollie.slug()))
 }

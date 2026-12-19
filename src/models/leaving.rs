@@ -372,6 +372,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "reserves",
     "carried_saldi",
     "journal_lines",
+    "relaties",
     "kept_entries",
     "journal_entries",
     "boekjaar_closing_reasons",

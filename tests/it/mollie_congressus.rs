@@ -20,7 +20,7 @@ use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 
 const PROFILE: &str = "pfl_Synthetic01";
-const PAGE: &str = "/settings/koppelingen";
+const PAGE: &str = "/settings/koppelingen/mollie";
 
 /// Fakes Mollie with two website profiles and Congressus with the key check.
 fn profiles() -> client::HttpFake {
@@ -51,7 +51,7 @@ async fn save_key(app: &Application, vereniging: VerenigingId, pen: &User) {
         pen,
     )
     .await
-    .assert_redirect_to(PAGE);
+    .assert_redirect_to("/settings/koppelingen/congressus");
 }
 
 async fn mark(app: &Application, vereniging: VerenigingId, actor: &User, profile: &str) -> TestResponse {
@@ -75,7 +75,10 @@ async fn marked(vereniging: VerenigingId) -> laravel::Result<Option<String>> {
 }
 
 fn setup(page: &TestResponse) -> Value {
-    page.assert_inertia().prop("setup").cloned().unwrap_or_default()
+    page.assert_inertia()
+        .prop("details")
+        .map(|details| details["setup"].clone())
+        .unwrap_or_default()
 }
 
 // NOTE: owner decision of 2026-12-18 on #61: the penningmeester marks the Congressus profile when
@@ -212,7 +215,7 @@ async fn without_a_congressus_key_the_profile_changes_nothing(app: Application) 
     mark(&app, a, &pen, PROFILE).await.assert_redirect_to(PAGE);
     as_user(app.delete("/integrations/congressus"), a, &pen)
         .await
-        .assert_redirect_to(PAGE);
+        .assert_redirect_to("/settings/koppelingen/congressus");
     let contributie = account(a, "8000").await?;
     let id = movement(a, "payment", "tr_Synthetic01", 1_500, date(2026, 9, 15), None).await?;
 

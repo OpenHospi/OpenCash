@@ -28,6 +28,7 @@ async fn line(number: &str, side: Side, cents: i64, kostenplaats: Option<Kostenp
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     })
 }
 

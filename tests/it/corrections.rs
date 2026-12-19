@@ -461,6 +461,7 @@ async fn corrigeren_keeps_the_rgs_mutatie_of_the_lines_it_corrects(app: Applicat
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: mutatie.map(str::to_owned),
+                relatie: None,
             };
             let entry = NewEntry::new(
                 date(2026, 10, 1),

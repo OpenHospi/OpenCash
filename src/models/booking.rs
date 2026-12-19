@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{
     Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId, DocumentId, Kostenplaats,
-    KostenplaatsId, NewEntry, NewLine, PostingError, RecurringBookingId, Subkostenplaats, SubkostenplaatsId,
-    Vereniging, VerenigingId,
+    KostenplaatsId, NewEntry, NewLine, PostingError, RecurringBookingId, Relatie, RelatieId, Subkostenplaats,
+    SubkostenplaatsId, Vereniging, VerenigingId, relatie,
 };
 use crate::rules::{BtwForm, BtwTarief, BtwTariefKind};
 
@@ -103,6 +103,8 @@ pub struct BookingLine {
     pub rubriek: Option<String>,
     /// The RGS mutatie code of a memoriaal line on a balans account, as the line it corrects had.
     pub rgs_mutatie: Option<String>,
+    /// Who owes or is owed the amount, on an account with open items per relatie.
+    pub relatie: Option<RelatieId>,
 }
 
 /// A booking form as its author saves it for later: any field may still be empty.
@@ -144,6 +146,7 @@ pub struct DraftLine {
     pub btw_cents: Option<i64>,
     pub rubriek: Option<String>,
     pub rgs_mutatie: Option<String>,
+    pub relatie: Option<RelatieId>,
 }
 
 impl Draft {
@@ -176,6 +179,7 @@ impl Draft {
                     btw_cents: line.btw_cents,
                     rubriek: line.rubriek,
                     rgs_mutatie: line.rgs_mutatie,
+                    relatie: line.relatie,
                 })
             })
             .collect::<laravel::Result<Vec<_>>>()?;
@@ -205,6 +209,7 @@ struct Choices {
     subkostenplaatsen: HashMap<SubkostenplaatsId, KostenplaatsId>,
     /// Whether the vereniging is btw-plichtig on the booking's date.
     btw_plichtig: bool,
+    relaties: HashSet<RelatieId>,
 }
 
 impl Booking {
@@ -354,6 +359,7 @@ impl Booking {
                     subkostenplaats: None,
                     btw_code: Some(rubriek.to_owned()),
                     rgs_mutatie: None,
+                    relatie: None,
                 });
             }
         }
@@ -367,6 +373,7 @@ impl Booking {
             subkostenplaats: None,
             btw_code: None,
             rgs_mutatie: None,
+            relatie: None,
         });
 
         Ok((lines, differs))
@@ -389,6 +396,7 @@ impl Booking {
             subkostenplaats: None,
             btw_code: None,
             rgs_mutatie: None,
+            relatie: None,
         };
 
         Ok(vec![line(to, Side::Debit), line(from, Side::Credit)])
@@ -488,6 +496,13 @@ impl Choices {
             kostenplaatsen,
             subkostenplaatsen,
             btw_plichtig: BtwStatus::plichtig_on(vereniging, on).await?,
+            relaties: Relatie::query()
+                .filter(Relatie::vereniging_id.eq(vereniging))
+                .get()
+                .await?
+                .into_iter()
+                .map(|relatie| relatie.id)
+                .collect(),
         })
     }
 
@@ -570,6 +585,15 @@ impl Choices {
         {
             invalid!(format!("lines.{index}.subkostenplaats") => "subkostenplaats");
         }
+        if let Some(relatie) = line.relatie
+            && (!self.relaties.contains(&relatie)
+                || !self
+                    .accounts
+                    .get(&line.account)
+                    .is_some_and(|account| relatie::holds_open_items(&account.rgs_code)))
+        {
+            invalid!(format!("lines.{index}.relatie") => "relatie");
+        }
 
         Ok(NewLine {
             account: line.account,
@@ -578,6 +602,7 @@ impl Choices {
             subkostenplaats: line.subkostenplaats,
             btw_code: None,
             rgs_mutatie: None,
+            relatie: line.relatie,
         })
     }
 }

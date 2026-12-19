@@ -36,6 +36,7 @@ async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> 
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     })
 }
 

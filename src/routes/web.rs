@@ -19,6 +19,7 @@ mod documents;
 mod integrations;
 mod kostenplaatsen;
 mod links;
+mod relaties;
 mod reports;
 mod sign_in;
 mod sign_in_settings;
@@ -52,6 +53,7 @@ pub fn routes(route: &mut Router) {
         documents::routes(route);
         declaraties::routes(route);
         assets::routes(route);
+        relaties::routes(route);
         betalingen_aan_personen::routes(route);
         te_verwerken::routes(route);
         account::routes(route);

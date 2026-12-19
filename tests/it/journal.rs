@@ -29,6 +29,7 @@ pub(crate) fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     }
 }
 

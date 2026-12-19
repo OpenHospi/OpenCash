@@ -106,7 +106,7 @@ async fn connect(app: &Application, vereniging: VerenigingId, pen: &User) {
         pen,
     )
     .await
-    .assert_redirect_to("/settings/koppelingen");
+    .assert_redirect_to("/settings/koppelingen/congressus");
 }
 
 /// Maps folder 5 to the bestuur with "Penningmeester" as its function, and group 60 to the
