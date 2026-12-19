@@ -5,13 +5,16 @@
 //! (docs/ARCHITECTURE.md 4.5, "Export").
 
 use std::borrow::Cow;
+use std::io::{Cursor, Write};
 
 use laravel::http::Download;
 use laravel::prelude::*;
 use printpdf::{BuiltinFont, Mm, Op, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt, TextItem};
-use rust_xlsxwriter::{Format as CellFormat, Workbook};
+use rust_xlsxwriter::{Format as CellFormat, Workbook, Worksheet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
 
 use opencash_money::decimal;
 
@@ -118,6 +121,13 @@ impl Table {
     ///
     /// Returns a `500` when the strings lack a label.
     pub(crate) fn pdf_file(&self) -> laravel::Result<Vec<u8>> {
+        Ok(PdfDocument::new(&self.heading())
+            .with_pages(self.pages()?)
+            .save(&PdfSaveOptions::default(), &mut Vec::new()))
+    }
+
+    /// Lays the table out as PDF pages, with the signing lines labelled in its language.
+    fn pages(&self) -> laravel::Result<Vec<PdfPage>> {
         Ok(self.pdf([self.text("signatures")?, self.text("signature")?, self.text("date")?]))
     }
 
@@ -146,7 +156,13 @@ impl Table {
 
     fn xlsx(&self) -> laravel::Result<Vec<u8>> {
         let mut workbook = Workbook::new();
-        let sheet = workbook.add_worksheet();
+        self.sheet(workbook.add_worksheet())?;
+
+        Ok(workbook.save_to_buffer()?)
+    }
+
+    /// Writes the table on `sheet`, under its heading.
+    fn sheet(&self, sheet: &mut Worksheet) -> laravel::Result<()> {
         let bold = CellFormat::new().set_bold();
         let money = CellFormat::new().set_num_format("#,##0.00");
         sheet.write_string_with_format(0, 0, neutralised(&self.heading()), &bold)?;
@@ -170,14 +186,14 @@ impl Table {
             }
         }
 
-        Ok(workbook.save_to_buffer()?)
+        Ok(())
     }
 
     /// Lays the table out on A4 pages in Helvetica, the amounts right-aligned in Courier, and ends
     /// with a line per signer under the three labels given.
     // NOTE: ISO 32000-1 9.6.2.2: the 14 standard fonts need no embedding; Courier's glyphs are all
     // 600 units wide, which right-aligns an amount without font metrics.
-    fn pdf(&self, [signatures, signature, date]: [String; 3]) -> Vec<u8> {
+    fn pdf(&self, [signatures, signature, date]: [String; 3]) -> Vec<PdfPage> {
         const SHORT: f32 = 210.0;
         const LONG: f32 = 297.0;
         const MARGIN: f32 = 15.0;
@@ -297,9 +313,7 @@ impl Table {
         }
         pages.push(PdfPage::new(Mm(width), Mm(height), ops));
 
-        PdfDocument::new(&self.heading())
-            .with_pages(pages)
-            .save(&PdfSaveOptions::default(), &mut Vec::new())
+        pages
     }
 
     /// Tells per column whether it holds amounts: any row with cents in it.
@@ -315,6 +329,59 @@ impl Table {
 
     fn text_columns(&self) -> usize {
         self.amount_columns().iter().filter(|amount| !**amount).count()
+    }
+}
+
+/// Several reports of one boekjaar as one download: one PDF, one workbook with a sheet per
+/// report, or a ZIP with a CSV per report.
+#[derive(Debug)]
+pub struct Bundle {
+    pub title: String,
+    pub boekjaar: String,
+    pub tables: Vec<Table>,
+}
+
+impl Bundle {
+    /// Writes the reports as a download in `format`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the writer's error, and a `500` when the strings lack a label.
+    pub fn download(&self, format: Format) -> laravel::Result<Download> {
+        let heading = format!("{} {}", self.title, self.boekjaar);
+        let (extension, contents) = match format {
+            Format::Pdf => {
+                let mut pages = Vec::new();
+                for table in &self.tables {
+                    pages.extend(table.pages()?);
+                }
+                let pdf = PdfDocument::new(&heading)
+                    .with_pages(pages)
+                    .save(&PdfSaveOptions::default(), &mut Vec::new());
+                ("pdf", pdf)
+            }
+            Format::Xlsx => {
+                let mut workbook = Workbook::new();
+                for table in &self.tables {
+                    // A sheet name is at most 31 characters (Excel, "Rename a worksheet").
+                    let name: String = table.title.chars().take(31).collect();
+                    table.sheet(workbook.add_worksheet().set_name(name)?)?;
+                }
+                ("xlsx", workbook.save_to_buffer()?)
+            }
+            // NOTE: RFC 4180 section 2: every record of a file has the same fields, so each report
+            // is a file of its own.
+            Format::Csv => {
+                let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+                for table in &self.tables {
+                    zip.start_file(format!("{}.csv", table.heading()), SimpleFileOptions::default())?;
+                    zip.write_all(&table.csv()?)?;
+                }
+                ("zip", zip.finish()?.into_inner())
+            }
+        };
+
+        Ok(Download::new(format!("{heading}.{extension}"), contents))
     }
 }
 

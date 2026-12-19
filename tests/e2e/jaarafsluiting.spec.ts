@@ -38,4 +38,9 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     await screenshot(page, testInfo, 'jaarafsluiting-afsluiten');
     await close.getByRole('button', { name: 'Annuleren' }).click();
     await screenshot(page, testInfo, 'jaarafsluiting');
+
+    await page.getByRole('button', { name: 'Exporteren' }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'PDF' }).click();
+    expect((await download).suggestedFilename()).toBe('Jaarstukken 2026-2027.pdf');
 });
