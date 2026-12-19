@@ -9,7 +9,8 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
-use super::{RetentionMailing, RetentionNotice, deleted_from, notice_due_on};
+use super::{RetentionNotice, deleted_from, notice_due_on};
+use crate::mail::RetentionMailing;
 use crate::models::xaf_switch::FileKind;
 use crate::models::{AuditAction, AuditRecord, VerenigingId, XafFile, XafSwitch};
 

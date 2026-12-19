@@ -15,6 +15,7 @@ use opencash_money::{Amount, Side, Signed};
 
 use super::database::{check_now, with_own_database};
 use super::verenigingen::{assert_forbidden, give_role, member, vereniging};
+use super::year_end::close_ticked;
 
 /// A day in the first boekjaar, which runs from 2026-09-01 to 2027-08-31.
 pub(crate) const ON: Date = date(2026, 10, 1);
@@ -435,7 +436,7 @@ async fn a_closed_boekjaar_takes_no_entries(app: Application) -> laravel::Result
         assert_eq!(closed_on(post(outside).await), outside);
     }
     let posted = post(ON).await?;
-    a.scope(async || Boekjaar::close(&pen, first, None).await).await?;
+    a.scope(async || close_ticked(&pen, first).await).await?;
     for on in [date(2026, 9, 1), ON, date(2027, 8, 31)] {
         closed_on(post(on).await);
     }

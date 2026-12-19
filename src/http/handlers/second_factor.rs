@@ -13,7 +13,8 @@ use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, Webauthn}
 
 use crate::http::handlers::home;
 use crate::http::handlers::passkey_sign_in::answer;
-use crate::http::middleware::{ONE_FACTOR, SignedIn};
+use crate::http::middleware::SignedIn;
+use crate::models::ONE_FACTOR;
 use crate::models::{SecondFactor, User, UserId, Vereniging};
 
 const CEREMONY: &str = "second_factor";

@@ -16,6 +16,7 @@ use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use serde_json::{Value, json};
 
+use super::year_end::tick_all;
 use crate::beginbalans::opening;
 use crate::mollie::{GRANTED, connect, mollie, tokens, with_mollie};
 use crate::roles::{Cast, as_user};
@@ -203,6 +204,7 @@ async fn another_vereniging_never_sees_the_balance(app: Application) -> laravel:
     // B, without Mollie, closes its boekjaar without a word about A's difference.
     on(&app, 2027, 9, 15)?;
     let boekjaar = first_boekjaar(b).await?;
+    b.scope(async || tick_all(&pen_b, boekjaar.id).await).await?;
     as_user(app.post(closing(boekjaar.id)).json(json!({})), b, &pen_b)
         .await
         .assert_redirect();
@@ -299,6 +301,7 @@ async fn an_agreeing_balance_closes_without_a_reason(app: Application) -> larave
     let boekjaar = first_boekjaar(a).await?;
     let _http = holding("99.00", "0.00", "10.00");
 
+    a.scope(async || tick_all(&pen, boekjaar.id).await).await?;
     as_user(app.post(closing(boekjaar.id)).json(json!({})), a, &pen)
         .await
         .assert_redirect();

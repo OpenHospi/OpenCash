@@ -8,14 +8,28 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::export::{Cell, Table};
 use super::{ReportQuery, account_name, previous_saldi};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report;
 use crate::models::{AccountId, Boekjaar, Boekjaren};
 use crate::models::{LedgerPolicy, User};
+
+/// Narrows the saldibalans to a set of accounts.
+#[laravel::query]
+pub struct Narrow {
+    rekeningen: Option<Rekeningen>,
+}
+
+/// The accounts the saldibalans narrows to: the debiteuren that make up Te ontvangen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum Rekeningen {
+    Debiteuren,
+}
 
 /// Shows the saldibalans of the boekjaar. The result of earlier boekjaren that no
 /// resultaatbestemming has booked yet counts on the account of the result of the boekjaar, which
@@ -23,6 +37,7 @@ use crate::models::{LedgerPolicy, User};
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<ReportQuery>,
+    Query(narrow): Query<Narrow>,
     request: Request,
 ) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
@@ -34,10 +49,23 @@ pub async fn show(
             .download(format)?
             .into_response());
     }
-    let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
+    let mut saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let earlier = report::earlier_result(boekjaren.shown()).await?;
     let carrier = report::result_account(boekjaren.shown()).await?;
-    let totals = report::saldibalans_totals(boekjaren.shown()).await?;
+    let total = match narrow.rekeningen {
+        // The debiteuren are balance accounts, so their own saldi make the totals.
+        Some(Rekeningen::Debiteuren) => {
+            saldi.retain(report::AccountSaldo::receivable);
+            json!({
+                "debit": saldi.iter().map(|saldo| saldo.cents.max(0)).sum::<i64>(),
+                "credit": saldi.iter().map(|saldo| (-saldo.cents).max(0)).sum::<i64>(),
+            })
+        }
+        None => {
+            let totals = report::saldibalans_totals(boekjaren.shown()).await?;
+            json!({ "debit": totals.debit, "credit": totals.credit })
+        }
+    };
     let (prior, previous) = previous_saldi(&boekjaren).await?;
     let rows: Vec<_> = saldi
         .iter()
@@ -60,7 +88,8 @@ pub async fn show(
         props! {
             boekjaren => boekjaren.props(),
             rows,
-            total => json!({ "debit": totals.debit, "credit": totals.credit }),
+            total,
+            filter => narrow.rekeningen,
             prior,
         },
     )

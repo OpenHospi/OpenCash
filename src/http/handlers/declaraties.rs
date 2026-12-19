@@ -9,8 +9,8 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::{journal_entries, te_verwerken};
+use crate::models::Locale;
 use crate::models::{
     Account, Boekjaar, BtwStatus, Declaratie, DeclaratieId, DeclaratiePolicy, DeclaratieStatus, JournalEntry,
     JournalLine, Kostenplaats, LedgerPolicy, SIMPLIFIED_INVOICE_CENTS, Submission, User, Vereniging,

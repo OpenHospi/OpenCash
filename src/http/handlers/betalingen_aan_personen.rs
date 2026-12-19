@@ -14,8 +14,8 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::reports::export::{Cell, Format, Table};
+use crate::models::Locale;
 use crate::models::{
     Betaling, BetalingId, BetalingKind, Jaaroverzicht, LedgerPolicy, NewBetaling, Ontvanger, PersonYear, Register,
     User, Warning, today,

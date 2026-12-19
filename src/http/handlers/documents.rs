@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::{journal_entries, te_verwerken};
+use crate::models::Locale;
 use crate::models::retention::Retention;
 use crate::models::{
     BankLine, BankLineId, Boekjaar, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId,
@@ -147,7 +147,8 @@ pub async fn index(
                 "id": document.id,
                 "name": name,
                 "date": uploaded_on,
-                "pages": document.pages,
+                "preview": document.page_address(1),
+                "file": document.file(),
                 "cents": document.cents,
                 "datedOn": document.dated_on,
                 "counterparty": typed,
@@ -182,6 +183,7 @@ pub async fn index(
             archive.push(json!({
                 "id": document.id,
                 "name": name,
+                "file": document.file(),
                 "date": date,
                 "cents": entry.map(|entry| entry.cents),
                 "counterparty": counterparty,

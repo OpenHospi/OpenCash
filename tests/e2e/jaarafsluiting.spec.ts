@@ -33,7 +33,7 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
 
     await page.getByRole('button', { name: 'Boekjaar afsluiten' }).click();
     const close = page.getByRole('alertdialog');
-    await expect(close.getByText('4 punten staan nog open.')).toBeVisible();
+    await expect(close.getByRole('textbox', { name: '4 punten staan nog open. Waarom toch afsluiten?' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'jaarafsluiting-afsluiten');
     await close.getByRole('button', { name: 'Annuleren' }).click();
@@ -44,4 +44,13 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     const download = page.waitForEvent('download');
     await page.getByRole('menuitem', { name: 'PDF' }).click();
     expect((await download).suggestedFilename()).toBe('Jaarstukken 2026-2027.pdf');
+
+    // The open points only warn: with a reason the boekjaar closes.
+    await page.getByRole('button', { name: 'Boekjaar afsluiten' }).click();
+    await close
+        .getByRole('textbox', { name: '4 punten staan nog open. Waarom toch afsluiten?' })
+        .fill('Synthetisch: de kascommissie telt de kas in januari');
+    await close.getByRole('button', { name: 'Boekjaar afsluiten' }).click();
+    await expect(close).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Boekjaar afsluiten' })).toHaveCount(0);
 });

@@ -5,9 +5,9 @@
 
 use std::cell::RefCell;
 
+use app::mail::{InvitationMail, SendInvitation};
 use app::models::{
-    AuditAction, AuditRecord, Invitation, InvitationMail, Passkey, RoleKind, SendInvitation, User, Vereniging,
-    VerenigingId, VerenigingStatus,
+    AuditAction, AuditRecord, Invitation, Passkey, RoleKind, User, Vereniging, VerenigingId, VerenigingStatus,
 };
 use laravel::mail;
 use laravel::model::update;

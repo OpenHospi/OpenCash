@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use opencash_money::Amount;
 use serde_json::json;
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::reports::account_name;
+use crate::models::Locale;
 use crate::models::{
     AccountId, Begroting, BegrotingId, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId, LedgerPolicy, RolePolicy,
     User, Vereniging,

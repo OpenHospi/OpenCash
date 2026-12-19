@@ -7,8 +7,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 
 use crate::encryption;
-use crate::http::middleware::ABSOLUTE;
-use crate::models::{AuditAction, AuditRecord, Issuer, User, UserId, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, Issuer, SESSION_LIFETIME, User, UserId, VerenigingId};
 use crate::oidc::{self, Standing};
 
 /// The refresh token of a sign-in through the vereniging's issuer, which OpenCash uses only to ask
@@ -138,7 +137,7 @@ impl IssuerGrant {
             .first()
             .await?;
         let issuer = Issuer::of(vereniging).await?;
-        let lapsed = laravel::now().timestamp().duration_since(self.created_at) >= ABSOLUTE;
+        let lapsed = laravel::now().timestamp().duration_since(self.created_at) >= SESSION_LIFETIME;
         let ended = user
             .as_ref()
             .is_none_or(|user| user.sessions_ended_at.is_some_and(|ended| ended > self.created_at));

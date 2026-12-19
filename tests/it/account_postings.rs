@@ -8,6 +8,7 @@ use opencash_money::Side;
 
 use super::journal::{ON, SOURCE, account, line, zaalhuur};
 use super::verenigingen::vereniging;
+use super::year_end::close_ticked;
 
 /// Changes the account numbered `number` as the penningmeester.
 async fn change_account(pen: &User, number: &str, change: AccountChange) -> laravel::Result<()> {
@@ -104,7 +105,7 @@ async fn an_account_is_disabled_only_without_a_balance_in_an_open_boekjaar(app: 
 
         let first = Boekjaar::query().first_or_fail().await?.id;
         Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
-        Boekjaar::close(&pen, first, None).await
+        close_ticked(&pen, first).await
     })
     .await?;
 

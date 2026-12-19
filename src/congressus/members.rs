@@ -33,8 +33,8 @@ pub struct Member {
     pub email: Option<String>,
 }
 
-// NOTE: Congressus API v30 OpenAPI, schema `Member`: the name comes in parts, the e-mail address may
-// be null.
+// NOTE: Congressus API v30 OpenAPI, schema `Member`: the name comes in parts, each of which may be
+// null, and so may the e-mail address.
 #[derive(Deserialize)]
 struct WireMember {
     id: i64,
@@ -43,19 +43,33 @@ struct WireMember {
     #[serde(default)]
     first_name: Option<String>,
     #[serde(default)]
+    nobility_title: Option<String>,
+    #[serde(default)]
     primary_last_name_prefix: Option<String>,
     #[serde(default)]
     primary_last_name_main: Option<String>,
+    #[serde(default)]
+    secondary_nobility_title: Option<String>,
+    #[serde(default)]
+    secondary_last_name_prefix: Option<String>,
+    #[serde(default)]
+    secondary_last_name_main: Option<String>,
     #[serde(default)]
     email: Option<String>,
 }
 
 impl From<WireMember> for Member {
     fn from(wire: WireMember) -> Self {
+        // The parts in the order of the `Member` schema: each nobility title directly before the
+        // last name it belongs to, with that last name's prefix.
         let parts = [
             wire.first_name.as_deref(),
+            wire.nobility_title.as_deref(),
             wire.primary_last_name_prefix.as_deref(),
             wire.primary_last_name_main.as_deref(),
+            wire.secondary_nobility_title.as_deref(),
+            wire.secondary_last_name_prefix.as_deref(),
+            wire.secondary_last_name_main.as_deref(),
         ];
         let name = parts
             .into_iter()

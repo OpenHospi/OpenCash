@@ -40,6 +40,13 @@ pub(crate) struct SaldoRow {
 }
 
 impl AccountSaldo {
+    /// Whether the account counts for Te ontvangen.
+    pub fn receivable(&self) -> bool {
+        super::statements::RECEIVABLE
+            .iter()
+            .any(|code| self.rgs_code.starts_with(code))
+    }
+
     /// Returns the account's kind.
     pub fn kind(&self) -> AccountKind {
         AccountKind::of(

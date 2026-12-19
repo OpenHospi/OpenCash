@@ -30,7 +30,9 @@ interface Unlinked {
     name: string;
     /** The day it was uploaded. */
     date: string;
-    pages: number;
+    /** The address of its first preview page and of its file. */
+    preview: string;
+    file: string;
     /** What the uploader typed: the amount in cents, the date and the counterparty. */
     cents: number | null;
     datedOn: string | null;
@@ -43,6 +45,8 @@ interface Unlinked {
 interface Archived {
     id: number;
     name: string;
+    /** The address that downloads its file. */
+    file: string;
     /** The date of its entry, or the day it was uploaded. */
     date: string;
     /** The total of its entry, in cents. */
@@ -126,7 +130,7 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                 <Item key={document.id} variant="outline" className="flex-wrap">
                                     <ItemMedia variant="image" className="size-16">
                                         <img
-                                            src={`${DOCUMENTEN}/${document.id}/pagina/1`}
+                                            src={document.preview}
                                             alt={d.preview(document.name)}
                                             loading="lazy"
                                             className="bg-white object-cover object-top"
@@ -190,8 +194,7 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                                 {
                                                     label: d.download,
                                                     icon: FileTextIcon,
-                                                    onSelect: () =>
-                                                        window.location.assign(`${DOCUMENTEN}/${document.id}/bestand`),
+                                                    onSelect: () => window.location.assign(document.file),
                                                 },
                                             ]}
                                         />
@@ -323,10 +326,7 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                     {archive.map((document) => (
                                         <TableRow key={document.id}>
                                             <TableCell className="max-w-48 truncate">
-                                                <a
-                                                    href={`${DOCUMENTEN}/${document.id}/bestand`}
-                                                    className="underline-offset-4 hover:underline"
-                                                >
+                                                <a href={document.file} className="underline-offset-4 hover:underline">
                                                     {document.name}
                                                 </a>
                                                 {document.counterparty && (

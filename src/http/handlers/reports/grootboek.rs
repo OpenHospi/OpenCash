@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::export::{Cell, Format, Table};
 use super::{ReportQuery, account_name, previous_saldi};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report::{self, Descriptions, Nature, Selection};
 use crate::models::{Account, AccountId, AccountKind, LedgerPolicy, User};
 use crate::models::{Boekjaar, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId};

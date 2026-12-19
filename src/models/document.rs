@@ -543,13 +543,22 @@ impl Document {
     ///
     /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt.
     pub async fn shown(&self) -> laravel::Result<serde_json::Value> {
-        let id = self.id;
         Ok(serde_json::json!({
-            "id": id,
+            "id": self.id,
             "name": self.decrypt_name().await?,
-            "pages": (1..=self.pages).map(|page| format!("/documenten/{id}/pagina/{page}")).collect::<Vec<_>>(),
-            "file": format!("/documenten/{id}/bestand"),
+            "pages": (1..=self.pages).map(|page| self.page_address(page)).collect::<Vec<_>>(),
+            "file": self.file(),
         }))
+    }
+
+    /// The address of preview page `page`, counted from 1.
+    pub fn page_address(&self, page: i16) -> String {
+        format!("/documenten/{}/pagina/{page}", self.id)
+    }
+
+    /// The address that downloads the file as it is kept.
+    pub fn file(&self) -> String {
+        format!("/documenten/{}/bestand", self.id)
     }
 
     /// Decrypts preview page `number`, a JPEG, counted from 1.

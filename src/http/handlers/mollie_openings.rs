@@ -9,7 +9,7 @@ use laravel::http::RequestId;
 use laravel::prelude::*;
 
 use crate::http::handlers::integrations;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{MollieConnection, MollieOpeningAccount, User};
 
 /// Posts the opening entry against the account the penningmeester picked.

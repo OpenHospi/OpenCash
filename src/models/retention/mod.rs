@@ -8,22 +8,19 @@
 mod closed_xaf;
 mod kept;
 
-pub use kept::{KeptBy, KeptMail, KeptMailing, Retention};
+pub use kept::{KeptBy, Retention};
 
 use laravel::db;
-use laravel::mail::Mailable;
 use laravel::model::{create, model};
 use laravel::prelude::*;
-use laravel::queue::{Queueable, job};
 use laravel::storage;
 use laravel::time::civil::Date;
-use serde_json::Value;
 
-use crate::http::handlers::exports;
-use crate::http::handlers::language::Locale;
+use crate::mail::RetentionMailing;
+use crate::models::Locale;
 use crate::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, JournalEntryId, MailKind, Person, Role, RoleKind, Vereniging,
-    VerenigingId, XafFile, XafFileId, today,
+    AuditAction, AuditRecord, Boekjaar, BoekjaarId, JournalEntryId, Person, Role, RoleKind, Vereniging, VerenigingId,
+    XafFileId, today,
 };
 
 super::id! {
@@ -197,7 +194,7 @@ async fn queue_files(vereniging: VerenigingId, erased: Erased) -> laravel::Resul
 
 /// Lists who hears about a deletion: the penningmeester and every bestuurslid, each in their own
 /// language, and the role address of the signup.
-async fn mail_recipients(vereniging: VerenigingId) -> laravel::Result<Vec<(Person, Locale)>> {
+pub(crate) async fn mail_recipients(vereniging: VerenigingId) -> laravel::Result<Vec<(Person, Locale)>> {
     let users = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
     let mut recipients = Vec::with_capacity(users.len() + 1);
     for user in &users {
@@ -247,66 +244,6 @@ async fn delete_files(vereniging: VerenigingId) -> laravel::Result<()> {
     Ok(())
 }
 
-/// The e-mail that tells the bestuur a boekjaar of their vereniging is about to be deleted.
-#[derive(Debug, Mailable)]
-#[mail(subject = "{subject}", view = "mail.boekjaar-retention")]
-pub struct RetentionMail {
-    subject: String,
-    t: Value,
-    why: String,
-    locale: Locale,
-    starts_on: String,
-    ends_on: String,
-    deleted_on: String,
-    vereniging: String,
-    /// The entries with a document on a debiteuren or crediteuren account not at zero, each its
-    /// number and docRefs, for the penningmeester to mark one still open as current.
-    open: Vec<String>,
-    /// Whether the notice is about the closed file read in from the package before.
-    xaf: bool,
-    link: String,
-}
-
-/// The year a [`RetentionMail`] is about: a boekjaar, or the closed file read in before the first.
-#[derive(Debug)]
-pub struct Year {
-    pub starts_on: Date,
-    pub ends_on: Date,
-    /// The first day it may be deleted.
-    pub deleted_from: Date,
-    /// The entries that may belong to a claim still open, as [`RetentionMail`] lists them.
-    pub open: Vec<String>,
-    /// Whether the year is the closed file of a switch.
-    pub xaf: bool,
-}
-
-impl RetentionMail {
-    /// Writes the notice to the bestuur of `vereniging` that `year` is deleted on or after its day,
-    /// in `locale`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, vereniging: &str, year: &Year) -> laravel::Result<Self> {
-        let (t, subject) = crate::mail::strings(locale, "boekjaar_retention")?;
-        let why = crate::mail::why(&t, "boekjaar_retention")?.replace(":vereniging", vereniging);
-        let deleted_on = year.deleted_from.to_string();
-        Ok(Self {
-            subject: subject.replace(":vereniging", vereniging).replace(":date", &deleted_on),
-            t,
-            why,
-            locale,
-            starts_on: year.starts_on.to_string(),
-            ends_on: year.ends_on.to_string(),
-            deleted_on,
-            vereniging: vereniging.to_owned(),
-            open: year.open.clone(),
-            xaf: year.xaf,
-            link: route!(exports::index)?,
-        })
-    }
-}
-
 #[derive(db::FromRow)]
 struct OpenEntry {
     number: i64,
@@ -318,7 +255,7 @@ struct OpenEntry {
 /// crediteuren account whose saldo is not zero: one of them may belong to a claim still open.
 // NOTE: RGS 3.9: BVorDeb holds the handelsdebiteuren, BSchCre the crediteuren; docs/ARCHITECTURE.md
 // 4.11 (owner, 2026-12-18): OpenCash matches no open items and asks the penningmeester instead.
-async fn possibly_open(boekjaar: &Boekjaar) -> laravel::Result<Vec<String>> {
+pub(crate) async fn possibly_open(boekjaar: &Boekjaar) -> laravel::Result<Vec<String>> {
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
     let rows = db::query!(
         "SELECT e.number, to_jsonb(array_agg(d.id ORDER BY d.id)) AS documents
@@ -346,76 +283,4 @@ async fn possibly_open(boekjaar: &Boekjaar) -> laravel::Result<Vec<String>> {
             format!("{} ({})", boekjaar.entry_number(row.number), refs.join(", "))
         })
         .collect())
-}
-
-/// The job that sends [`RetentionMail`] to the penningmeester, the bestuur and the vereniging's
-/// role address, each person in their own language. It waits on the queue with ids only.
-#[derive(Debug, Queueable)]
-pub struct RetentionMailing {
-    pub vereniging: VerenigingId,
-    pub boekjaar: BoekjaarId,
-    /// The closed file read in before `boekjaar` when the notice is about that file.
-    pub xaf_file: Option<XafFileId>,
-    /// The first day it may be deleted.
-    pub deleted_from: Date,
-}
-
-// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
-// retry reads again and sends once more, and writes nothing.
-#[job(name = "boekjaar.retention_notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
-impl RetentionMailing {
-    async fn handle(self) -> laravel::Result<()> {
-        let vereniging = self.vereniging;
-        let mails = vereniging
-            .scope(async || {
-                let Some(boekjaar) = Boekjaar::query()
-                    .filter(Boekjaar::vereniging_id.eq(vereniging))
-                    .filter(Boekjaar::id.eq(self.boekjaar))
-                    .first()
-                    .await?
-                else {
-                    return Ok(Vec::new());
-                };
-                let year = if let Some(file) = self.xaf_file {
-                    let Some(file) = XafFile::query()
-                        .filter(XafFile::vereniging_id.eq(vereniging) & XafFile::id.eq(file))
-                        .first()
-                        .await?
-                    else {
-                        return Ok(Vec::new());
-                    };
-                    Year {
-                        starts_on: file.starts_on,
-                        ends_on: file.ends_on,
-                        deleted_from: self.deleted_from,
-                        open: Vec::new(),
-                        xaf: true,
-                    }
-                } else {
-                    Year {
-                        starts_on: boekjaar.starts_on,
-                        ends_on: boekjaar.ends_on,
-                        deleted_from: self.deleted_from,
-                        open: possibly_open(&boekjaar).await?,
-                        xaf: false,
-                    }
-                };
-                let name = Vereniging::find_or_fail(vereniging).await?.name;
-                let mut mails = Vec::new();
-                for (person, locale) in mail_recipients(vereniging).await? {
-                    let mail = RetentionMail::new(locale, &name, &year)?;
-                    mails.push((person, mail));
-                }
-
-                Ok(mails)
-            })
-            .await?;
-        for (person, mail) in mails {
-            if let Some(pending) = MailKind::RetentionNotice.to(&person).await? {
-                pending.send(mail).await?;
-            }
-        }
-
-        Ok(())
-    }
 }

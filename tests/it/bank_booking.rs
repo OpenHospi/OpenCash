@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use super::bank_import::{Line, by_iban, camt, iban, imported, lines, number, upload};
 use super::database::check_now;
 use super::documents::session;
+use super::year_end::close_ticked;
 
 // NOTE: docs/ARCHITECTURE.md 6: the penningmeester confirms or changes the booking, which posts one
 // balanced entry on the line's date; the line then leaves Te verwerken and is booked once.
@@ -431,7 +432,7 @@ async fn a_boekjaar_does_not_close_while_a_line_waits(app: Application) -> larav
         .assert_inertia()
         .has_count("lines", 0)
         .equals("parked", -8_450);
-    a.scope(async || Boekjaar::close(&pen, first, None).await).await
+    a.scope(async || close_ticked(&pen, first).await).await
 }
 
 // NOTE: docs/ARCHITECTURE.md 6: the section Boekjaren names why a boekjaar does not close.

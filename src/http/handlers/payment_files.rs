@@ -15,8 +15,8 @@ use opencash_bank::{Iban, Pain001Version};
 use serde_json::json;
 
 use super::declaraties::DECLARATIES;
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::te_verwerken;
+use crate::models::Locale;
 use crate::models::{
     Account, BankAccount, Declaratie, DeclaratieStatus, LedgerPolicy, PaymentFile, PaymentFileId, PaymentOrder, User,
 };

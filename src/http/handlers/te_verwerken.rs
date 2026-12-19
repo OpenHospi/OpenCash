@@ -14,8 +14,8 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::{journal_entries, recurring_bookings};
+use crate::models::Locale;
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
     Declaratie, InvoiceProposal, LedgerPolicy, MollieConnection, MollieInvoice, MollieSettlement, MollieTransaction,

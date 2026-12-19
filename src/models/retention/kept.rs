@@ -8,20 +8,15 @@
 use std::collections::BTreeMap;
 
 use laravel::db;
-use laravel::mail::Mailable;
 use laravel::model::{create, model};
 use laravel::prelude::*;
-use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
 use serde::Serialize;
-use serde_json::Value;
 
-use super::{Erased, RetentionNotice, deleted_from, mail_recipients, notice_due_on, queue_files};
-use crate::http::handlers::exports;
-use crate::http::handlers::language::Locale;
+use super::{Erased, RetentionNotice, deleted_from, notice_due_on, queue_files};
+use crate::mail::KeptMailing;
 use crate::models::{
-    Asset, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, JournalEntry, JournalEntryId, MailKind,
-    Vereniging, VerenigingId,
+    Asset, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, JournalEntry, JournalEntryId, VerenigingId,
 };
 
 /// What sets how long the documents of an entry are kept.
@@ -246,106 +241,4 @@ pub(super) async fn keep_schedule(vereniging: VerenigingId, today: Date) -> lara
     }
 
     Ok(())
-}
-
-/// The e-mail that tells the bestuur the documents of entries a deleted boekjaar kept are about
-/// to be deleted.
-#[derive(Debug, Mailable)]
-#[mail(subject = "{subject}", view = "mail.kept-retention")]
-pub struct KeptMail {
-    subject: String,
-    t: Value,
-    why: String,
-    locale: Locale,
-    deleted_on: String,
-    vereniging: String,
-    entries: Vec<String>,
-    link: String,
-}
-
-impl KeptMail {
-    /// Writes the notice to the bestuur of `vereniging` that `entries` (each its number and its
-    /// docRefs) go on or after `deleted_from`, in `locale`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, vereniging: &str, entries: Vec<String>, deleted_from: Date) -> laravel::Result<Self> {
-        let (t, subject) = crate::mail::strings(locale, "kept_retention")?;
-        let why = crate::mail::why(&t, "kept_retention")?.replace(":vereniging", vereniging);
-        let deleted_on = deleted_from.to_string();
-        Ok(Self {
-            subject: subject.replace(":vereniging", vereniging).replace(":date", &deleted_on),
-            t,
-            why,
-            locale,
-            deleted_on,
-            vereniging: vereniging.to_owned(),
-            entries,
-            link: route!(exports::index)?,
-        })
-    }
-}
-
-/// The job that sends [`KeptMail`] to the penningmeester, the bestuur and the vereniging's role
-/// address. It waits on the queue with ids only.
-#[derive(Debug, Queueable)]
-pub struct KeptMailing {
-    pub vereniging: VerenigingId,
-    pub entries: Vec<JournalEntryId>,
-    /// The first day the entries may be deleted.
-    pub deleted_from: Date,
-}
-
-// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
-// retry reads again and sends once more, and writes nothing.
-#[job(name = "boekjaar.kept_retention_notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
-impl KeptMailing {
-    async fn handle(self) -> laravel::Result<()> {
-        let vereniging = self.vereniging;
-        let mails = vereniging
-            .scope(async || {
-                let mut entries = Vec::with_capacity(self.entries.len());
-                for &id in &self.entries {
-                    let Some(entry) = JournalEntry::query()
-                        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.eq(id))
-                        .first()
-                        .await?
-                    else {
-                        continue;
-                    };
-                    let boekjaar = Boekjaar::query()
-                        .filter(Boekjaar::vereniging_id.eq(vereniging) & Boekjaar::id.eq(entry.boekjaar_id))
-                        .first_or_fail()
-                        .await?;
-                    let refs: Vec<String> = Document::of_entry(&entry)
-                        .await?
-                        .iter()
-                        .map(|document| format!("D{}", document.id))
-                        .collect();
-                    entries.push(format!("{} ({})", boekjaar.entry_number(entry.number), refs.join(", ")));
-                }
-                if entries.is_empty() {
-                    return Ok(Vec::new());
-                }
-                let name = Vereniging::find_or_fail(vereniging).await?.name;
-                let mut mails = Vec::new();
-                for (person, locale) in mail_recipients(vereniging).await? {
-                    mails.push((
-                        person,
-                        KeptMail::new(locale, &name, entries.clone(), self.deleted_from)?,
-                    ));
-                }
-
-                Ok(mails)
-            })
-            .await?;
-        for (person, mail) in mails {
-            if let Some(pending) = MailKind::RetentionNotice.to(&person).await? {
-                pending.send(mail).await?;
-            }
-        }
-
-        Ok(())
-    }
 }

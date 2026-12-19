@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use app::models::{Invitation, RoleKind, SendInvitation, User, Vereniging, VerenigingId};
+use app::mail::SendInvitation;
+use app::models::{Invitation, RoleKind, User, Vereniging, VerenigingId};
 use app::seeders;
 use laravel::db;
 use laravel::queue;

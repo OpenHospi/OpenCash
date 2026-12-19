@@ -273,6 +273,121 @@ fn subkostenplaatsen(variant: &Variant) -> Value {
     Value::Object(map)
 }
 
+/// The active kostenplaatsen for a form that submits ids: the id of each is its number.
+fn kostenplaats_ids() -> Vec<Value> {
+    KOSTENPLAATSEN
+        .iter()
+        .map(|&(number, name)| json!({ "value": number, "number": number, "name": name }))
+        .collect()
+}
+
+/// The active subkostenplaatsen by the id of their kostenplaats, each with its number without the
+/// dot as its id, or null when the vereniging has them off.
+fn subkostenplaats_ids(variant: &Variant) -> Value {
+    if variant.subkostenplaatsen == "uit" {
+        return Value::Null;
+    }
+    let mut map = serde_json::Map::new();
+    for &(kostenplaats, number, name) in &SUBKOSTENPLAATSEN {
+        let Some(&(parent, _)) = KOSTENPLAATSEN.iter().find(|place| place.1 == kostenplaats) else {
+            continue;
+        };
+        if let Value::Array(list) = map.entry(parent).or_insert_with(|| json!([])) {
+            list.push(json!({ "value": number.replace('.', ""), "number": number, "name": name }));
+        }
+    }
+    Value::Object(map)
+}
+
+/// The id of the account numbered `number` in `accounts`, or null.
+fn account_id(accounts: &[Value], number: &str) -> Value {
+    accounts
+        .iter()
+        .find(|account| account["number"] == number)
+        .map_or(Value::Null, |account| account["value"].clone())
+}
+
+/// The bank lines that wait for a booking: with a proposal from the last line of the same
+/// counterparty, a repaid declaratie, a possible duplicate, a Congressus collection and a storno
+/// that differs from its invoices.
+fn bank_lines(accounts: &[Value], variant: &Variant) -> Vec<Value> {
+    let proposal = |number: &str, kostenplaats: Option<&str>, sub: Option<&str>| {
+        json!({
+            "account": account_id(accounts, number),
+            "kostenplaats": kostenplaats.and_then(|number| number.parse::<u32>().ok()),
+            "subkostenplaats": sub.and_then(|number| number.replace('.', "").parse::<u32>().ok()),
+        })
+    };
+    let line = |id: u32, date: &str, counterparty: &str, description: &str, cents: i64, proposal: Value| {
+        json!({
+            "id": id, "account": "Bank", "date": date, "counterparty": counterparty, "iban": null,
+            "description": description, "code": null, "cents": cents, "proposal": proposal,
+            "recurring": null, "congressus": null, "tarieven": { "hoog": 21, "laag": 9 }, "possibleDuplicate": false,
+        })
+    };
+    let borrel = (variant.subkostenplaatsen != "uit").then_some("210.01");
+    let mut declaratie = proposal("1410", None, None);
+    declaratie["declaratie"] = json!(14);
+    let mut duplicate = line(
+        5,
+        "2026-09-30",
+        "Studievereniging Voorbeeld",
+        "Sponsoring almanak",
+        15000,
+        Value::Null,
+    );
+    duplicate["possibleDuplicate"] = json!(true);
+    let mut batch = line(
+        6,
+        "2026-10-02",
+        "Studievereniging Voorbeeld",
+        "SEPA incasso batch",
+        5710,
+        Value::Null,
+    );
+    batch["congressus"] = json!({ "storno": false, "invoices": [{ "number": "2026-0412", "cents": 4500 }, { "number": "2026-0418", "cents": 1210 }], "difference": 0 });
+    let mut storno = line(
+        7,
+        "2026-10-03",
+        "J. Bakker",
+        "Storno 2026-0412 MD06",
+        -4000,
+        Value::Null,
+    );
+    storno["congressus"] =
+        json!({ "storno": true, "invoices": [{ "number": "2026-0412", "cents": 4500 }], "difference": -500 });
+    vec![
+        line(
+            1,
+            "2026-09-29",
+            "Drukkerij Voorbeeld",
+            "Factuur 2026-118",
+            -24500,
+            proposal("4300", Some("340"), None),
+        ),
+        line(
+            2,
+            "2026-09-29",
+            "J. de Vries",
+            "Contributie 2026-2027",
+            2500,
+            proposal("8000", Some("100"), None),
+        ),
+        line(
+            3,
+            "2026-09-30",
+            "Voorbeeld Catering",
+            "Borrel 26-09",
+            -18750,
+            proposal("4010", Some("210"), borrel),
+        ),
+        line(4, "2026-09-30", "E. Visser", "Declaratie 14", -3495, declaratie),
+        duplicate,
+        batch,
+        storno,
+    ]
+}
+
 /// Serves a synthetic receipt as the page of a declaratie or a document shows it.
 pub async fn receipt(Params(name): Params<String>) -> laravel::Result<Response> {
     let svg = match name.as_str() {

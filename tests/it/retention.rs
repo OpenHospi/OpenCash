@@ -5,7 +5,8 @@
 //! until it goes, after one notice three months before (docs/ARCHITECTURE.md 4.11).
 
 use app::config::database::ADMIN_CONNECTION;
-use app::models::retention::{self, RetentionMail, RetentionMailing};
+use app::mail::{RetentionMail, RetentionMailing};
+use app::models::retention;
 use app::models::{
     Account, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, JournalEntry, JournalEntryId, Length,
     NewEntry, NewLine, User, VerenigingId,

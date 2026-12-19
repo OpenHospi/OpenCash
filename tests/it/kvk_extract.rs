@@ -10,9 +10,8 @@ use std::sync::OnceLock;
 use app::config::database::ADMIN_CONNECTION;
 use app::config::services::OpenBao;
 use app::kvk::extract::{Outcome, legal_form};
-use app::models::{
-    AuditAction, AuditRecord, Document, KvkExtract, TeamKvkExtractMail, Vereniging, VerenigingId, VerenigingStatus,
-};
+use app::mail::TeamKvkExtractMail;
+use app::models::{AuditAction, AuditRecord, Document, KvkExtract, Vereniging, VerenigingId, VerenigingStatus};
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
 use laravel::db;

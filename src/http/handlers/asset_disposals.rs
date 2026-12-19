@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{AccountId, Asset, AssetError, AssetId, Disposal, PostingError, User};
 
 #[laravel::input]

@@ -6,19 +6,12 @@
 
 use laravel::auth::Authorizable;
 use laravel::db;
-use laravel::mail::Mailable;
 use laravel::prelude::*;
-use laravel::queue::{Queueable, job};
-use laravel::url;
-use serde_json::Value;
 use webauthn_rs::prelude::{Credential as WebauthnCredential, Passkey as Credential};
 
 use super::Passkey;
-use crate::http::handlers::account_passkeys;
-use crate::http::handlers::language::Locale;
-use crate::models::{
-    AuditAction, AuditRecord, LedgerPolicy, MailKind, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
-};
+use crate::mail::HardwareKeyNotice;
+use crate::models::{AuditAction, AuditRecord, LedgerPolicy, Role, RoleKind, User, UserId, Vereniging, VerenigingId};
 
 /// Tells whether a passkey can never leave its authenticator: its backup-eligible flag is off.
 // NOTE: WebAuthn Level 3, 6.1 and 6.1.3: without attestation the BE flag is the only sign of a
@@ -120,81 +113,5 @@ impl Passkey {
         vereniging
             .scope(async || AuditRecord::write(Some(user), AuditAction::SyncedPasskeyRefused, user.into(), None).await)
             .await
-    }
-}
-
-/// The e-mail that tells the bestuur the penningmeester switched the hardware-key requirement.
-#[derive(Debug, Mailable)]
-#[mail(subject = "{subject}", view = "mail.hardware-key")]
-pub struct HardwareKeyMail {
-    subject: String,
-    t: Value,
-    why: String,
-    locale: Locale,
-    change: &'static str,
-    vereniging: String,
-    link: String,
-}
-
-impl HardwareKeyMail {
-    /// Writes the notice that the requirement went on or off in `vereniging`, with `link` to the
-    /// own passkeys, in `locale`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, on: bool, vereniging: &str, link: String) -> laravel::Result<Self> {
-        let change = if on { "hardware_key_on" } else { "hardware_key_off" };
-        let (t, subject) = crate::mail::strings(locale, change)?;
-        let why = crate::mail::why(&t, change)?.replace(":vereniging", vereniging);
-
-        Ok(Self {
-            subject: subject.replace(":vereniging", vereniging),
-            t,
-            why,
-            locale,
-            change,
-            vereniging: vereniging.to_owned(),
-            link,
-        })
-    }
-}
-
-/// The job that sends [`HardwareKeyMail`] to one member of the bestuur.
-///
-/// It waits on the queue with ids only; the address is decrypted when it runs.
-#[derive(Debug, Queueable)]
-pub struct HardwareKeyNotice {
-    pub vereniging: VerenigingId,
-    pub recipient: UserId,
-    pub on: bool,
-}
-
-// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
-// retry reads again and sends once more, and writes nothing.
-#[job(name = "passkey.hardware_key_notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
-impl HardwareKeyNotice {
-    async fn handle(self) -> laravel::Result<()> {
-        let vereniging = self.vereniging;
-        let (person, notice) = vereniging
-            .scope(async || {
-                let recipient = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.eq(self.recipient))
-                    .first_or_fail()
-                    .await?;
-                let link = url::route(account_passkeys::index, ())?;
-                let locale = recipient.language().await?;
-                let named = Vereniging::find_or_fail(vereniging).await?.name;
-                let notice = HardwareKeyMail::new(locale, self.on, &named, link)?;
-
-                Ok((recipient.person().await?, notice))
-            })
-            .await?;
-
-        match MailKind::HardwareKeyRequired.to(&person).await? {
-            Some(mail) => mail.send(notice).await.map(drop),
-            None => Ok(()),
-        }
     }
 }

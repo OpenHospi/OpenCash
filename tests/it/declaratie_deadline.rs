@@ -15,6 +15,7 @@ use super::declaraties::{get, last, photo, prop};
 use super::documents::session;
 use super::roles::Cast;
 use super::verenigingen::vereniging;
+use super::year_end::tick_all;
 
 const SETTINGS: &str = "/settings/declaraties";
 
@@ -139,6 +140,7 @@ async fn an_expense_in_a_closed_boekjaar_is_late_within_the_days(app: Applicatio
             .from("/settings/boekjaren")
     };
     boekjaren("/settings/boekjaren".to_owned()).await.assert_redirect();
+    a.scope(async || tick_all(&cast.pen, first).await).await?;
     boekjaren(format!("/settings/boekjaren/{first}/afsluiting"))
         .await
         .assert_redirect();

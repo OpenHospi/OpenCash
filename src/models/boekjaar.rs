@@ -3,23 +3,19 @@
 
 use laravel::auth::{Authorizable, policy};
 use laravel::db;
-use laravel::mail::Mailable;
 use laravel::model::{create, model, row, update};
 use laravel::prelude::*;
-use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
-use laravel::url;
+use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::encryption;
-use crate::http::handlers::boekjaren;
-use crate::http::handlers::language::Locale;
+use crate::mail::ReopenedNotice;
 use crate::models::{
-    Account, AuditAction, AuditRecord, BankError, BankLine, ClosingReason, MailKind, MollieCheck, MollieConnection,
-    Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, BankError, BankLine, Checklist, ClosingReason, MollieCheck, MollieConnection,
+    RoleKind, User, UserId, VerenigingId,
 };
-use laravel::validation::invalid;
 
 super::id! {
     /// Identifies a boekjaar.
@@ -152,18 +148,18 @@ impl Boekjaar {
     }
 
     /// Closes an open boekjaar, once no bank line of it waits in Te verwerken. While the
-    /// Mollie-saldo account does not agree with Mollie at its end, or Mollie cannot be asked, it
-    /// closes only with `reason`, which is kept with an audit record.
+    /// Mollie-saldo account does not agree with Mollie at its end, Mollie cannot be asked, or a
+    /// year-end point is not ticked, it closes only with `reason`, which is kept with an audit
+    /// record.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` when the boekjaar is not
     /// open, [`BankError::LinesWaiting`] while a bank line up to its last day waits, a validation
-    /// error on `reason` for a Mollie difference or outage without one, a [`KeyError`] and the
-    /// database's error.
-    // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): a boekjaar closes only when Te verwerken is
-    // empty, so the balans always agrees with the bank statement. A Mollie difference warns and
-    // goes on with a reason (owner, 2026-12-15: people decide, OpenCash reminds).
+    /// error on `reason` for a Mollie difference, an outage or an unticked point without one, a
+    /// [`KeyError`] and the database's error.
+    // NOTE: docs/ARCHITECTURE.md 6 and 4.12 (owner, 2026-12-14, 2026-12-15): Te verwerken must be
+    // empty; a Mollie difference or an unticked year-end point warns and goes on with a reason.
     pub async fn close(actor: &User, id: BoekjaarId, reason: Option<&str>) -> laravel::Result<()> {
         actor.authorize(BoekjaarPolicy::manage, ()).await?;
         let boekjaar = Self::query()
@@ -174,14 +170,16 @@ impl Boekjaar {
             return Err(BankError::LinesWaiting.into());
         }
         let check = MollieConnection::check(actor.vereniging_id, boekjaar.ends_on).await?;
-        if check != MollieCheck::Agrees {
+        let open = Checklist::of(&boekjaar).await?.open();
+        if check != MollieCheck::Agrees || open > 0 {
             let Some(reason) = reason.map(str::trim).filter(|reason| !reason.is_empty()) else {
                 invalid!(reason => match check {
                     MollieCheck::Differs(difference) => format!("mollieDifference|{difference}"),
-                    MollieCheck::Agrees | MollieCheck::Unreachable => "mollieUnreachable".to_owned(),
+                    MollieCheck::Unreachable => "mollieUnreachable".to_owned(),
+                    MollieCheck::Agrees => format!("yearEndOpen|{open}"),
                 });
             };
-            ClosingReason::keep(actor, id, check, reason).await?;
+            ClosingReason::keep(actor, id, check, open, reason).await?;
         }
         Self::change(actor, id, BoekjaarState::Open, BoekjaarState::Afgesloten, None).await
     }
@@ -435,116 +433,6 @@ impl Aangifteschema {
             None,
         )
         .await
-    }
-}
-
-/// The e-mail that tells the bestuur who reopened a boekjaar, and why, with a link to the boekjaren.
-#[derive(Debug, Mailable)]
-#[mail(subject = "{subject}", view = "mail.boekjaar-reopened")]
-pub struct ReopenedMail {
-    subject: String,
-    t: Value,
-    why: String,
-    locale: Locale,
-    starts_on: String,
-    ends_on: String,
-    actor: String,
-    reason: String,
-    link: String,
-}
-
-/// What a [`ReopenedMail`] says: in which vereniging, which boekjaar, by whom and why.
-pub struct Reopened<'a> {
-    pub vereniging: &'a str,
-    pub starts_on: Date,
-    pub ends_on: Date,
-    pub actor: &'a str,
-    pub reason: String,
-}
-
-impl ReopenedMail {
-    /// Writes the notice of `reopened`, shown at `link`, in `locale`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, reopened: Reopened<'_>, link: String) -> laravel::Result<Self> {
-        let (t, subject) = crate::mail::strings(locale, "boekjaar_reopened")?;
-        let why = crate::mail::why(&t, "boekjaar_reopened")?.replace(":vereniging", reopened.vereniging);
-        let (starts_on, ends_on) = (reopened.starts_on.to_string(), reopened.ends_on.to_string());
-        Ok(Self {
-            subject: subject.replace(":from", &starts_on).replace(":to", &ends_on),
-            t,
-            why,
-            locale,
-            starts_on,
-            ends_on,
-            actor: reopened.actor.to_owned(),
-            reason: reopened.reason,
-            link,
-        })
-    }
-}
-
-/// The job that sends [`ReopenedMail`] to the bestuur.
-///
-/// It waits on the queue with ids only; the reason and the recipients are read and decrypted when
-/// it runs, inside the vereniging.
-#[derive(Debug, Queueable)]
-pub struct ReopenedNotice {
-    pub vereniging: VerenigingId,
-    pub reopening: ReopeningId,
-}
-
-// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
-// retry reads again and sends once more, and writes nothing.
-#[job(name = "boekjaar.reopened_notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
-impl ReopenedNotice {
-    async fn handle(self) -> laravel::Result<()> {
-        let vereniging = self.vereniging;
-        let (people, notice) = vereniging
-            .scope(async || {
-                let reopening = Reopening::query()
-                    .filter(Reopening::vereniging_id.eq(vereniging))
-                    .filter(Reopening::id.eq(self.reopening))
-                    .first_or_fail()
-                    .await?;
-                let boekjaar = Boekjaar::query()
-                    .filter(Boekjaar::vereniging_id.eq(vereniging))
-                    .filter(Boekjaar::id.eq(reopening.boekjaar_id))
-                    .first_or_fail()
-                    .await?;
-                let actor = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.eq(reopening.reopened_by))
-                    .first_or_fail()
-                    .await?;
-                let reason = reopening.decrypt_reason().await?;
-                let bestuur = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
-                let mut people = Vec::with_capacity(bestuur.len());
-                for user in &bestuur {
-                    people.push(user.person().await?);
-                }
-                let notice = ReopenedMail::new(
-                    Locale::default(),
-                    Reopened {
-                        vereniging: &Vereniging::find_or_fail(vereniging).await?.name,
-                        starts_on: boekjaar.starts_on,
-                        ends_on: boekjaar.ends_on,
-                        actor: &actor.person().await?.name,
-                        reason,
-                    },
-                    url::route(boekjaren::index, ())?,
-                )?;
-
-                Ok((people, notice))
-            })
-            .await?;
-
-        match MailKind::BoekjaarReopened(vereniging).to(&people).await? {
-            Some(mail) => mail.send(notice).await.map(drop),
-            None => Ok(()),
-        }
     }
 }
 

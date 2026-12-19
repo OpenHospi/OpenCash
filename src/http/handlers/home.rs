@@ -8,8 +8,8 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
 use crate::kvk::extract::Outcome;
+use crate::models::Locale;
 use crate::models::decision::{DecisionKind, DecisionNotice};
 use crate::models::report;
 use crate::models::{

@@ -3,10 +3,8 @@
 
 //! What a vereniging that waits for its review sends (#558).
 
-use app::models::{
-    Boekjaar, DeclaratieNotice, MailKind, ReopenedNotice, UnknownDeviceNotice, Vereniging, VerenigingId,
-    VerenigingStatus,
-};
+use app::mail::{DeclaratieNotice, ReopenedNotice, UnknownDeviceNotice};
+use app::models::{Boekjaar, MailKind, Vereniging, VerenigingId, VerenigingStatus};
 use laravel::mail;
 use laravel::model::update;
 use laravel::queue;
@@ -16,6 +14,7 @@ use laravel::time::Timestamp;
 
 use super::declaraties::{last, submit};
 use super::verenigingen::{member, vereniging};
+use super::year_end::close_ticked;
 
 async fn set_status(a: VerenigingId, status: VerenigingStatus) -> laravel::Result<()> {
     a.scope(async || {
@@ -80,7 +79,7 @@ async fn a_pending_vereniging_mails_no_declaratie_or_reopened_boekjaar(app: Appl
     let queue = queue::fake();
     a.scope(async || {
         let id = Boekjaar::query().first_or_fail().await?.id;
-        Boekjaar::close(&pen, id, None).await?;
+        close_ticked(&pen, id).await?;
         Boekjaar::reopen(&pen, id, "Late bon").await
     })
     .await?;
@@ -107,7 +106,7 @@ async fn a_pending_vereniging_mails_no_declaratie_or_reopened_boekjaar(app: Appl
     })
     .await
     .assert_succeeded();
-    mail.assert_sent_times::<app::models::UnknownDeviceMail>(1);
+    mail.assert_sent_times::<app::mail::UnknownDeviceMail>(1);
 
     set_status(a, VerenigingStatus::Active).await?;
     app.job(DeclaratieNotice {
@@ -119,8 +118,8 @@ async fn a_pending_vereniging_mails_no_declaratie_or_reopened_boekjaar(app: Appl
     app.job(ReopenedNotice { ..*reopened[0].job() })
         .await
         .assert_succeeded();
-    mail.assert_sent_times::<app::models::DeclaratieMail>(1);
-    mail.assert_sent_times::<app::models::ReopenedMail>(1);
+    mail.assert_sent_times::<app::mail::DeclaratieMail>(1);
+    mail.assert_sent_times::<app::mail::ReopenedMail>(1);
 
     Ok(())
 }

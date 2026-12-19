@@ -4,9 +4,8 @@
 //! The requirement of a passkey that cannot be backed up for every role: the penningmeester's
 //! switch, the refusal of a passkey that can be backed up and the sign-in that asks for one first.
 
-use app::models::{
-    AuditAction, AuditRecord, HardwareKeyMail, HardwareKeyNotice, Passkey, User, Vereniging, VerenigingId,
-};
+use app::mail::{HardwareKeyMail, HardwareKeyNotice};
+use app::models::{AuditAction, AuditRecord, Passkey, User, Vereniging, VerenigingId};
 use laravel::db;
 use laravel::mail;
 use laravel::queue;

@@ -8,10 +8,10 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::prelude::*;
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::reports::account_name;
 use crate::http::handlers::reports::export::{Bundle, Cell, Format, Table};
 use crate::http::handlers::reports::{balans, staat_van_baten_en_lasten};
+use crate::models::Locale;
 use crate::models::{Asset, Boekjaar, BoekjaarId, Boekjaren, LedgerPolicy, User, equity};
 
 /// Picks the boekjaar and the file.

@@ -6,8 +6,9 @@
 //! 12, 13, 18 and 19; docs/ARCHITECTURE.md 4.1 and 4.13).
 
 use app::encryption;
+use app::mail::{NoticeMail, NoticeMailingJob};
 use app::models::User;
-use app::models::notice::{self, NoticeMail, NoticeMailingJob};
+use app::models::notice;
 use laravel::db::AssertSqlSafe;
 use laravel::mail;
 use laravel::queue;

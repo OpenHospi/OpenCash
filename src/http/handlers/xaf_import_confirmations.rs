@@ -8,7 +8,7 @@ use laravel::auth::Authenticated;
 use laravel::prelude::*;
 
 use crate::http::handlers::beginbalans;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::beginbalans::first_boekjaar;
 use crate::models::xaf_switch::Confirmation;
 use crate::models::{User, XafSwitch};
