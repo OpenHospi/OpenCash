@@ -22,6 +22,7 @@ Nuremberg (NBG1).
 | nginx | Ubuntu package; serves `opencash.nl` and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; an access log with the fields of the combined format but no query string, and an error log of level `warn`, both deleted after 14 days (#662, #682) | 80, 443 |
 | `opencash-web.service` | the release binary, user `opencash` | 127.0.0.1:8000 |
 | `opencash-queue.service` | `opencash queue:work` | none |
+| `opencash-congressus.service` | `opencash queue:work --queue=congressus`: one Congressus job at a time, so the requests of all verenigingen stay paced | none |
 | `opencash-ssr.service` | `node bootstrap/ssr/app.js` of the release, Ubuntu's `nodejs`: renders the first page of a visit for the app (`INERTIA_SSR=true`); without it the app renders on the client | 127.0.0.1:13714 |
 | `opencash-schedule.timer` | `opencash schedule:run` every minute | none |
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
@@ -504,7 +505,7 @@ password and outside `pg_hba.conf`. Once, as `admin`:
   mkdir -p /root/restore && cd /root/restore
   aws s3 cp --recursive "s3://opencash-backups/opencash/<time>/" .
   sha256sum -c SHA256SUMS
-  systemctl stop opencash-web opencash-queue opencash-schedule.timer opencash-schedule backup.timer
+  systemctl stop opencash-web opencash-queue opencash-congressus opencash-schedule.timer opencash-schedule backup.timer
   runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
   CREATE DATABASE opencash_restored OWNER opencash_owner;
   REVOKE ALL ON DATABASE opencash_restored FROM PUBLIC;
@@ -522,7 +523,7 @@ password and outside `pg_hba.conf`. Once, as `admin`:
   systemd-run --quiet --wait --pipe --collect --uid=opencash --gid=opencash \
     -p EnvironmentFile=/etc/opencash/app.env -p EnvironmentFile=/etc/opencash/migrate.env \
     -p WorkingDirectory="$PWD" "$PWD/opencash" migrate --force --database migrations
-  systemctl start opencash-web opencash-queue opencash-schedule.timer backup.timer
+  systemctl start opencash-web opencash-queue opencash-congressus opencash-schedule.timer backup.timer
   ```
 
   A failed `pg_restore` leaves no half-restored database behind and the live

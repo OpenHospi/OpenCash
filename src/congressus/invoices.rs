@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 use super::money::Euros;
-use super::{Congressus, CongressusError, send};
+use super::{Congressus, CongressusError};
 
 /// The most invoices Congressus returns on one page.
 // NOTE: Congressus API v30, "Pagination": `page_size` is at most 100.
@@ -283,7 +283,7 @@ impl Congressus {
             READ.iter()
                 .map(|status| ("invoice_status".to_owned(), (*status).to_owned())),
         );
-        let response = send(self.api().get("/sale-invoices").query(&query)).await?;
+        let response = self.send(self.api().get("/sale-invoices").query(&query)).await?;
 
         serde_json::from_str(&response.text()).map_err(|_| CongressusError::Unreadable)
     }

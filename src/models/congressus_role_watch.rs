@@ -6,7 +6,9 @@
 //! runs daily and whenever a signed webhook call says something changed.
 
 use laravel::db;
-use laravel::queue::{Queueable, job};
+use laravel::queue::{IntoMiddleware, Queueable, job};
+
+use crate::congressus;
 
 use crate::mail::RoleEndedNotice;
 use crate::models::{
@@ -103,11 +105,16 @@ impl CongressusRoleWatch {
 }
 
 // NOTE: Congressus API v30, "Rate limiting" and "Webhooks": calls come in bursts and retry; one
-// queued watch per vereniging takes them all, and the daily run retries a failure.
-#[job(name = "congressus.role_watch", unique_for = 15.minutes(), tries = 3, backoff = [1.minutes(), 5.minutes()], timeout = 10.minutes())]
+// queued watch per vereniging takes them all, the `polite` middleware waits out a 429 or an
+// outage, and the daily run retries a failure.
+#[job(name = "congressus.role_watch", queue = "congressus", unique_for = 15.minutes(), retry_for = 2.hours(), timeout = 30.minutes())]
 impl CongressusRoleWatch {
     fn unique_id(&self) -> VerenigingId {
         self.vereniging
+    }
+
+    fn middleware(&self) -> impl IntoMiddleware {
+        congressus::polite
     }
 
     async fn handle(self) -> laravel::Result<()> {
