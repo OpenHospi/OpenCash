@@ -50,71 +50,84 @@ pub struct Imported {
     pub gaps: u64,
 }
 
-impl BankStatement {
-    /// Reads a camt.053 file, or each camt.053 file of a ZIP file when `zip` is set, keeps the upload
-    /// as it came, and stores each new statement and each line not stored before, which then waits
-    /// in Te verwerken. Nothing is booked.
+/// Statements read from a file or fetched from a bank, each matched to the registered bank
+/// account it is of, ready to store.
+pub struct BankStatements<'a> {
+    /// Each statement with the index of the group it was read in and its account.
+    matched: Vec<(usize, &'a Statement, BankAccountId)>,
+    /// How many lines of a group share each derived key of version 1.
+    first_versions: HashMap<(usize, [u8; 32]), u32>,
+    starts_on: Date,
+    ends_on: Date,
+}
+
+impl<'a> BankStatements<'a> {
+    /// Matches each statement to the vereniging's bank account of its IBAN. `groups` holds the
+    /// statements per file they were read from.
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` is not the penningmeester, [`BankError::Unreadable`] for a file
-    /// the reader refuses (a non-euro amount included), [`BankError::Archive`] for a ZIP file the
-    /// unpacker refuses, [`BankError::UnreadableEntry`] for an entry of it the reader refuses,
-    /// [`BankError::NoIban`] and
-    /// [`BankError::UnknownAccount`] for a statement of an account the vereniging did not
-    /// register, in which case nothing of the file is stored or kept, a
-    /// [`KeyError`](crate::encryption::KeyError) and the error of the file storage.
-    // NOTE: docs/ARCHITECTURE.md 5 (#21): the account is checked per statement, and every line is
-    // stored once per account under the blind index of its line key.
-    pub async fn import(actor: &User, bytes: Vec<u8>, zip: bool) -> laravel::Result<Imported> {
-        actor.authorize(LedgerPolicy::configure, ()).await?;
-        let vereniging = actor.vereniging_id;
-        let (bytes, read) = task::spawn_blocking(move || {
-            let read = read_upload(&bytes, zip);
-            (bytes, read)
-        })
-        .await?;
-        let files = read?;
-        // Key version 1 numbered the lines of one file, so each statement keeps its file.
-        let statements = files
-            .iter()
-            .enumerate()
-            .flat_map(|(file, read)| read.statements.iter().map(move |statement| (file, statement)))
-            .collect::<Vec<_>>();
+    /// Returns [`BankError::NoIban`] and [`BankError::UnknownAccount`] for a statement of an
+    /// account the vereniging did not register, and a `500` for a statement without a booked
+    /// opening or closing balance or without any statement at all.
+    // NOTE: docs/ARCHITECTURE.md 5 (#21): the account is checked per statement before anything of
+    // the statements is stored.
+    pub async fn of(vereniging: VerenigingId, groups: &[&'a [Statement]]) -> laravel::Result<Self> {
+        let mut matched = Vec::new();
         let mut first_versions: HashMap<(usize, [u8; 32]), u32> = HashMap::new();
-        for (file, statement) in &statements {
-            for transaction in &statement.transactions {
-                if let Some(LineKey::Derived { digest, .. }) = transaction.first_version_key {
-                    let count = first_versions.entry((*file, digest)).or_default();
-                    *count = count.saturating_add(1);
+        let mut period: Option<(Date, Date)> = None;
+        for (group, statements) in groups.iter().enumerate() {
+            for statement in *statements {
+                let AccountNumber::Iban(iban) = &statement.account.number else {
+                    return Err(BankError::NoIban.into());
+                };
+                let account = BankAccount::by_iban(vereniging, iban)
+                    .await?
+                    .ok_or_else(|| BankError::UnknownAccount(iban.masked()))?;
+                let (opening, closing) = booked(statement)?;
+                let (starts, ends) = (civil(opening.date)?, civil(closing.date)?);
+                period = Some(match period {
+                    Some((first, last)) => (std::cmp::min(first, starts), std::cmp::max(last, ends)),
+                    None => (starts, ends),
+                });
+                for transaction in &statement.transactions {
+                    if let Some(LineKey::Derived { digest, .. }) = transaction.first_version_key {
+                        let count = first_versions.entry((group, digest)).or_default();
+                        *count = count.saturating_add(1);
+                    }
                 }
+                matched.push((group, statement, account.id));
             }
-        }
-        let mut accounts = Vec::with_capacity(statements.len());
-        for (_, statement) in &statements {
-            let AccountNumber::Iban(iban) = &statement.account.number else {
-                return Err(BankError::NoIban.into());
-            };
-            let account = BankAccount::by_iban(vereniging, iban)
-                .await?
-                .ok_or_else(|| BankError::UnknownAccount(iban.masked()))?;
-            accounts.push(account.id);
-        }
-        let mut period = None;
-        for (_, statement) in &statements {
-            let (opening, closing) = booked(statement)?;
-            let (starts, ends) = (civil(opening.date)?, civil(closing.date)?);
-            period = Some(match period {
-                Some((first, last)) => (std::cmp::min(first, starts), std::cmp::max(last, ends)),
-                None => (starts, ends),
-            });
         }
         // The reader refuses a file without a statement, the unpacker a ZIP file without a file.
         let (starts_on, ends_on) = period.or_abort(500)?;
-        BankFile::keep(actor, starts_on, ends_on, &bytes).await?;
+
+        Ok(Self {
+            matched,
+            first_versions,
+            starts_on,
+            ends_on,
+        })
+    }
+
+    /// Returns the first and the last day the statements cover.
+    #[must_use]
+    pub fn period(&self) -> (Date, Date) {
+        (self.starts_on, self.ends_on)
+    }
+
+    /// Stores each new statement and each line not stored before, which then waits in Te
+    /// verwerken. Nothing is booked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](crate::encryption::KeyError) and the database's error.
+    // NOTE: docs/ARCHITECTURE.md 5 (#21): every line is stored once per account under the blind
+    // index of its line key.
+    pub async fn store(self, actor: &User) -> laravel::Result<Imported> {
         let mut imported = Imported::default();
-        for ((file, statement), account) in statements.into_iter().zip(accounts) {
-            let Some(stored) = Self::store(actor, account, statement).await? else {
+        for (group, statement, account) in self.matched {
+            let Some(stored) = BankStatement::store(actor, account, statement).await? else {
                 continue;
             };
             if stored.gap {
@@ -122,7 +135,7 @@ impl BankStatement {
             }
             for transaction in &statement.transactions {
                 let shared = match transaction.first_version_key {
-                    Some(LineKey::Derived { digest, .. }) => first_versions.get(&(file, digest)) > Some(&1),
+                    Some(LineKey::Derived { digest, .. }) => self.first_versions.get(&(group, digest)) > Some(&1),
                     _ => false,
                 };
                 if store_line(actor, &stored, transaction, shared).await? {
@@ -132,6 +145,35 @@ impl BankStatement {
         }
 
         Ok(imported)
+    }
+}
+
+impl BankStatement {
+    /// Reads a camt.053 file, or each camt.053 file of a ZIP file when `zip` is set, keeps the upload
+    /// as it came, and stores its [`BankStatements`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, [`BankError::Unreadable`] for a file
+    /// the reader refuses (a non-euro amount included), [`BankError::Archive`] for a ZIP file the
+    /// unpacker refuses, [`BankError::UnreadableEntry`] for an entry of it the reader refuses, the
+    /// errors of [`BankStatements::of`], in which case nothing of the file is stored or kept, a
+    /// [`KeyError`](crate::encryption::KeyError) and the error of the file storage.
+    pub async fn import(actor: &User, bytes: Vec<u8>, zip: bool) -> laravel::Result<Imported> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let (bytes, read) = task::spawn_blocking(move || {
+            let read = read_upload(&bytes, zip);
+            (bytes, read)
+        })
+        .await?;
+        let files = read?;
+        // Key version 1 numbered the lines of one file, so each file is a group of its own.
+        let groups = files.iter().map(|file| file.statements.as_slice()).collect::<Vec<_>>();
+        let statements = BankStatements::of(actor.vereniging_id, &groups).await?;
+        let (starts_on, ends_on) = statements.period();
+        BankFile::keep(actor, starts_on, ends_on, &bytes).await?;
+
+        statements.store(actor).await
     }
 
     /// Stores a statement with its gap against the statement before it, or returns `None` for a

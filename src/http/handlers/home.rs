@@ -414,6 +414,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             rapporten.push(json!({ "href": "/rapporten/herziening", "page": "herziening" }));
         }
         items.push(json!({ "page": "rapporten", "children": rapporten }));
+        items.push(json!({ "href": "/jaarafsluiting", "page": "jaarafsluiting" }));
     }
     let mut navigation = vec![json!({ "items": items })];
     let settings = if user.can(RolePolicy::view, ()).await? {

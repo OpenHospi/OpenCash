@@ -7,8 +7,8 @@ use std::collections::HashMap;
 
 use laravel::db;
 
-use super::{Archive, open};
-use crate::encryption::KeyError;
+use super::Archive;
+use crate::encryption::{self, KeyError};
 use crate::http::handlers::reports::export::decimal;
 use crate::models::{BankFile, Boekjaar, LineDetails};
 
@@ -57,7 +57,12 @@ pub(super) async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel:
     let mut ibans = HashMap::with_capacity(accounts.len());
     let mut table = Vec::with_capacity(accounts.len());
     for account in accounts {
-        let iban = open(vereniging, format!("bank_accounts/{}/iban", account.id), &account.iban).await?;
+        let iban = encryption::decrypt_text(
+            vereniging,
+            &encryption::record("bank_accounts", account.id, "iban"),
+            &account.iban,
+        )
+        .await?;
         table.push(vec![iban.clone(), account.account]);
         ibans.insert(account.id, iban);
     }
@@ -120,9 +125,15 @@ pub(super) async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel:
     .await?;
     let mut table = Vec::with_capacity(lines.len());
     for line in lines {
-        let details: LineDetails =
-            serde_json::from_str(&open(vereniging, format!("bank_lines/{}/details", line.id), &line.details).await?)
-                .map_err(|_| laravel::Error::from(KeyError::Undecryptable))?;
+        let details: LineDetails = serde_json::from_str(
+            &encryption::decrypt_text(
+                vereniging,
+                &encryption::record("bank_lines", line.id, "details"),
+                &line.details,
+            )
+            .await?,
+        )
+        .map_err(|_| laravel::Error::from(KeyError::Undecryptable))?;
         table.push(vec![
             line.bank_statement_id.to_string(),
             ibans.get(&line.bank_account_id).cloned().unwrap_or_default(),

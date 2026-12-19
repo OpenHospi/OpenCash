@@ -21,7 +21,7 @@ export const screens: Screen[] = [
     { slug: 'kvk-uittreksel-afgekeurd', path: '/_fixtures/home?banner=pending&kvk=other_legal_form' },
     { slug: 'boekingen', path: '/_fixtures/boekingen' },
     { slug: 'boekingen-leeg', path: '/_fixtures/boekingen?state=empty' },
-    { slug: 'boekingen-zoeken', path: '/_fixtures/boekingen?zoek=drukwerk&verberg=1' },
+    { slug: 'boekingen-zoeken', path: '/_fixtures/boekingen?zoek=drukwerk' },
     { slug: 'concepten', path: '/_fixtures/boekingen/concepten' },
     { slug: 'terugkerend', path: '/_fixtures/boekingen/terugkerend' },
     { slug: 'boeking', path: '/_fixtures/boekingen/2026-0021' },

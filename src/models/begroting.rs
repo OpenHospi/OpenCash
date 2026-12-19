@@ -16,7 +16,7 @@ use laravel::validation::invalid;
 use opencash_money::Amount;
 use serde::Serialize;
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::report;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy,
@@ -257,7 +257,7 @@ impl Begroting {
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` for a boekjaar of another
     /// vereniging, a validation error on `name` when it is blank or the version before is still
-    /// voorlopig, and a [`KeyError`].
+    /// voorlopig, and a [`KeyError`](encryption::KeyError).
     // NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-15): voorlopig until the ALV adopts it, and
     // only after that can a herbegroting follow.
     pub async fn add(
@@ -294,7 +294,12 @@ impl Begroting {
                 .as_ref()
                 .map_or(Some(1), |before| before.version.checked_add(1))
                 .or_abort(500)?,
-            name: encryption::encrypt(vereniging, &name_record(id), name.as_bytes()).await?,
+            name: encryption::encrypt(
+                vereniging,
+                &encryption::record("begrotingen", id, "name"),
+                name.as_bytes()
+            )
+            .await?,
             adopted_on: None,
             onvoorzien: before.as_ref().map_or(0, |before| before.onvoorzien),
         })
@@ -471,11 +476,14 @@ impl Begroting {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the name does not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt.
     pub async fn decrypt_name(&self) -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &name_record(self.id), &self.name).await?;
-
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("begrotingen", self.id, "name"),
+            &self.name,
+        )
+        .await
     }
 
     fn ensure_voorlopig(&self) -> laravel::Result<()> {
@@ -485,10 +493,6 @@ impl Begroting {
 
         Ok(())
     }
-}
-
-fn name_record(id: BegrotingId) -> String {
-    format!("begrotingen/{id}/name")
 }
 
 /// What the resultaatbestemming of `boekjaar` booked per reserve, as toevoeging and onttrekking in

@@ -396,7 +396,12 @@ impl Ontvanger {
             .scalar::<OntvangerId>()
             .await?
             .or_abort(500)?;
-        let name = encryption::encrypt(vereniging, &record(id, "name"), name.as_bytes()).await?;
+        let name = encryption::encrypt(
+            vereniging,
+            &encryption::record("ontvangers", id, "name"),
+            name.as_bytes(),
+        )
+        .await?;
 
         Ok(create!(Self {
             id,
@@ -408,13 +413,21 @@ impl Ontvanger {
     }
 
     async fn seal(&self, column: &str, value: &str) -> laravel::Result<Vec<u8>> {
-        encryption::encrypt(self.vereniging_id, &record(self.id, column), value.as_bytes()).await
+        encryption::encrypt(
+            self.vereniging_id,
+            &encryption::record("ontvangers", self.id, column),
+            value.as_bytes(),
+        )
+        .await
     }
 
     async fn open(&self, column: &str, value: &[u8]) -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id, column), value).await?;
-
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("ontvangers", self.id, column),
+            value,
+        )
+        .await
     }
 }
 
@@ -597,8 +610,4 @@ async fn eigen_kosten(vereniging: VerenigingId, user: UserId, start: Date, end: 
             })
         })
         .collect()
-}
-
-fn record(id: OntvangerId, column: &str) -> String {
-    format!("ontvangers/{id}/{column}")
 }
