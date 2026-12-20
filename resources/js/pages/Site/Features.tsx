@@ -15,14 +15,14 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
-// The screenshots of the manual (docs.opencash.nl), taken by the browser journeys of the synthetic
-// proefvereniging in light mode.
+// Screenshots the browser journeys took of a synthetic vereniging in light mode, most of them shared
+// with the manual (docs.opencash.nl).
 import begroting from '../../../../docs-site/public/screenshots/begroting.png';
 import begrotingRapport from '../../../../docs-site/public/screenshots/begroting-rapport.png';
-import declaratie from '../../../../docs-site/public/screenshots/declaratie-beoordelen.png';
+import declaratie from '../../../images/site/declaratie-beoordelen.png';
 import documenten from '../../../../docs-site/public/screenshots/documenten.png';
 import gebruikers from '../../../../docs-site/public/screenshots/gebruikers-en-rollen-uitgenodigd.png';
-import koppelingen from '../../../../docs-site/public/screenshots/koppelingen.png';
+import koppelingen from '../../../images/site/koppelingen.png';
 import nieuweBoeking from '../../../../docs-site/public/screenshots/nieuwe-boeking-btw.png';
 import teVerwerken from '../../../../docs-site/public/screenshots/te-verwerken.png';
 import { IconTile, PageTitle, SiteLayout, Soon, type Publisher } from '@/components/site';
