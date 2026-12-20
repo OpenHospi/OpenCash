@@ -144,6 +144,10 @@ async fn the_rekey_user_rewrites_ciphertext_and_nothing_else(app: Application) -
                 "never change",
             ),
             ("UPDATE documents SET pages = pages + 1", "permission denied"),
+            (
+                "UPDATE documents SET stored_bytes = stored_bytes + 1",
+                "permission denied",
+            ),
             ("UPDATE users SET name = name", "permission denied"),
             ("SELECT wrapped FROM data_keys", "permission denied"),
             ("SELECT amount FROM journal_lines", "permission denied"),
