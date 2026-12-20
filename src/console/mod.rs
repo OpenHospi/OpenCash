@@ -89,11 +89,11 @@ fn schedule(schedule: &mut Schedule) {
         .daily()
         .without_overlapping_for(1.hours());
     // NOTE: docs/ARCHITECTURE.md 4.4: the sale invoices of every vereniging with a Congressus key,
-    // read once a day (#697).
+    // read once a night in its own slot from 01:00 to 06:00 Europe/Amsterdam (#697, #1054).
     schedule
-        .call(CongressusSync::dispatch_all)
+        .call(CongressusSync::dispatch_due)
         .name("congressus-sync")
-        .daily()
+        .hourly()
         .without_overlapping_for(1.hours());
     // NOTE: decision of 2026-12-19 on #181: one mail to the penningmeester 7 days before the bank's
     // consent ends.

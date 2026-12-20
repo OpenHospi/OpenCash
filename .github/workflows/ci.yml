@@ -6,7 +6,7 @@
 # design, after the Cadasto B.V. repositories).
 #
 #   1. guards: zizmor, actionlint, shellcheck, the repository guards (licence
-#      headers, post-quantum, the cloud-init file, its OpenBao audit watch and its deploy script, conflict markers,
+#      headers, post-quantum, the two cloud-init files, the OpenBao audit watch and the deploy script, conflict markers,
 #      pending-work markers, pinned versions) and the self-tests of every helper under scripts/, then
 #      REUSE compliance. No build cache.
 #   2. rust-lint: rustfmt, clippy with -D warnings, and cargo-deny.
@@ -89,18 +89,19 @@ jobs:
       - name: Every tracked shell script is clean at severity=style
         if: ${{ !cancelled() }}
         run: git ls-files -z '*.sh' | xargs -0 -r shellcheck --severity=style
-      - name: The Hetzner cloud-init file
+      - name: The Hetzner cloud-init files
         if: ${{ !cancelled() }}
         run: scripts/checks/cloud-init.sh
-      - name: The Hetzner cloud-init file under cloud-init's schema
+      - name: The Hetzner cloud-init files under cloud-init's schema
         if: ${{ !cancelled() }}
-        # Ubuntu 26.04, the server's image, pinned by digest, with the cloud-init
-        # its archive carries, the one the server boots with.
+        # Ubuntu 26.04, the servers' image, pinned by digest, with the cloud-init
+        # its archive carries, the one the servers boot with.
         run: |
-          docker run --rm -v "$PWD/deploy/hetzner/cloud-init.yaml:/cloud-init.yaml:ro" \
+          docker run --rm -v "$PWD/deploy/hetzner/cloud-init.yaml:/app.yaml:ro" \
+            -v "$PWD/deploy/hetzner/openbao/cloud-init.yaml:/openbao.yaml:ro" \
             mirror.gcr.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd \
             bash -c 'set -e; apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cloud-init >/dev/null
-              cloud-init --version; cloud-init schema --config-file /cloud-init.yaml'
+              cloud-init --version; cloud-init schema --config-file /app.yaml; cloud-init schema --config-file /openbao.yaml'
       - name: The OpenBao audit watch on sample lines
         if: ${{ !cancelled() }}
         run: scripts/checks/openbao-watch.sh

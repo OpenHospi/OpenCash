@@ -1,0 +1,54 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Moves an existing OpenBao onto this server: stdin is a tar of unseal-1.key
+# (the old server's static unseal key) and openbao.snap (its raft snapshot).
+# It refuses unless the OpenBao here was never initialised. It puts the old
+# key in place of this server's, initialises OpenBao once to get a token that
+# may restore, and restores the snapshot over it with -force, so the old
+# keyring, Transit keys, policies, tokens and recovery key come across and
+# the throwaway root token and recovery key are gone. It prints neither.
+set -euo pipefail
+umask 077
+fail() {
+  echo "opencash-bao-migrate: $*" >&2
+  exit 1
+}
+((EUID == 0)) || fail "run it with sudo"
+export BAO_ADDR=https://10.0.0.3:8200 BAO_CACERT=/usr/local/share/ca-certificates/opencash-openbao-ca.crt
+unset BAO_TOKEN
+state() {
+  for _ in $(seq 60); do
+    [[ $(bao status -format=json 2>/dev/null | jq -r "$1") == true ]] && return 0
+    sleep 1
+  done
+  return 1
+}
+state '.initialized == false' || fail "OpenBao here is initialised already, or does not answer; nothing changed"
+
+work="$(mktemp -d /var/tmp/opencash-bao-migrate.XXXXXX)"
+trap 'rm -r -f "$work"' EXIT
+head -c $((1024 * 1024 * 1024)) |
+  tar -x -C "$work" --no-same-owner --no-same-permissions unseal-1.key openbao.snap ||
+  fail "stdin is not a tar of unseal-1.key and openbao.snap; nothing changed"
+[[ $(stat -c %s "$work/unseal-1.key") -eq 32 ]] || fail "unseal-1.key is not 32 bytes; nothing changed"
+[[ -s $work/openbao.snap ]] || fail "openbao.snap is empty; nothing changed"
+
+systemctl stop openbao.service
+find /var/lib/openbao/data -mindepth 1 -delete
+shred -u /etc/openbao/unseal/unseal-1.key
+install -m 600 -o openbao -g openbao "$work/unseal-1.key" /etc/openbao/unseal/unseal-1.key
+shred -u "$work/unseal-1.key"
+systemctl start openbao.service
+state '.initialized == false' || fail "OpenBao did not start with the old unseal key"
+
+# NOTE: OpenBao docs, "operator raft snapshot restore": -force restores a snapshot of another
+# cluster when its seal matches, which the old static key makes true here.
+root_token="$(bao operator init -recovery-shares=1 -recovery-threshold=1 -format=json | jq -er .root_token)" ||
+  fail "the throwaway initialisation failed"
+state '.sealed == false' || fail "OpenBao did not unseal after its throwaway initialisation"
+BAO_TOKEN="$root_token" bao operator raft snapshot restore -force "$work/openbao.snap" ||
+  fail "the snapshot did not restore"
+unset root_token
+state '.sealed == false' || fail "the restored OpenBao did not unseal with the old key"
+echo "opencash-bao-migrate: the old OpenBao runs here, unsealed with its own key"

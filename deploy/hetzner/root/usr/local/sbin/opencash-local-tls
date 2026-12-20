@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
-# Issues the localhost certificates of PostgreSQL and OpenBao under a CA
-# only this server holds, and renews one within 30 days of its end.
+# Issues the localhost certificate of PostgreSQL under a CA only this server
+# holds, and renews it within 30 days of its end.
 # ECDSA P-256 as scripts/dev/postgres-tls.sh: PostgreSQL 18 and OpenSSL 3.5
 # offer no ML-DSA certificate; the key exchange is the hybrid one.
 set -euo pipefail
@@ -41,4 +41,3 @@ issue() {
   fi
 }
 issue /etc/postgresql/18/main/tls postgres postgresql
-issue /etc/openbao/tls openbao openbao

@@ -4,8 +4,11 @@
 # Fails, and so alerts, when no backup finished in the last 26 hours:
 # opencash-backup moves a run into its folder only once every step passed.
 # It also fails when no restore test passed in the last 35 days, so a
-# monthly run that never started alerts too.
+# monthly run that never started alerts too, and when the disk is fuller
+# than 70%, while there is room left to act.
 set -euo pipefail
+used="$(df --output=pcent /var/backups/opencash | tail -n 1 | tr -dc 0-9)"
+((used <= 70)) || { echo "opencash-backup-check: the disk is $used% full" >&2; exit 1; }
 recent="$(find /var/backups/opencash -mindepth 1 -maxdepth 1 -type d -name '20*' -mmin -$((26 * 60)) -print -quit)"
 [[ -n $recent ]] || { echo "opencash-backup-check: no backup finished in the last 26 hours" >&2; exit 1; }
 passed=/var/lib/opencash-restore-test/passed

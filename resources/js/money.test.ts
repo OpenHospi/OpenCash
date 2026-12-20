@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'vite-plus/test';
 
-import { btwIn, formatCents, parseCents, typedAmount } from './money';
+import { btwIn, formatCents, parseCents, parseMinutes, typedAmount } from './money';
 
 describe('parseCents', () => {
     test.each([
@@ -115,5 +115,23 @@ describe('formatCents', () => {
         [-1250, 'nl', '-12,50'],
     ])('writes %i cents in %s as %s', (cents, locale, text) => {
         expect(formatCents(cents, locale)).toBe(text);
+    });
+});
+
+describe('parseMinutes', () => {
+    test.each([
+        ['1.000', 'nl', 60000],
+        ['1.000,5', 'nl', 60030],
+        ['12,5', 'nl', 750],
+        ['12.5', 'nl', 750],
+        ['0,01', 'nl', 1],
+        ['1,000.5', 'en', 60030],
+        ['12.5', 'en', 750],
+    ])('reads %s hours in %s as %i minutes', (text, locale, minutes) => {
+        expect(parseMinutes(text, locale)).toBe(minutes);
+    });
+
+    test.each(['', 'twaalf', '1.2.5', '12,5,0', '-3'])('refuses Dutch %j', (text) => {
+        expect(parseMinutes(text, 'nl')).toBeNull();
     });
 });

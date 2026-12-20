@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew the certificate of OpenBao's private listener
+OnFailure=alert@%n.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/opencash-bao-tls

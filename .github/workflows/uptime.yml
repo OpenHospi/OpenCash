@@ -5,7 +5,7 @@
 # minutes. A failure opens the issue "opencash.nl is down" unless it is open
 # already, and the first success after it closes that issue; GitHub mails the
 # issue to the repository's watchers. It runs once the repository variable
-# UPTIME_CHECK is `on` (deploy/hetzner/README.md, step 15).
+# UPTIME_CHECK is `on` (deploy/hetzner/README.md, step 18).
 # No specification governs this: our own design. GitHub may start a scheduled
 # run some minutes late (GitHub Docs, "Events that trigger workflows", schedule).
 #

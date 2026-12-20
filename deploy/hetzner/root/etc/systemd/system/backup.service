@@ -1,6 +1,7 @@
 [Unit]
 Description=Back up the OpenCash database and the OpenBao storage
-After=postgresql.service openbao.service
+After=postgresql.service network-online.target
+Wants=network-online.target
 OnFailure=alert@%n.service
 [Service]
 Type=oneshot
