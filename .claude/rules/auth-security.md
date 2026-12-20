@@ -15,9 +15,10 @@ paths:
 
 - **Identifier-first.** The sign-in page asks only for the e-mail address.
   Only the address's domain routes: a domain a vereniging verified goes to
-  that vereniging's OIDC issuer (Congressus, Microsoft Entra ID, Google
-  Workspace or any generic issuer), configured **per tenant by the
-  customer**. Every other address gets the same page, whether or not it has
+  that vereniging's OIDC issuer (Microsoft Entra ID, Google Workspace or
+  any generic issuer; never Congressus, whose members sign in with their
+  own accounts at any address), configured **per tenant by the customer**,
+  once one sign-in through the issuer worked (owner, 2026-12-20, #1261). Every other address gets the same page, whether or not it has
   an account: "Inloggen met passkey" and "Inloggen via je vereniging", a
   search over the approved verenigingen with an issuer (ASVS 5.0 6.3.8;
   owner, 2026-12-19, #812). The issuer never follows from a personal

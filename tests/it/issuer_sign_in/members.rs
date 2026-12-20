@@ -831,3 +831,50 @@ async fn removing_the_key_ends_member_sessions_but_not_roles(app: Application) -
 
     Ok(())
 }
+
+// NOTE: #1261: a key saved before the issuer synced without admitting anyone, so connecting the
+// Congressus issuer afterwards syncs at once instead of waiting for the night.
+#[laravel::test]
+async fn connecting_the_issuer_after_the_key_syncs_the_members_at_once(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(41, "Daan", Some("daan@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    {
+        let _queue = queue::fake();
+        as_user(
+            app.post("/integrations/congressus").json(json!({ "key": KEY })),
+            a,
+            &pen,
+        )
+        .await
+        .assert_redirect_to("/settings/koppelingen/congressus");
+    }
+    sync(a).await?;
+    assert!(
+        synced(a, 41).await?.is_none(),
+        "without the issuer the sync admits nobody"
+    );
+
+    let queue = queue::fake();
+    connect(&app, a, &pen).await;
+    queue.assert_pushed::<CongressusMemberSync>();
+    sync(a).await?;
+    assert!(synced(a, 41).await?.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn connecting_the_issuer_without_a_key_queues_no_sync(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    let queue = queue::fake();
+
+    connect(&app, a, &pen).await;
+
+    assert!(queue.pushed::<CongressusMemberSync>().is_empty());
+
+    Ok(())
+}

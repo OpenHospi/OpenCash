@@ -50,6 +50,8 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'vereniging', path: '/_fixtures/instellingen/vereniging' },
     { name: 'gebruikers-en-rollen', path: '/_fixtures/instellingen/gebruikers' },
     { name: 'inloggen-instellen', path: '/_fixtures/instellingen/inloggen' },
+    { name: 'inloggen-congressus', path: '/_fixtures/instellingen/inloggen?state=congressus' },
+    { name: 'inloggen-microsoft', path: '/_fixtures/instellingen/inloggen?state=microsoft' },
     { name: 'mollie', path: '/_fixtures/instellingen/mollie?state=geboekt' },
     { name: 'ponto', path: '/_fixtures/instellingen/ponto' },
     { name: 'recommand', path: '/_fixtures/instellingen/recommand' },

@@ -10,12 +10,12 @@ use laravel::url;
 use serde::{Deserialize, Serialize};
 
 use crate::http::handlers::{
-    account_passkeys, email_changes, home, profiles, second_factor, sign_in, sign_in_verenigingen,
+    account_passkeys, email_changes, home, profiles, second_factor, sign_in, sign_in_settings, sign_in_verenigingen,
 };
 use crate::http::middleware::SignedIn;
 use crate::models::{
-    AuditAction, AuditRecord, DEVICE_COOKIE, InvitationError, Invited, Issuer, IssuerError, IssuerGrant, KnownDevice,
-    Notice, Passkey, SecondFactor, User, UserId, VerenigingId,
+    AuditAction, AuditRecord, DEVICE_COOKIE, InvitationError, Invited, Issuer, IssuerError, IssuerGrant, IssuerKind,
+    KnownDevice, Notice, Passkey, SecondFactor, User, UserId, VerenigingId,
 };
 use crate::oidc::{self, Binding, Client, Expected, IdToken, OidcError, Tokens};
 
@@ -43,6 +43,9 @@ struct Asked {
     user: UserId,
     at: i64,
     link: bool,
+    /// The penningmeester tests the issuer from the settings, which the answer goes back to.
+    #[serde(default)]
+    settings: bool,
 }
 
 /// A re-authentication the issuer proved, kept in the session until a change uses it; `at` is the
@@ -53,17 +56,24 @@ struct Reauthenticated {
     at: Timestamp,
 }
 
-/// Sends the browser to the vereniging's issuer, or returns `None` when it has none.
+/// Sends the browser to the vereniging's issuer, or returns `None` when it has none that a sign-in
+/// confirmed. An address at a verified domain (`by_domain`) never goes to a Congressus issuer, whose
+/// members sign in with their own accounts at any address.
 ///
 /// # Errors
 ///
 /// Returns the database's error, and an [`OidcError`] when the stored endpoint no longer parses.
 pub(crate) async fn leave(
     vereniging: VerenigingId,
+    by_domain: bool,
     session: &Session,
     inertia: &Inertia,
 ) -> laravel::Result<Option<HttpResponse>> {
-    let Some(issuer) = vereniging.scope(async || Issuer::of(vereniging).await).await? else {
+    let Some(issuer) = vereniging
+        .scope(async || Issuer::of(vereniging).await)
+        .await?
+        .filter(|issuer| issuer.confirmed_at.is_some() && !(by_domain && issuer.kind == IssuerKind::Congressus))
+    else {
         return Ok(None);
     };
 
@@ -115,6 +125,7 @@ pub(crate) async fn accept(
 /// Returns the database's error, and an [`OidcError`] when the stored endpoint no longer parses.
 pub(crate) async fn reauthenticate(
     user: &User,
+    settings: bool,
     session: &Session,
     inertia: &Inertia,
 ) -> laravel::Result<Option<HttpResponse>> {
@@ -128,6 +139,7 @@ pub(crate) async fn reauthenticate(
         user: user.id,
         at: laravel::now().timestamp().as_second(),
         link: false,
+        settings,
     };
 
     send(&issuer, None, Some(asked), false, session, inertia).map(Some)
@@ -140,7 +152,12 @@ pub(crate) async fn reauthenticate(
 /// # Errors
 ///
 /// Returns the database's error, and an [`OidcError`] when the stored endpoint no longer parses.
-pub(crate) async fn link(user: &User, session: &Session, inertia: &Inertia) -> laravel::Result<Option<HttpResponse>> {
+pub(crate) async fn link(
+    user: &User,
+    settings: bool,
+    session: &Session,
+    inertia: &Inertia,
+) -> laravel::Result<Option<HttpResponse>> {
     let Some(issuer) = Issuer::of(user.vereniging_id).await? else {
         return Ok(None);
     };
@@ -151,6 +168,7 @@ pub(crate) async fn link(user: &User, session: &Session, inertia: &Inertia) -> l
         user: user.id,
         at: laravel::now().timestamp().as_second(),
         link: true,
+        settings,
     };
 
     send(&issuer, None, Some(asked), false, session, inertia).map(Some)
@@ -315,12 +333,13 @@ async fn confirm(
         .await?
         .filter(|user| pending.reauthentication.is_some_and(|asked| asked.user == user.id));
     let link = pending.reauthentication.is_some_and(|asked| asked.link);
+    let settings = pending.reauthentication.is_some_and(|asked| asked.settings);
     let result = match user {
         Some(mut user) => {
             pending
                 .vereniging
                 .scope(async || {
-                    let (issuer, _, token) = answer(callback, pending).await?;
+                    let (mut issuer, _, token) = answer(callback, pending).await?;
                     if link {
                         issuer.link(&token, &mut user).await?;
                     } else if issuer.signs_in_as(&token, &user).await? {
@@ -332,7 +351,7 @@ async fn confirm(
                     } else {
                         return Err(OidcError::Invalid("sub").into());
                     }
-                    Ok(())
+                    issuer.confirm(&token).await
                 })
                 .await
         }
@@ -366,10 +385,13 @@ async fn confirm(
         }
         Err(error) => return Err(error),
     }
-    if session.pull::<bool>(email_changes::ASKED) == Some(true) {
+    let email_change = session.pull::<bool>(email_changes::ASKED) == Some(true);
+    if settings {
+        return Ok(redirect!(sign_in_settings::index));
+    }
+    if email_change {
         return Ok(redirect!(profiles::index));
     }
-
     Ok(redirect!(account_passkeys::index))
 }
 
@@ -434,6 +456,7 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
         IssuerGrant::keep(&user, refresh_token).await?;
     }
     issuer.saw_refresh_token(tokens.refresh_token.is_some()).await?;
+    issuer.confirm(&token).await?;
     let one_factor = !oidc::multi_factor(&token.amr);
     // NOTE: ASVS 5.0 6.1.3 and 6.3.4 (ARCHITECTURE 4.4): the strength the `amr` proved is recorded per
     // sign-in.

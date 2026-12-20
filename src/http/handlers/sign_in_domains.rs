@@ -28,6 +28,7 @@ pub async fn store(
         Ok(_) => Ok(redirect!(sign_in_settings::index)),
         Err(error) => match error.downcast_ref::<DomainError>() {
             Some(DomainError::Public) => invalid!(domain => "domainPublic"),
+            Some(DomainError::NoIssuer) => invalid!(domain => "domainNoIssuer"),
             Some(_) => invalid!(domain => "domain"),
             None => Err(error),
         },
@@ -45,6 +46,7 @@ pub async fn update(
         Ok(_) => Ok(redirect!(sign_in_settings::index)),
         Err(error) => match error.downcast_ref::<DomainError>() {
             Some(DomainError::Taken) => invalid!(domain => "domainTaken"),
+            Some(DomainError::NoIssuer) => invalid!(domain => "domainNoIssuer"),
             Some(_) => invalid!(domain => "domainNotProven"),
             None => Err(error),
         },

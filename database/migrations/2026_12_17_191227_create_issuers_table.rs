@@ -48,6 +48,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // last sign-in gave a refresh token (null before the first one).
             table.boolean("offline_access").default(false);
             table.boolean("refresh_tokens").nullable();
+            // The first sign-in through the issuer since it was connected; until then it is not
+            // listed and its domains do not route.
+            table.timestamp_tz("confirmed_at").nullable();
+            // Whether the last sign-in through the issuer vouched for the address (null before one).
+            table.boolean("vouches_email").nullable();
             table.timestamps_tz();
             table.unique(["vereniging_id"]);
             table.check("issuers_kind_check", db::raw!("kind IN ('congressus', 'generic')"));

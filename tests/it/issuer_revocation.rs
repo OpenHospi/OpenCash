@@ -208,7 +208,7 @@ async fn a_grant_of_a_user_who_ended_their_sessions_goes_without_asking(app: App
 async fn connect_generic(app: &Application, vereniging: VerenigingId, pen: &User) {
     as_user(
         app.put("/settings/sign-in/issuer").form([
-            ("kind", "generic"),
+            ("provider", "generic"),
             ("address", "leden.example.test"),
             ("client_id", CLIENT_ID),
             ("client_secret", SECRET),
@@ -226,13 +226,17 @@ async fn connect_generic(app: &Application, vereniging: VerenigingId, pen: &User
 async fn a_generic_issuer_is_asked_offline_access_when_it_lists_it(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let (_, link) = invite(&app, a, "lid@example.test").await?;
+    // NOTE: only a Congressus website lists `bank` (Congressus kennisbank 2637210).
     let mut listed = discovery();
     listed["scopes_supported"] = json!(["openid", "profile", "email", "offline_access"]);
-    let unlisted = discovery();
+    let mut unlisted = discovery();
+    unlisted["scopes_supported"] = json!(["openid", "profile", "email"]);
+    let mut congressus = discovery();
+    congressus["scopes_supported"] = json!(["openid", "profile", "email", "bank", "offline_access"]);
     for (document, kind, scope) in [
         (&listed, "generic", "openid email profile offline_access"),
         (&unlisted, "generic", "openid email profile"),
-        (&listed, "congressus", "openid email profile"),
+        (&congressus, "congressus", "openid email profile"),
     ] {
         let idp = Idp::new();
         let _http = idp.fake(document.clone());

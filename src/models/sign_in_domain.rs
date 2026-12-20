@@ -12,7 +12,7 @@ use laravel::model::{create, model, update};
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::models::{AuditAction, AuditRecord, User, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, Issuer, IssuerKind, User, VerenigingId};
 
 /// A mail domain a vereniging routes to its issuer once a DNS TXT record proves it controls it.
 #[model]
@@ -47,6 +47,9 @@ pub enum DomainError {
     #[error("another vereniging routes this domain")]
     #[status(422)]
     Taken,
+    #[error("only a generic issuer takes domains")]
+    #[status(422)]
+    NoIssuer,
 }
 
 /// Mail domains anyone can get an address at; none of them ever routes.
@@ -148,6 +151,7 @@ impl SignInDomain {
             return Err(DomainError::Public.into());
         }
         let vereniging = actor.vereniging_id;
+        generic(vereniging).await?;
         if let Some(existing) = Self::query()
             .filter(Self::vereniging_id.eq(vereniging) & Self::domain.eq(&domain))
             .first()
@@ -183,6 +187,7 @@ impl SignInDomain {
         if domain.verified_at.is_some() {
             return Ok(domain);
         }
+        generic(actor.vereniging_id).await?;
         let wanted = domain.record_value();
         let proven = dns
             .txt(&domain.record_name())
@@ -249,6 +254,23 @@ impl SignInDomain {
         AuditRecord::write(Some(actor.id), AuditAction::DomainAccessChanged, id, None).await
     }
 
+    /// Tells whether a verified domain lets everyone at it sign in through the vereniging's generic
+    /// issuer, which takes the place of a pasted list of invitations.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn admits(vereniging: VerenigingId) -> laravel::Result<bool> {
+        if generic(vereniging).await.is_err() {
+            return Ok(false);
+        }
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::members_sign_in.eq(true))
+            .filter(Self::verified_at.is_not_null())
+            .exists()
+            .await
+    }
+
     /// Returns the vereniging whose verified domain the address is at, outside any vereniging's
     /// scope.
     ///
@@ -273,6 +295,15 @@ impl SignInDomain {
                 .map(|row| row.vereniging_id))
         })
         .await
+    }
+}
+
+/// Refuses a domain unless the vereniging signs in through a generic issuer: a Congressus member
+/// signs in with an own account at any address (owner, 2026-12-20, #1261).
+async fn generic(vereniging: VerenigingId) -> laravel::Result<()> {
+    match Issuer::of(vereniging).await? {
+        Some(issuer) if issuer.kind == IssuerKind::Generic => Ok(()),
+        _ => Err(DomainError::NoIssuer.into()),
     }
 }
 

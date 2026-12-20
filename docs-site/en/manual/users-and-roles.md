@@ -32,7 +32,7 @@ The row shows **Invited** until they have created a passkey. When the link has e
 
 To let members submit expense claims, choose **List or CSV**. Paste the e-mail addresses, one per line, with or without a name, or choose a CSV file, and choose **Send invitations**. Each gets an invitation without a role. OpenCash skips whoever already has a role or a passkey.
 
-When your association signs in through Congressus or its own domain, you need not invite members. See [Association sign-in](./association-sign-in.md) and [Congressus](./congressus.md).
+When your association signs in through Congressus with the API key, or a domain has **Everyone with an @domain account may submit expense claims** on, you need not invite members. While that switch of a domain is on, **List or CSV** is not offered. See [Association sign-in](./association-sign-in.md) and [Congressus](./congressus.md).
 
 ## May book
 

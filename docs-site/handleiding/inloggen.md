@@ -19,7 +19,7 @@ Kies **Inloggen met passkey** en bevestig met je vingerafdruk, gezicht, pincode 
 
 Heb je eerder in deze browser via je vereniging ingelogd, dan staat er meteen een knop **Inloggen via** met de naam van je vereniging.
 
-Krijg je **Je hebt nog geen uitnodiging, vraag je penningmeester.**, dan heeft je vereniging je nog niet toegelaten. Vraag de penningmeester om een uitnodiging.
+Krijg je **Je hebt nog geen toegang.**, dan heeft je vereniging je nog niet toegelaten. Log je al in met een passkey, doe dat dan en koppel je vereniging bij **Mijn account**, **Passkeys**. Anders vraag je de penningmeester om een uitnodiging.
 
 ## Wisselen tussen verenigingen
 

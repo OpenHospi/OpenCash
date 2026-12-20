@@ -138,7 +138,7 @@ pub use fiscal_status::{
 pub use invitation::{
     INVITATION_LIFETIME, Invitation, InvitationError, InvitationId, InvitationPolicy, Invitee, Offer,
 };
-pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
+pub use issuer::{Connection, GOOGLE, Invited, Issuer, IssuerError, IssuerKind, MICROSOFT};
 pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{Automatic, JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use kasopname::{Count, KAS, KASVERSCHILLEN, Kasopname, KasopnameError, KasopnameId};
