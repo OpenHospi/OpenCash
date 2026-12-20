@@ -33,8 +33,17 @@ export interface McpConnection {
     lastUsedAt: string;
 }
 
-/** The connected clients, each with what it may do and Intrekken. */
-export function McpConnections({ connections, label }: { connections: McpConnection[]; label: string }) {
+/** The connected clients, each with what it may do and, for who may end it, Intrekken. */
+export function McpConnections({
+    connections,
+    label,
+    canRevoke = true,
+}: {
+    connections: McpConnection[];
+    label: string;
+    /** False for a reader of the vereniging's list, who ends nothing. */
+    canRevoke?: boolean;
+}) {
     const t = useMessages();
     const a = t.myAccount.apps;
     const { date, dateTime } = useFormat();
@@ -58,14 +67,16 @@ export function McpConnections({ connections, label }: { connections: McpConnect
                                     <br />
                                 </>
                             )}
-                            {connection.scopes.map((scope) => t.oauthConsent.scopes[scope]).join(' · ')}
+                            {connection.scopes.map((scope) => a.scopes[scope]).join(' · ')}
                             <br />
                             {a.connected(date(connection.connectedAt))} · {a.used(dateTime(connection.lastUsedAt))}
                         </ItemDescription>
                     </ItemContent>
-                    <ItemActions>
-                        <Revoke connection={connection} />
-                    </ItemActions>
+                    {canRevoke && (
+                        <ItemActions>
+                            <Revoke connection={connection} />
+                        </ItemActions>
+                    )}
                 </Item>
             ))}
         </ItemGroup>

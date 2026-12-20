@@ -4,7 +4,7 @@
 //! The relaties a switch carries over from the XAF: only those with an open saldo on the switch
 //! date, with their open items (#1181).
 
-use app::models::relatie::open_lines;
+use app::models::relatie::{last_relaties, open_lines};
 use app::models::xaf_switch::XafLine;
 use app::models::{
     AuditAction, AuditRecord, BtwPlicht, BtwStatus, Grant, JournalLine, Kostenplaats, Relatie, RelatieForm,
@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use super::database::check_now;
 use super::retention::run_on;
 use super::verenigingen::{give_role, member, vereniging};
-use super::xaf_import::{confirm, current, get, prop, proposed, switch, with_vat};
+use super::xaf_import::{confirm, current, get, prop, proposed, session, switch, with_vat};
 
 /// A synthetic XAF 3.2 file of boekjaar 2026-2027 up to the switch on 2027-01-01. The beginbalans
 /// has D001 owing 100.00 and D002 50.00 on Debiteuren, and the vereniging owing C001 80.00. D002
@@ -340,4 +340,77 @@ async fn a_carried_relatie_goes_with_the_boekjaar_of_its_lines(app: Application)
         Ok(())
     })
     .await
+}
+
+/// [`LOPEND`] with the payment of D001 before the invoice of D003, so the last history line on
+/// Debiteuren names D003 while the beginbalans names D001.
+fn d003_last() -> String {
+    let first = LOPEND
+        .find("\t\t\t\t<transaction>\n\t\t\t\t\t<nr>2</nr>")
+        .expect("transaction 2");
+    let second = LOPEND
+        .find("\t\t\t\t<transaction>\n\t\t\t\t\t<nr>3</nr>")
+        .expect("transaction 3");
+    let end = LOPEND.find("\t\t\t</journal>").expect("the journal end");
+    format!(
+        "{}{}{}{}",
+        &LOPEND[..first],
+        &LOPEND[second..end],
+        &LOPEND[first..second],
+        &LOPEND[end..]
+    )
+}
+
+#[laravel::test]
+async fn a_booking_proposes_the_relatie_of_the_last_history_line_until_one_is_booked(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    switch(&app, a, &pen, None, d003_last().into_bytes(), "2027-01-01")
+        .await
+        .assert_redirect_to("/beginbalans");
+    let body = a.scope(mapping).await?;
+    confirm(&app, a, &pen, body).await.assert_redirect_to("/beginbalans");
+
+    let (debiteuren, d001, d003) = a
+        .scope(async || {
+            let d003 = XafLine::query()
+                .filter(!XafLine::relatie_id.is_null())
+                .order_by(XafLine::id.desc())
+                .first_or_fail()
+                .await?;
+            let d001 = JournalLine::query()
+                .filter(
+                    !JournalLine::relatie_id.is_null() & JournalLine::account_id.eq(d003.account_id.expect("mapped")),
+                )
+                .first_or_fail()
+                .await?;
+            Ok((
+                d001.account_id,
+                d001.relatie_id.expect("named"),
+                d003.relatie_id.expect("named"),
+            ))
+        })
+        .await?;
+    assert_ne!(d001, d003);
+    let proposed = a.scope(async || last_relaties(a).await).await?;
+    assert_eq!(proposed.get(&debiteuren), Some(&d003));
+
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({
+            "kind": "memoriaal",
+            "date": "2027-01-05",
+            "description": "Correctie",
+            "lines": [
+                { "account": debiteuren, "debit": "1000", "relatie": d001.to_string() },
+                { "account": debiteuren, "credit": "1000", "relatie": d001.to_string() },
+            ],
+        }))
+        .await
+        .assert_redirect_to("/boekingen");
+    let proposed = a.scope(async || last_relaties(a).await).await?;
+    assert_eq!(proposed.get(&debiteuren), Some(&d001));
+    Ok(())
 }
