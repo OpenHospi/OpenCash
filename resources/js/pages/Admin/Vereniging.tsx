@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { usePage } from '@inertiajs/react';
-import { CheckIcon } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { CheckIcon, CopyIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { AdminNotice } from '@/components/admin-notice';
 import { type AdminQuestion, ReviewDecisions, ReviewQuestions } from '@/components/admin-review';
 import type { AdminPerson } from '@/components/admin-sidebar';
 import { FormDialog } from '@/components/form-dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -103,6 +104,20 @@ export default function Vereniging({ base, admin, pendingCount, logoCount, veren
                 <Alert role="status">
                     <CheckIcon />
                     <AlertDescription>{a.noticeSent}</AlertDescription>
+                </Alert>
+            )}
+            {vereniging.duplicate_of !== null && vereniging.duplicate_on && vereniging.duplicate_name && (
+                <Alert>
+                    <CopyIcon />
+                    <AlertTitle>{a.duplicate}</AlertTitle>
+                    <AlertDescription>
+                        <Link
+                            href={`${base}/verenigingen/${vereniging.duplicate_of}`}
+                            className="underline underline-offset-4"
+                        >
+                            {a.duplicateOn[vereniging.duplicate_on](vereniging.duplicate_name)}
+                        </Link>
+                    </AlertDescription>
                 </Alert>
             )}
             <div className="grid items-start gap-4 lg:grid-cols-2">

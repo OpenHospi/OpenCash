@@ -12,8 +12,8 @@ use laravel::time::civil::Date;
 use crate::config::invitations::InvitationLimits;
 use crate::mail::SendInvitation;
 use crate::models::{
-    AddressList, AuditAction, AuditRecord, Grant, Issuer, ListError, Passkey, Person, Role, RoleKind, User, UserId,
-    Vereniging, VerenigingId, VerenigingStatus,
+    AddressList, AuditAction, AuditRecord, Grant, ListError, Passkey, Person, Role, RoleKind, SignInDomain, User,
+    UserId, Vereniging, VerenigingId, VerenigingStatus,
 };
 
 super::id! {
@@ -114,7 +114,7 @@ impl Invitation {
     /// # Errors
     ///
     /// Returns [`ListError::TooLong`] when the list holds more addresses than the vereniging may
-    /// still send today, a `404` when the vereniging signs in through an issuer, a `403` when
+    /// still send today, a `404` when a domain switch lets everyone at it in, a `403` when
     /// `actor` may not invite members, and a key error when the data key cannot be unwrapped.
     // NOTE: decision on #995 (owner, 2026-12-20): only the vereniging's daily limit counts, and a
     // list that does not fit is refused whole; ASVS 5.0 2.4.1.
@@ -124,7 +124,7 @@ impl Invitation {
         actor
             .authorize(InvitationPolicy::create, &Invitee { kind: None, user: None })
             .await?;
-        Issuer::of(vereniging).await?.is_none().then_some(()).or_abort(404)?;
+        (!SignInDomain::admits(vereniging).await?).then_some(()).or_abort(404)?;
         let config = laravel::config();
         let limit = Limit::per_day(config.section::<InvitationLimits>().per_vereniging);
         let key = format!("invitations|vereniging:{vereniging}");

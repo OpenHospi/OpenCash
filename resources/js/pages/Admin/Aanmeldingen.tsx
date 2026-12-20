@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router } from '@inertiajs/react';
-import { InboxIcon, MessageCircleQuestionIcon, MessageSquareReplyIcon, ZapIcon } from 'lucide-react';
+import { CopyIcon, InboxIcon, MessageCircleQuestionIcon, MessageSquareReplyIcon, ZapIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import type { AdminPerson } from '@/components/admin-sidebar';
@@ -130,6 +130,12 @@ export default function Aanmeldingen({
                                                 </Badge>
                                             )}
                                             <QuestionBadge state={questions[vereniging.id]} />
+                                            {vereniging.duplicate_on && (
+                                                <Badge variant="outline">
+                                                    <CopyIcon />
+                                                    {a.duplicate}
+                                                </Badge>
+                                            )}
                                         </div>
                                         {vereniging.city && (
                                             <div className="text-muted-foreground">{vereniging.city}</div>

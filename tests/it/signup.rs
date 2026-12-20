@@ -224,6 +224,36 @@ async fn signed_up_without_kvk(app: &Application, name: &str, email: &str, ip: i
     applicant.enrol().await
 }
 
+/// Signs up `name` in `city` with the bestuur's `role_address`, with the KvK number `KVK` when
+/// `kvk`, and returns the answer to the passkey.
+pub(crate) async fn signed_up_as(
+    app: &Application,
+    kvk: bool,
+    (name, city, role_address): (&str, &str, &str),
+    email: &str,
+    ip: [u8; 4],
+) -> TestResponse {
+    let mut applicant = Applicant::at(app, ip);
+    let place = json!({ "city": city, "role_address": role_address });
+    if kvk {
+        applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+        applicant.describe(vereniging(name, place)).await;
+    } else {
+        applicant
+            .post("/aanmelden/zonder-kvk", json!({}))
+            .await
+            .assert_redirect_to("/aanmelden/vereniging");
+        let mut body = without_kvk(name);
+        body.as_object_mut()
+            .expect("an object")
+            .extend(place.as_object().expect("an object").clone());
+        applicant.describe(body).await;
+    }
+    let code = applicant.account(email).await;
+    applicant.confirm(&code).await;
+    applicant.enrol().await
+}
+
 /// Reads the vereniging the signup signed its applicant in to, with its signup.
 pub(crate) async fn founded(response: &TestResponse) -> laravel::Result<(Vereniging, Signup)> {
     let id = response

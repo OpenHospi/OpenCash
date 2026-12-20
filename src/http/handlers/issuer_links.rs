@@ -27,5 +27,7 @@ pub async fn store(
 ) -> laravel::Result<HttpResponse> {
     account_passkeys::confirmed(&webauthn, &user, &session, &request_id, &request).await?;
 
-    issuer_sign_in::link(&user, &session, &inertia).await?.or_abort(404)
+    issuer_sign_in::link(&user, false, &session, &inertia)
+        .await?
+        .or_abort(404)
 }

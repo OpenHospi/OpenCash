@@ -82,6 +82,8 @@ pub struct Discovery {
     pub sends_iss: bool,
     /// The issuer lists `offline_access` in `scopes_supported`, so it can give a refresh token for it.
     pub offline_access: bool,
+    /// The issuer lists Congressus's own `bank` scope, so it is a Congressus website.
+    pub congressus: bool,
 }
 
 /// The part of a discovery document OpenCash reads (OpenID Connect Discovery 1.0 section 3).
@@ -217,6 +219,8 @@ fn check(document: Document) -> Result<Discovery, OidcError> {
         // NOTE: OIDC Discovery 1.0 section 3: a scope OIDC Core defines SHOULD be listed when it is
         // supported, so an issuer that does not list `offline_access` (Google) is not asked it.
         offline_access: document.scopes_supported.iter().any(|scope| scope == "offline_access"),
+        // NOTE: Congressus kennisbank 2637210: `bank` is a scope of Congressus alone.
+        congressus: document.scopes_supported.iter().any(|scope| scope == "bank"),
     })
 }
 

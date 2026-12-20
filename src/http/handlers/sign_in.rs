@@ -39,7 +39,7 @@ pub struct SignIn {
 // so the answer is the same for an unknown address and for one with accounts.
 pub async fn store(session: Session, inertia: Inertia, Valid(form): Valid<SignIn>) -> laravel::Result<Response> {
     if let Some(vereniging) = SignInDomain::route(&form.email).await?
-        && let Some(leave) = issuer_sign_in::leave(vereniging, &session, &inertia).await?
+        && let Some(leave) = issuer_sign_in::leave(vereniging, true, &session, &inertia).await?
     {
         return Ok(leave.into_response());
     }

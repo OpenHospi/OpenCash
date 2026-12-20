@@ -187,22 +187,46 @@ fn btw(variant: &Variant) -> Page {
     )
 }
 
-/// The real Inloggen: a generic issuer with one verified domain and one waiting for its DNS record.
+/// The real Inloggen: without an issuer by default, `?state=congressus` with a tested Congressus
+/// issuer and its members, `?state=microsoft` with a Microsoft issuer, a verified domain whose switch
+/// is on and one waiting for its DNS record, `?state=ongetest` with an untested Google issuer.
 fn inloggen(variant: &Variant) -> Page {
+    let (issuer, members, domains) = match variant.state.as_str() {
+        "congressus" => (
+            json!({ "provider": "congressus", "issuer": "https://www.sv-voorbeeld.example.org", "clientId": "opencash-voorbeeld",
+                "prefillIban": true, "refreshTokens": true, "confirmed": true, "vouchesEmail": false }),
+            json!({ "key": true, "signIn": true, "users": 214 }),
+            Vec::new(),
+        ),
+        "microsoft" => (
+            json!({ "provider": "microsoft", "issuer": "https://login.microsoftonline.com/00000000-0000-4000-8000-000000000001/v2.0",
+                "clientId": "00000000-0000-4000-8000-000000000002", "prefillIban": false, "refreshTokens": true,
+                "confirmed": true, "vouchesEmail": true }),
+            Value::Null,
+            vec![
+                json!({ "id": 1, "domain": "sv-voorbeeld.example.org", "verified": true, "recordName": "_opencash.sv-voorbeeld.example.org", "recordValue": "opencash-domain-verification=synthetic1", "membersSignIn": true }),
+                json!({ "id": 2, "domain": "leden.example.org", "verified": false, "recordName": "_opencash.leden.example.org", "recordValue": "opencash-domain-verification=synthetic2", "membersSignIn": false }),
+            ],
+        ),
+        "ongetest" => (
+            json!({ "provider": "google", "issuer": "https://accounts.google.com", "clientId": "opencash-voorbeeld.apps.example.org",
+                "prefillIban": false, "refreshTokens": null, "confirmed": false, "vouchesEmail": null }),
+            Value::Null,
+            Vec::new(),
+        ),
+        _ => (Value::Null, Value::Null, Vec::new()),
+    };
     inertia::render(
         "Settings/Inloggen",
         props! {
             shell => shell(variant),
-            issuer => json!({
-                "kind": "generic", "issuer": "https://login.example.org", "clientId": "opencash-voorbeeld",
-                "prefillIban": false, "refreshTokens": true,
-            }),
-            domains => [
-                json!({ "id": 1, "domain": "sv-voorbeeld.example.org", "verified": true, "recordName": "_opencash.sv-voorbeeld.example.org", "recordValue": "opencash-verify=synthetic1", "membersSignIn": true }),
-                json!({ "id": 2, "domain": "leden.example.org", "verified": false, "recordName": "_opencash.leden.example.org", "recordValue": "opencash-verify=synthetic2", "membersSignIn": false }),
-            ],
+            issuer => issuer,
+            members => members,
+            domains => domains,
             redirectUri => "https://opencash.example.org/sign-in/issuer/callback",
             canEdit => writes(&variant.role),
+            linked => false,
+            test => Value::Null,
         },
     )
 }

@@ -138,7 +138,7 @@ pub use fiscal_status::{
 pub use invitation::{
     INVITATION_LIFETIME, Invitation, InvitationError, InvitationId, InvitationPolicy, Invitee, Offer,
 };
-pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
+pub use issuer::{Connection, GOOGLE, Invited, Issuer, IssuerError, IssuerKind, MICROSOFT};
 pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{Automatic, JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use kasopname::{Count, KAS, KASVERSCHILLEN, Kasopname, KasopnameError, KasopnameId};
@@ -193,8 +193,8 @@ pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::SecondFactor;
 pub use sign_in_domain::{Dns, DomainError, ListedVereniging, SignInDomain, SystemDns};
 pub use signup::{
-    Application, BoardRole, CODE_ATTEMPTS, CODE_LIFETIME, CodeCheck, Signup, SignupCode, SignupSignIn,
-    SignupVereniging, VerenigingKind,
+    Application, BoardRole, CODE_ATTEMPTS, CODE_LIFETIME, CodeCheck, DuplicateOn, Signup, SignupCode, SignupSignIn,
+    SignupVereniging, VerenigingKind, match_key,
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
