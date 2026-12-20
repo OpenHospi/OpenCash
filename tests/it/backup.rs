@@ -72,7 +72,7 @@ async fn uploaded(
         .scope(async || Document::query().first_or_fail().await)
         .await?;
     let sealed = disk
-        .get_with_limit(&format!("documents/{vereniging}/{}/1", document.id), 1024 * 1024)
+        .get_with_limit(&format!("documents/{vereniging}/{}/original", document.id), 1024 * 1024)
         .await?
         .to_vec();
 
@@ -87,7 +87,7 @@ async fn the_restore_test_opens_a_document_only_with_its_own_key_and_record(app:
     let (a, document, sealed) = uploaded(&app, &disk, "A").await?;
     let (b, other, _) = uploaded(&app, &disk, "B").await?;
     let (key_a, key_b) = (data_key(a).await?, data_key(b).await?);
-    let record = format!("{a}/documents/{}/1", document.id);
+    let record = format!("{a}/documents/{}/original", document.id);
 
     assert!(
         opens(&sealed, &record, &key_a)?,
@@ -95,12 +95,12 @@ async fn the_restore_test_opens_a_document_only_with_its_own_key_and_record(app:
     );
     assert!(!opens(&sealed, &record, &key_b)?, "another vereniging's key does not");
     assert!(
-        !opens(&sealed, &format!("{b}/documents/{}/1", other.id), &key_a)?,
+        !opens(&sealed, &format!("{b}/documents/{}/original", other.id), &key_a)?,
         "the ciphertext is bound to its own vereniging and row"
     );
     assert!(
-        !opens(&sealed, &format!("{a}/documents/{}/original", document.id), &key_a)?,
-        "the ciphertext is bound to its own file"
+        !opens(&sealed, &format!("{a}/documents/{}/name", document.id), &key_a)?,
+        "the ciphertext is bound to its own field"
     );
     let mut tampered = sealed.clone();
     if let Some(byte) = tampered.get_mut(20) {

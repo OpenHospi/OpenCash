@@ -9,8 +9,8 @@ use std::io::Cursor;
 use std::process::Command;
 
 use app::models::{
-    Account, AccountId, Declaratie, JournalEntry, Kostenplaats, KostenplaatsId, NewEntry, NewLine, Relatie,
-    RelatieForm, RelatieKind, User, VerenigingId, typed_iban,
+    Account, AccountId, Declaratie, Document, FileKind, JournalEntry, Kostenplaats, KostenplaatsId, NewEntry, NewLine,
+    Relatie, RelatieForm, RelatieKind, User, VerenigingId, typed_iban,
 };
 use image::codecs::jpeg::JpegEncoder;
 use image::{Rgb, RgbImage};
@@ -483,6 +483,26 @@ async fn one_busy_vereniging_year(app: Application) -> laravel::Result<()> {
             total += bytes;
         }
         println!("  {:<26} {:>19}", "total", mb(i64::try_from(total).expect("fits")));
+
+        // A page of a PDF is drawn when it is viewed (#1210): the time of one view, for each PDF.
+        let documents = a.scope(async || Document::query().get().await).await?;
+        let mut views = Vec::new();
+        for document in &documents {
+            if a.scope(async || document.original().await).await?.1 != FileKind::Pdf {
+                continue;
+            }
+            let started = std::time::Instant::now();
+            own.get(format!("/documenten/{}/pagina/1", document.id))
+                .acting_as(&pen)
+                .with_session(session(a))
+                .await
+                .assert_ok();
+            views.push(started.elapsed());
+        }
+        views.sort();
+        if let (Some(median), Some(slowest)) = (views.get(views.len() / 2), views.last()) {
+            println!("\npage views: {}, median {median:?}, slowest {slowest:?}", views.len());
+        }
 
         assert!(database > 0 && dump > 0 && total > 0);
         Ok(())
