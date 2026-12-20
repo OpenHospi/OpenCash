@@ -223,3 +223,56 @@ async fn the_profiles_read_as_the_koppelingen_page_reads_them(_app: Application)
 
     Ok(())
 }
+
+// NOTE: Mollie OpenAPI, schema `entity-payment-response` (`paidAt` only once paid) and the test-mode
+// checkout, which sets a payment's final status; the coding reads `paidAt` of each payment it books.
+#[laravel::test]
+#[ignore = "live Mollie test mode; run with scripts/dev/live-checks.sh mollie"]
+async fn a_test_payment_reads_back_in_each_final_status(_app: Application) -> laravel::Result<()> {
+    let Some(access) = test_key() else { return Ok(()) };
+    // The Mollie live workflow installs no npm packages, so there the checkout cannot be driven.
+    if !std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/node_modules/playwright")).exists() {
+        eprintln!("skipped: Playwright is not installed (npm ci), so no browser drives the checkout");
+        return Ok(());
+    }
+    let redirect = "https://example.test/opencash-live-check";
+    for status in ["paid", "failed", "canceled", "expired"] {
+        let created: serde_json::Value = mollie::json(
+            access.api().post("/payments").json(json!({
+                "amount": { "currency": "EUR", "value": "7.50" },
+                "description": "OpenCash live check",
+                "redirectUrl": redirect,
+                "method": "ideal",
+            })),
+            "created payment",
+        )
+        .await?;
+        let id = created["id"].as_str().expect("the payment id");
+        let checkout = created["_links"]["checkout"]["href"]
+            .as_str()
+            .expect("the checkout link");
+        let driver = std::process::Command::new("node")
+            .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/dev/mollie-checkout.mjs"))
+            .env("MOLLIE_CHECKOUT_URL", checkout)
+            .env("MOLLIE_CHECKOUT_STATUS", status)
+            .env("MOLLIE_CHECKOUT_REDIRECT", redirect)
+            .status()?;
+        assert!(driver.success(), "the checkout did not finish with {status}");
+
+        let raw: serde_json::Value = mollie::json(
+            access.api().get("/payments/{id}").url_parameters([("id", id)]),
+            "payment",
+        )
+        .await?;
+        let payment = mollie::payment(&access, id).await?;
+
+        assert_eq!(raw["status"], status, "the checkout set the status");
+        assert_eq!(
+            payment.paid_at.is_some(),
+            status == "paid",
+            "paidAt of a {status} payment"
+        );
+    }
+
+    Ok(())
+}
