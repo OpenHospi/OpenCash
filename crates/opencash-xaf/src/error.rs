@@ -51,6 +51,9 @@ pub enum ErrorKind {
     /// The root is not the `auditfile` of XAF 4.0.
     #[error("not an XML Auditfile Financieel 4.0")]
     NotXaf,
+    /// An `auditfile` of an XAF version before 4.0, which the namespace of its root names.
+    #[error("an XML Auditfile Financieel {0}, older than 4.0")]
+    OlderVersion(String),
     /// An element outside the XAF 4.0 namespace.
     #[error("an element outside the XAF 4.0 namespace")]
     Namespace,

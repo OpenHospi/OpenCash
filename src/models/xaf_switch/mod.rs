@@ -433,6 +433,7 @@ fn parse(field: &str, bytes: &[u8]) -> laravel::Result<Imported> {
                 ErrorKind::Unbalanced | ErrorKind::TransactionUnbalanced => {
                     invalid!(field.to_owned() => format!("xafUnbalanced|{place}"))
                 }
+                ErrorKind::OlderVersion(version) => invalid!(field.to_owned() => format!("xafVersion|{version}")),
                 _ => invalid!(field.to_owned() => format!("xafInvalid|{place}")),
             }
         }

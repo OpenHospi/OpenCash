@@ -431,6 +431,8 @@ const nl = {
             const [line, path] = place.split(/:(.*)/s);
             return `Debet en credit zijn niet gelijk: regel ${line}, ${path}.`;
         },
+        xafVersion: (version: string) =>
+            `Dit is een XAF ${version}-bestand. Exporteer het opnieuw als XAF 4.0 uit je vorige pakket.`,
         xafYear: (date: string) => `Het boekjaar in dit bestand moet eindigen op de dag vóór ${date}.`,
         xafNumberLong: (number: string) => `Rekening ${number} heeft meer dan 6 cijfers.`,
         xafNumberDigits: (number: string) => `Rekening ${number} is geen nummer van alleen cijfers.`,
