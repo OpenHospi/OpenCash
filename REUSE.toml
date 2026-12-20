@@ -330,6 +330,12 @@ precedence = "override"
 SPDX-FileCopyrightText = "2016-2018 Oriol Bausà, Andreas Pelekies, Philip Helger"
 SPDX-License-Identifier = "Apache-2.0"
 
+[[annotations]]
+path = "docs/specs/eu-vocabularies/**"
+precedence = "override"
+SPDX-FileCopyrightText = "European Union"
+SPDX-License-Identifier = "CC-BY-4.0"
+
 # The PROVENANCE.md files again, after the tree globs above that also match
 # them: the last matching table wins.
 [[annotations]]
@@ -339,6 +345,7 @@ path = [
   "docs/specs/owasp-top10/PROVENANCE.md",
   "docs/specs/web-standards/PROVENANCE.md",
   "docs/specs/eur-lex/PROVENANCE.md",
+  "docs/specs/eu-vocabularies/PROVENANCE.md",
   "docs/specs/belastingdienst/PROVENANCE.md",
   "docs/specs/wetten-overheid/PROVENANCE.md",
   "docs/specs/openbao-docs/PROVENANCE.md",

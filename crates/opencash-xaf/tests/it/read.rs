@@ -382,3 +382,61 @@ fn refuses_a_journal_id_twice() {
 
     refused_at(&xml, ErrorKind::Duplicate, "journal[2]/jrnID");
 }
+
+#[test]
+fn reads_the_relaties_and_their_opening_without_an_account() {
+    // NOTE: XMLAuditfileFinancieel_4.0_FunHie customerSupplier: opBalDesc is the "Openstaand
+    // bedrag [...] bij StartDateBookingperiod", opBalTp its side; neither names an account.
+    let imported = read(ODB_TEST.as_bytes()).unwrap();
+
+    assert_eq!(imported.relaties.len(), 1);
+    let relatie = &imported.relaties[0];
+    assert_eq!(relatie.id, "custSup01");
+    assert_eq!(relatie.name.as_deref(), Some("CustSupName"));
+    assert!(!relatie.supplier);
+    assert_eq!(relatie.bank_account, None);
+    assert_eq!(imported.relatie_opening.len(), 1);
+    let opening = &imported.relatie_opening[0];
+    assert_eq!(
+        (opening.relatie.as_str(), opening.account.as_deref()),
+        ("custSup01", None)
+    );
+    assert_eq!(opening.cents, Cents::new(33_333).unwrap());
+    assert!(
+        imported
+            .history
+            .iter()
+            .any(|line| line.relatie.as_deref() == Some("custSup01"))
+    );
+}
+
+#[test]
+fn reads_a_credit_opening_of_a_relatie_as_negative() {
+    let xml = edit(&ODB_TEST, "<opBalTp>D</opBalTp>", "<opBalTp>C</opBalTp>");
+
+    let imported = read(xml.as_bytes()).unwrap();
+
+    assert_eq!(imported.relatie_opening[0].cents, Cents::new(-33_333).unwrap());
+}
+
+#[test]
+fn refuses_an_opening_of_a_relatie_without_its_side() {
+    let xml = edit(&ODB_TEST, "<opBalTp>D</opBalTp>", "");
+
+    refused_at(
+        &xml,
+        ErrorKind::MissingElement("opBalTp".into()),
+        "customersSuppliers/customerSupplier",
+    );
+}
+
+#[test]
+fn refuses_a_relatie_id_twice() {
+    // NOTE: XMLAuditfileFinancieel_4.0_FunHie customerSupplier, rule [0001]: custSupID is unique.
+    let start = ODB_TEST.find("<customerSupplier>").unwrap();
+    let end = ODB_TEST.find("</customerSupplier>").unwrap() + "</customerSupplier>".len();
+    let twice = format!("{}{}", &ODB_TEST[start..end], &ODB_TEST[start..end]);
+    let xml = edit(&ODB_TEST, &ODB_TEST[start..end], &twice);
+
+    refused_at(&xml, ErrorKind::Duplicate, "customerSupplier[2]/custSupID");
+}

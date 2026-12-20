@@ -142,6 +142,7 @@ fn open_pages() -> BTreeSet<String> {
         "/",
         "/.well-known/oauth-authorization-server",
         "/.well-known/security.txt",
+        "/api/oauth/recommand/client.json",
         "/api/version",
         "/contact",
         "/functies",

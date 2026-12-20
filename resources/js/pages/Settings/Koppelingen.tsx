@@ -11,7 +11,7 @@ interface Props {
     canEdit: boolean;
 }
 
-const KINDS: CatalogueEntry['kind'][] = ['betalingen', 'bank', 'leden', 'assistenten'];
+const KINDS: CatalogueEntry['kind'][] = ['betalingen', 'bank', 'leden', 'facturen', 'assistenten'];
 
 // The catalogue of Koppelingen: a card per integration, grouped by kind (docs/ARCHITECTURE.md 5).
 // Only the penningmeester of an approved vereniging connects.
