@@ -16,12 +16,13 @@ use serde::Serialize;
 
 use opencash_money::Cents;
 
-use super::congressus_proposal::{Ledger, Side, line, memoriaal, number, sides};
+use super::congressus_proposal::{Ledger, Side, line, member_relatie, memoriaal, number, sides};
 use crate::congressus::collection::{self, Candidate, Kind, Matched};
 use crate::congressus::invoices::Details;
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, BankAccount, BankError, BankLine, BankLineId, Categories, CongressusInvoice,
-    CongressusInvoiceId, Duplicate, JournalEntry, LedgerPolicy, LineDetails, User, VerenigingId,
+    AccountId, AuditAction, AuditRecord, BankAccount, BankError, BankLine, BankLineId, BookingLine, Categories,
+    CongressusInvoice, CongressusInvoiceId, Duplicate, JournalEntry, LedgerPolicy, LineDetails, RelatieId, User,
+    VerenigingId,
 };
 
 super::id! {
@@ -199,16 +200,20 @@ impl CongressusCollection {
             .await?;
         let ledger = Ledger::of(vereniging).await?;
         let storno = matched.kind == Kind::Storno;
-        let mut per_account: Vec<(AccountId, i64)> = Vec::new();
+        let mut per_account: Vec<(AccountId, Option<RelatieId>, i64)> = Vec::new();
         let mut taken = Vec::with_capacity(matched.parts.len());
         for &(index, part) in &matched.parts {
             let (invoice, details) = collectable.invoices.get(index).or_abort(500)?;
             let Some(account) = ledger.receivable(details) else {
                 invalid!(invoice => "congressusNoReceivableAccount");
             };
-            match per_account.iter_mut().find(|(known, _)| *known == account) {
-                Some((_, sum)) => *sum = sum.checked_add(part).or_abort(500)?,
-                None => per_account.push((account, part)),
+            let relatie = member_relatie(vereniging, details.member_id).await?;
+            match per_account
+                .iter_mut()
+                .find(|(known, named, _)| *known == account && *named == relatie)
+            {
+                Some((_, _, sum)) => *sum = sum.checked_add(part).or_abort(500)?,
+                None => per_account.push((account, relatie, part)),
             }
             let part = Cents::new(part)?;
             taken.push((
@@ -220,10 +225,13 @@ impl CongressusCollection {
         // Money in is a debit on the bank; the receivable takes the other side.
         let (debit, credit) = sides(bank_line.cents, Side::Debit);
         let mut lines = vec![line(bank.account_id, debit, credit, None, None, None)];
-        for (account, part) in per_account {
+        for (account, relatie, part) in per_account {
             let part = Cents::new(part)?;
             let (debit, credit) = sides(if storno { part } else { part.negated() }, Side::Debit);
-            lines.push(line(account, debit, credit, None, None, None));
+            lines.push(BookingLine {
+                relatie,
+                ..line(account, debit, credit, None, None, None)
+            });
         }
         let numbers: Vec<&str> = taken.iter().map(|(_, _, number)| number.as_str()).collect();
         let description = format!(
