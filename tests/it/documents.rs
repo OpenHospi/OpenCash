@@ -378,7 +378,9 @@ async fn a_pdf_is_kept_as_it_came_and_shown_as_an_image(app: Application) -> lar
 
 // NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": the type comes from the contents.
 #[laravel::test]
-async fn a_file_that_is_no_pdf_or_photo_is_refused_whatever_its_name(app: Application) -> laravel::Result<()> {
+async fn a_file_that_is_no_pdf_photo_or_e_invoice_is_refused_whatever_its_name(
+    app: Application,
+) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
 
@@ -386,12 +388,12 @@ async fn a_file_that_is_no_pdf_or_photo_is_refused_whatever_its_name(app: Applic
         (
             b"<html><script>alert(1)</script></html>".to_vec(),
             "bon.pdf",
-            "documentKind",
+            "documentOrInvoiceKind",
         ),
         (
             b"<svg xmlns=\"http://www.w3.org/2000/svg\"><script/></svg>".to_vec(),
             "bon.png",
-            "documentKind",
+            "documentOrInvoiceKind",
         ),
         (
             b"%PDF-1.4\nthis is no pdf at all".to_vec(),
@@ -399,12 +401,12 @@ async fn a_file_that_is_no_pdf_or_photo_is_refused_whatever_its_name(app: Applic
             "documentUnreadable",
         ),
         (b"\x89PNG\r\n\x1a\nbroken".to_vec(), "kapot.png", "documentUnreadable"),
-        // An e-invoice is never encoded again: it is refused until OpenCash reads one.
+        // XML is kept only as an e-invoice whose totals check out.
         (
             b"<?xml version=\"1.0\"?><Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"/>"
                 .to_vec(),
             "factuur.xml",
-            "documentKind",
+            "invoiceMissing|CustomizationID (BT-24)",
         ),
     ] {
         app.post("/documenten")

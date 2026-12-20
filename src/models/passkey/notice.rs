@@ -19,6 +19,8 @@ pub enum PasskeyChange {
     Reset,
     /// The account signs in through the vereniging's issuer as well.
     IssuerLinked,
+    /// The user made a new set of recovery codes; the old ones no longer work.
+    RecoveryCodesRenewed,
 }
 
 impl PasskeyChange {
@@ -30,6 +32,7 @@ impl PasskeyChange {
             Self::ResetProposed => "passkey_reset_proposed",
             Self::Reset => "passkey_reset",
             Self::IssuerLinked => "issuer_linked",
+            Self::RecoveryCodesRenewed => "recovery_codes_renewed",
         }
     }
 
@@ -38,7 +41,7 @@ impl PasskeyChange {
     pub(super) fn tells_the_bestuur(self) -> bool {
         match self {
             Self::ResetProposed | Self::Reset => true,
-            Self::Added | Self::Removed | Self::Recovered | Self::IssuerLinked => false,
+            Self::Added | Self::Removed | Self::Recovered | Self::IssuerLinked | Self::RecoveryCodesRenewed => false,
         }
     }
 }

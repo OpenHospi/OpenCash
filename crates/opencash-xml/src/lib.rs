@@ -113,6 +113,8 @@ struct Node {
     parent: Option<usize>,
     line: u32,
     text: String,
+    /// The characters of `text`, counted as it grows.
+    chars: usize,
     /// The attributes outside the XML Schema instance namespace, by local name.
     attributes: Vec<(Box<str>, String)>,
     children: Vec<usize>,
@@ -324,6 +326,7 @@ impl<'i> Builder<'i> {
             parent,
             line,
             text: String::new(),
+            chars: 0,
             attributes,
             children: Vec::new(),
         });
@@ -358,10 +361,11 @@ impl<'i> Builder<'i> {
             return Err(self.fail(ErrorKind::Malformed("text outside the root element".into())));
         };
         let max = self.options.max_text_chars;
-        // A char takes at most four bytes, so the byte length bounds the count before it is made.
+        // Counted per piece, so a text of many entity references is not counted again for each.
         let too_long = self.nodes.get_mut(id).is_some_and(|node| {
             node.text.push_str(text);
-            node.text.len() > max.saturating_mul(4) || node.text.chars().count() > max
+            node.chars = node.chars.saturating_add(text.chars().count());
+            node.chars > max
         });
         if too_long {
             return Err(self.fail(ErrorKind::TooLong(max)));

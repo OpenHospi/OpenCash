@@ -15,6 +15,8 @@ OpenCash doet geen loonadministratie en geen loonaangifte.
 4. Vul het **Bedrag** in en bij een uurvergoeding de **Uren**, zoals 12:30.
 5. Kies **Opslaan**.
 
+![De pagina Betalingen aan personen](/screenshots/nl/betalingen-aan-personen.webp)
+
 ## Jaaroverzicht en grenzen
 
 Het **Jaaroverzicht** zet per persoon wat het kalenderjaar meetelt naast de **Jaargrens**, de **Maandgrens** en de **Uurnorm** van dat jaar, met de bron. Vink bij iemand van 21 of ouder **21 of ouder** aan; voor jongeren geldt een lagere uurnorm.

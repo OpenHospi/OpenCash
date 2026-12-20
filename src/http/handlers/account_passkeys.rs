@@ -25,7 +25,7 @@ const CEREMONY: &str = "account_passkeys";
 /// How long the challenges of the page stay valid.
 // NOTE: WebAuthn Level 3, 13.4.3: the relying party sets a challenge's lifetime; 10 minutes is the
 // upper end of the recommended timeout range of 5.4.
-const CHALLENGE_LIFETIME: SignedDuration = SignedDuration::from_mins(10);
+pub(crate) const CHALLENGE_LIFETIME: SignedDuration = SignedDuration::from_mins(10);
 
 /// The challenges of the passkeys page: one to sign in afresh, when the user holds a passkey, and
 /// one to create a passkey.
@@ -79,19 +79,23 @@ pub(crate) fn proposed_name(request: &Request) -> &'static str {
         Some("Linux") => "Linux",
         Some("iOS") if agent.contains("iPad") => "iPad",
         Some("iOS") => "iPhone",
-        _ => [
-            ("iPhone", "iPhone"),
-            ("iPad", "iPad"),
-            ("Android", "Android"),
-            ("CrOS", "ChromeOS"),
-            ("Macintosh", "Mac"),
-            ("Windows", "Windows"),
-            ("Linux", "Linux"),
-        ]
-        .into_iter()
-        .find_map(|(token, name)| agent.contains(token).then_some(name))
-        .unwrap_or("Passkey"),
+        _ => platform(agent).unwrap_or("Passkey"),
     }
+}
+
+/// Names the platform a `User-Agent` header reports, if it names one.
+pub(crate) fn platform(agent: &str) -> Option<&'static str> {
+    [
+        ("iPhone", "iPhone"),
+        ("iPad", "iPad"),
+        ("Android", "Android"),
+        ("CrOS", "ChromeOS"),
+        ("Macintosh", "Mac"),
+        ("Windows", "Windows"),
+        ("Linux", "Linux"),
+    ]
+    .into_iter()
+    .find_map(|(token, name)| agent.contains(token).then_some(name))
 }
 
 /// The fresh sign-in that allows removing a passkey or linking the issuer's account.
@@ -297,7 +301,7 @@ pub(crate) async fn confirmed(
 /// Logs a refused fresh sign-in with ids only and answers it as a wrong passkey.
 // NOTE: ASVS 5.0 16.3.1: a failed authentication is logged; the audit log would roll back with the
 // refused request, so the record goes to the application log.
-fn refused(user: &User, request_id: &RequestId) -> laravel::Result<Redirect> {
+pub(crate) fn refused(user: &User, request_id: &RequestId) -> laravel::Result<Redirect> {
     tracing::info!(
         user = %user.id,
         vereniging = %user.vereniging_id,
@@ -309,7 +313,7 @@ fn refused(user: &User, request_id: &RequestId) -> laravel::Result<Redirect> {
 
 /// Answers a failed fresh sign-in: a refusal is logged and shown as a wrong passkey, any other error
 /// goes up.
-fn refusal(error: laravel::Error, user: &User, request_id: &RequestId) -> laravel::Result<Redirect> {
+pub(crate) fn refusal(error: laravel::Error, user: &User, request_id: &RequestId) -> laravel::Result<Redirect> {
     if error.status() == 422 {
         return refused(user, request_id);
     }

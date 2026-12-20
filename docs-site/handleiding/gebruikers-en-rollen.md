@@ -19,16 +19,14 @@ Wie een rol heeft, logt in met een passkey of beveiligingssleutel. Logt diegene 
 
 De penningmeester en elk bestuurslid kunnen uitnodigen.
 
+![Gebruikers en rollen in de instellingen](/screenshots/nl/gebruikers-en-rollen.webp)
+
 1. Kies **Uitnodigen**.
 2. Vul **Naam** en **E-mailadres** in en kies een **Rol**.
 3. Bij de kascommissie vul je ook **Benoemd door de ALV op** in. Een bestuurslid kan niet in de kascommissie.
 4. Kies **Uitnodigen**.
 
 De rij toont **Uitgenodigd** tot diegene een passkey heeft gemaakt. Is de link verlopen, kies dan **Uitnodiging opnieuw sturen** in het menu **...**. De oude link werkt daarna niet meer.
-
-![Iemand uitnodigen](/screenshots/iemand-uitnodigen.png)
-
-![Gebruikers en rollen met een uitnodiging](/screenshots/gebruikers-en-rollen-uitgenodigd.png)
 
 ## Leden uitnodigen
 

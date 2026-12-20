@@ -17,7 +17,7 @@ BEGIN
                             = to_jsonb(OLD) - 'current_until' - 'current_open' - 'stored_bytes' THEN
         RETURN NEW;
     END IF;
-    -- A replacement of the data key re-encrypts the name and counterparty, as the rekey user only.
+    -- A replacement of the data key re-encrypts the name, counterparty and invoice key, as the rekey user only.
     IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
         AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.file_pages, NEW.journal_entry_id, NEW.cents,
              NEW.dated_on)
@@ -38,14 +38,16 @@ BEGIN
     END IF;
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
         AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.file_pages, NEW.cents, NEW.dated_on,
-             NEW.counterparty)
+             NEW.counterparty, NEW.invoice_key, NEW.invoice_key_index)
             IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages, OLD.file_pages,
-             OLD.cents, OLD.dated_on, OLD.counterparty) THEN
+             OLD.cents, OLD.dated_on, OLD.counterparty, OLD.invoice_key, OLD.invoice_key_index) THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NULL
         AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.file_pages)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages, OLD.file_pages) THEN
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages, OLD.file_pages)
+        AND (current_user = 'opencash_rekey' OR (NEW.invoice_key, NEW.invoice_key_index)
+            IS NOT DISTINCT FROM (OLD.invoice_key, OLD.invoice_key_index)) THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'DELETE' AND OLD.journal_entry_id IS NULL THEN
@@ -94,10 +96,15 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The last day the document is current, or that it still runs; neither for most.
             table.date("current_until").nullable();
             table.boolean("current_open").default(false);
+            // A received e-invoice: its seller and number, encrypted as `documents/<id>/invoice_key`,
+            // and their blind index, unique per vereniging so the same invoice is kept once.
+            table.binary("invoice_key").nullable();
+            table.binary("invoice_key_index").nullable();
             // The bytes its file and preview pages take in the file storage, encrypted, as the disk
             // and the backups hold them; the admin dashboard reads only this and the count.
             table.big_integer("stored_bytes");
             table.unique(["vereniging_id", "id"]);
+            table.unique(["vereniging_id", "invoice_key_index"]);
             table.index(["vereniging_id", "journal_entry_id"]);
             table
                 .foreign(["vereniging_id", "uploaded_by"])
@@ -109,7 +116,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "documents_name_check",
                 db::raw!("length(name) > 29 AND get_byte(name, 0) = 1"),
             );
-            table.check("documents_pages_check", db::raw!("pages BETWEEN 1 AND 20"));
+            // An e-invoice without an embedded PDF has no page to show.
+            table.check(
+                "documents_pages_check",
+                db::raw!("pages BETWEEN 1 AND 20 OR pages = 0 AND invoice_key IS NOT NULL"),
+            );
+            table.check(
+                "documents_invoice_key_check",
+                db::raw!(
+                    "(invoice_key IS NULL) = (invoice_key_index IS NULL) AND (length(invoice_key) > 29 AND get_byte(invoice_key, 0) = 1)"
+                ),
+            );
             table.check(
                 "documents_current_check",
                 db::raw!("NOT (current_open AND current_until IS NOT NULL)"),
