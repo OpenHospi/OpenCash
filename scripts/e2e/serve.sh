@@ -22,8 +22,8 @@ done < scripts/e2e/server.properties
 export MAIL_LOGO_URL="${MAIL_LOGO_URL:-$APP_URL/mail/opencash-lockup.png}"
 
 # A Sentry DSN on the app's own address, so the browser has the feedback form and sends nothing
-# out; the journeys answer its envelopes themselves.
-VITE_SENTRY_DSN="${APP_URL/:\/\//://e2e@}/0" npx vp build --mode e2e
+# out; the tunnel keeps each page's envelopes on its own host, where the journeys answer them.
+VITE_SENTRY_DSN="${APP_URL/:\/\//://e2e@}/0" VITE_SENTRY_TUNNEL=/api/0/envelope/ npx vp build --mode e2e
 APP_KEY="${APP_KEY:-$(cargo run --locked --quiet -- key:generate --show)}"
 export APP_KEY
 # Locally the scratch database is rebuilt, because an unreleased migration may have been edited in
