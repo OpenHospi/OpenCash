@@ -107,7 +107,7 @@ pub(crate) fn long_pdf(count: usize) -> Vec<u8> {
 }
 
 /// A synthetic PDF whose one page is locked with a password, as the standard security handler of
-/// revision 2 does (ISO 32000-2, 7.6.4): the empty password does not open it.
+/// revision 2 does (ISO 32000-1 7.6.3, Algorithm 6): the empty password does not open it.
 pub(crate) fn locked_pdf() -> Vec<u8> {
     let objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
@@ -158,7 +158,7 @@ fn slow_pdf() -> Vec<u8> {
 }
 
 /// A stream object with the entries `dict` besides its length.
-fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
+pub(crate) fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
     [
         format!("<< {dict} /Length {} >>\nstream\n", data.len()).as_bytes(),
         data,
@@ -169,7 +169,7 @@ fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
 
 /// Numbers `objects` from 1 and writes them as a PDF with a cross-reference table, with `trailer`
 /// added to the trailer dictionary.
-fn assemble(objects: &[Vec<u8>], trailer: &str) -> Vec<u8> {
+pub(crate) fn assemble(objects: &[Vec<u8>], trailer: &str) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::with_capacity(objects.len());
     for (index, object) in objects.iter().enumerate() {

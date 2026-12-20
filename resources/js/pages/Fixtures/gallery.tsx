@@ -13,7 +13,7 @@ import {
     SettingsIcon,
     UnderlineIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -62,6 +62,7 @@ import {
 } from '@/components/ui/code-block';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
+    Command,
     CommandDialog,
     CommandEmpty,
     CommandGroup,
@@ -200,6 +201,8 @@ function Demo({ title, children }: { title: string; children: ReactNode }) {
 
 /** Renders every shadcn/ui component in its variants, sizes and states. */
 export function Gallery() {
+    const [commandOpen, setCommandOpen] = useState(false);
+
     return (
         <Toaster>
             <div className="flex flex-col gap-10">
@@ -732,11 +735,16 @@ export function Gallery() {
                         </ContextMenu>
                     </Demo>
                     <Demo title="Command en Toast">
-                        <Dialog>
-                            <DialogTrigger render={<Button variant="outline" />}>
-                                Command openen <Kbd>Ctrl K</Kbd>
-                            </DialogTrigger>
-                            <CommandDialog title="Snel naar" description="Zoek een scherm">
+                        <Button variant="outline" onClick={() => setCommandOpen(true)}>
+                            Command openen <Kbd>Ctrl K</Kbd>
+                        </Button>
+                        <CommandDialog
+                            open={commandOpen}
+                            onOpenChange={setCommandOpen}
+                            title="Snel naar"
+                            description="Zoek een scherm"
+                        >
+                            <Command>
                                 <CommandInput placeholder="Typ een scherm" />
                                 <CommandList>
                                     <CommandEmpty>Niets gevonden.</CommandEmpty>
@@ -745,8 +753,8 @@ export function Gallery() {
                                         <CommandItem>Rapporten</CommandItem>
                                     </CommandGroup>
                                 </CommandList>
-                            </CommandDialog>
-                        </Dialog>
+                            </Command>
+                        </CommandDialog>
                         <Button
                             variant="outline"
                             onClick={() =>

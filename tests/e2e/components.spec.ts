@@ -47,6 +47,18 @@ test('the date picker works with the keyboard and in Dutch', async ({ page }) =>
     await expectPopoverClosed(page, trigger);
 });
 
+test('the command dialog filters its items as you type', async ({ page }) => {
+    await page.getByRole('button', { name: /Command openen/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Snel naar' });
+    await expect(dialog.getByRole('option')).toHaveText(['Overzicht', 'Rapporten']);
+    await expectNoAxeViolations(page);
+    await dialog.getByPlaceholder('Typ een scherm').fill('rap');
+    await expect(dialog.getByRole('option')).toHaveText(['Rapporten']);
+    await dialog.getByPlaceholder('Typ een scherm').fill('xyz');
+    await expect(dialog.getByRole('option')).toHaveCount(0);
+    await expect(dialog).toContainText('Niets gevonden.');
+});
+
 for (const size of [
     { width: 1366, height: 768 },
     { width: 1920, height: 1080 },
