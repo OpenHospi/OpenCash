@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, usePage } from '@inertiajs/react';
-import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { MenuIcon, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useMessages } from '@/lang';
 
 export const repository = 'https://github.com/OpenHospi/OpenCash';
@@ -116,9 +117,48 @@ function FooterColumn({ title, links }: { title: string; links: { href: string; 
     );
 }
 
-/** Frames every public page: the skip link, the header with the site menu, and the footer. */
+/** Lists the site menu, marking the current page. */
+function MenuLinks({
+    menu,
+    path,
+    className,
+    linkClassName = '',
+    onNavigate,
+}: {
+    menu: { href: string; label: string }[];
+    path: string;
+    className: string;
+    linkClassName?: string;
+    onNavigate?: () => void;
+}) {
+    return (
+        <ul className={className}>
+            {menu.map(({ href, label }) => (
+                <li key={href}>
+                    <Link
+                        href={href}
+                        aria-current={path === href ? 'page' : undefined}
+                        onClick={onNavigate}
+                        className={buttonVariants({
+                            variant: 'ghost',
+                            className: `aria-[current=page]:bg-muted aria-[current=page]:text-foreground ${linkClassName}`,
+                        })}
+                    >
+                        {label}
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/**
+ * Frames every public page: the skip link, the header with the site menu (a menu button below the
+ * desktop width), and the footer.
+ */
 export function SiteLayout({ publisher, children }: { publisher: Publisher; children: ReactNode }) {
     const t = useMessages();
+    const [open, setOpen] = useState(false);
     const { url } = usePage();
     const path = url.split(/[?#]/)[0];
     const menu = [
@@ -142,7 +182,7 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                 {t.layout.skip}
             </a>
             <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
-                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-3">
+                <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-3">
                     <Link
                         href="/"
                         aria-label={t.site.home}
@@ -151,31 +191,49 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                         <img src={mark} alt="" className="size-8" />
                         OpenCash
                     </Link>
-                    <nav aria-label={t.site.nav.label} className="order-last w-full md:order-none md:w-auto">
-                        <ul className="-mx-2 flex flex-wrap gap-1">
-                            {menu.map(({ href, label }) => (
-                                <li key={href}>
-                                    <Link
-                                        href={href}
-                                        aria-current={path === href ? 'page' : undefined}
-                                        className={buttonVariants({
-                                            variant: 'ghost',
-                                            className:
-                                                'aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
-                                        })}
-                                    >
-                                        {label}
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
+                    <nav aria-label={t.site.nav.label} className="hidden lg:block">
+                        <MenuLinks menu={menu} path={path} className="flex gap-1" />
                     </nav>
-                    <div className="flex items-center gap-2">
+                    <div className="hidden items-center gap-2 lg:flex">
                         <LanguageSwitch />
                         <Link href="/sign-in" className={buttonVariants()}>
                             {t.site.signIn}
                         </Link>
                     </div>
+                    <Sheet open={open} onOpenChange={setOpen}>
+                        <SheetTrigger
+                            render={
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    className="lg:hidden"
+                                    aria-label={t.site.nav.open}
+                                />
+                            }
+                        >
+                            <MenuIcon aria-hidden="true" />
+                        </SheetTrigger>
+                        <SheetContent side="right" className="gap-0">
+                            <SheetHeader>
+                                <SheetTitle className="text-lg font-bold">{t.site.nav.title}</SheetTitle>
+                            </SheetHeader>
+                            <nav aria-label={t.site.nav.label} className="px-4">
+                                <MenuLinks
+                                    menu={menu}
+                                    path={path}
+                                    className="flex flex-col gap-1"
+                                    linkClassName="w-full justify-start text-base"
+                                    onNavigate={() => setOpen(false)}
+                                />
+                            </nav>
+                            <SheetFooter className="flex-row items-start justify-between">
+                                <LanguageSwitch quiet />
+                                <Link href="/sign-in" className={buttonVariants()} onClick={() => setOpen(false)}>
+                                    {t.site.signIn}
+                                </Link>
+                            </SheetFooter>
+                        </SheetContent>
+                    </Sheet>
                 </div>
             </header>
 
