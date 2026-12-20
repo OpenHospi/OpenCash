@@ -57,6 +57,11 @@ BEGIN
      WHERE vereniging_id = NEW.vereniging_id AND user_id = NEW.id AND revoked_at IS NULL;
     RETURN NULL;
 END $$;
+ALTER TABLE mcp_writes ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON mcp_writes USING (vereniging_id = current_vereniging());
+ALTER TABLE journal_entries ADD FOREIGN KEY (mcp_grant_id) REFERENCES mcp_grants;
+ALTER TABLE audit_records ADD FOREIGN KEY (mcp_grant_id) REFERENCES mcp_grants;
+
 CREATE TRIGGER mcp_end_user_grants AFTER UPDATE OF sessions_ended_at ON users
     FOR EACH ROW WHEN (NEW.sessions_ended_at IS DISTINCT FROM OLD.sessions_ended_at
                        AND NEW.sessions_ended_at IS NOT NULL)
@@ -133,6 +138,24 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check("mcp_tokens_token_hash_check", db::raw!("length(token_hash) = 32"));
             table.check("mcp_tokens_scopes_check", db::raw!(SCOPES));
             table.check("mcp_tokens_used_check", db::raw!("used_at IS NULL OR kind = 'refresh'"));
+        })
+        .await?;
+    // NOTE: MCP 2026-07-28 `server/tools.mdx`: a client may retry a call; a write tool keeps its
+    // key per grant, so a retried write answers what the first did and books once.
+    tx.schema()
+        .create("mcp_writes", |table| {
+            table.id();
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.foreign_id("grant_id").references("mcp_grants");
+            table.text("key");
+            table.text("tool");
+            table.jsonb("result").nullable();
+            table.timestamp_tz("created_at").use_current();
+            table.unique(["grant_id", "key"]);
+            table.check("mcp_writes_key_check", db::raw!("length(key) BETWEEN 1 AND 100"));
         })
         .await?;
     tx.query(RULES).unprepared().await?;

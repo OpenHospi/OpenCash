@@ -77,9 +77,21 @@ impl CongressusMemberSync {
             return Ok(());
         };
         // NOTE: docs/ARCHITECTURE.md 4.4: the daily sync reads Congressus itself, so a webhook
-        // Congressus refuses only delays the news; the next run registers it again.
-        if let Err(error) = CongressusWebhook::register(vereniging, &settings.congressus).await {
+        // Congressus refuses only delays the news; a missing right shows on the Congressus page.
+        let registered = CongressusWebhook::register(vereniging, &settings.congressus).await;
+        let refused = registered.as_ref().is_err_and(|error| {
+            matches!(
+                error.downcast_ref::<CongressusError>(),
+                Some(CongressusError::Refused(403))
+            )
+        });
+        if let Err(error) = &registered {
             tracing::warn!(vereniging = %vereniging, error = %error, "a Congressus webhook registration failed");
+        }
+        if registered.is_ok() || refused {
+            vereniging
+                .scope(async || CongressusKey::record_webhook(vereniging, refused).await)
+                .await?;
         }
         let outcome = match read(&settings).await {
             Ok((statuses, members, complete)) => {

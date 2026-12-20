@@ -239,6 +239,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.boolean("opening").default(false);
             // The rule that posted the entry without a click; `posted_by` turned the rule on.
             table.text("automatic").nullable();
+            // The MCP grant that posted it; its foreign key is added with mcp_grants.
+            table.big_integer("mcp_grant_id").nullable();
             table.unique(["vereniging_id", "id"]);
             table.unique(["boekjaar_id", "number"]);
             table.unique(["vereniging_id", "corrects"]);

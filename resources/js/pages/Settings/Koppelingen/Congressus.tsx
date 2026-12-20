@@ -32,6 +32,7 @@ interface Members {
     issuer: boolean;
     outcome: SyncOutcome | null;
     syncedAt: string | null;
+    webhookRefused: boolean;
     relaties: number;
     users: number;
 }
@@ -192,6 +193,11 @@ function MemberSync({ members, canEdit, error }: { members: Members; canEdit: bo
             {members.outcome === null && <p className="text-sm text-muted-foreground">{m.never}</p>}
             {members.syncedAt && (
                 <p className="text-sm">{m.read(members.relaties, members.users, format.dateTime(members.syncedAt))}</p>
+            )}
+            {members.webhookRefused && (
+                <Alert>
+                    <AlertDescription>{m.webhookRefused}</AlertDescription>
+                </Alert>
             )}
             {members.outcome !== null && members.outcome !== 'synced' && (
                 <Alert variant="destructive">

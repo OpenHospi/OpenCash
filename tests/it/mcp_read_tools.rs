@@ -17,7 +17,13 @@ use crate::relaties::add;
 use crate::roles::Cast;
 
 /// Posts a memoriaal of 2026-10-05 as `pen`: `cents` from the bank (1100) to account 4010.
-async fn book(app: &Application, a: VerenigingId, pen: &User, description: &str, cents: i64) -> laravel::Result<()> {
+pub(crate) async fn book(
+    app: &Application,
+    a: VerenigingId,
+    pen: &User,
+    description: &str,
+    cents: i64,
+) -> laravel::Result<()> {
     let (bank, food) = (account(a, "1100").await?, account(a, "4010").await?);
     app.post("/boekingen")
         .acting_as(pen)
@@ -36,7 +42,7 @@ async fn book(app: &Application, a: VerenigingId, pen: &User, description: &str,
     Ok(())
 }
 
-async fn last_entry(a: VerenigingId) -> laravel::Result<JournalEntry> {
+pub(crate) async fn last_entry(a: VerenigingId) -> laravel::Result<JournalEntry> {
     a.scope(async || {
         JournalEntry::query()
             .order_by(JournalEntry::id.desc())
@@ -51,7 +57,7 @@ async fn boekjaar(a: VerenigingId) -> laravel::Result<Value> {
     Ok(json!(all.first().expect("a boekjaar").id))
 }
 
-async fn use_tool(app: &Application, token: &str, tool: &str, arguments: Value) -> TestResponse {
+pub(crate) async fn use_tool(app: &Application, token: &str, tool: &str, arguments: Value) -> TestResponse {
     rpc(
         app,
         token,
@@ -62,7 +68,7 @@ async fn use_tool(app: &Application, token: &str, tool: &str, arguments: Value) 
 }
 
 /// The result of a call that succeeded.
-fn content(response: &TestResponse) -> Value {
+pub(crate) fn content(response: &TestResponse) -> Value {
     response.assert_ok();
     let result = &response.json()["result"];
     assert_eq!(result["isError"], json!(false), "{result}");
@@ -70,7 +76,7 @@ fn content(response: &TestResponse) -> Value {
 }
 
 /// Asserts that the call is a tool error, the way the app's page would refuse it.
-fn refused(response: &TestResponse) {
+pub(crate) fn refused(response: &TestResponse) {
     response.assert_ok();
     let result = &response.json()["result"];
     assert_eq!(result["isError"], json!(true), "{result}");

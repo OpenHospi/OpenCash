@@ -19,7 +19,8 @@ use crate::models::{
 use crate::rules::{BtwForm, BtwTarief, BtwTariefKind};
 
 /// The four ways the booking form starts an entry (docs/ARCHITECTURE.md 4.12).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "lowercase")]
 pub enum BookingKind {
     /// Money paid from a kas or bank account, split over cost categories.
@@ -45,11 +46,14 @@ pub enum Categories {
 
 /// A filled-in booking form, before it becomes an entry.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct Booking {
     #[validate(required.message("required"), invalid = "required")]
     pub kind: BookingKind,
     #[validate(required.message("required"), invalid = "date")]
+    #[schemars(with = "String", extend("format" = "date"))]
     pub date: Date,
     #[validate(required.message("required"), max_length(500).message("descriptionLength"))]
     pub description: String,
@@ -77,11 +81,14 @@ pub struct Booking {
         mimes("pdf", "jpg", "png", "webp", "heif").message("documentKind"),
         max_kilobytes(10240).message("documentSize")
     )]
+    #[schemars(skip)]
     pub files: Option<UploadedFile>,
 }
 
 /// A line of the form: a category with its amount, or a memoriaal line of debit or credit.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[derive(Serialize)]
 pub struct BookingLine {
     #[validate(required.message("required"))]
@@ -109,11 +116,14 @@ pub struct BookingLine {
 
 /// A booking form as its author saves it for later: any field may still be empty.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[derive(Serialize)]
 #[validate(authenticated)]
 pub struct Draft {
     #[validate(required.message("required"), invalid = "required")]
     pub kind: BookingKind,
+    #[schemars(with = "Option<String>", extend("format" = "date"))]
     pub date: Option<Date>,
     #[validate(max_length(500).message("descriptionLength"))]
     pub description: Option<String>,
@@ -130,6 +140,8 @@ pub struct Draft {
 
 /// A line of a saved form.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[derive(Serialize)]
 pub struct DraftLine {
     pub account: Option<AccountId>,

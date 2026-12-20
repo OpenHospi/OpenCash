@@ -392,6 +392,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "kostenplaatsen",
     "roles",
     "issuer_grants",
+    "mcp_writes",
     "mcp_tokens",
     "mcp_grants",
     "users",

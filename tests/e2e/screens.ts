@@ -142,7 +142,7 @@ export const screens: Screen[] = [
     })),
     { slug: 'mcp-bestuur', path: '/_fixtures/instellingen/mcp?role=bestuur' },
     { slug: 'mcp-aspirant', path: '/_fixtures/instellingen/mcp?role=aspirant' },
-    ...['', 'verlopen', 'leeg'].map((state) => ({
+    ...['', 'verlopen', 'webhook', 'leeg'].map((state) => ({
         slug: `congressus${state && `-${state}`}`,
         path: `/_fixtures/instellingen/congressus${state && `?state=${state}`}`,
     })),

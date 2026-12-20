@@ -43,6 +43,8 @@ interface Entry {
     postedAt: string;
     /** The rule that posted the entry without a click; `postedBy` turned it on. */
     automatic: 'mollie_day' | 'mollie_settlement' | 'mollie_invoice' | null;
+    /** The name of the MCP client the entry was posted through; text the client gave. */
+    via: string | null;
     /** Why it was corrected, on the reversal and the corrected entry. */
     reason: string | null;
     reverses: Linked | null;
@@ -159,6 +161,7 @@ export default function Show({
                                     {b.rule(b.rules[entry.automatic], entry.postedBy)}
                                 </dd>
                             )}
+                            {entry.via && <dd className="text-sm text-muted-foreground">{b.via(entry.via)}</dd>}
                         </div>
                         <div>
                             <dt className="text-sm text-muted-foreground">{b.when}</dt>

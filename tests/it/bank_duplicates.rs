@@ -210,7 +210,9 @@ async fn a_reordered_day_shows_both_lines_as_possible_duplicates(app: Applicatio
 
 /// The vereniging of [`a_reordered_day_shows_both_lines_as_possible_duplicates`]: the planted line
 /// and the two possible duplicates of it.
-async fn with_possible_duplicates(app: &Application) -> laravel::Result<(VerenigingId, User, [BankLineId; 2])> {
+pub(crate) async fn with_possible_duplicates(
+    app: &Application,
+) -> laravel::Result<(VerenigingId, User, [BankLineId; 2])> {
     let (a, pen) = with_second_day(app).await?;
     let stored_first = &transactions(&first_day_with(&["SPONSORING SYNTH-A", "SPONSORING SYNTH-B"]))[0];
     plant_first_version(a, stored_first).await?;

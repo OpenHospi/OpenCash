@@ -780,6 +780,7 @@ const en: Messages = {
             mollie_settlement: 'Mollie costs per payout',
             mollie_invoice: 'Btw on the Mollie invoice',
         },
+        via: (client: string) => `via ${client}`,
         rule: (rule: string, name: string) => `${rule}, turned on by ${name}`,
         document: 'Document',
         debitWhy: 'Debit and credit are the two sides of every entry: what one account gains, another gives.',
@@ -2350,6 +2351,8 @@ const en: Messages = {
             archived: 'archived',
             deceased: 'deceased',
             never: 'No members read yet.',
+            webhookRefused:
+                'Congressus refuses the webhook, so member changes arrive only with the nightly sync. Give the OpenCash user group full access to Webhooks.',
             read: (relaties: number, users: number, at: string) =>
                 `${relaties} ${relaties === 1 ? 'member' : 'members'} read on ${at}; ${users} can sign in.`,
         },

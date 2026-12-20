@@ -124,7 +124,7 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
     let entry = |number: &str, date: &str, description: &str, at: &str, total: i64| {
         json!({
             "id": number[5..].parse::<u32>().ok(), "number": number, "boekjaar": 3,
-            "date": date, "description": description, "postedBy": "Sam de Penningmeester", "postedAt": at, "automatic": null, "reason": null,
+            "date": date, "description": description, "postedBy": "Sam de Penningmeester", "postedAt": at, "automatic": null, "via": null, "reason": null,
             "reverses": null, "reversedBy": null, "corrects": null, "correctedBy": null, "total": total,
         })
     };

@@ -17,6 +17,8 @@ use crate::models::{
 // NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message is a key of
 // the frontend's `validation` messages, translated in the user's language.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct RelatieInput {
     #[validate(required.message("required"), max_length(200).message("nameLength"))]
@@ -28,7 +30,7 @@ pub struct RelatieInput {
 
 impl RelatieInput {
     /// Reads the form, with its IBAN parsed.
-    fn apply<'a>(&'a self, iban: Option<&'a opencash_bank::Iban>) -> RelatieForm<'a> {
+    pub(crate) fn apply<'a>(&'a self, iban: Option<&'a opencash_bank::Iban>) -> RelatieForm<'a> {
         RelatieForm {
             name: &self.name,
             kind: self.kind,
@@ -37,7 +39,7 @@ impl RelatieInput {
     }
 
     /// Parses the typed IBAN; an empty field names none.
-    fn iban(&self) -> laravel::Result<Option<opencash_bank::Iban>> {
+    pub(crate) fn iban(&self) -> laravel::Result<Option<opencash_bank::Iban>> {
         match self.iban.as_deref().map(str::trim).filter(|typed| !typed.is_empty()) {
             Some(typed) => match typed_iban(typed) {
                 Some(iban) => Ok(Some(iban)),

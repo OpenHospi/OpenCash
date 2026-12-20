@@ -13,6 +13,10 @@ use std::fmt;
 use laravel::time::SignedDuration;
 use laravel::url;
 
+/// The hidden context key under which a request to `/mcp` keeps its grant, which the audit record
+/// and a posted entry name.
+pub const GRANT: &str = "mcp_grant";
+
 /// How long an authorization code may be redeemed.
 // NOTE: ASVS 5.0 10.4.3: at most 1 minute at level 3, kept here although the server is level 2
 // (owner, 2026-12-20, decision 7).

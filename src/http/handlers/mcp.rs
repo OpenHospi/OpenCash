@@ -39,6 +39,7 @@ pub async fn store(
     mut request: Request,
 ) -> laravel::Result<Response> {
     let access = *request.extension::<McpAccess>().or_abort(401)?;
+    laravel::context::add_hidden(crate::mcp::GRANT, access.grant);
     let started = Instant::now();
     let call: Call = request
         .content()
