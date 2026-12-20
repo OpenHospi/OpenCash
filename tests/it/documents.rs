@@ -158,7 +158,7 @@ fn slow_pdf() -> Vec<u8> {
 }
 
 /// A stream object with the entries `dict` besides its length.
-fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
+pub(crate) fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
     [
         format!("<< {dict} /Length {} >>\nstream\n", data.len()).as_bytes(),
         data,
@@ -169,7 +169,7 @@ fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
 
 /// Numbers `objects` from 1 and writes them as a PDF with a cross-reference table, with `trailer`
 /// added to the trailer dictionary.
-fn assemble(objects: &[Vec<u8>], trailer: &str) -> Vec<u8> {
+pub(crate) fn assemble(objects: &[Vec<u8>], trailer: &str) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::with_capacity(objects.len());
     for (index, object) in objects.iter().enumerate() {
