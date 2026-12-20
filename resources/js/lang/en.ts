@@ -779,6 +779,7 @@ const en: Messages = {
             mollie_settlement: 'Mollie costs per payout',
             mollie_invoice: 'Btw on the Mollie invoice',
         },
+        via: (client: string) => `via ${client}`,
         rule: (rule: string, name: string) => `${rule}, turned on by ${name}`,
         document: 'Document',
         debitWhy: 'Debit and credit are the two sides of every entry: what one account gains, another gives.',

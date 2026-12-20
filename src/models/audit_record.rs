@@ -5,7 +5,7 @@ use laravel::model::{create, model};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{UserId, VerenigingId};
+use crate::models::{McpGrantId, UserId, VerenigingId};
 
 /// What changed. The subject of each action is named with it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -464,6 +464,8 @@ pub struct AuditRecord {
     pub subject_id: i64,
     /// The request id, the job id or the console command the change came from.
     pub source: Option<String>,
+    /// The MCP grant of the client the change came through.
+    pub mcp_grant_id: Option<McpGrantId>,
 }
 
 impl AuditRecord {
@@ -484,6 +486,7 @@ impl AuditRecord {
             action,
             subject_id,
             source: source.map(str::to_owned),
+            mcp_grant_id: laravel::context::get_hidden::<McpGrantId>(crate::mcp::GRANT),
         })
         .await
         .map(drop)

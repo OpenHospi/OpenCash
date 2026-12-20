@@ -12,7 +12,7 @@ GRANT SELECT (id, vereniging_id, description, reason), UPDATE (description, reas
     ON journal_entries TO opencash_rekey;
 GRANT SELECT (id, vereniging_id, name, counterparty, invoice_key, invoice_key_index),
     UPDATE (name, counterparty, invoice_key, invoice_key_index) ON documents TO opencash_rekey;
-GRANT SELECT, INSERT (actor_id, action, subject_id, source) ON audit_records TO opencash_rekey;
+GRANT SELECT, INSERT (actor_id, action, subject_id, source, mcp_grant_id) ON audit_records TO opencash_rekey;
 GRANT USAGE ON SEQUENCE audit_records_id_seq TO opencash_rekey;
 ";
 
