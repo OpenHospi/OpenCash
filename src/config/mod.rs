@@ -9,6 +9,7 @@ pub mod database;
 pub mod declaraties;
 pub mod invitations;
 mod logging;
+pub mod mcp;
 pub mod mollie;
 pub mod ponto;
 pub mod proxies;

@@ -208,7 +208,7 @@ async fn a_current_document_outlasts_its_boekjaar_and_goes_on_its_own_date(app: 
     let (a, pen) = vereniging(&app, "A").await?;
     let Books { first, expense, .. } = books(&app, a, &pen).await?;
     let receipt = receipt_of(a, expense).await?;
-    let file = format!("documents/{a}/{receipt}/1");
+    let file = format!("documents/{a}/{receipt}/original");
     current(&app, &pen, a, receipt, json!({ "until": null, "open": true }))
         .await
         .assert_redirect_back_without_errors();

@@ -35,6 +35,10 @@ pub enum DecisionKind {
     Rejected,
     /// The team rejected the vereniging's logo; the reason is the team's own text.
     LogoRejected,
+    /// The team approved the KvK number the vereniging asked for.
+    KvkApproved,
+    /// The team rejected the KvK number the vereniging asked for; the reason is the team's own text.
+    KvkRejected,
 }
 
 impl DecisionKind {
@@ -47,6 +51,8 @@ impl DecisionKind {
             Self::Question => "question",
             Self::Rejected => "rejected",
             Self::LogoRejected => "logo_rejected",
+            Self::KvkApproved => "kvk_approved",
+            Self::KvkRejected => "kvk_rejected",
         }
     }
 }

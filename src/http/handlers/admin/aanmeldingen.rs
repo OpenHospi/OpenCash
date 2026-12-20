@@ -6,10 +6,12 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::config::admin::AdminDashboard;
-use crate::models::{Admin, AdminLogo, AdminQuestion, AdminVereniging, Signup, VerenigingStatus};
+use crate::models::{
+    Admin, AdminKvkNumberRequest, AdminLogo, AdminQuestion, AdminVereniging, Signup, VerenigingStatus,
+};
 
-/// Lists the review queue, the pending verenigingen with the metadata of their signup, under the
-/// switch that opens and closes the signup.
+/// Lists the review queue, the pending verenigingen with the metadata of their signup and the KvK
+/// numbers verenigingen ask for later, under the switch that opens and closes the signup.
 pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> laravel::Result<Page> {
     let admin = Admin::of(&session)?;
     let mut pending = AdminVereniging::query()
@@ -40,6 +42,7 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
             signupsOpen => Signup::are_open().await?,
             pending => pending,
             questions => questions,
+            kvkRequests => AdminKvkNumberRequest::queue().await?,
         },
     ))
 }

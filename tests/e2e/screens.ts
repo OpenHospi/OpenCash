@@ -113,6 +113,10 @@ export const screens: Screen[] = [
         path: `/_fixtures/instellingen/rekeningen?banner=${banner}`,
     })),
     { slug: 'instellingen-vereniging-zonder-kvk', path: '/_fixtures/instellingen/vereniging?state=zonder-kvk' },
+    ...['kvk-opgezocht', 'kvk-aangevraagd', 'kvk-afgewezen'].map((state) => ({
+        slug: `instellingen-vereniging-${state}`,
+        path: `/_fixtures/instellingen/vereniging?state=${state}`,
+    })),
     { slug: 'instellingen-vereniging-aspirant', path: '/_fixtures/instellingen/vereniging?role=aspirant' },
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
     {

@@ -325,7 +325,8 @@ async fn a_photo_is_encoded_again_and_stored_only_encrypted(app: Application) ->
     .await
 }
 
-// NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: a PDF is kept byte for byte; only its preview is drawn.
+// NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: a PDF is kept byte for byte; a page is drawn only to
+// show it, and never stored (docs/ARCHITECTURE.md 4.10, #1210).
 #[laravel::test]
 async fn a_pdf_is_kept_as_it_came_and_shown_as_an_image(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
@@ -339,6 +340,12 @@ async fn a_pdf_is_kept_as_it_came_and_shown_as_an_image(app: Application) -> lar
         .await
         .assert_redirect();
     let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    let paths: Vec<String> = disk.all_files("documents").try_collect().await?;
+    assert_eq!(
+        paths,
+        [format!("documents/{a}/{}/original", document.id)],
+        "only the PDF is stored, no drawn page"
+    );
     let page = app
         .get(format!("/documenten/{}/pagina/1", document.id))
         .acting_as(&pen)
@@ -346,6 +353,11 @@ async fn a_pdf_is_kept_as_it_came_and_shown_as_an_image(app: Application) -> lar
         .await;
     page.assert_ok().assert_header("content-type", "image/jpeg");
     image::load_from_memory_with_format(page.bytes(), ImageFormat::Jpeg).expect("the page is a JPEG");
+    assert_eq!(
+        disk.all_files("documents").try_collect::<Vec<String>>().await?,
+        paths,
+        "the page drawn for the view is not written to the storage"
+    );
     app.get(format!("/documenten/{}/pagina/2", document.id))
         .acting_as(&pen)
         .with_session(session(a))
@@ -373,6 +385,39 @@ async fn a_pdf_is_kept_as_it_came_and_shown_as_an_image(app: Application) -> lar
         assert!(!holds(&stored, &original), "no plaintext PDF reaches the storage");
         assert!(!stored.windows(15).any(|part| part == b"Bon synthetisch"));
     }
+    Ok(())
+}
+
+// NOTE: OWASP ASVS 5.0 15.2.2: a page drawn for a view takes one of the decode slots an upload
+// takes, so views and uploads together draw at most two pages at once (#1210).
+#[laravel::test]
+async fn a_page_view_that_finds_no_decode_slot_is_refused_as_busy(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(pdf(), "factuur.pdf"))
+        .await
+        .assert_redirect();
+    let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    let view = || {
+        app.get(format!("/documenten/{}/pagina/1", document.id))
+            .acting_as(&pen)
+            .with_session(session(a))
+    };
+
+    let decoding = app.scope(async || laravel::resolve::<Decoding>().await).await?;
+    let taken = (decoding.slot().await?, decoding.slot().await?);
+    let started = Instant::now();
+    view().await.assert_status(503);
+    assert!(
+        started.elapsed() >= MAX_SLOT_WAIT,
+        "the view waited {:?}",
+        started.elapsed()
+    );
+    drop(taken);
+    view().await.assert_ok().assert_header("content-type", "image/jpeg");
     Ok(())
 }
 

@@ -61,7 +61,8 @@ impl Reopening {
 }
 
 /// Where a boekjaar stands. Only an afgesloten boekjaar opens again; a vastgesteld one is final.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "snake_case")]
 pub enum BoekjaarState {
     Open,
@@ -329,7 +330,12 @@ impl Boekjaren {
         Self::pick(Self::all(vereniging).await?, None, today()?)
     }
 
-    async fn all(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
+    /// Loads the boekjaren of `vereniging` that are not deleted, the newest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn all(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
         Boekjaar::query()
             .filter(Boekjaar::vereniging_id.eq(vereniging))
             .filter(Boekjaar::erased_on.is_null())

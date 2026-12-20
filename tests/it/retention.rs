@@ -158,7 +158,7 @@ async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: 
         .await?
         .id;
     let file = format!("documents/{a}/{receipt}");
-    disk.assert_exists(&format!("{file}/1")).await;
+    disk.assert_exists(&format!("{file}/original")).await;
     let bank = a.scope(async || account("1100").await).await?;
     let pages = reports(&books, bank);
 
@@ -216,7 +216,7 @@ async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: 
     run_on(&app, date(2035, 9, 1)).await?;
     assert!(!boekjaar_exists(a, books.first).await?, "deleted the day after");
     assert!(
-        !disk.exists(&format!("{file}/1")).await?,
+        !disk.exists(&format!("{file}/original")).await?,
         "the receipt left the storage"
     );
     assert!(boekjaar_exists(a, books.third).await?);
