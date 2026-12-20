@@ -12,10 +12,10 @@ use laravel::time::SignedDuration;
 
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, BankStatement, PontoAccount, PontoConnection, PontoConnectionError, ReadOutcome,
-    VerenigingId, today,
+    AuditAction, AuditRecord, BankStatement, ForeignLine, PontoAccount, PontoConnection, PontoConnectionError,
+    ReadOutcome, VerenigingId, today,
 };
-use crate::ponto::{Access, PontoClient, PontoError, SynchronizationStatus, WebhookKeys};
+use crate::ponto::{Access, PontoClient, PontoError, PontoLine, SynchronizationStatus, WebhookKeys};
 
 /// The source an audit record names for a read on the schedule.
 const SCHEDULE: &str = "ponto-read";
@@ -251,11 +251,21 @@ impl PontoConnection {
                 .await
                 .map_err(PontoConnectionError::Ponto)?;
             let mut lines = Vec::with_capacity(transactions.len());
+            let mut foreign = Vec::new();
             for transaction in &transactions {
-                lines.extend(transaction.to_bank().map_err(PontoConnectionError::Ponto)?);
+                match transaction.to_line().map_err(PontoConnectionError::Ponto)? {
+                    Some(PontoLine::Euro(line)) => lines.push(line),
+                    Some(PontoLine::Foreign(line)) => foreign.push(line),
+                    None => {}
+                }
             }
+            // NOTE: decision of 2026-12-20 on #1124: a line in another currency waits for the
+            // penningmeester, so the read goes on.
             vereniging
-                .scope(async || BankStatement::store_read(vereniging, bank, starts_on, &lines, SCHEDULE).await)
+                .scope(async || {
+                    BankStatement::store_read(vereniging, bank, starts_on, &lines, SCHEDULE).await?;
+                    ForeignLine::store_read(vereniging, bank, starts_on, &foreign, SCHEDULE).await
+                })
                 .await?;
         }
 

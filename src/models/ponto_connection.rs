@@ -66,8 +66,6 @@ pub enum ReadOutcome {
     Unreachable,
     /// Ponto answered in a form OpenCash does not read.
     Unreadable,
-    /// Ponto gave a transaction in another currency than the euro.
-    ForeignCurrency,
     /// Ponto refused a call of the read.
     Refused,
 }
@@ -85,7 +83,6 @@ impl ReadOutcome {
             PontoError::Refused { status, .. } if *status < 500 => Some(Self::Refused),
             PontoError::Refused { .. } | PontoError::Unreachable(_) | PontoError::Slow(_) => Some(Self::Unreachable),
             PontoError::Unreadable(_) => Some(Self::Unreadable),
-            PontoError::ForeignCurrency => Some(Self::ForeignCurrency),
         }
     }
 }

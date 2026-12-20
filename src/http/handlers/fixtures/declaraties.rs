@@ -15,8 +15,8 @@ use super::{
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger, and the
 /// Congressus sale invoices that wait as proposals; with `?state=bankwijziging` a booked line the
-/// bank changed afterwards, and `?banner=ponto-verlopen`, `ponto-onbereikbaar` and `ponto-valuta`
-/// with reading through Ponto stopped.
+/// bank changed afterwards, with `?state=valuta` a line in another currency, and `?banner=ponto-verlopen` and `?banner=ponto-onbereikbaar` with
+/// reading through Ponto stopped.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let mut ledger = accounts(4)?;
     for account in &mut ledger {
@@ -79,6 +79,12 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
                   "figures": { "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0, "gap": false, "ponto": false } },
             ]),
             lines => bank_lines(&ledger, &variant),
+            "foreignLines" => if variant.state == "valuta" {
+                json!([{ "id": 41, "account": "Bank", "date": "2026-09-14", "counterparty": "Synthetic Print Ltd",
+                         "iban": "GB-SYNTH-0042", "description": "Invoice 77 posters", "currency": "GBP", "amount": "-149.5" }])
+            } else {
+                json!([])
+            },
             parked => 0,
             "changedByBank" => if variant.state == "bankwijziging" {
                 json!([{ "id": 31, "account": "Bank", "date": "2026-09-12", "counterparty": "Drukkerij Synthetisch",
@@ -96,7 +102,6 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
             "pontoConsent" => match variant.banner.as_str() {
                 "ponto-verlopen" => json!({ "endsAt": null, "account": null, "lapsed": true, "stopped": null, "readAt": "2026-12-18T15:00:00Z" }),
                 "ponto-onbereikbaar" => json!({ "endsAt": null, "account": null, "lapsed": false, "stopped": "unreachable", "readAt": "2026-12-18T15:00:00Z" }),
-                "ponto-valuta" => json!({ "endsAt": null, "account": null, "lapsed": false, "stopped": "foreign_currency", "readAt": "2026-12-18T15:00:00Z" }),
                 _ => Value::Null,
             },
         },
@@ -163,6 +168,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             }]),
             parked => 0,
             "changedByBank" => json!([]),
+            "foreignLines" => json!([]),
             invoices => json!([]),
             receivables => Value::Null,
             ledgerAccounts => ledger,

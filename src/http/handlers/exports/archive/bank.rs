@@ -10,7 +10,7 @@ use opencash_money::Cents;
 
 use super::Archive;
 use crate::encryption::{self, KeyError};
-use crate::models::{BankFile, Boekjaar, LineDetails};
+use crate::models::{BankFile, Boekjaar, ForeignLine, JournalEntry, LineDetails};
 
 #[derive(db::FromRow)]
 struct BankAccountRow {
@@ -162,6 +162,57 @@ pub(super) async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel:
                 "iban_tegenpartij",
                 "omschrijving",
                 "code",
+                "boeking",
+            ],
+            &table,
+        )
+        .await?;
+
+    let lines = ForeignLine::query()
+        .filter(
+            ForeignLine::vereniging_id.eq(vereniging)
+                & ((ForeignLine::booked_on.ge(starts_on) & ForeignLine::booked_on.le(ends_on))
+                    | ForeignLine::journal_entry_id.is_null()),
+        )
+        .order_by(ForeignLine::booked_on)
+        .order_by(ForeignLine::id)
+        .get()
+        .await?;
+    let mut table = Vec::with_capacity(lines.len());
+    for line in lines {
+        let details = line.decrypt_details().await?;
+        let entry = match line.journal_entry_id {
+            Some(id) => JournalEntry::query()
+                .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.eq(id))
+                .first_or_fail()
+                .await?
+                .number
+                .to_string(),
+            None => String::new(),
+        };
+        table.push(vec![
+            ibans.get(&line.bank_account_id.into()).cloned().unwrap_or_default(),
+            line.booked_on.to_string(),
+            line.currency,
+            line.amount,
+            details.counterparty.unwrap_or_default(),
+            details.account.unwrap_or_default(),
+            details.description,
+            entry,
+        ]);
+    }
+
+    archive
+        .csv(
+            "bankregels-andere-valuta.csv",
+            &[
+                "iban",
+                "datum",
+                "valuta",
+                "bedrag",
+                "tegenpartij",
+                "rekening_tegenpartij",
+                "omschrijving",
                 "boeking",
             ],
             &table,

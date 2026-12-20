@@ -517,6 +517,6 @@ fn booked(statement: &Statement) -> laravel::Result<(&BankBalance, &BankBalance)
 }
 
 /// Turns a date of the reader into the framework's date.
-fn civil(date: jiff::civil::Date) -> laravel::Result<Date> {
+pub(super) fn civil(date: jiff::civil::Date) -> laravel::Result<Date> {
     Date::new(date.year(), date.month(), date.day()).ok().or_abort(500)
 }

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useFormat, useMessages } from '@/lang';
 
 /** Why the last read through Ponto stopped, when nothing on OpenCash's side renews it. */
-export type PontoStopped = 'blocked' | 'unreachable' | 'unreadable' | 'foreign_currency' | 'refused';
+export type PontoStopped = 'blocked' | 'unreachable' | 'unreadable' | 'refused';
 
 /**
  * The state of Ponto for whoever may act on it, as the server reports it: a bank's consent that
@@ -59,7 +59,7 @@ export function PontoConsentBanner({ consent }: { consent: PontoConsent | null }
                 </Alert>
             )}
             {stopped && (
-                <Alert variant={stopped === 'blocked' || stopped === 'foreign_currency' ? 'destructive' : 'default'}>
+                <Alert variant={stopped === 'blocked' ? 'destructive' : 'default'}>
                     <TriangleAlertIcon />
                     <AlertTitle>{c.stoppedTitles[stopped]}</AlertTitle>
                     <AlertDescription>{`${c.stopped[stopped]}${since}`}</AlertDescription>

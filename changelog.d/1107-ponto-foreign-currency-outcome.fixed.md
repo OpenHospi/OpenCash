@@ -1,1 +1,1 @@
-- When a read through Ponto stops on a line in another currency than the euro, or on an answer OpenCash cannot read, Te verwerken, Bankrekeningen and the Ponto page say so, where they said that Ponto could not be reached.
+- When a read through Ponto stops on an answer OpenCash cannot read, Te verwerken, Bankrekeningen and the Ponto page say so, where they said that Ponto could not be reached.

@@ -8,9 +8,10 @@
 //! days alone.
 
 use app::models::{
-    AuditAction, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, ReadOutcome, User,
-    VerenigingId,
+    AccountId, AuditAction, BankStatement, Boekjaar, ForeignLine, JournalEntry, JournalLine, Length,
+    PONTO as SOURCE_PONTO, PontoConnection, PontoRead, ReadOutcome, User, VerenigingId,
 };
+use app::ponto::{PontoError, PontoLine, Transaction};
 use laravel::db;
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
@@ -20,7 +21,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::bank_import::{Line, camt, iban, lines, number, register, upload};
-use crate::database::{unique_id, with_own_database};
+use crate::database::{check_now, unique_id, with_own_database};
 use crate::ponto::{
     ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, REFRESH, SETTINGS, SYNCHRONIZATION, account, accounts,
     actions, connect, connection, idempotency_key, ponto, ponto_after, tokens, with_ponto,
@@ -701,43 +702,210 @@ async fn a_read_takes_amounts_exactly_and_shows_pontos_balance(app: Application)
     Ok(())
 }
 
-// NOTE: reliability.md, "Currency is EUR": a line in another currency stops the read of its account
-// and stores nothing of it.
+/// A transaction of `amount` dollars with the counterparty Synthetic Vendor.
+fn dollars(id: &str, amount: &str) -> Value {
+    let mut line = transaction(id, amount, "2026-10-05T08:35:24.000Z");
+    line["attributes"]["currency"] = json!("USD");
+    line["attributes"]["counterpartName"] = json!("Synthetic Vendor");
+    line["attributes"]["counterpartReference"] = json!("SYNTH-4421");
+    line["attributes"]["remittanceInformation"] = json!("Invoice 77");
+    line
+}
+
+/// The waiting lines in another currency on Te verwerken, as `user` sees them.
+async fn foreign_lines(app: &Application, vereniging: VerenigingId, user: &User) -> Vec<Value> {
+    let page = as_user(app.get("/te-verwerken"), vereniging, user)
+        .await
+        .assert_inertia();
+    page.prop("foreignLines")
+        .and_then(Value::as_array)
+        .cloned()
+        .expect("foreignLines")
+}
+
+// NOTE: reliability.md, "Currency is EUR" and decision of 2026-12-20 on #1124: a line in another
+// currency is never turned into euros; it waits apart, and the read of its account goes on.
 #[laravel::test(app = with_ponto)]
-async fn a_line_in_another_currency_stores_nothing(app: Application) -> laravel::Result<()> {
-    let (a, pen) = linked(&app, "A").await?;
-    let mut dollars = transaction(
-        "00000000-0000-4000-8000-0000000071d1",
-        "12.5",
-        "2026-10-05T08:35:24.000Z",
-    );
-    dollars["attributes"]["currency"] = json!("USD");
+async fn a_line_in_another_currency_waits_and_the_read_goes_on(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    register(&app, a, &cast.pen, 1).await.assert_redirect();
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+        connect(&app, a, &cast.pen).await;
+    }
+    let (b, pen_b) = vereniging(&app, "B").await?;
     let _http = reading(vec![
         transaction("00000000-0000-4000-8000-0000000071d2", "10", "2026-10-04T08:35:24.000Z"),
-        dollars,
+        dollars("00000000-0000-4000-8000-0000000071d1", "-12.50"),
+        dollars("00000000-0000-4000-8000-0000000071d3", "0.00"),
+        transaction("00000000-0000-4000-8000-0000000071d4", "20", "2026-10-06T08:35:24.000Z"),
     ]);
 
-    assert!(PontoConnection::read(a, None).await.is_err());
-    assert!(lines(a).await?.is_empty());
+    PontoConnection::read(a, None).await?;
+    PontoConnection::read(a, None).await?;
 
-    // Trying again changes nothing, so the pages name the currency and Koppelingen asks for
-    // attention, where a Ponto that does not answer would only be retried.
-    let outcome = a
-        .scope(async || PontoConnection::of(a).await)
-        .await?
-        .expect("a connection")
-        .read_outcome;
-    assert_eq!(outcome, Some(ReadOutcome::ForeignCurrency));
-    for path in ["/te-verwerken", "/settings/bankrekeningen", SETTINGS] {
-        let page = as_user(app.get(path), a, &pen).await.assert_inertia();
-        let consent = match path {
-            SETTINGS => page.prop("details").expect("details")["consent"].clone(),
-            _ => page.prop("pontoConsent").cloned().expect("a banner"),
-        };
-        assert_eq!(consent["stopped"], "foreign_currency", "{path}");
+    let euro: Vec<i64> = lines(a).await?.iter().map(|line| line.cents.get()).collect();
+    assert_eq!(
+        euro,
+        [1_000, 2_000],
+        "every euro line is read, the dollars are not among them"
+    );
+    let outcome = connection(a).await?.expect("a connection").read_outcome;
+    assert_eq!(outcome, Some(ReadOutcome::Read));
+    assert_eq!(
+        actions(a, AuditAction::BankForeignLineRead).await?,
+        1,
+        "read twice, stored once"
+    );
+    let stored = a
+        .scope(async || {
+            db::query!("SELECT details, currency, amount FROM bank_foreign_lines")
+                .select_as::<(Vec<u8>, String, String)>()
+                .await
+        })
+        .await?;
+    assert_eq!(stored.len(), 1, "a zero amount moves no money");
+    assert_eq!((stored[0].1.as_str(), stored[0].2.as_str()), ("USD", "-12.5"));
+    let plaintext = String::from_utf8_lossy(&stored[0].0);
+    assert!(!plaintext.contains("Synthetic Vendor") && !plaintext.contains("Invoice 77"));
+
+    for user in [&cast.pen, &cast.bestuurslid, &cast.kascommissie, &cast.aspirant] {
+        let waiting = foreign_lines(&app, a, user).await;
+        assert_eq!(waiting.len(), 1);
+        assert_eq!(waiting[0]["date"], "2026-10-05");
+        assert_eq!(waiting[0]["currency"], "USD");
+        assert_eq!(waiting[0]["amount"], "-12.5");
+        assert_eq!(waiting[0]["counterparty"], "Synthetic Vendor");
+        assert_eq!(waiting[0]["iban"], "SYNTH-4421");
+        assert!(
+            waiting[0]["description"]
+                .as_str()
+                .is_some_and(|text| text.contains("Invoice 77"))
+        );
     }
-    let page = as_user(app.get(SETTINGS), a, &pen).await.assert_inertia();
-    assert_eq!(page.prop("integration").expect("integration")["status"], "attention");
+    as_user(app.get("/te-verwerken"), a, &cast.lid).await.assert_forbidden();
+    assert!(
+        foreign_lines(&app, b, &pen_b).await.is_empty(),
+        "another vereniging sees nothing"
+    );
+
+    // Nothing stopped, so no page shows a stop and Koppelingen asks for nothing.
+    for path in ["/te-verwerken", "/settings/bankrekeningen"] {
+        let page = as_user(app.get(path), a, &cast.pen).await.assert_inertia();
+        let banner = page.prop("pontoConsent").cloned().unwrap_or(Value::Null);
+        assert!(banner.is_null() || banner["stopped"].is_null(), "{path}");
+    }
+    let page = as_user(app.get(SETTINGS), a, &cast.pen).await.assert_inertia();
+    assert!(page.prop("details").expect("details")["consent"]["stopped"].is_null());
+    assert_ne!(page.prop("integration").expect("integration")["status"], "attention");
+
+    Ok(())
+}
+
+// NOTE: RFC 8259 section 6 and ISO 4217: an amount in another currency is kept exactly as Ponto
+// wrote it, never rounded; an exponent, too many decimals or a currency code that is not ISO is
+// refused.
+#[test]
+fn an_amount_in_another_currency_is_read_exactly_or_refused() {
+    // The amount goes in as JSON text, as Ponto writes it; a `Value` would rewrite `1e3`.
+    let read = |amount: &str, currency: &str| {
+        let mut line = dollars("00000000-0000-4000-8000-0000000071f1", "0");
+        line["attributes"]["amount"] = json!("AMOUNT");
+        line["attributes"]["currency"] = json!(currency);
+        let text = line.to_string().replace("\"AMOUNT\"", amount);
+        serde_json::from_str::<Transaction>(&text)
+            .expect("a transaction")
+            .to_line()
+    };
+    let amount = |amount: &str| match read(amount, "USD") {
+        Ok(Some(PontoLine::Foreign(line))) => Some(line.amount),
+        _ => None,
+    };
+    assert_eq!(amount("-465.33").as_deref(), Some("-465.33"));
+    assert_eq!(amount("1500").as_deref(), Some("1500"));
+    assert_eq!(amount("0.123456789").as_deref(), Some("0.123456789"));
+    assert!(matches!(read("0", "USD"), Ok(None)));
+    for refused in ["1e3", "0.1234567891", "1234567890123456789"] {
+        assert!(
+            matches!(read(refused, "USD"), Err(PontoError::Unreadable("amount"))),
+            "{refused}"
+        );
+    }
+    assert!(matches!(read("12.5", "usd"), Err(PontoError::Unreadable("currency"))));
+}
+
+// NOTE: decision of 2026-12-20 on #1124: the penningmeester books a line in another currency as a
+// memoriaal at the euro amount they enter; the line is booked once and only in its vereniging.
+#[laravel::test(app = with_ponto)]
+async fn a_line_in_another_currency_is_booked_at_the_euro_amount_entered(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    register(&app, a, &cast.pen, 1).await.assert_redirect();
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+        connect(&app, a, &cast.pen).await;
+    }
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    {
+        let _http = reading(vec![dollars("00000000-0000-4000-8000-0000000071e1", "-12.50")]);
+        PontoConnection::read(a, None).await?;
+    }
+    let line = foreign_lines(&app, a, &cast.pen).await[0]["id"]
+        .as_i64()
+        .expect("an id");
+    let costs = number(a, "4300").await?;
+    let bank = number(a, "1100").await?;
+    let book = || {
+        app.post(format!("/te-verwerken/valuta/{line}/boeking")).json(json!({
+            "account": costs,
+            "description": "Invoice 77",
+            "cents": 1_137,
+        }))
+    };
+
+    for user in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
+        as_user(book(), a, user).await.assert_forbidden();
+    }
+    as_user(book(), b, &pen_b).await.assert_not_found();
+    as_user(
+        app.post(format!("/te-verwerken/valuta/{line}/boeking"))
+            .json(json!({ "account": costs, "description": "Invoice 77", "cents": 0 })),
+        a,
+        &cast.pen,
+    )
+    .await
+    .assert_invalid(&["cents"]);
+    assert_eq!(foreign_lines(&app, a, &cast.pen).await.len(), 1);
+
+    as_user(book(), a, &cast.pen).await.assert_redirect();
+    a.scope(async || {
+        check_now().await?;
+        let entry = ForeignLine::query()
+            .first_or_fail()
+            .await?
+            .journal_entry_id
+            .expect("the line has its entry");
+        let posted = JournalEntry::find_or_fail(entry).await?;
+        assert_eq!(posted.booked_on.to_string(), "2026-10-05");
+        let booked: Vec<(AccountId, i64)> = JournalLine::query()
+            .filter(JournalLine::journal_entry_id.eq(posted.id))
+            .order_by(JournalLine::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|line| (line.account_id, line.amount.get()))
+            .collect();
+        // Money out is a credit on the bank's ledger account.
+        assert_eq!(booked, [(costs, 1_137), (bank, -1_137)]);
+        Ok(())
+    })
+    .await?;
+    assert_eq!(actions(a, AuditAction::BankForeignLineProcessed).await?, 1);
+    assert!(foreign_lines(&app, a, &cast.pen).await.is_empty());
+    as_user(book(), a, &cast.pen)
+        .await
+        .assert_invalid_messages(&[("account", "bankLineProcessed")]);
 
     Ok(())
 }

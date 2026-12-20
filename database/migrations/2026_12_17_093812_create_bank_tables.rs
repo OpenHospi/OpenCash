@@ -81,6 +81,30 @@ END $$;
 CREATE TRIGGER kept_whole BEFORE TRUNCATE ON bank_lines
     FOR EACH STATEMENT EXECUTE FUNCTION bank_lines_not_truncated();
 
+-- A line in another currency is kept as it came too: it gets its entry once, and the rekey user
+-- rewrites its ciphertexts and blind index only.
+CREATE FUNCTION bank_foreign_lines_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+    IF TG_OP = 'UPDATE'
+        AND (NEW.id, NEW.vereniging_id, NEW.bank_account_id, NEW.booked_on, NEW.currency, NEW.amount)
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.bank_account_id, OLD.booked_on, OLD.currency,
+             OLD.amount) THEN
+        IF OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
+            AND (NEW.key, NEW.key_index, NEW.details) IS NOT DISTINCT FROM (OLD.key, OLD.key_index, OLD.details) THEN
+            RETURN NEW;
+        END IF;
+        IF current_user = 'opencash_rekey' AND NEW.journal_entry_id IS NOT DISTINCT FROM OLD.journal_entry_id THEN
+            RETURN NEW;
+        END IF;
+    END IF;
+    RAISE EXCEPTION 'a bank line in another currency is kept, and gets its entry once'
+        USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'bank_foreign_lines_kept';
+END $$;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON bank_foreign_lines
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION bank_foreign_lines_kept();
+CREATE TRIGGER kept_whole BEFORE TRUNCATE ON bank_foreign_lines
+    FOR EACH STATEMENT EXECUTE FUNCTION bank_lines_not_truncated();
+
 -- NOTE: RGS 3.9: BLimBan holds the bank accounts, so only such an account takes a bank account.
 CREATE FUNCTION bank_account_ledger() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
@@ -101,10 +125,14 @@ ALTER TABLE bank_statements ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON bank_statements USING (vereniging_id = current_vereniging());
 ALTER TABLE bank_lines ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON bank_lines USING (vereniging_id = current_vereniging());
+ALTER TABLE bank_foreign_lines ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON bank_foreign_lines USING (vereniging_id = current_vereniging());
 
 GRANT SELECT (id, vereniging_id, details, line_key, counterparty_index, bank_changes),
     UPDATE (details, line_key, counterparty_index, bank_changes)
     ON bank_lines TO opencash_rekey;
+GRANT SELECT (id, vereniging_id, key, key_index, details), UPDATE (key, key_index, details)
+    ON bank_foreign_lines TO opencash_rekey;
 ";
 
 // A bank account of the vereniging, its imported statements and their lines. The IBANs and the
@@ -252,6 +280,52 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "bank_lines_duplicate_unbooked_check",
                 db::raw!("duplicate IS DISTINCT FROM 'confirmed' OR journal_entry_id IS NULL"),
+            );
+        })
+        .await?;
+    // NOTE: reliability.md, Money: a line in another currency than the euro is never turned into
+    // euros or added to a euro sum, so it is kept apart, as Ponto gave it, until the penningmeester
+    // books it at the euro amount they enter (#1124).
+    tx.schema()
+        .create("bank_foreign_lines", |table| {
+            table.id();
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.foreign_id("bank_account_id");
+            // The line key, encrypted as record `bank_foreign_lines/<id>/key`, and its blind index,
+            // which keeps the line stored once.
+            table.binary("key");
+            table.binary("key_index");
+            table.date("booked_on");
+            table.text("currency");
+            // The amount in `currency` as the exact decimal Ponto gave, credit positive.
+            table.text("amount");
+            // The counterparty and the texts, encrypted as record `bank_foreign_lines/<id>/details`.
+            table.binary("details");
+            table.foreign_id("journal_entry_id").nullable();
+            table.unique(["vereniging_id", "bank_account_id", "key_index"]);
+            table.unique(["vereniging_id", "journal_entry_id"]);
+            table
+                .foreign(["vereniging_id", "bank_account_id"])
+                .references("bank_accounts", ["vereniging_id", "id"]);
+            table
+                .foreign(["vereniging_id", "journal_entry_id"])
+                .references("journal_entries", ["vereniging_id", "id"]);
+            table.check(
+                "bank_foreign_lines_currency_check",
+                db::raw!("currency ~ '^[A-Z][A-Z][A-Z]$' AND currency <> 'EUR'"),
+            );
+            table.check(
+                "bank_foreign_lines_amount_check",
+                db::raw!("amount ~ '^-?(0|[1-9][0-9]{{0,17}})(\\.[0-9]{{0,8}}[1-9])?$' AND amount !~ '^-?0$'"),
+            );
+            table.check(
+                "bank_foreign_lines_sealed_check",
+                db::raw!(
+                    "length(key) > 29 AND get_byte(key, 0) = 1 AND length(details) > 29 AND get_byte(details, 0) = 1"
+                ),
             );
         })
         .await?;

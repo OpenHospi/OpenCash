@@ -21,6 +21,7 @@ import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/
 import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
 import { Collection } from '@/components/congressus-collection';
 import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
+import { type ForeignLine, ForeignLines } from '@/components/foreign-lines';
 import { FormDialog } from '@/components/form-dialog';
 import { type MollieDay, MollieDays } from '@/components/mollie-days';
 import {
@@ -91,6 +92,8 @@ interface Props {
     pontoConsent: PontoConsent | null;
     /** The booked lines the bank changed afterwards, until the penningmeester marks them seen. */
     changedByBank: ChangedLine[];
+    /** The lines in another currency than the euro, which wait for a booking in euro. */
+    foreignLines: ForeignLine[];
 }
 
 /** A part of a bank line the bank changed after it was booked. */
@@ -132,6 +135,7 @@ export default function TeVerwerken({
     receivables,
     pontoConsent,
     changedByBank,
+    foreignLines,
     ...choices
 }: Props) {
     const t = useMessages();
@@ -168,6 +172,7 @@ export default function TeVerwerken({
                 </Alert>
             )}
             {changedByBank.length > 0 && <ChangedByBank lines={changedByBank} canBook={canBook} />}
+            {foreignLines.length > 0 && <ForeignLines lines={foreignLines} canBook={canBook} {...choices} />}
             {due.length > 0 && <Due due={due} />}
             {mollie.length > 0 && <MollieDays days={mollie} canBook={canBook} {...choices} />}
             {invoices.length > 0 && (
