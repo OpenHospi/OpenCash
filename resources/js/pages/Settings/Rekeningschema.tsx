@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { InfoIcon, PencilIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -271,9 +271,11 @@ function AccountRow({
     const r = t.rekeningschema;
     const [error, setError] = useState<string | null>(null);
     const label = `${account.number} ${account.name}`;
+    const message = error && validationMessage(t, error);
 
     return (
-        <TableRow>
+        // The hover tint takes the error text under 4.5:1 (WCAG 1.4.3), so a row with an error keeps its background.
+        <TableRow className={message ? 'hover:bg-transparent' : undefined}>
             <TableCell className="tabular-nums">{account.number}</TableCell>
             <TableCell className="whitespace-normal">
                 <span className="flex flex-wrap items-center gap-2">
@@ -291,7 +293,19 @@ function AccountRow({
                         </Tooltip>
                     )}
                 </span>
-                {error && <FieldError>{error}</FieldError>}
+                {message && (
+                    <FieldError>
+                        {message}
+                        {error === 'accountCongressusDebiteuren' && (
+                            <>
+                                {' '}
+                                <Link href="/settings/koppelingen/mollie" className="underline underline-offset-4">
+                                    {r.mollieSettings}
+                                </Link>
+                            </>
+                        )}
+                    </FieldError>
+                )}
             </TableCell>
             <TableCell className="hidden md:table-cell">
                 <KindBadge kind={account.kind} />
@@ -309,7 +323,7 @@ function AccountRow({
                             {
                                 preserveScroll: true,
                                 onSuccess: () => setError(null),
-                                onError: (errors) => setError(validationMessage(t, errors.enabled ?? '')),
+                                onError: (errors) => setError(errors.enabled ?? ''),
                             },
                         )
                     }
