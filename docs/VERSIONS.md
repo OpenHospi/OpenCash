@@ -145,6 +145,7 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 | RFC 3986 | Uniform Resource Identifier (URI): Generic Syntax, sha256 `3102dae4b68cebe40337730312fcb612297b8928547267e8b3d1ee6002b2d683` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 4180 | Common Format and MIME Type for Comma-Separated Values (CSV) Files, sha256 `5d9ec035aa40c0108362cb767c9e2d08c30f7225cb2a4715f484cb13c29b5f21` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 4291 | IP Version 6 Addressing Architecture, sha256 `4d58dff6b432d5d524bf3a3b7f0337a4177fa65f92ed72f2a92e97b471de48b2` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
+| RFC 4648 | The Base16, Base32, and Base64 Data Encodings, sha256 `84e14418f795d503be5f34bf23ce4ebaa119e9ec7c9f667d8caeb111385b178f` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 5035 | Enhanced Security Services (ESS) Update: Adding CertID Algorithm Agility, sha256 `7c4a793911463367bd777e6d6104e52ec709f0c553da237cdf6782ee49b6d32b` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 5280 | Internet X.509 Public Key Infrastructure Certificate and Certificate Revocation List (CRL) Profile, sha256 `a2f2628c0a83b873fc4786abd921f9b2c02395954b655d190bf16b831633345d` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 5321 | Simple Mail Transfer Protocol, sha256 `7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |

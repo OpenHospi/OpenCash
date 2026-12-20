@@ -17,6 +17,10 @@ use laravel::url;
 /// and a posted entry name.
 pub const GRANT: &str = "mcp_grant";
 
+/// The largest request to `/mcp`, in megabytes of 1,048,576 bytes: a file a tool takes is up to
+/// 10 MB, which base64 writes in under 14 MB (RFC 4648 section 4).
+pub const MAX_BODY_MEGABYTES: usize = 14;
+
 /// How long an authorization code may be redeemed.
 // NOTE: ASVS 5.0 10.4.3: at most 1 minute at level 3, kept here although the server is level 2
 // (owner, 2026-12-20, decision 7).

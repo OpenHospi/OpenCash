@@ -77,21 +77,38 @@ impl Caller {
     ///
     /// # Errors
     ///
-    /// Returns a message for the client when the work was refused as the app's page refuses it (a
-    /// `403`, a `404`, another client error), or failed; on a failure the request answers `500`
-    /// with the error itself, so it reaches the error report and never the client.
-    // NOTE: rmcp serves each request on a task it spawns with `tokio::spawn`, which has no framework
-    // context (laravel-rust `context.md`, "Spawned tasks"), so the work runs back in the request's.
+    /// Returns the messages of [`Caller::unscoped`].
     pub async fn run<T, F, Fut>(&self, work: F) -> Result<T, String>
     where
         T: Send + 'static,
         F: FnOnce(Arc<User>) -> Fut + Send + 'static,
         Fut: Future<Output = laravel::Result<T>> + Send + 'static,
     {
+        let vereniging = self.access.vereniging;
+        self.unscoped(move |user| vereniging.scope(async move || work(user).await))
+            .await
+    }
+
+    /// Runs `work` as the user in the request's task, outside the vereniging's scope and its
+    /// database transaction: for reading a file, which holds no connection while it decodes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message for the client when the work was refused as the app's page refuses it (a
+    /// `403`, a `404`, another client error), or failed; on a failure the request answers `500`
+    /// with the error itself, so it reaches the error report and never the client.
+    // NOTE: rmcp serves each request on a task it spawns with `tokio::spawn`, which has no framework
+    // context (laravel-rust `context.md`, "Spawned tasks"), so the work runs back in the request's.
+    pub async fn unscoped<T, F, Fut>(&self, work: F) -> Result<T, String>
+    where
+        T: Send + 'static,
+        F: FnOnce(Arc<User>) -> Fut + Send + 'static,
+        Fut: Future<Output = laravel::Result<T>> + Send + 'static,
+    {
         let (sender, answer) = oneshot::channel();
-        let (user, vereniging) = (Arc::clone(&self.user), self.access.vereniging);
+        let user = Arc::clone(&self.user);
         let job: Job = Box::pin(async move {
-            let answered = match vereniging.scope(async move || work(user).await).await {
+            let answered = match work(user).await {
                 Ok(value) => Ok(value),
                 Err(error) => match (error.status(), error.downcast_ref::<InvalidInput>()) {
                     (StatusCode::FORBIDDEN, _) => match error.downcast_ref::<DeclaratieError>() {
@@ -249,7 +266,8 @@ pub fn service() -> laravel::Result<StreamableHttpService<McpServer, NeverSessio
         .with_json_response(true)
         .with_stateless_protocol_metadata_required(true)
         .with_allowed_hosts([host])
-        .with_allowed_origins([origin]);
+        .with_allowed_origins([origin])
+        .with_max_request_body_bytes(super::MAX_BODY_MEGABYTES * 1024 * 1024);
 
     Ok(StreamableHttpService::new(
         || Ok(McpServer::default()),

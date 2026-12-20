@@ -9,9 +9,11 @@ use std::collections::HashMap;
 
 use app::mcp::Scopes;
 use app::models::{
-    AuditAction, AuditRecord, BankLine, Begroting, Boekjaar, Concept, Declaratie, DeclaratieStatus, JournalEntry,
-    JournalEntryId, Kostenplaats, McpGrant, Relatie, RelatieId, Subkostenplaats, User, VerenigingId,
+    AuditAction, AuditRecord, BankLine, Begroting, Boekjaar, Concept, Declaratie, DeclaratieStatus, Document,
+    JournalEntry, JournalEntryId, Kostenplaats, McpGrant, Relatie, RelatieId, Subkostenplaats, User, VerenigingId,
 };
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -21,7 +23,7 @@ use serde_json::{Value, json};
 use crate::bank_duplicates::with_possible_duplicates;
 use crate::bank_import::{imported, lines, number};
 use crate::database::check_now;
-use crate::declaraties::{account, last, submit};
+use crate::declaraties::{account, last, photo, submit};
 use crate::documents::session;
 use crate::mcp_read_tools::{book, content, last_entry, refused, use_tool};
 use crate::mcp_server::{connect, rpc, scopes};
@@ -83,7 +85,19 @@ async fn writes(a: VerenigingId, entry: &Value) -> laravel::Result<Vec<(&'static
             "reject_declaratie",
             json!({ "declaratie": 1, "rejection": { "reason": "Geen bon" } }),
         ),
+        ("book_congressus_invoice", json!({ "invoice": 1, "booking": {} })),
+        ("skip_congressus_invoices", json!({ "skipping": { "invoices": [1] } })),
+        (
+            "upload_document",
+            json!({ "file": sent("bon.png", &photo()), "entry": entry }),
+        ),
+        ("link_document", json!({ "document": 1, "entry": entry })),
     ])
+}
+
+/// A file as a client sends it.
+fn sent(name: &str, bytes: &[u8]) -> Value {
+    json!({ "name": name, "content": STANDARD.encode(bytes) })
 }
 
 /// Calls `tool` once with its own idempotency key.
@@ -177,6 +191,7 @@ async fn every_write_tool_says_what_it_changes(app: Application) -> laravel::Res
 
     let destructive = [
         "approve_declaratie",
+        "skip_congressus_invoices",
         "decide_duplicate",
         "reject_declaratie",
         "update_relatie",
@@ -347,6 +362,7 @@ async fn the_write_tools_change_nothing_of_another_vereniging(app: Application) 
     let b_member = b.scope(async || crate::verenigingen::member("lidb").await).await?;
     submit(&app, b, &b_member, 42_017, 3).await.assert_redirect();
     let b_declaratie = last(b).await?.id;
+    let b_document = last(b).await?.document_id;
     let b_kostenplaats = b
         .scope(async || Ok(Kostenplaats::query().first_or_fail().await?.id))
         .await?;
@@ -360,7 +376,8 @@ async fn the_write_tools_change_nothing_of_another_vereniging(app: Application) 
             "book_bank_line" | "decide_duplicate" => arguments["line"] = json!(b_line),
             "approve_declaratie" | "reject_declaratie" => arguments["declaratie"] = json!(b_declaratie),
             "create_subkostenplaats" => arguments["subkostenplaats"]["kostenplaats_id"] = json!(b_kostenplaats),
-            "correct_entry" => {}
+            "link_document" => arguments["document"] = json!(b_document),
+            "correct_entry" | "upload_document" => {}
             _ => continue,
         }
         let refusal = error(&write(&app, &token, tool, tool, &arguments).await);
@@ -374,6 +391,11 @@ async fn the_write_tools_change_nothing_of_another_vereniging(app: Application) 
             DeclaratieStatus::Ingediend
         );
         assert!(BankLine::find_or_fail(b_line).await?.journal_entry_id.is_none());
+        assert_eq!(
+            Document::query().count().await?,
+            1,
+            "only the receipt of B's declaratie"
+        );
         assert_eq!(
             Relatie::find_or_fail(b_relatie).await?.decrypt_name().await?,
             "Relatie van B"
@@ -549,4 +571,148 @@ async fn the_penningmeester_decides_a_possible_duplicate(app: Application) -> la
     );
     assert_eq!(decided, json!({ "line": first, "decision": "confirmed" }));
     Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5: every member hands in a declaratie with its receipt, which the
+// form reads as it reads an upload; a retried key hands it in once.
+#[laravel::test]
+async fn a_member_hands_in_a_declaratie_with_its_receipt(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let (token, _) = connect(a, &cast.lid, scopes("declaraties")).await?;
+    let declaratie = json!({
+        "date": "2026-10-05",
+        "cents": 3_495,
+        "description": "Boodschappen borrel",
+        "iban": crate::bank_import::iban(7),
+        "holder": "Synthetisch Lid",
+        "late_reason": "Bon pas later gevonden",
+    });
+    let arguments = json!({ "declaratie": declaratie, "receipt": sent("bon.png", &photo()) });
+
+    let first = content(&write(&app, &token, "submit_declaratie", "bon", &arguments).await);
+    let again = content(&write(&app, &token, "submit_declaratie", "bon", &arguments).await);
+
+    assert_eq!(first, again);
+    let handed_in = last(a).await?;
+    assert_eq!(
+        first,
+        json!({ "id": handed_in.id, "status": "ingediend", "link": format!("/declaraties/{}", handed_in.id) })
+    );
+    assert_eq!((handed_in.submitted_by, handed_in.cents.get()), (cast.lid.id, 3_495));
+    assert!(handed_in.document_id.is_some());
+    a.scope(async || {
+        assert_eq!(Declaratie::query().count().await?, 1, "a retried key hands in once");
+        Ok(())
+    })
+    .await?;
+
+    for (receipt, refusal) in [
+        (
+            json!({ "name": "bon.xml", "content": STANDARD.encode("<?xml version=\"1.0\"?><a/>") }),
+            "documentKind",
+        ),
+        (json!({ "name": "bon.png", "content": "geen base64!" }), "base64"),
+        (sent("bon.png", &vec![0; 10 * 1024 * 1024 + 1]), "documentSize"),
+    ] {
+        let arguments = json!({ "declaratie": declaratie, "receipt": receipt });
+        let error = error(&write(&app, &token, "submit_declaratie", refusal, &arguments).await);
+        assert!(error.contains(refusal), "{error}");
+    }
+    let mut without = declaratie.clone();
+    without["iban"] = json!("NL00 FOUT");
+    let error = error(
+        &write(
+            &app,
+            &token,
+            "submit_declaratie",
+            "iban",
+            &json!({ "declaratie": without, "receipt": sent("bon.png", &photo()) }),
+        )
+        .await,
+    );
+    assert!(error.contains("iban"), "{error}");
+    a.scope(async || {
+        assert_eq!(Declaratie::query().count().await?, 1);
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.7: a document is kept with an entry or waits in Te koppelen until
+// someone who books links it; the booking right decides both.
+#[laravel::test]
+async fn the_penningmeester_uploads_and_links_documents(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    book(&app, a, &cast.pen, "Borrel", 1_500).await?;
+    let entry = last_entry(a).await?.id;
+    let (token, _) = connect(a, &cast.pen, scopes(ALL)).await?;
+
+    let waiting = content(
+        &write(
+            &app,
+            &token,
+            "upload_document",
+            "los",
+            &json!({ "file": sent("factuur.png", &photo()) }),
+        )
+        .await,
+    );
+    let linked = content(
+        &write(
+            &app,
+            &token,
+            "link_document",
+            "koppelen",
+            &json!({ "document": waiting["id"], "entry": entry }),
+        )
+        .await,
+    );
+    let attached = content(
+        &write(
+            &app,
+            &token,
+            "upload_document",
+            "bij-boeking",
+            &json!({ "file": sent("bon.png", &photo()), "entry": entry }),
+        )
+        .await,
+    );
+    let again = error(
+        &write(
+            &app,
+            &token,
+            "link_document",
+            "nog-eens",
+            &json!({ "document": waiting["id"], "entry": entry }),
+        )
+        .await,
+    );
+    let unread = error(
+        &write(
+            &app,
+            &token,
+            "upload_document",
+            "tekst",
+            &json!({ "file": sent("notitie.txt", b"geen document") }),
+        )
+        .await,
+    );
+
+    assert_eq!(linked, json!({ "id": waiting["id"], "entry": entry }));
+    assert_eq!(attached["entry"], json!(entry));
+    assert!(again.contains("Refused"), "{again}");
+    assert!(unread.contains("documentKind"), "{unread}");
+    a.scope(async || {
+        let linked = Document::query()
+            .filter(Document::journal_entry_id.eq(entry))
+            .count()
+            .await?;
+        assert_eq!(linked, 2);
+        Ok(())
+    })
+    .await
 }
