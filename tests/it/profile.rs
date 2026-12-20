@@ -139,7 +139,7 @@ async fn a_new_address_counts_once_its_link_is_confirmed(app: Application) -> la
     // Opening the link, as a mail scanner does, changes nothing; the button does.
     let page = app.get(&link).await;
     page.assert_inertia()
-        .component("Account/EmailConfirmation")
+        .component("Auth/EmailConfirmation")
         .equals("email", "Sam@Example.test");
     assert_eq!(the_user(vereniging).await?.person().await?.email, "pen@example.test");
     let confirmed = app.post(&link).with_cookies_from(&page).from(&link).await;
@@ -147,7 +147,7 @@ async fn a_new_address_counts_once_its_link_is_confirmed(app: Application) -> la
     follow(&app, &confirmed)
         .await
         .assert_inertia()
-        .component("Account/EmailConfirmation")
+        .component("Auth/EmailConfirmation")
         .equals("email", Value::Null);
 
     let user = the_user(vereniging).await?;

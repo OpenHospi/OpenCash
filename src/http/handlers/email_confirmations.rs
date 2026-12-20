@@ -33,7 +33,7 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     if session.pull::<bool>(CONFIRMED) == Some(true) {
         return Ok(inertia::render(
-            "Account/EmailConfirmation",
+            "Auth/EmailConfirmation",
             props! { email => None::<String>, action => None::<String> },
         ));
     }
@@ -48,7 +48,7 @@ pub async fn show(
         .await?;
 
     Ok(inertia::render(
-        "Account/EmailConfirmation",
+        "Auth/EmailConfirmation",
         props! { email => email, action => Some(request.full_url()) },
     ))
 }

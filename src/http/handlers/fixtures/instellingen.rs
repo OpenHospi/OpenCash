@@ -216,6 +216,7 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
         "herstelcodes" => Ok(herstelcodes(&variant)),
         "weergave" => Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
         "sessies" => Ok(sessies(&variant)),
+        "e-mail" => Ok(email_confirmation(&variant)),
         _ => Err(laravel::abort(404)),
     }
 }
@@ -237,6 +238,18 @@ fn profiel(variant: &Variant) -> Page {
             confirm => (!synced && !issuer).then(|| json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } })),
             issuer,
             reauthenticated => false,
+        },
+    )
+}
+
+/// The real page a confirmation link opens, with its button; `?state=bevestigd` once confirmed.
+fn email_confirmation(variant: &Variant) -> Page {
+    let waits = variant.state != "bevestigd";
+    inertia::render(
+        "Auth/EmailConfirmation",
+        props! {
+            email => waits.then_some("sam@example.org"),
+            action => waits.then_some("/_fixtures/account/e-mail"),
         },
     )
 }

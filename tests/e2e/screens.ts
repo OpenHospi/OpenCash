@@ -138,6 +138,8 @@ export const screens: Screen[] = [
         slug: `account-${section}`,
         path: `/_fixtures/account/${section}`,
     })),
+    { slug: 'account-e-mail-bevestigen', path: '/_fixtures/account/e-mail' },
+    { slug: 'account-e-mail-bevestigd', path: '/_fixtures/account/e-mail?state=bevestigd' },
     ...['congressus', 'wacht', 'uitgever'].map((state) => ({
         slug: `account-profiel-${state}`,
         path: `/_fixtures/account/profiel?state=${state}`,
