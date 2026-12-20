@@ -2351,6 +2351,8 @@ const en: Messages = {
             archived: 'archived',
             deceased: 'deceased',
             never: 'No members read yet.',
+            webhookRefused:
+                'Congressus refuses the webhook, so member changes arrive only with the nightly sync. Give the OpenCash user group full access to Webhooks.',
             read: (relaties: number, users: number, at: string) =>
                 `${relaties} ${relaties === 1 ? 'member' : 'members'} read on ${at}; ${users} can sign in.`,
         },

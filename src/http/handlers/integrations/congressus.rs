@@ -36,6 +36,7 @@ pub(super) async fn details(vereniging: VerenigingId) -> laravel::Result<Value> 
             "issuer": issuer,
             "outcome": key.member_sync_outcome,
             "syncedAt": key.members_synced_at,
+            "webhookRefused": key.webhook_refused,
             "relaties": Relatie::query()
                 .filter(Relatie::vereniging_id.eq(vereniging) & Relatie::inactive.eq(false))
                 .filter(!Relatie::congressus_member_index.is_null())
