@@ -396,6 +396,8 @@ async fn the_admin_user_reaches_only_the_definer_triggers_of_its_decisions(_app:
         [
             // Writes each decision to the vereniging's own notice and sets its status (#745, #556).
             "admin_audit_records_decide",
+            // Writes the decision on a KvK number asked for later, the number and the notice (#1205).
+            "admin_audit_records_kvk_number",
             "admin_audit_records_lift",
             // Writes the decision on a logo, and a rejection to the vereniging's notice (#992).
             "admin_audit_records_logo",

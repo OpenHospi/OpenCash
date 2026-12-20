@@ -8,6 +8,8 @@ pub mod aanmeldingen;
 pub mod approvals;
 pub mod google;
 pub mod holds;
+pub mod kvk_number_approvals;
+pub mod kvk_number_rejections;
 pub mod logo_approvals;
 pub mod logo_rejections;
 pub mod logos;

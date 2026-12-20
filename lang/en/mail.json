@@ -102,7 +102,8 @@
         "body": ":name changed the details of :vereniging:",
         "fields": {
             "name": "the name",
-            "notices": "the address for notices"
+            "notices": "the address for notices",
+            "kvk": "requested a KvK number, which applies once the OpenCash team approves it"
         },
         "unexpected": "Not expected? Check the details and contact the board.",
         "why": "You get this e-mail because you are on the board of :vereniging, or because this is the association's address for notices."
@@ -298,6 +299,21 @@
         "reason": "Reason",
         "reply": "Questions? Reply to this e-mail.",
         "why": "You get this e-mail because you are on the bestuur of :vereniging."
+    },
+    "kvk_approved": {
+        "subject": "The KvK number of :vereniging was approved",
+        "title": "Your KvK number was approved",
+        "body": "The OpenCash team approved the KvK number of :vereniging. It now shows under Settings, Vereniging.",
+        "reply": "Questions? Reply to this e-mail.",
+        "why": "You get this e-mail because you are on the bestuur of :vereniging, or because this is the vereniging's address for notices."
+    },
+    "kvk_rejected": {
+        "subject": "The KvK number of :vereniging was rejected",
+        "title": "Your KvK number was rejected",
+        "body": "The OpenCash team rejected the KvK number :vereniging asked for. Ask for another number under Settings, Vereniging.",
+        "reason": "Reason",
+        "reply": "Questions? Reply to this e-mail.",
+        "why": "You get this e-mail because you are on the bestuur of :vereniging, or because this is the vereniging's address for notices."
     },
     "team_answer": {
         "subject": "Answer from :vereniging",

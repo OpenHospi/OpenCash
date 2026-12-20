@@ -6,11 +6,13 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { screenshot, signInAsPenningmeester } from './session';
 
-test('the penningmeester renames the vereniging; the KvK number stays read-only', async ({ page }, testInfo) => {
+test('the penningmeester renames the vereniging and may add the missing KvK number', async ({ page }, testInfo) => {
     await signInAsPenningmeester(page, testInfo);
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Vereniging' })).toBeVisible();
-    await expect(page.getByLabel('KvK-nummer')).toHaveAttribute('readonly', '');
+    // A vereniging without a KvK number asks the OpenCash team for it once (#1205).
+    await expect(page.getByRole('heading', { level: 2, name: 'KvK-nummer toevoegen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Opzoeken' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'instellingen-vereniging');
 
