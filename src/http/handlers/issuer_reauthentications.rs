@@ -5,20 +5,35 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::prelude::*;
 
-use crate::http::handlers::{account_handovers, email_changes, issuer_sign_in};
+use serde::{Deserialize, Serialize};
+
+use crate::http::handlers::{account_handovers, issuer_sign_in};
 use crate::models::User;
 
-/// What the re-authentication is for: a first passkey, the handover of the account, or a new
-/// e-mail address.
+/// The session key of the page the issuer's return goes back to.
+pub(crate) const BACK: &str = "reauthentication_back";
+
+/// The page that asked the re-authentication, when it is not Passkeys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum Back {
+    /// A new e-mail address.
+    Profiel,
+    /// Ending the other sessions.
+    Sessies,
+}
+
+/// What the re-authentication is for: a first passkey, the handover of the account, or the change
+/// on the page `back` names.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Purpose {
     handover: Option<bool>,
-    email: Option<bool>,
+    back: Option<Back>,
 }
 
 /// Sends a user who signs in through the vereniging's issuer there to sign in again, so they may add
-/// a first passkey, hand the account over or give a new e-mail address; a user without an issuer identity gets a `404`.
+/// a first passkey, hand the account over, give a new e-mail address or end the other sessions; a user without an issuer identity gets a `404`.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     session: Session,
@@ -30,10 +45,9 @@ pub async fn store(
     } else {
         session.forget(account_handovers::ASKED);
     }
-    if purpose.email == Some(true) {
-        session.put(email_changes::ASKED, true);
-    } else {
-        session.forget(email_changes::ASKED);
+    match purpose.back {
+        Some(back) => session.put(BACK, back),
+        None => session.forget(BACK),
     }
     issuer_sign_in::reauthenticate(&user, &session, &inertia)
         .await?

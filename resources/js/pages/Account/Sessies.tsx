@@ -36,13 +36,17 @@ interface Props {
     sessions: Session[];
     /** The challenge to sign in afresh with a passkey before ending the others; null without a passkey. */
     confirm: RequestOptions | null;
+    /** Whether the user, without a passkey, signs in again at the vereniging's issuer instead. */
+    issuer: boolean;
+    /** Whether that sign-in again is fresh enough to end the others now. */
+    reauthenticated: boolean;
 }
 
 /**
  * Where the user is signed in, this browser first marked. Ending every other session asks a fresh
  * sign-in first (ASVS 5.0 7.5.2).
  */
-export default function Sessies({ sessions, confirm }: Props) {
+export default function Sessies({ sessions, confirm, issuer, reauthenticated }: Props) {
     const t = useMessages();
     const m = t.myAccount;
     const { dateTime } = useFormat();
@@ -55,16 +59,23 @@ export default function Sessies({ sessions, confirm }: Props) {
     const supported = passkeysSupported();
     const alert = cancelled ? m.cancelled : errors.credential ? validationMessage(t, errors.credential) : null;
 
-    async function endOthers(options: RequestOptions) {
+    function end(confirmation?: Awaited<ReturnType<typeof getPasskey>>) {
+        router.delete('/sessions/others', {
+            data: confirmation === undefined ? {} : { confirmation },
+            preserveScroll: true,
+            onFinish: () => setBusy(false),
+        });
+    }
+
+    async function endOthers() {
         setBusy(true);
         setCancelled(false);
+        if (confirm === null) {
+            end();
+            return;
+        }
         try {
-            const confirmation = await getPasskey(options);
-            router.delete('/sessions/others', {
-                data: { confirmation },
-                preserveScroll: true,
-                onFinish: () => setBusy(false),
-            });
+            end(await getPasskey(confirm));
         } catch {
             setCancelled(true);
             setBusy(false);
@@ -99,10 +110,30 @@ export default function Sessies({ sessions, confirm }: Props) {
                     </Alert>
                 )}
             </div>
-            {others && confirm !== null && (
+            {others && issuer && !reauthenticated && (
+                <form
+                    className="flex flex-col gap-4"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        router.post('/account/passkeys/issuer', { back: 'sessies' });
+                    }}
+                >
+                    <p>{m.issuerFirst}</p>
+                    <Button type="submit" variant="outline" className="self-start">
+                        {m.next}
+                    </Button>
+                </form>
+            )}
+            {others && (confirm !== null || reauthenticated) && (
                 <AlertDialog>
                     <AlertDialogTrigger
-                        render={<Button variant="destructive" className="self-start" disabled={busy || !supported} />}
+                        render={
+                            <Button
+                                variant="destructive"
+                                className="self-start"
+                                disabled={busy || (confirm !== null && !supported)}
+                            />
+                        }
                     >
                         {m.endOthers}
                     </AlertDialogTrigger>
@@ -113,7 +144,7 @@ export default function Sessies({ sessions, confirm }: Props) {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                            <AlertDialogAction variant="destructive" onClick={() => void endOthers(confirm)}>
+                            <AlertDialogAction variant="destructive" onClick={() => void endOthers()}>
                                 {m.endOthers}
                             </AlertDialogAction>
                         </AlertDialogFooter>

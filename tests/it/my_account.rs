@@ -197,7 +197,7 @@ async fn the_appearance_page_renders(app: Application) -> laravel::Result<()> {
 }
 
 /// The app with its sessions in the database table, as in production.
-fn sessions_in_the_database() -> Application {
+pub(crate) fn sessions_in_the_database() -> Application {
     app::testing::configure()
         .with_env("SESSION_DRIVER", "database")
         .create()

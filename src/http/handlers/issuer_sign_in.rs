@@ -9,8 +9,9 @@ use laravel::time::{SignedDuration, Timestamp};
 use laravel::url;
 use serde::{Deserialize, Serialize};
 
+use crate::http::handlers::issuer_reauthentications::{self, Back};
 use crate::http::handlers::{
-    account_passkeys, email_changes, home, profiles, second_factor, sign_in, sign_in_verenigingen,
+    account_passkeys, account_sessions, home, profiles, second_factor, sign_in, sign_in_verenigingen,
 };
 use crate::http::middleware::SignedIn;
 use crate::models::{
@@ -22,6 +23,10 @@ use crate::oidc::{self, Binding, Client, Expected, IdToken, OidcError, Tokens};
 const PENDING: &str = "issuer_sign_in";
 
 const REAUTHENTICATED: &str = "issuer_reauthenticated";
+
+// NOTE: OIDC Core 1.0 section 3.1.2.1 (`max_age`) and the decision on #902: the issuer's sign-in
+// counts for 5 minutes after its `auth_time`.
+pub(crate) const FRESH: SignedDuration = SignedDuration::from_mins(5);
 
 /// A sign-in that waits for the issuer's answer: the vereniging, what the request bound, the
 /// invitation it accepts, for a re-authentication who asked it, and whether a signed-in user
@@ -366,11 +371,11 @@ async fn confirm(
         }
         Err(error) => return Err(error),
     }
-    if session.pull::<bool>(email_changes::ASKED) == Some(true) {
-        return Ok(redirect!(profiles::index));
-    }
-
-    Ok(redirect!(account_passkeys::index))
+    Ok(match session.pull::<Back>(issuer_reauthentications::BACK) {
+        Some(Back::Profiel) => redirect!(profiles::index),
+        Some(Back::Sessies) => redirect!(account_sessions::index),
+        None => redirect!(account_passkeys::index),
+    })
 }
 
 /// Checks the issuer's answer, exchanges the code and verifies the ID token; a re-authentication

@@ -283,10 +283,11 @@ fn herstelcodes(variant: &Variant) -> Page {
 }
 
 /// The real Sessies: this browser, a phone and a session whose browser named nothing; only this
-/// one with `?state=alleen-hier`.
+/// one with `?state=alleen-hier`; `?state=uitgever` for a user who signs in again at the issuer.
 fn sessies(variant: &Variant) -> Page {
     let session = |platform: Option<&str>, browser: Option<&str>, last: &str, current: bool| json!({ "platform": platform, "browser": browser, "lastActive": last, "current": current });
     let mut sessions = vec![session(Some("Mac"), Some("Firefox"), "2026-12-20T13:05:00Z", true)];
+    let issuer = variant.state == "uitgever";
     if variant.state != "alleen-hier" {
         sessions.push(session(Some("iPhone"), Some("Safari"), "2026-12-20T12:48:00Z", false));
         sessions.push(session(None, None, "2026-12-20T12:40:00Z", false));
@@ -296,7 +297,9 @@ fn sessies(variant: &Variant) -> Page {
         props! {
             shell => shell(variant),
             sessions,
-            confirm => json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } }),
+            confirm => (!issuer).then(|| json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } })),
+            issuer,
+            reauthenticated => false,
         },
     )
 }

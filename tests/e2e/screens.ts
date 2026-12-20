@@ -160,6 +160,7 @@ export const screens: Screen[] = [
     })),
     { slug: 'account-herstelcodes-zonder-passkey', path: '/_fixtures/account/herstelcodes?state=zonder-passkey' },
     { slug: 'account-sessies-alleen-hier', path: '/_fixtures/account/sessies?state=alleen-hier' },
+    { slug: 'account-sessies-uitgever', path: '/_fixtures/account/sessies?state=uitgever' },
     { slug: 'account-apps-leeg', path: '/_fixtures/account/apps?state=leeg' },
     ...[1, 2, 3, 4, 5, 6].map((step) => ({
         slug: `aanmelden-stap-${step}`,
