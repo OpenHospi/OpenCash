@@ -231,8 +231,18 @@ export async function signInAsPenningmeester(page: Page, testInfo: TestInfo, ema
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
+    const home = answered(page, '/home');
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await home;
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+}
+
+/**
+ * Resolves once the server answered a request for `path`. Start it before the click that visits the
+ * page: under load the answer can come later than an assertion polls for the page it renders.
+ */
+export function answered(page: Page, path: string) {
+    return page.waitForResponse((response) => new URL(response.url()).pathname === path);
 }
 
 /**
