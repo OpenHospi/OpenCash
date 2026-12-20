@@ -1978,6 +1978,7 @@ const en: Messages = {
                 herstelcodes: 'Recovery codes',
                 weergave: 'Appearance',
                 sessies: 'Sessions',
+                apps: 'Connected apps',
             },
         },
         sectionsLabel: 'Sections',
@@ -2234,12 +2235,13 @@ const en: Messages = {
         since: (date: string) => ` Last read on ${date}.`,
     },
     koppelingen: {
-        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },
-        kinds: { betalingen: 'Payments', bank: 'Bank', leden: 'Members' },
+        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus', mcp: 'MCP connection' },
+        kinds: { betalingen: 'Payments', bank: 'Bank', leden: 'Members', assistenten: 'AI assistants' },
         lines: {
             mollie: 'Payments and settlements of your Mollie account.',
             ponto: 'Bank transactions straight from the bank.',
             congressus: 'Sale invoices and payments from Congressus.',
+            mcp: 'Let Claude or another AI assistant work within the rights of its user.',
         },
         unavailable: 'Not set up on this server.',
         attention: 'Action needed',
@@ -2353,7 +2355,20 @@ const en: Messages = {
             disconnectConfirm:
                 'OpenCash ends the connection at Ponto, so Ponto no longer charges for it, and reads no more transactions. What was read stays.',
         },
+        mcp: {
+            switch: 'MCP connection',
+            switchHint:
+                'With the MCP connection every user can connect Claude or another AI assistant, within their own rights. Switching it off disconnects every assistant at once. The board gets an e-mail on every change.',
+            offTitle: 'Switch the MCP connection off?',
+            offLine: 'Every connected AI assistant is disconnected at once.',
+            off: 'Switch off',
+            on: 'On',
+            isOff: 'Off',
+            connections: 'Connected apps',
+            none: 'No connected apps yet.',
+        },
         outcomes: {
+            mcp: {} as Record<string, string>,
             mollie: {
                 connected: 'Mollie is connected.',
                 denied: 'The connection was declined at Mollie.',
@@ -2429,6 +2444,18 @@ const en: Messages = {
         handoverWhy: 'For whoever takes over your role; you sign in no more after it.',
         handoverButton: 'Hand over',
         endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
+        apps: {
+            caption: 'Connected apps',
+            none: 'You have no connected apps.',
+            hint: (address: string) =>
+                `You connect an app such as Claude from the app itself, with the address ${address}.`,
+            by: (user: string) => `For ${user}`,
+            connected: (date: string) => `Connected ${date}`,
+            used: (moment: string) => `Last used ${moment}`,
+            revoke: 'Revoke',
+            revokeTitle: 'Revoke the connection?',
+            revokeLine: (client: string) => `${client} can then do nothing more in OpenCash.`,
+        },
     },
     amount: {
         invalid: 'Enter an amount in euros, such as 12.50 or 1,250.00.',

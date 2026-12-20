@@ -318,7 +318,7 @@ test('a passkey user sees the issuer link under the passkeys, open and then link
     await page.unrouteAll();
     await withProps(page, '/account/passkeys', { issuerLink: 'linked' });
     await page.goto('/account/passkeys');
-    await expect(page.getByText('Gekoppeld')).toBeVisible();
+    await expect(page.getByText('Gekoppeld', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Koppelen' })).toHaveCount(0);
     await expectNoAxeViolations(page);
 });
