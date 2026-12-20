@@ -3,17 +3,18 @@
 
 //! The Congressus webhooks (#856), against a Congressus the HTTP fake plays with synthetic answers
 //! shaped as the Congressus API v30 document: one signed webhook for the `member` signal, whose
-//! calls count only with a valid signature.
+//! calls only queue the member sync, and only with a valid signature.
 
 use std::sync::{Arc, Mutex};
 
 use app::config::services::OpenBao;
 use app::congressus::Congressus;
 use app::congressus::webhooks::signed;
-use app::models::{CongressusWebhook, VerenigingId};
+use app::models::{CongressusMemberSync, CongressusWebhook, VerenigingId};
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
 use laravel::model::create;
+use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -212,15 +213,17 @@ async fn a_webhook_without_a_signing_secret_is_deleted_again(app: Application) -
     Ok(())
 }
 
-// NOTE: Congressus API v30, "Verifying signatures": a call counts only with a valid signature
-// less than five minutes old.
+// NOTE: Congressus API v30, "Verifying signatures" and .claude/rules/reliability.md: a call only
+// queues the member sync, and only with a valid signature less than five minutes old.
 #[laravel::test]
-async fn only_a_signed_recent_call_is_accepted(app: Application) -> laravel::Result<()> {
+async fn only_a_signed_recent_call_queues_the_member_sync(app: Application) -> laravel::Result<()> {
     let urls = Arc::new(Mutex::new(Vec::new()));
     let _http = congressus(Some(SECRET), Arc::clone(&urls));
     let cast = Cast::new(&app, "A").await?;
+    let other = Cast::new(&app, "B").await?;
     connected(&app, &cast).await?;
     let hook = path(&urls.lock().expect("the URLs")[0]);
+    let queue = queue::fake();
 
     call(&app, &hook, None).await.assert_status(401);
     call(&app, &hook, Some((now(), signature(now(), "{}"))))
@@ -240,10 +243,13 @@ async fn only_a_signed_recent_call_is_accepted(app: Application) -> laravel::Res
     )
     .await
     .assert_status(401);
+    queue.assert_not_pushed::<CongressusMemberSync>();
 
     call(&app, &hook, Some((now(), signature(now(), BODY))))
         .await
         .assert_ok();
+    queue.assert_pushed_where::<CongressusMemberSync>(|job| job.job().vereniging == cast.id);
+    queue.assert_not_pushed_where::<CongressusMemberSync>(|job| job.job().vereniging == other.id);
 
     Ok(())
 }
@@ -251,7 +257,7 @@ async fn only_a_signed_recent_call_is_accepted(app: Application) -> laravel::Res
 // NOTE: Congressus API v30, "Webhooks": Congressus checks the URL before it answers the
 // registration, when OpenCash has no secret yet; that call is answered and acts on nothing.
 #[laravel::test]
-async fn a_call_while_the_registration_runs_is_answered(app: Application) -> laravel::Result<()> {
+async fn a_call_while_the_registration_runs_is_answered_and_queues_nothing(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
     let _http = congressus(Some(SECRET), Arc::new(Mutex::new(Vec::new())));
     as_user(
@@ -276,10 +282,12 @@ async fn a_call_while_the_registration_runs_is_answered(app: Application) -> lar
             .map(drop)
         })
         .await?;
+    let queue = queue::fake();
 
     call(&app, &format!("/api/webhooks/congressus/{token}"), None)
         .await
         .assert_ok();
+    queue.assert_not_pushed::<CongressusMemberSync>();
 
     Ok(())
 }

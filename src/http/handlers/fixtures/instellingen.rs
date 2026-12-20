@@ -35,7 +35,6 @@ pub async fn vereniging(
         ),
         "gebruikers" => users(&variant),
         "kostenplaatsen" => kostenplaatsen(&variant),
-        "congressus-leden" => congressus_leden(&variant),
         "begroting" => begroting(budget.versie, &variant)?,
         "boekjaren" => boekjaren(&variant),
         "btw" => btw(&variant),
@@ -99,7 +98,6 @@ fn users(variant: &Variant) -> Page {
             can => json!({ "change": books, "propose": books || bestuur, "book": books, "configure": books }),
             hardwareKey => false,
             startSkipped => false,
-            congressus => books,
             tooFew => false,
         },
     )
@@ -313,33 +311,6 @@ fn kostenplaatsen(variant: &Variant) -> Page {
     )
 }
 
-/// The real Leden uit Congressus: the members of a status (the default), none picked yet
-/// (`?state=leeg`), or Congressus unreachable (`?state=fout`).
-fn congressus_leden(variant: &Variant) -> Page {
-    let picked = variant.state != "leeg" && variant.state != "fout";
-    let members = picked.then(|| {
-        json!([
-            { "id": 11, "name": "Eva Visser", "email": "eva@example.org", "known": true },
-            { "id": 12, "name": "Noor van Dijk", "email": "noor@example.org", "known": false },
-            { "id": 13, "name": "Sem Bakker", "email": null, "known": false },
-            { "id": 14, "name": "Tess de Vries", "email": "tess@example.org", "known": false },
-        ])
-    });
-
-    inertia::render(
-        "Settings/CongressusInvite",
-        props! {
-            shell => shell(variant),
-            statuses => json!([{ "id": 1, "name": "Lid" }, { "id": 2, "name": "Reünist" }]),
-            filters => json!([{ "id": 7, "name": "Nieuwe leden" }]),
-            selection => picked.then(|| json!({ "by": "status", "id": 1 })),
-            members,
-            more => false,
-            error => (variant.state == "fout").then_some("congressusUnreachable"),
-        },
-    )
-}
-
 /// The real Bankrekeningen, with Almanakcommissie owning a bank account and one bank account of the
 /// ledger not registered yet; `?banner=ponto` with the bank's consent for Ponto ending in 10 days,
 /// `?banner=ponto-verlopen` with it ended.
@@ -509,6 +480,17 @@ fn congressus(variant: &Variant) -> Page {
             "syncOutcome": if expired { "expired" } else { "synced" },
             "syncedAt": "2026-12-01T04:00:00Z", "syncAttemptedAt": "2026-12-02T04:00:00Z",
             "refused": [{ "id": 1017, "field": "price_incl" }], "invoices": 42,
+            "members": {
+                "statuses": if expired { Value::Null } else { json!([
+                    { "id": 1, "name": "Lid", "archived": false, "deceased": false },
+                    { "id": 2, "name": "Erelid", "archived": false, "deceased": false },
+                    { "id": 3, "name": "Oud-lid", "archived": true, "deceased": false },
+                ]) },
+                "statusesError": expired.then_some("congressusExpired"),
+                "chosen": null, "signIn": true, "issuer": true,
+                "outcome": if expired { "expired" } else { "synced" },
+                "syncedAt": "2026-12-02T04:00:00Z", "relaties": 214, "users": 187,
+            },
         })
     });
     let status = match (&details, expired) {

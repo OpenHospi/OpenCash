@@ -88,6 +88,19 @@ pub enum CongressusError {
     Gate(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
+impl CongressusError {
+    /// Returns the key of the message a page shows when Congressus gave no answer.
+    #[must_use]
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::Expired => "congressusExpired",
+            Self::Refused(_) => "congressusRefused",
+            Self::RateLimited(_) => "congressusBusy",
+            Self::Unreachable(_) | Self::Unreadable | Self::Failed(_) | Self::Gate(_) => "congressusUnreachable",
+        }
+    }
+}
+
 /// Calls the Congressus API with a vereniging's API key, one request at a time per vereniging.
 pub struct Congressus {
     vereniging: VerenigingId,

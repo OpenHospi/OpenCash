@@ -19,6 +19,7 @@ mod concept;
 mod congressus_collection;
 mod congressus_invoice;
 mod congressus_key;
+pub mod congressus_member_sync;
 mod congressus_proposal;
 mod congressus_webhook;
 pub mod decision;
@@ -103,6 +104,7 @@ pub use congressus_collection::{
 };
 pub use congressus_invoice::{CongressusInvoice, CongressusInvoiceId, CongressusSync, RefusedInvoice, SyncOutcome};
 pub use congressus_key::CongressusKey;
+pub use congressus_member_sync::CongressusMemberSync;
 pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
     Skipping, WriteOff, receivables,
@@ -120,7 +122,7 @@ pub use fiscal_status::{
     BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,
 };
 pub use invitation::{
-    FromCongressus, INVITATION_LIFETIME, Invitation, InvitationError, InvitationId, InvitationPolicy, Invitee, Offer,
+    INVITATION_LIFETIME, Invitation, InvitationError, InvitationId, InvitationPolicy, Invitee, Offer,
 };
 pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
@@ -171,7 +173,9 @@ pub use signup::{
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
-pub use user::{CONGRESSUS_MEMBER_INDEX, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId, Users};
+pub use user::{
+    Admission, CONGRESSUS_MEMBER_INDEX, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId, Users,
+};
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,

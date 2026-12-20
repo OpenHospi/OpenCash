@@ -14,7 +14,6 @@ import {
     UserPlusIcon,
     UserStarIcon,
     UserXIcon,
-    UsersIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -82,8 +81,6 @@ type Props = {
     hardwareKey: boolean;
     /** Whether the penningmeester skipped an item of Aan de slag, which this page shows again. */
     startSkipped: boolean;
-    /** Whether the user may invite members from the Congressus member list. */
-    congressus: boolean;
     /** Fewer than two people hold the penningmeester or a bestuur role. */
     tooFew: boolean;
     errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
@@ -112,7 +109,6 @@ export default function Users({
     can,
     hardwareKey,
     startSkipped,
-    congressus,
     tooFew,
     errors,
 }: Props) {
@@ -195,6 +191,13 @@ export default function Users({
                 });
             }
         }
+        if (person.role === 'declaratieIndiener' && !person.invited && can.change) {
+            list.push({
+                label: t.leden.giveRole,
+                icon: UserCogIcon,
+                dialog: (dialog) => <ChangeRole person={person} {...dialog} />,
+            });
+        }
         if (person.canRevoke) {
             list.push(
                 {
@@ -219,17 +222,7 @@ export default function Users({
             sections={sections}
             current={users}
             action={
-                (invites.length > 0 || congressus) && (
-                    <div className="flex flex-wrap gap-2">
-                        {congressus && (
-                            <Link href={`${users}/congressus`} className={buttonVariants({ variant: 'outline' })}>
-                                <UsersIcon data-icon="inline-start" />
-                                {t.congressusInvite.button}
-                            </Link>
-                        )}
-                        {invites.length > 0 && <Invite invites={invites} />}
-                    </div>
-                )
+                invites.length > 0 && <Invite invites={invites} />
             }
         >
             {tooFew && (
@@ -471,8 +464,12 @@ function ChangeRole({ person, open, onOpenChange, finalFocus }: { person: Person
             open={open}
             onOpenChange={onOpenChange}
             finalFocus={finalFocus}
-            title={t.leden.changeRoleTitle(person.name)}
-            submit={t.leden.changeRole}
+            title={
+                person.role === 'declaratieIndiener'
+                    ? t.leden.giveRoleTitle(person.name)
+                    : t.leden.changeRoleTitle(person.name)
+            }
+            submit={person.role === 'declaratieIndiener' ? t.leden.giveRole : t.leden.changeRole}
             onSubmit={() => {
                 const date = fields.current?.querySelector<HTMLInputElement>('input[name="appointed_on"]')?.value;
                 router.put(

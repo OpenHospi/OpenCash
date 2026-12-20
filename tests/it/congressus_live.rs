@@ -7,7 +7,6 @@
 //! has none, and print field names, never values.
 
 use app::congressus::invoices::SaleInvoice;
-use app::congressus::members::Selection;
 use app::congressus::{Congressus, CongressusError};
 use app::models::VerenigingId;
 use laravel::testing::prelude::*;
@@ -225,8 +224,7 @@ async fn congressus_live_lists_members_as_the_fakes_do(_app: Application) -> lar
     };
     let (status, ids) = seeded(&api).await?;
     let statuses = api.member_statuses().await?;
-    let filters = api.member_filters().await?;
-    eprintln!("statuses: {}, filters: {}", statuses.items.len(), filters.items.len());
+    eprintln!("statuses: {}", statuses.items.len());
     shape(
         "a member",
         &json(&api, api.api().get(format!("/members/{}", ids[0]))).await?,
@@ -236,13 +234,22 @@ async fn congressus_live_lists_members_as_the_fakes_do(_app: Application) -> lar
         first(&json(&api, api.api().get("/member-statuses")).await?).unwrap_or(&Value::Null),
     );
 
-    let listed = api.members(Selection::Status(status)).await?;
+    let listed = api.members(&[status]).await?;
     let mine: Vec<_> = listed.items.iter().filter(|member| ids.contains(&member.id)).collect();
     assert_eq!(mine.len(), ids.len(), "every synthetic member is listed");
     let names: Vec<String> = mine.iter().map(|member| member.name.clone()).collect();
     assert!(names.contains(&format!("Anna {SYNTHETIC} jkvr. de Graaf")), "{names:?}");
     assert!(names.contains(&format!("Bram jhr. {SYNTHETIC}")), "{names:?}");
     assert_eq!(api.member(ids[2]).await?.name, format!("Cas {SYNTHETIC}"));
+    // NOTE: #995: the default selection leaves out archived and deceased statuses.
+    let default = app::models::congressus_member_sync::default_statuses(&api).await?;
+    let current: Vec<i64> = statuses
+        .items
+        .iter()
+        .filter(|status| !status.archived && !status.deceased)
+        .map(|status| status.id)
+        .collect();
+    assert_eq!(default, current);
 
     Ok(())
 }
@@ -563,6 +570,47 @@ async fn congressus_live_shows_the_fee_of_a_member_status(_app: Application) -> 
             invoice["price_inclusive_vat"]
         );
     }
+
+    Ok(())
+}
+
+// NOTE: #995 (owner, 2026-12-19): the member sync reads the demo's members of every status that
+// is neither archived nor deceased and keeps each as a relatie, found again by the member id.
+#[laravel::test]
+#[ignore = "live Congressus demo; run with scripts/dev/live-checks.sh congressus"]
+async fn congressus_live_syncs_the_members_as_relaties(app: Application) -> laravel::Result<()> {
+    let Some(key) = live::required(&live::keys().congressus_test_api_key, "CONGRESSUS_TEST_API_KEY") else {
+        return Ok(());
+    };
+    let Some(api) = api() else {
+        return Ok(());
+    };
+    let (_, _, ids) = seeded(&api).await?;
+    let (vereniging, pen) = crate::verenigingen::vereniging(&app, "Live").await?;
+    crate::roles::as_user(
+        app.post("/integrations/congressus").json(json!({ "key": key })),
+        vereniging,
+        &pen,
+    )
+    .await
+    .assert_redirect_to("/settings/koppelingen/congressus");
+
+    app::models::CongressusMemberSync::run(vereniging).await?;
+
+    let kept = vereniging
+        .scope(async || {
+            let mut kept = Vec::new();
+            for &id in &ids {
+                if let Some(relatie) = app::models::Relatie::for_member(vereniging, id).await? {
+                    kept.push(relatie.decrypt_name().await?);
+                }
+            }
+            Ok(kept)
+        })
+        .await?;
+    eprintln!("synced relaties of the synthetic members: {}", kept.len());
+    assert_eq!(kept.len(), ids.len(), "every synthetic member is a relatie");
+    assert!(kept.iter().all(|name| name.contains(SYNTHETIC)));
 
     Ok(())
 }

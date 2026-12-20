@@ -324,8 +324,8 @@ const nl = {
             'Congressus weigert deze sleutel. Kijk in Congressus Manager of hij klopt en de rechten heeft.',
         congressusUnreachable: 'Congressus is niet bereikbaar. Probeer het later opnieuw.',
         congressusBusy: 'Congressus vraagt even te wachten. Probeer het over een minuut opnieuw.',
-        selection: 'Kies een lidstatus of een filter.',
-        members: 'Kies tot 2000 leden om uit te nodigen.',
+        statuses: 'Kies minstens één lidstatus.',
+        noAccess: 'Je kunt niet meer inloggen. Vraag je penningmeester.',
         passkeyUnknown: 'OpenCash kent deze passkey niet. Kies een andere passkey.',
         unknownVereniging: 'Via deze vereniging kun je niet meer inloggen. Kies opnieuw.',
         recoveryCode: 'Vul een van je herstelcodes in.',
@@ -1831,28 +1831,6 @@ const nl = {
         kvk: 'KvK-nummer',
         notices: 'Adres voor meldingen',
     },
-    congressusInvite: {
-        button: 'Uit Congressus',
-        title: 'Leden uit Congressus uitnodigen',
-        selection: 'Leden',
-        pick: 'Kies een lidstatus of filter',
-        statuses: 'Lidstatus',
-        filters: 'Opgeslagen filters',
-        all: 'Alle leden kiezen',
-        known: 'Heeft al een account',
-        noEmail: 'Geen e-mailadres',
-        empty: 'Geen leden gevonden.',
-        more: 'Congressus heeft meer leden dan deze lijst toont. Kies een kleinere selectie.',
-        invite: (count: number) => (count === 1 ? '1 lid uitnodigen' : `${count} leden uitnodigen`),
-        result: (sent: number, skipped: number, waiting: number) =>
-            [
-                `${sent} ${sent === 1 ? 'uitnodiging' : 'uitnodigingen'} verstuurd.`,
-                skipped > 0 ? `${skipped} overgeslagen: heeft al een rol of account.` : '',
-                waiting > 0 ? `${waiting} gaan vanzelf de komende dagen uit.` : '',
-            ]
-                .filter(Boolean)
-                .join(' '),
-    },
     leden: {
         hardwareKey: 'Hardwaresleutel voor elke rol',
         hardwareKeyWhy:
@@ -1870,6 +1848,8 @@ const nl = {
             declaratieIndiener: 'Declaratie-indiener',
             kascommissie: 'Kascommissie',
         },
+        giveRole: 'Rol geven',
+        giveRoleTitle: (name: string) => `${name} een rol geven`,
         changeRole: 'Rol wijzigen',
         changeRoleTitle: (name: string) => `Rol van ${name} wijzigen`,
         appointedOn: 'Benoemd door de ALV op',
@@ -2089,6 +2069,19 @@ const nl = {
                 ? 'Congressus stuurde 1 factuur in een vorm die OpenCash weigert:'
                 : `Congressus stuurde ${count} facturen in een vorm die OpenCash weigert:`,
         syncRefusedInvoice: (id: number | null, field: string) => `Factuur ${id ?? 'zonder id'}: ${field}`,
+        members: {
+            title: 'Leden',
+            signIn: 'Leden mogen inloggen en declaraties indienen',
+            signInHint:
+                'Leden uit deze statussen loggen in via jullie Congressus-website, zonder uitnodiging. Een rol geef je apart onder Gebruikers en rollen.',
+            noIssuer: 'Koppel Congressus ook onder Inloggen, anders worden leden alleen relaties.',
+            statuses: 'Lidstatussen',
+            archived: 'gearchiveerd',
+            deceased: 'overleden',
+            never: 'Nog geen leden gelezen.',
+            read: (relaties: number, users: number, at: string) =>
+                `${relaties} ${relaties === 1 ? 'lid' : 'leden'} gelezen op ${at}; ${users} ${users === 1 ? 'kan' : 'kunnen'} inloggen.`,
+        },
         syncOutcomes: {
             expired: 'De Congressus-sleutel is verlopen; verleng hem in Congressus Manager en sla hem opnieuw op.',
             refused: 'Congressus weigert de sleutel. Kijk in Congressus Manager of hij de rechten heeft.',
@@ -2257,6 +2250,7 @@ const nl = {
         issuer: {
             refused: 'Inloggen via je vereniging is niet gelukt. Probeer het opnieuw.',
             not_invited: 'Je hebt nog geen uitnodiging, vraag je penningmeester.',
+            no_access: 'Je kunt niet meer inloggen. Vraag je penningmeester.',
             other_account: 'Dit account is al gekoppeld aan een ander account in OpenCash.',
             invitation_used: 'Deze uitnodiging is al gebruikt of vervangen door een nieuwe.',
         },
@@ -2327,6 +2321,7 @@ const nl = {
         iban: 'IBAN',
         kinds: { lid: 'Lid', leverancier: 'Leverancier', sponsor: 'Sponsor', overig: 'Overig' },
         inactive: 'Geen lid meer',
+        memberNumber: (number: string) => `Lidnummer ${number}`,
         receivable: 'Te ontvangen',
         payable: 'Te betalen',
         overig: 'Overig',

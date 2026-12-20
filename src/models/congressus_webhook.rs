@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The webhooks OpenCash registers in a vereniging's Congressus administration for the `member`
-//! signal, and the check of their signed calls (#856).
+//! signal, whose signed calls only start the member sync sooner (#856, #995). The sync reads
+//! Congressus itself, so a missed, repeated or forged call costs time at most.
 
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
@@ -18,7 +19,7 @@ use laravel::url;
 use crate::congressus::Congressus;
 use crate::congressus::webhooks::{self, SIGNALS};
 use crate::encryption;
-use crate::models::{VerenigingId, today};
+use crate::models::{CongressusMemberSync, VerenigingId, today};
 
 /// Why a webhook could not be registered.
 #[derive(Debug, thiserror::Error, Status)]
@@ -149,13 +150,13 @@ impl CongressusWebhook {
         Ok(())
     }
 
-    /// Checks a call at the URL of `token` against its webhook's signing secret. A webhook whose
-    /// registration runs answers without acting.
+    /// Checks a call at the URL of `token` against its webhook's signing secret and queues the
+    /// member sync of its vereniging. A webhook whose registration runs answers without acting.
     ///
     /// # Errors
     ///
     /// Returns a `401` for an unknown token, a missing or wrong signature or a timestamp more than
-    /// five minutes off; a [`crate::encryption::KeyError`] and the database's error.
+    /// five minutes off; a [`crate::encryption::KeyError`], the database's and the queue's error.
     pub async fn heard(
         token: &str,
         timestamp: Option<&str>,
@@ -196,6 +197,8 @@ impl CongressusWebhook {
         webhooks::signed(&secret, timestamp.or_abort(401)?, signature.or_abort(401)?, body, now)
             .then_some(())
             .or_abort(401)?;
+
+        CongressusMemberSync { vereniging }.dispatch().await?;
 
         Ok(())
     }
