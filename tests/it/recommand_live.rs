@@ -3,7 +3,8 @@
 
 //! The live check against a Recommand playground team: a synthetic Peppol BIS invoice is sent from
 //! a company of the team to itself, then read back through the client code the app uses (inbox,
-//! document, mark as read) and read by the e-invoice reader. It is ignored by default and runs with
+//! document, mark as read) and read by the e-invoice reader. A playground without such a company gets
+//! one with synthetic data, which later runs reuse. It is ignored by default and runs with
 //! `scripts/dev/live-checks.sh recommand`; it skips without `RECOMMAND_TEST_JWT`.
 
 use std::time::Duration;
@@ -17,19 +18,23 @@ use super::live;
 
 const API: &str = "https://app.recommand.eu/api/v1";
 
-/// The fields of a company the invoice states.
-const FIELDS: [&str; 10] = [
-    "id",
-    "teamId",
-    "name",
-    "address",
-    "postalCode",
-    "city",
-    "country",
-    "enterpriseNumberScheme",
-    "enterpriseNumber",
-    "vatNumber",
-];
+/// The synthetic company the check makes in a playground without one: a made-up KvK number under
+/// Peppol scheme 0106 and a made-up btw-nummer, receiving over Peppol.
+// NOTE: Recommand OpenAPI, `POST /api/v1/companies`: name, address, postalCode, city and country
+// required; `isSmpRecipient` registers it to receive.
+fn synthetic_company() -> Value {
+    json!({
+        "name": "Synthetische Studievereniging OpenCash Live",
+        "address": "Synthetischestraat 1",
+        "postalCode": "9999 ZZ",
+        "city": "Teststad",
+        "country": "NL",
+        "enterpriseNumberScheme": "0106",
+        "enterpriseNumber": "99000001",
+        "vatNumber": "NL990000010B01",
+        "isSmpRecipient": true,
+    })
+}
 
 /// The company the invoice goes from and to: its id, its team and the fields the invoice states.
 struct Company {
@@ -160,27 +165,38 @@ async fn an_invoice_sent_in_the_playground_comes_back_through_the_app_client(_ap
         playground["playground"]["isPlayground"], true,
         "the key belongs to no playground team"
     );
-    let companies = answered(client::get(format!("{API}/companies")).token(jwt)).await;
-    let Some(company) = Company::first(&companies) else {
-        let missing: Vec<Vec<&str>> = companies["companies"]
-            .as_array()
-            .map(|all| {
-                all.iter()
-                    .map(|company| {
-                        FIELDS
-                            .into_iter()
-                            .filter(|field| company[*field].as_str().is_none_or(str::is_empty))
-                            .chain((company["isSmpRecipient"] != true).then_some("isSmpRecipient"))
-                            .collect()
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+    let mut companies = answered(client::get(format!("{API}/companies")).token(jwt)).await;
+    if Company::first(&companies).is_none() {
+        let created = answered(
+            client::post(format!("{API}/companies"))
+                .token(jwt)
+                .json(synthetic_company()),
+        )
+        .await;
+        eprintln!("created the synthetic company {}", created["company"]["id"]);
+        companies = answered(client::get(format!("{API}/companies")).token(jwt)).await;
+    }
+    let company = Company::first(&companies).expect("the playground holds a company that receives over Peppol");
+    // NOTE: Recommand OpenAPI, `Company.isVerified`: an authorised representative completes the
+    // identity check before the company exchanges documents; `POST /api/v1/companies/{id}/verify`
+    // starts it and returns the form's URL, which a person opens.
+    let verified = companies["companies"]
+        .as_array()
+        .and_then(|all| all.iter().find(|listed| listed["id"] == company.id.as_str()))
+        .is_some_and(|listed| listed["isVerified"] == true);
+    if !verified {
+        let session = answered(
+            client::post(format!("{API}/companies/{}/verify", company.id))
+                .token(jwt)
+                .json(json!({})),
+        )
+        .await;
         eprintln!(
-            "skipped: no company of the playground has every field the invoice needs (no company at all when empty); missing per company: {missing:?}"
+            "skipped: company {} is not verified; complete the check at {}",
+            company.id, session["verificationUrl"]
         );
         return Ok(());
-    };
+    }
     let number = format!("OC-LIVE-{}", laravel::now().timestamp().as_second());
     let sent = answered(
         client::post(format!("{API}/{}/send", company.id))
