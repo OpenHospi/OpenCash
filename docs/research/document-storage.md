@@ -199,10 +199,21 @@ priced in the Cloud Console when it comes to that.
 
 ## 6. The larger lever: the drawn PDF pages
 
-Each PDF keeps its original and up to 20 JPEG previews, drawn at upload at
-2000 pixels on the longest side (`docs/ARCHITECTURE.md` 4.10). In the
-measurement those previews weigh at least 133 MB of the 382.4 MB, for
-2.3 MB of PDFs. Drawing a page when someone opens it, from the PDF that is
-kept anyway, would remove them from the disk and the backups; `hayro` draws
-a page within the same read limits. That changes the preview design of 4.10
-and is a recommendation for its own issue, outside #1166.
+Each PDF kept its original and up to 20 JPEG previews, drawn at upload at
+2000 pixels on the longest side. The same test, with the files split by
+kind (2026-12-20):
+
+| Files | Count | Size |
+|---|---|---|
+| PDF originals | 400 | 2.3 MB |
+| drawn PDF pages | 600 | 148.0 MB |
+| photos | 600 | 230.4 MB |
+| bank files | 50 | 1.6 MB |
+| total | | 382.4 MB |
+
+The drawn pages were 39% of the files and 64 times the PDFs they were drawn
+from, while holding nothing the PDF does not. Since #1210 OpenCash draws a
+page when someone views it, from the PDF it keeps anyway, within the limits
+of an upload, and stores only the one file per document. A busy
+vereniging-year then takes 234.4 MB of files, and every nightly archive in
+the backup bucket shrinks by the same share.

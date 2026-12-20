@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 import { globSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import inertia from '@inertiajs/vite';
+import { sentryVitePlugin } from '@sentry/bundler-plugins/vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
@@ -45,7 +47,26 @@ function productionSources(): Plugin {
     };
 }
 
+// The release build (release.yml) with SENTRY_AUTH_TOKEN creates the Sentry release, uploads its
+// source maps to opencash-frontend and ships none. Their sources name files from the repository
+// root (resources/js/...), the paths Sentry's code mapping resolves against OpenHospi/OpenCash.
+const sentryToken = process.env.SENTRY_AUTH_TOKEN;
+const sourceMaps = sentryToken
+    ? {
+          build: {
+              sourcemap: 'hidden' as const,
+              rollupOptions: {
+                  output: {
+                      sourcemapPathTransform: (source: string, map: string) =>
+                          path.relative(process.cwd(), path.resolve(path.dirname(map), source)),
+                  },
+              },
+          },
+      }
+    : {};
+
 export default defineConfig({
+    ...sourceMaps,
     lint: {
         // docs-site/ has its own dependencies and type check (ci.yml, docs); docs/specs/ is vendored.
         ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**', 'docs-site/**', 'docs/specs/**'],
@@ -92,6 +113,21 @@ export default defineConfig({
         // One self-contained SSR bundle: the server runs `node bootstrap/ssr/app.js` without node_modules.
         { name: 'opencash:ssr-bundle', config: () => ({ ssr: { noExternal: true } }) },
         tailwindcss(),
+        sentryToken
+            ? sentryVitePlugin({
+                  org: 'stichting-openhospi',
+                  project: 'opencash-frontend',
+                  url: 'https://de.sentry.io/',
+                  authToken: sentryToken,
+                  // The release's commits let "Fixes <SHORT-ID>" in a merged PR resolve the Sentry issue.
+                  release: {
+                      name: `opencash@${process.env.VERSION}`,
+                      setCommits: { auto: true, ignoreMissing: true },
+                  },
+                  sourcemaps: { filesToDeleteAfterUpload: ['public/build/**/*.map'] },
+                  telemetry: false,
+              })
+            : null,
     ]),
     server: {
         host: 'localhost',

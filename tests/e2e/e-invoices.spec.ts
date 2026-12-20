@@ -60,7 +60,7 @@ test('an e-invoice dropped into the upload shows its supplier and amount and pro
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'e-factuur');
 
-    await page.getByRole('button', { name: /e-factuur\.xml/ }).click();
+    await page.getByRole('button', { name: 'Acties voor e-factuur.xml' }).click();
     await page.getByRole('menuitem', { name: 'Boeken vanuit document' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Memoriaal', selected: true })).toBeVisible();

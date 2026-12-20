@@ -122,7 +122,7 @@ async fn an_e_invoice_is_kept_as_it_came_and_books_nothing(app: Application) -> 
         .equals("inbox.0.cents", 17_550)
         .equals("inbox.0.datedOn", "2026-11-03")
         .equals("inbox.0.counterparty", "Drukkerij Voorbeeld B.V.")
-        .equals("inbox.0.preview", Value::Null);
+        .equals("inbox.0.pages", Value::Array(Vec::new()));
     let file = app
         .get(format!("/documenten/{}/bestand", document.id))
         .acting_as(&pen)

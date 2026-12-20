@@ -3,7 +3,10 @@
 
 import { useData } from 'vitepress';
 import DefaultTheme from 'vitepress/theme-without-fonts';
-import { watchEffect } from 'vue';
+import { h, watchEffect } from 'vue';
+
+import DocFeedback from './DocFeedback.vue';
+import DocsHome from './DocsHome.vue';
 
 // After the default theme, so the brand variables override its own.
 import '@fontsource-variable/plus-jakarta-sans';
@@ -11,6 +14,10 @@ import './custom.css';
 
 export default {
     extends: DefaultTheme,
+    Layout: () => h(DefaultTheme.Layout, null, { 'doc-footer-before': () => h(DocFeedback) }),
+    enhanceApp({ app }: { app: import('vue').App }) {
+        app.component('DocsHome', DocsHome);
+    },
     setup() {
         const { isDark, frontmatter, lang } = useData();
         if (typeof document === 'undefined') return;

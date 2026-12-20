@@ -127,6 +127,11 @@ labels:
     color: "b60205"
     description: "A defect in an upstream project (Laravel for Rust, a crate, a specification), reported here."
 
+  # Where an issue came from.
+  - name: sentry
+    color: "362d59"
+    description: "Opened by Sentry for a new error in production; the body links the Sentry issue."
+
   # Pull-request escape hatches. Each one switches off one CI guard.
   - name: no-changelog
     color: "bfdadc"
