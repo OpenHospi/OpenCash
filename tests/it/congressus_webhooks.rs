@@ -268,13 +268,17 @@ async fn only_a_signed_recent_call_queues_the_member_sync(app: Application) -> l
 async fn a_call_while_the_registration_runs_is_answered_and_queues_nothing(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
     let _http = congressus(Some(SECRET), Arc::new(Mutex::new(Vec::new())));
-    as_user(
-        app.post("/integrations/congressus").json(json!({ "key": KEY })),
-        cast.id,
-        &cast.pen,
-    )
-    .await
-    .assert_redirect_to("/settings/koppelingen/congressus");
+    {
+        // The member sync the save queues would register the webhooks this test holds pending.
+        let _queue = queue::fake();
+        as_user(
+            app.post("/integrations/congressus").json(json!({ "key": KEY })),
+            cast.id,
+            &cast.pen,
+        )
+        .await
+        .assert_redirect_to("/settings/koppelingen/congressus");
+    }
     let token = "SyntheticPendingToken";
     let token_hash = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, token.as_bytes())
         .as_ref()

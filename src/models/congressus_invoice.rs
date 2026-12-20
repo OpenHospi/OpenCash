@@ -13,6 +13,8 @@ use laravel::time::civil::Date;
 use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
+use opencash_money::Cents;
+
 use crate::congressus::invoices::{Details, InvoiceStatus, Order, Refused, SaleInvoice};
 use crate::congressus::{self, Congressus, CongressusError};
 use crate::encryption;
@@ -40,6 +42,11 @@ pub struct CongressusInvoice {
     pub vat: i64,
     pub price_paid: i64,
     pub price_unpaid: i64,
+    /// What Congressus reports paid through Mollie.
+    pub mollie_paid: Cents,
+    /// What of `mollie_paid` moved off the member's relatie onto debiteuren without one.
+    #[default]
+    pub mollie_settled: Cents,
     /// Number, type, member, addressee, lines and payments, encrypted as record
     /// `congressus_invoices/<id>/details`.
     pub details: Vec<u8>,
@@ -101,6 +108,7 @@ impl CongressusInvoice {
     /// brought up to date.
     async fn keep(vereniging: VerenigingId, invoice: SaleInvoice) -> laravel::Result<()> {
         let details = serde_json::to_vec(&invoice.details)?;
+        let mollie_paid = Cents::from_ten_thousandths(invoice.details.mollie_paid().or_abort(500)?);
         let existing = Self::query()
             .filter(Self::vereniging_id.eq(vereniging) & Self::congressus_id.eq(invoice.id))
             .lock_for_update()
@@ -118,6 +126,7 @@ impl CongressusInvoice {
                 vat: invoice.vat.ten_thousandths(),
                 price_paid: invoice.price_paid.ten_thousandths(),
                 price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                mollie_paid,
                 synced_at: laravel::now().timestamp(),
                 modified: invoice.modified,
             })
@@ -133,6 +142,7 @@ impl CongressusInvoice {
                     vat: invoice.vat.ten_thousandths(),
                     price_paid: invoice.price_paid.ten_thousandths(),
                     price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                    mollie_paid,
                     details: encryption::encrypt(
                         vereniging,
                         &encryption::record("congressus_invoices", id, "details"),
@@ -163,6 +173,7 @@ impl CongressusInvoice {
                     vat: invoice.vat.ten_thousandths(),
                     price_paid: invoice.price_paid.ten_thousandths(),
                     price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                    mollie_paid,
                     details: encryption::encrypt(
                         vereniging,
                         &encryption::record("congressus_invoices", id, "details"),

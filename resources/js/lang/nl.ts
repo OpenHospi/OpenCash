@@ -2443,7 +2443,7 @@ const nl = {
                 'Klopt het begin van het boekjaar? Vul de beginbalans in of lees de XAF van je vorige pakket in.',
             congressus: 'Leden loggen dan in via jullie Congressus-site.',
             mollie: 'Ontvang betalingen van leden op jullie eigen Mollie-account.',
-            bank: 'Upload een camt.053- of MT940-bestand uit je bankomgeving.',
+            bank: 'Upload een camt.053-bestand uit je bankomgeving.',
             bestuur: 'Geef minstens één ander bestuurslid toegang.',
         },
     },
