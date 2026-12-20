@@ -47,8 +47,8 @@ function productionSources(): Plugin {
 
 export default defineConfig({
     lint: {
-        // docs-site/ has its own dependencies and type check (ci.yml, docs).
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**', 'docs-site/**'],
+        // docs-site/ has its own dependencies and type check (ci.yml, docs); docs/specs/ is vendored.
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**', 'docs-site/**', 'docs/specs/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     // The Playwright journeys under tests/e2e run apart, with `npm run test:e2e`.
