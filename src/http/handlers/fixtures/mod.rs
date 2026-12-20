@@ -374,7 +374,7 @@ fn bank_lines(accounts: &[Value], variant: &Variant) -> Vec<Value> {
             "2026-09-29",
             "Drukkerij Voorbeeld",
             "Factuur 2026-118",
-            -24500,
+            -25400,
             proposal("4300", Some("340"), None),
         ),
         line(
@@ -405,6 +405,8 @@ pub async fn receipt(Params(name): Params<String>) -> laravel::Result<Response> 
     let svg = match name.as_str() {
         "papierhandel" => include_str!("../../../../resources/fixtures/bon-papierhandel.svg"),
         "supermarkt" => include_str!("../../../../resources/fixtures/bon-supermarkt.svg"),
+        "drukkerij" => include_str!("../../../../resources/fixtures/factuur-drukkerij.svg"),
+        "zaalverhuur" => include_str!("../../../../resources/fixtures/factuur-zaalverhuur.svg"),
         _ => return Err(laravel::abort(404)),
     };
 

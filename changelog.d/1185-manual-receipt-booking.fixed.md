@@ -1,0 +1,1 @@
+- The Handleiding's screenshot of a new booking books the receipt in two lines at 9% and 21% btw, as the receipt shows, and the documents beside a corrected entry and in the documents inbox match their amounts.
