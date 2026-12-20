@@ -18,6 +18,9 @@ Kies bij **Hoe loggen leden in?** je soort. De pagina toont daarna alleen de sta
 
 1. Maak in Congressus Manager een app voor OpenCash, zie [hieronder](#een-app-in-congressus). Zet daarin de **Redirect-URI** die OpenCash toont.
 2. Vul het **Adres van je Congressus-website** in, waarop leden inloggen, en de **Client ID** en het **Client secret** van de app.
+
+![Congressus koppelen](/screenshots/nl/inloggen-congressus-koppelen.webp)
+
 3. Kies **Opslaan** en daarna **Testen**. Je bevestigt met je passkey en logt in via Congressus. Daarmee koppel je ook je eigen account.
 4. Sla bij [Congressus](./congressus.md) onder **Koppelingen** de API-sleutel op, en laat **Leden mogen inloggen en declaraties indienen** aan. OpenCash leest dan de leden meteen in. Pas daarna kunnen leden inloggen.
 

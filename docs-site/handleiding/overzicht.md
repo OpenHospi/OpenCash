@@ -11,7 +11,7 @@ Rechtsboven kies je het **Boekjaar**. Elke pagina toont daarna dat boekjaar, tot
 
 ## Penningmeester en bestuur
 
-Je ziet vier cijfers. Klik op een cijfer om de boekingen erachter te openen.
+Je ziet vier cijfers. Klik op een cijfer om het rapport erachter te openen.
 
 ![Het Overzicht van de penningmeester](/screenshots/nl/overzicht.webp)
 
@@ -20,21 +20,22 @@ Je ziet vier cijfers. Klik op een cijfer om de boekingen erachter te openen.
 - **Te ontvangen:** wat de vereniging nog krijgt. Het opent de Saldibalans met alleen de debiteuren.
 - **Lasten:** alle kosten van het boekjaar. Heeft het boekjaar een [begroting](./begroting.md), dan staat hier **Lasten t.o.v. begroting**: de geboekte lasten tegenover de begrote lasten van de laatste versie, en hoeveel kostenplaatsen bijna op of over budget zijn.
 
-Daaronder staan de **Commissies**: elke kostenplaats met het vinkje Commissie, met haar baten, lasten en saldo. Onder **Te doen** staat wat op je wacht: bankregels in Te verwerken, declaraties om te beoordelen, documenten om te koppelen en je concepten. **Laatste boekingen** toont de nieuwste boekingen.
+Daaronder staan de **Commissies**: elke kostenplaats met het vinkje Commissie, met haar baten, lasten en saldo. Onder **Te doen** staat wat op je wacht: documenten om te koppelen en je concepten, en voor de penningmeester ook bankregels in Te verwerken en declaraties om te beoordelen. **Laatste boekingen** toont de nieuwste boekingen.
 
-Wie mag boeken, ziet de knop **Nieuwe boeking**.
+Heeft het boekjaar nog geen boekingen, dan staat hier de knop **Nieuwe boeking**; daarna vind je hem onder **Boekingen**.
 
 ## Aan de slag
 
 Na de goedkeuring van je vereniging toont het Overzicht van de penningmeester de lijst **Aan de slag**:
 
+- Overstappen van een ander pakket? (alleen zolang er nog niets geboekt is, zie [Overstappen](./overstappen.md))
 - Boekjaar en beginbalans nakijken
 - Congressus koppelen
 - Mollie koppelen
 - Eerste bankafschrift uploaden
 - Bestuursleden uitnodigen
 
-Een punt vinkt zichzelf af zodra het werk gedaan is. Wat je niet nodig hebt, kies je **Overslaan**; met **Opnieuw tonen** komt het terug.
+Een punt vinkt zichzelf af zodra het werk gedaan is. Wat je niet nodig hebt, kies je **Overslaan**; met **Opnieuw tonen** komt het terug. De aspirant-penningmeester ziet de lijst ook, zonder **Overslaan**.
 
 ## Kascommissie
 

@@ -412,6 +412,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
             document,
             recurring => Value::Null,
             copy,
+            canRepeat => writes(&variant.role),
         },
     ))
 }

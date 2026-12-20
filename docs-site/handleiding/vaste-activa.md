@@ -15,12 +15,13 @@ Boek de aankoop eerst, met Geld uit of via Te verwerken, op een activarekening z
 
 ![De pagina Vaste activa](/screenshots/nl/vaste-activa.webp)
 
-1. Kies bij de regel **Activum maken**.
-2. Vul de naam in en kies de **Soort**, de **Kostenplaats**, de **Levensduur in jaren** en de **Restwaarde**.
-3. Is de vereniging btw-plichtig, vul dan de **Btw op de aankoop** in en **Waarvan afgetrokken**. Dat is nodig voor de herziening van de btw.
-4. Kies **Activum maken**.
+1. Klik onder **Nog geen activum** op de boeking.
+2. Kies op de boeking bij de regel **Activum maken**.
+3. Vul de naam in en kies de **Soort**, de **Kostenplaats**, de **Levensduur in jaren** en de **Restwaarde**.
+4. Is de vereniging btw-plichtig, vul dan de **Btw op de aankoop** in en **Waarvan afgetrokken**. Dat is nodig voor de herziening van de btw.
+5. Kies **Activum maken**.
 
-Een activum uit de beginbalans maak je op dezelfde manier, van de regel van de beginbalans. Een activum dat je per ongeluk maakte, verwijder je met **Activum verwijderen**, zolang er niets voor geboekt is.
+Een activum uit de beginbalans maak je op dezelfde manier, van de regel onder Vaste activa op de beginbalans. Daar vul je ook de datum van **Aanschaf**, de **Aanschafprijs** en het bedrag **Afgeschreven tot nu** in. Een activum dat je per ongeluk maakte, verwijder je met **Activum verwijderen**, zolang er niets voor geboekt is.
 
 Het register toont per activum de **Aanschafprijs**, het **Afgeschreven** bedrag en de **Boekwaarde**, en per rekening of het register **Sluit aan op de balans**.
 
@@ -30,9 +31,9 @@ Eén keer per boekjaar boekt de penningmeester de afschrijving van alle activa i
 
 ## Afvoeren of verkopen
 
-Verkoop je een activum of gooi je het weg, kies dan **Afvoeren of verkopen**.
+Verkoop je een activum of gooi je het weg, kies dan in het menu **⋯** van het activum **Afvoeren of verkopen**.
 
-1. Vul de **Datum** in, en bij een verkoop de **Opbrengst** en **Ontvangen op**.
+1. Vul de **Datum** in, en bij een verkoop de **Opbrengst** en **Ontvangen op**. Is de verkoop belast, vink dan **Btw berekend over de verkoop** aan.
 2. Kies **Verschil berekenen**. OpenCash toont de **Boekwinst** of het **Boekverlies**.
 3. Kies **Afvoeren boeken**.
 

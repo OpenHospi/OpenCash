@@ -15,7 +15,8 @@
 #      (.github/actions/openbao). The live Mollie tests run in mollie-live.yml.
 #   4. frontend: npm ci, `npm run check` (Vite Plus), `npm run types:check`
 #      and `npm run build`; docs: the docs.opencash.nl build (docs-site/);
-#      e2e: the Playwright journeys with the axe scan.
+#      e2e: the Playwright journeys with the axe scan; manual-screenshots: the
+#      manual's screenshots made again and compared with the committed files.
 #   5. Supply chain: dependency review on a pull request; cargo-deny in 2.
 #   6. Pull-request guards: a Conventional Commits title, a linked issue,
 #      a changelog fragment and a DCO sign-off on every commit. Each reads the pull request from the API when it
@@ -388,6 +389,56 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # ---- 4c. Manual screenshots -----------------------------------------------
+  # Makes the screenshots of the Handleiding and the English manual again and
+  # fails when one differs from the committed file, so a screen change never
+  # leaves the manual behind. The shots are byte-identical between runs on one
+  # platform, and the committed ones come from this job: a failed run uploads
+  # its shots, which `gh run download <run> -n manual-screenshots -D
+  # docs-site/public/screenshots` puts in place. Next to e2e, which takes
+  # longer, so the run waits no longer for it.
+  manual-screenshots:
+    name: manual-screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/postgres-tls
+      - name: Use a database the migration owner owns
+        run: echo "DATABASE_URL=${DATABASE_URL/\/opencash\?//opencash_e2e?}" >>"$GITHUB_ENV"
+      - uses: ./.github/actions/openbao
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-save-if: false
+      - uses: ./.github/actions/setup-node
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build the server
+        run: cargo build --locked
+      - name: Make the manual screenshots
+        run: npm run screenshots:manual
+      - name: The committed screenshots match
+        run: |
+          set -euo pipefail
+          git add --intent-to-add docs-site/public/screenshots
+          if ! git diff --quiet --exit-code -- docs-site/public/screenshots; then
+            git diff --stat -- docs-site/public/screenshots
+            echo "::error::The manual screenshots differ from the committed files. Download this run's manual-screenshots artifact into docs-site/public/screenshots and commit it."
+            exit 1
+          fi
+      - name: Upload the new screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manual-screenshots
+          path: docs-site/public/screenshots/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # ---- 5. Supply chain -----------------------------------------------------
   # Pull requests only: the action compares the dependency graph of base and
   # head. The licence policy for Rust lives in deny.toml.
@@ -544,6 +595,7 @@ jobs:
       - frontend
       - docs
       - e2e
+      - manual-screenshots
       - dependency-review
       - pr-title
       - linked-issue

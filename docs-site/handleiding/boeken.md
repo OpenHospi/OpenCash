@@ -11,9 +11,11 @@ Open **Boekingen** en kies **Nieuwe boeking**. Kies bovenaan de soort boeking.
 
 Voor een uitgave: een bon, een factuur of een betaling.
 
-1. Kies bij **Betaald van** de kas- of bankrekening.
-2. Vul per regel de **Categorie** (de kostenrekening), de **Kostenplaats** en het **Bedrag** in. Met **Regel toevoegen** verdeel je een bon over meer categorieën of kostenplaatsen.
-3. Vul de **Datum** en de **Omschrijving** in en kies **Boeken**.
+1. Vul de **Datum** in en kies bij **Betaald van** de kas- of bankrekening.
+2. Vul per regel de **Categorie** (de kostenrekening), de **Kostenplaats**, eventueel de **Subkostenplaats**, en het **Bedrag incl. btw** in. Met **Regel toevoegen** verdeel je een bon over meer categorieën of kostenplaatsen.
+3. Vul de **Omschrijving** in en kies **Boeken**.
+
+![Een nieuwe boeking Geld uit, verdeeld over twee regels met 9% en 21% btw](/screenshots/nl/nieuwe-boeking.webp)
 
 ## Geld in
 
@@ -37,9 +39,9 @@ De btw-status stelt de penningmeester in bij **Instellingen**, **Btw en vpb** (z
 
 ## Een bon of factuur toevoegen
 
-Bij **Document** kies je **Bestand kiezen of foto maken**. Dat kan op elke soort boeking. Heb je de bon al geüpload, boek dan vanuit het document. Zie [Documenten](./documenten.md).
+Bij **Document** kies je **Bestand kiezen of foto maken**. Dat kan op elke soort boeking. Heb je de bon al geüpload, boek dan vanuit het document: de bon staat dan naast het formulier. Zie [Documenten](./documenten.md).
 
-![Een nieuwe boeking Geld uit met de bon in twee regels, 9% en 21% btw](/screenshots/nl/nieuwe-boeking.webp)
+![Een boeking vanuit een geüploade bon, met de bon naast het formulier](/screenshots/nl/boeken-vanuit-document.webp)
 
 ## Concepten
 

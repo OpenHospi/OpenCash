@@ -448,6 +448,8 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             document => start.document,
             recurring => start.recurring,
             copy => start.copy,
+            // Only the penningmeester saves a booking as a recurring one (RecurringBooking::make).
+            canRepeat => user.can(LedgerPolicy::configure, ()).await?,
         },
     ))
 }

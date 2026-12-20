@@ -10,8 +10,8 @@ A new association starts with a chart of accounts for student associations. Each
 ![The chart of accounts](/screenshots/en/rekeningschema.webp)
 
 - **On or off:** switch an account on when you need it. Off works only when the account has no balance in any open financial year. An account switched off stays in the old entries.
-- **Add account:** enter the **Number** and the name and choose the **RGS code**. A **Name in English** is optional; left empty, it takes the Dutch name.
-- **Edit:** rename an account or give it another number, in the **...** menu of the row.
+- **Add account:** choose the **RGS code** and enter the **Number** and the **Name**. The **Name in English** is optional; left empty, it takes the Dutch name.
+- **Edit:** rename an account or give it another number or RGS code, in the **...** menu of the row. For an income account you also switch on **Turnover exempt from VAT** there; the row then shows **Exempt**.
 - **Length of the account numbers:** choose **Make longer** to make every number one digit longer: 4210 becomes 42100. It cannot be made shorter afterwards.
 
 OpenCash never removes an account with entries. To merge two accounts, move the balance with a journal entry and switch the old account off.
@@ -25,6 +25,6 @@ Each association has its own financial year of twelve months, starting on the da
 ![Financial years in the settings](/screenshots/en/boekjaren.webp)
 
 - **Open next financial year:** opens the next twelve months. When the financial year changed with a change of the statutes, tick **Transition year after a change of the statuten** and enter the **Last day** and the **Date of the statuten change**.
-- **Close:** after that nobody can book in that year. Do it from the [Year end](./year-end.md).
+- **Close:** after that nobody can book in that year. Preferably close from the [Year end](./year-end.md), where the checks are. When points are still open, OpenCash asks for a **Reason**.
 - **Reopen:** opens a closed year again, with a **Reason**. The board gets an e-mail.
 - **Adopt:** when the general meeting has adopted the annual accounts, enter the **Date of the ALV**. An adopted year is final.

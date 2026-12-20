@@ -15,7 +15,7 @@ Een vereniging is btw-plichtig, zit in de kleineondernemersregeling (KOR) of is 
 2. Kies **Btw-plichtig**, **KOR** of **Niet btw-plichtig**.
 3. Kies **Status vastleggen**.
 
-Een eerdere status blijft gelden voor boekingen van vóór de ingangsdatum. Onder **Btw-status per ingangsdatum** zie je de geschiedenis. Alleen bij de status btw-plichtig vraagt een boeking om een btw-tarief (zie [Boeken](./boeken.md#btw)).
+Een eerdere status blijft gelden voor boekingen van vóór de ingangsdatum. De tabel onder **Btw-status** toont de geschiedenis. Alleen bij de status btw-plichtig vraagt een boeking om een btw-tarief (zie [Boeken](./boeken.md#btw)).
 
 Bij **Btw-id** en **Omzetbelastingnummer** vul je de nummers van de Belastingdienst in. OpenCash controleert het btw-id bij VIES, het systeem van de EU. Kent VIES het niet, dan bewaart OpenCash het toch, met een waarschuwing.
 
@@ -30,13 +30,13 @@ OpenCash maakt geen vpb-aangifte. De Balans en de Staat van baten en lasten geve
 
 ## Het btw-overzicht
 
-Onder **Rapporten**, **Btw** kies je het **Tijdvak**. Je ziet de rubrieken van de aangifte met de omzet en de btw, zoals de Belastingdienst ze voor dat jaar indeelt, en het **Totaal te betalen/terug te vragen**. Klik op een rubriek voor de regels erachter. Exporteren kan naar Excel, CSV en PDF.
+Onder **Rapporten**, **Btw** kies je het **Tijdvak**. Je ziet de rubrieken van de aangifte met de omzet en de btw, zoals de Belastingdienst ze voor dat jaar indeelt, en het **Totaal te betalen/terug te vragen**. Klik op een bedrag voor de regels erachter. Exporteren kan naar Excel, CSV en PDF.
 
 ![Het btw-overzicht van een tijdvak](/screenshots/nl/btw-overzicht.webp)
 
 ## Een tijdvak als aangegeven markeren
 
-Heb je de aangifte gedaan, kies dan onder **Aangiften** bij het tijdvak **Markeren**, vul de datum bij **Aangegeven op** in en kies **Aangegeven**. Een aangegeven tijdvak neemt geen nieuwe boekingen met btw meer aan. Een correctie gaat in de volgende aangifte of een suppletie. Met **Markering weghalen** maak je het ongedaan.
+Heb je de aangifte gedaan, kies dan bij **Instellingen**, **Btw en vpb**, onder **Aangiften** bij het tijdvak **Markeren**, vul de datum bij **Aangegeven op** in en kies **Aangegeven**. Een aangegeven tijdvak neemt geen nieuwe boekingen met btw meer aan. Een correctie gaat in de volgende aangifte of een suppletie. Met **Markering weghalen** maak je het ongedaan.
 
 Stapte je vereniging over vanuit een ander pakket, dan staan de tijdvakken van vóór de overstap als **Elders ingediend, datum onbekend**.
 

@@ -19,11 +19,11 @@ De pagina toont de punten die bij een jaareinde horen:
 - Afschrijvingen geboekt (zie [Vaste activa](./vaste-activa.md#afschrijven))
 - Resultaatbestemming geboekt
 
-Bij elk punt staat wat OpenCash weet, zoals het aantal regels in Te verwerken of wanneer de kas geteld is, met **Openen** naar de pagina. De penningmeester vinkt een punt af als het klaar is. Een punt blokkeert nooit.
+Bij elk punt staat wat OpenCash weet, zoals het aantal regels in Te verwerken of wanneer de kas geteld is, met het pijltje › naar de pagina. De penningmeester vinkt de andere punten af als ze klaar zijn; Te verwerken is leeg volgt de lijst zelf. Een punt blokkeert nooit.
 
 ## Resultaatbestemming
 
-Onder **Resultaatbestemming** verdeel je het **Resultaat** van het boekjaar over de reserves: een toevoeging aan of onttrekking uit een bestemmingsreserve. De rest gaat naar de algemene reserve. Kies **Resultaatbestemming boeken**.
+Onder **Resultaatbestemming** verdeel je het **Resultaat** van het boekjaar over de reserves: een toevoeging aan of onttrekking aan een bestemmingsreserve. De rest gaat naar de algemene reserve. Kies **Resultaatbestemming boeken**.
 
 ## Reserves
 
@@ -44,6 +44,6 @@ Met **Grondslagen aanpassen** herschrijf je de tekst over de grondslagen; laat j
 
 ## De termijn voor de ALV
 
-Bovenaan staat tot wanneer de jaarstukken op de ALV moeten: zes maanden na het boekjaar (BW 2:48 lid 1), of het aantal maanden uit jullie statuten dat je bij **Termijn** invult. Verlengt de ALV de termijn, kies dan **Verlenging vastleggen** en vul **Verlengd tot** en de **Datum van de ALV** in.
+Bovenaan staat tot wanneer de jaarstukken op de ALV moeten: zes maanden na het boekjaar (BW 2:48 lid 1), of het aantal maanden uit jullie statuten dat je bij **Termijn** invult. Verlengt de ALV de termijn, kies dan **Termijn**, vul onder **Verlenging door de ALV** **Verlengd tot** en de **Datum van de ALV** in en kies **Opslaan**.
 
 Heeft de ALV de jaarstukken vastgesteld, leg dat dan vast met **Vaststellen** bij [Boekjaren](./rekeningschema-en-boekjaren.md#boekjaren).

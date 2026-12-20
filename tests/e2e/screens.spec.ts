@@ -485,14 +485,14 @@ test('the fixed asset register meets the balance and the server computes a dispo
 test('the year end proposes the resultaatbestemming beside the download of the jaarstukken', async ({ page }) => {
     await page.goto('/_fixtures/jaarafsluiting');
     await expect(page.getByRole('heading', { name: 'Jaarstukken' })).toBeVisible();
-    await expect(page.getByLabel('Toevoeging aan 0510 Bestemmingsreserve lustrum')).toHaveValue('1.500,00');
-    await expect(page.getByLabel('Onttrekking aan 0510 Bestemmingsreserve lustrum')).toHaveValue('1.840,00');
+    await expect(page.getByLabel('Toevoeging aan 0510 Bestemmingsreserve lustrum')).toHaveValue('2.500,00');
+    await expect(page.getByLabel('Onttrekking aan 0520 Reserve nieuwe tap')).toHaveValue('2.500,00');
     await expect(page.getByText('Rest naar 0500 Algemene reserve')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Resultaatbestemming boeken' })).toBeVisible();
     await page.goto('/_fixtures/jaarafsluiting?role=kascommissie');
     await expect(
-        page.getByRole('listitem').filter({ hasText: 'Onttrekking aan 0510 Bestemmingsreserve lustrum' }),
-    ).toContainText('€ 1.840,00');
+        page.getByRole('listitem').filter({ hasText: 'Onttrekking aan 0520 Reserve nieuwe tap' }),
+    ).toContainText('€ 2.500,00');
     await expect(page.getByRole('button', { name: /boeken$/ })).toHaveCount(0);
 });
 
@@ -553,8 +553,12 @@ test('the budget report groups the kostenplaatsen and compares the budget versio
     await expect(table.getByRole('row').last()).toHaveAccessibleName(/^Onvoorzien/);
     await expect(table.getByRole('row', { name: /Onvoorzien/ })).toContainText('€ 500,00');
     await expect(table.getByRole('row', { name: /340 Almanakcommissie/ })).toContainText('+€ 120,00');
-    await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('Over budget');
-    await expect(table.getByText('Over budget').first()).toHaveClass(/sr-only/);
+    // The warning is an icon whose text shows in a tooltip.
+    const over = table
+        .getByRole('row', { name: /310 Activiteitencommissie/ })
+        .getByRole('button', { name: 'Over budget' });
+    await over.hover();
+    await expect(page.locator('[data-slot=tooltip-content]')).toHaveText('Over budget');
     await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('212,40');
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toContainText(
         'Toevoeging aan Bestemmingsreserve lustrum',

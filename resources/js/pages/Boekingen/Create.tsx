@@ -118,6 +118,8 @@ interface Props {
     recurring: { id: number; form: Draft } | null;
     /** The form of an entry to copy, as a memoriaal on the proposed date. */
     copy: Draft | null;
+    /** Whether the user may save the form as a recurring booking: only the penningmeester. */
+    canRepeat: boolean;
 }
 
 const BOEKINGEN = '/boekingen';
@@ -266,7 +268,11 @@ export default function Create(props: Props) {
                                         ) : (
                                             <Money {...withNew} kind={option} start={startOf(option)} errors={errors} />
                                         )}
-                                        <Actions concept={concept?.id} disabled={processing} repeat={!recurring} />
+                                        <Actions
+                                            concept={concept?.id}
+                                            disabled={processing}
+                                            repeat={props.canRepeat && !recurring}
+                                        />
                                     </>
                                 )}
                             </>
@@ -938,6 +944,7 @@ function Memoriaal({
     start,
     concept,
     recurring,
+    canRepeat,
     errors,
     processing,
     onNewSubkostenplaats,
@@ -1187,7 +1194,7 @@ function Memoriaal({
                 concept={concept?.id}
                 disabled={!balanced || processing}
                 correcting={reason !== undefined}
-                repeat={!recurring && reason === undefined}
+                repeat={canRepeat && !recurring && reason === undefined}
             />
         </>
     );

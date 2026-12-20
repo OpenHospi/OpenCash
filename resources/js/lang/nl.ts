@@ -895,9 +895,6 @@ const nl = {
     beginbalans: {
         line: 'Eén beginsaldo per balansrekening.',
         start: 'Beginsaldo',
-        lastYear: 'Eindsaldo vorig jaar',
-        matches: 'Sluit aan',
-        differs: 'Wijkt af',
         caption: (year: string) => `Beginbalans ${year}`,
         import: 'XAF inlezen',
         none: 'Nog geen beginbalans.',
@@ -963,7 +960,6 @@ const nl = {
         grondslagenEdit: 'Grondslagen aanpassen',
         grondslagenEmpty: 'Laat leeg voor de standaardtekst.',
         months: 'Maanden na het boekjaar volgens de statuten',
-        extend: 'Verlenging vastleggen',
         extendTitle: 'Verlenging door de ALV',
         until: 'Verlengd tot',
         alvOn: 'Datum van de ALV',
@@ -2006,7 +2002,7 @@ const nl = {
                 declaraties: 'Declaraties',
                 rekeningschema: 'Rekeningschema',
                 boekjaren: 'Boekjaren',
-                rekeningen: 'Bank- en kasrekeningen',
+                rekeningen: 'Bankrekeningen',
                 btw: 'Btw en vpb',
                 inloggen: 'Inloggen',
                 koppelingen: 'Koppelingen',
@@ -2223,7 +2219,7 @@ const nl = {
     },
     bankrekeningen: {
         add: 'Rekening toevoegen',
-        caption: 'Bank- en kasrekeningen',
+        caption: 'Bankrekeningen',
         ledger: 'Grootboekrekening',
         lastStatement: 'Laatste afschrift',
         iban: 'IBAN',
@@ -2353,7 +2349,7 @@ const nl = {
         lines: {
             mollie: 'Betalingen en uitbetalingen van jullie Mollie-account.',
             ponto: 'Bankmutaties rechtstreeks van de bank.',
-            congressus: 'Verkoopfacturen en betalingen uit Congressus.',
+            congressus: 'Leden en verkoopfacturen uit Congressus.',
             recommand: 'E-facturen via Peppol, rechtstreeks in Te verwerken.',
             mcp: 'Laat Claude of een andere AI-assistent werken binnen de rechten van de gebruiker.',
         },
@@ -2365,7 +2361,7 @@ const nl = {
         apiKeyHelp: {
             label: 'Waar maak ik de sleutel?',
             href: 'https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api',
-            rights: 'Maak in Congressus Manager een eigen gebruiker voor OpenCash, in een eigen gebruikersgroep die alleen mag bekijken: Leden en de verkoopfacturen.',
+            rights: 'Maak in Congressus Manager een eigen gebruiker voor OpenCash, in een eigen gebruikersgroep die Leden en de verkoopfacturen alleen mag bekijken en volledige toegang heeft tot Webhooks.',
         },
         connected: 'Gekoppeld',
         notConnected: 'Niet gekoppeld',
@@ -2383,7 +2379,8 @@ const nl = {
             count === 1
                 ? 'Congressus stuurde 1 factuur in een vorm die OpenCash weigert:'
                 : `Congressus stuurde ${count} facturen in een vorm die OpenCash weigert:`,
-        syncRefusedInvoice: (id: number | null, field: string) => `Factuur ${id ?? 'zonder id'}: ${field}`,
+        syncRefusedInvoice: (id: number | null, field: string) =>
+            `Factuur ${id ?? 'zonder id'}: het veld ${field} ontbreekt of klopt niet`,
         members: {
             title: 'Leden',
             signIn: 'Leden mogen inloggen en declaraties indienen',

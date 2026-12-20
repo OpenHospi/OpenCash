@@ -14,7 +14,7 @@ The treasurer manages them under **Settings**, **Cost centres**. Whoever may boo
 
 ![Cost centres in the settings](/screenshots/en/kostenplaatsen.webp)
 
-The **...** menu of a row lets you rename a cost centre, change its number, mark it as **Commissie**, or switch it off. Commissies get their own block on the Overview; the mark changes nothing else. An inactive cost centre leaves the lists you book from and stays in the reports. A cost centre that an entry uses cannot be removed, only switched off. With **Show** you choose All, Active or Inactive.
+The **...** menu of a row lets you rename a cost centre, change its number, mark it as **Commissie**, or switch it off by unticking **Active**. Commissies get their own block on the Overview; the mark changes nothing else. An inactive cost centre leaves the lists you book from and stays in the reports. A cost centre that an entry uses cannot be removed, only switched off. With **Show** you choose All, Active or Inactive.
 
 ## Own cash or bank account
 

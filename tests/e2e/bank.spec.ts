@@ -65,6 +65,11 @@ test('the penningmeester registers the bank account, uploads a statement and boo
 
     await page.goto('/settings/bankrekeningen');
     await expect(page.getByText('Nog geen bankrekeningen.')).toBeVisible();
+    // The page holds bank accounts only; a kas is an account of the Rekeningschema.
+    await expect(page.getByRole('link', { name: 'Bankrekeningen', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+    );
     await page.getByRole('button', { name: 'Rekening toevoegen' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox', { name: 'Grootboekrekening' }).fill('1100');

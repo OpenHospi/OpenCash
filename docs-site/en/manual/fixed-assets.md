@@ -15,12 +15,13 @@ First book the purchase, with Money out or through To process, on an asset accou
 
 ![The Fixed assets page](/screenshots/en/vaste-activa.webp)
 
-1. Choose **Make asset** at the line.
-2. Enter the name and choose the **Kind**, the **Cost centre**, the **Useful life in years** and the **Residual value**.
-3. When the association is liable for btw, enter the **VAT on the purchase** and **Of which deducted**. That is needed for the VAT adjustment.
-4. Choose **Make asset**.
+1. Under **Not an asset yet**, click the entry.
+2. On the entry, choose **Make asset** at the line.
+3. Enter the name and choose the **Kind**, the **Cost centre**, the **Useful life in years** and the **Residual value**.
+4. When the association is liable for btw, enter the **VAT on the purchase** and **Of which deducted**. That is needed for the VAT adjustment.
+5. Choose **Make asset**.
 
-You make an asset from the opening balance the same way, from the line of the opening balance. An asset you made by mistake you remove with **Remove asset**, as long as nothing was booked for it.
+You make an asset from the opening balance the same way, from the line under Fixed assets on the opening balance. There you also enter the **Purchased** date, the **Cost** and the amount **Depreciated so far**. An asset you made by mistake you remove with **Remove asset**, as long as nothing was booked for it.
 
 The register shows the **Cost**, the **Depreciated** amount and the **Book value** of each asset, and for each account whether the register **Matches the balance sheet**.
 
@@ -30,9 +31,9 @@ Once a year the treasurer books the depreciation of all assets in one entry: at 
 
 ## Dispose or sell
 
-When you sell an asset or throw it away, choose **Dispose or sell**.
+When you sell an asset or throw it away, choose **Dispose or sell** in the asset's **⋯** menu.
 
-1. Enter the **Date**, and for a sale the **Proceeds** and **Received on**.
+1. Enter the **Date**, and for a sale the **Proceeds** and **Received on**. When the sale is taxed, tick **VAT charged on the sale**.
 2. Choose **Calculate the difference**. OpenCash shows the **Gain on disposal** or **Loss on disposal**.
 3. Choose **Book the disposal**.
 

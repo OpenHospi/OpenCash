@@ -21,12 +21,16 @@ const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
 const folder = path.join(import.meta.dirname, '../../docs-site/public/screenshots');
 
-/** A screen of the manual: the file name, its fixture path and the sizes it is shown at (desktop by default). */
-const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] = [
+/**
+ * A screen of the manual: the file name, its fixture path, the sizes it is shown at (desktop by
+ * default) and what to do on the page before the shot.
+ */
+const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?: (page: Page) => Promise<void> }[] = [
     { name: 'overzicht', path: '/_fixtures/home' },
     { name: 'overzicht-kascommissie', path: '/_fixtures/home?role=kascommissie' },
     { name: 'aanmelden', path: '/_fixtures/aanmelden?stap=1' },
-    { name: 'nieuwe-boeking', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split' },
+    { name: 'nieuwe-boeking', path: '/_fixtures/boekingen/nieuw?soort=uit&state=split' },
+    { name: 'boeken-vanuit-document', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split' },
     { name: 'corrigeren', path: '/_fixtures/boekingen/nieuw?correctie=2026-0021' },
     { name: 'boeking-correctie', path: '/_fixtures/boekingen/2026-0025' },
     { name: 'te-verwerken', path: '/_fixtures/te-verwerken' },
@@ -50,8 +54,14 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'vereniging', path: '/_fixtures/instellingen/vereniging' },
     { name: 'gebruikers-en-rollen', path: '/_fixtures/instellingen/gebruikers' },
     { name: 'inloggen-instellen', path: '/_fixtures/instellingen/inloggen' },
+    {
+        name: 'inloggen-congressus-koppelen',
+        path: '/_fixtures/instellingen/inloggen',
+        act: (page) => page.getByRole('radio', { name: /Congressus/ }).click(),
+    },
     { name: 'inloggen-congressus', path: '/_fixtures/instellingen/inloggen?state=congressus' },
     { name: 'inloggen-microsoft', path: '/_fixtures/instellingen/inloggen?state=microsoft' },
+    { name: 'mollie-beginsaldo', path: '/_fixtures/instellingen/mollie?state=beginsaldo' },
     { name: 'mollie', path: '/_fixtures/instellingen/mollie?state=geboekt' },
     { name: 'ponto', path: '/_fixtures/instellingen/ponto' },
     { name: 'recommand', path: '/_fixtures/instellingen/recommand' },
@@ -145,11 +155,13 @@ for (const language of languages) {
             const sizes = shot.sizes ?? ['desktop'];
             if (sizes.includes('desktop')) {
                 await page.goto(shot.path);
+                await shot.act?.(page);
                 await save(shot.name);
             }
             if (sizes.includes('phone')) {
                 await page.setViewportSize(phone);
                 await page.goto(shot.path);
+                await shot.act?.(page);
                 await save(`${shot.name}-telefoon`, phone);
             }
         }
