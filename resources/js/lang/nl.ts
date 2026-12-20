@@ -2339,6 +2339,8 @@ const nl = {
             archived: 'gearchiveerd',
             deceased: 'overleden',
             never: 'Nog geen leden gelezen.',
+            webhookRefused:
+                'Congressus weigert de webhook, dus wijzigingen van leden komen pas met de nachtelijke synchronisatie. Geef de gebruikersgroep van OpenCash volledige toegang tot Webhooks.',
             read: (relaties: number, users: number, at: string) =>
                 `${relaties} ${relaties === 1 ? 'lid' : 'leden'} gelezen op ${at}; ${users} ${users === 1 ? 'kan' : 'kunnen'} inloggen.`,
         },

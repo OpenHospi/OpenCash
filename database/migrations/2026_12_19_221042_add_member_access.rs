@@ -52,6 +52,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // How the last member sync ended, and when it last read every member.
             table.text("member_sync_outcome").nullable();
             table.timestamp_tz("members_synced_at").nullable();
+            // Whether Congressus refused the last webhook registration for lack of a right.
+            table.boolean("webhook_refused").default(false);
         })
         .await?;
 
