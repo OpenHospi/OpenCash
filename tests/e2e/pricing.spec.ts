@@ -31,7 +31,7 @@ test('a guest reads the prices, follows a footnote and opens an answer', async (
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'prijzen');
 
-    await page.getByRole('link', { name: 'Voetnoot 3' }).click();
+    await page.getByRole('link', { name: 'Voetnoot 3', exact: true }).click();
     await expect(page).toHaveURL(/#note-mollie$/);
     await expect(page.locator('#note-mollie')).toContainText('€ 0,32');
     await page.getByRole('link', { name: 'Terug naar voetnoot 3 in de tekst' }).click();
@@ -40,7 +40,7 @@ test('a guest reads the prices, follows a footnote and opens an answer', async (
     const question = page.getByRole('button', { name: 'Wat als de donaties stoppen?' });
     await question.click();
     await expect(question).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByText(/OpenCash kost € 24,55 per maand/)).toBeVisible();
+    await expect(page.getByText(/OpenCash kost €\s24,55 per maand/)).toBeVisible();
     await expectNoAxeViolations(page);
 
     // Reflow at 320 px: the page itself never scrolls sideways.
@@ -55,7 +55,7 @@ test('the prices read in English after the switch', async ({ page }, testInfo) =
     await page.goto('/prijzen');
     await chooseLanguage(page, 'English');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pricing');
-    await expect(page.getByText('Last checked on 20 Dec 2026.')).toBeVisible();
+    await expect(page.getByText('Last checked on Dec 20, 2026.')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'prijzen-en');
 });
