@@ -3,6 +3,7 @@
 
 use std::io::Write;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::config::services::OpenBao;
 use app::encryption::CANARY_KEY;
@@ -71,7 +72,12 @@ async fn data_key(vereniging: VerenigingId) -> laravel::Result<String> {
 
 /// Runs the restore test's opener on `sealed` with `key` on stdin, and says whether it opened.
 fn opens(sealed: &[u8], record: &str, key: &str) -> std::io::Result<bool> {
-    let path = std::env::temp_dir().join(format!("opencash-open-document-{}", std::process::id()));
+    static OPENED: AtomicUsize = AtomicUsize::new(0);
+    let path = std::env::temp_dir().join(format!(
+        "opencash-open-document-{}-{}",
+        std::process::id(),
+        OPENED.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::write(&path, sealed)?;
     let mut node = Command::new("node")
         .arg(OPENER)
