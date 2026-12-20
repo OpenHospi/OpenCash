@@ -67,12 +67,7 @@ export default function Features({ publisher }: { publisher: Publisher }) {
                                     ))}
                                 </ul>
                             </div>
-                            <ShotPanel
-                                shot={shot}
-                                alt={group.image}
-                                tone={tones[index % tones.length]}
-                                flip={index % 2 === 1}
-                            />
+                            <ShotPanel shot={shot} alt={group.image} tone={tones[index % tones.length]} />
                         </section>
                     );
                 })}

@@ -83,7 +83,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                 aria-labelledby="motto"
                 className="relative overflow-hidden bg-linear-to-b from-muted to-background"
             >
-                <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pt-16 pb-20 lg:grid-cols-[1fr_1.15fr] lg:pt-24 lg:pb-28">
+                <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pt-16 pb-20 lg:grid-cols-[1fr_1.15fr] lg:pt-24 lg:pb-24">
                     <div className="site-rise flex flex-col items-start gap-6">
                         <h1
                             id="motto"
@@ -120,6 +120,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                         <Shot
                             shot={screenshots.declaratiesTelefoon}
                             alt={t.shots.telefoon}
+                            phone
                             className="absolute -bottom-16 -left-6 hidden w-36 rounded-2xl sm:block lg:-left-12 lg:w-40"
                         />
                     </div>
@@ -137,7 +138,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                                 <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h3>
                                 <p className="max-w-md text-lg text-muted-foreground">{body}</p>
                             </div>
-                            <ShotPanel shot={shot} alt={alt} tone={tones[index]} flip={index % 2 === 1} />
+                            <ShotPanel shot={shot} alt={alt} tone={tones[index]} />
                         </div>
                     ))}
                 </div>

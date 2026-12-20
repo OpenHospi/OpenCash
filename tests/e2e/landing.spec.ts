@@ -24,6 +24,8 @@ test('a guest reads the landing page and goes to the sign-in', async ({ page }, 
     ]) {
         await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
     }
+    // The hero shows the app in the page's own theme: one of its two screenshots is in view.
+    await expect(page.getByRole('img', { name: 'Het overzicht van een voorbeeldvereniging' })).toBeVisible();
     // Signup opens at go-live: it shows, marked as coming, and links nowhere.
     await expect(page.getByText('Vereniging aanmelden')).toBeVisible();
     await expect(page.getByRole('link', { name: /aanmelden/i })).toHaveCount(0);
@@ -49,6 +51,13 @@ test('a guest reads the landing page and goes to the sign-in', async ({ page }, 
 
     await page.getByRole('main').getByRole('link', { name: 'Inloggen' }).click();
     await expect(page).toHaveURL('/sign-in');
+});
+
+test('the landing page holds still for whoever asks for less motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 test('the landing page reads in English after the switch', async ({ page }, testInfo) => {

@@ -51,18 +51,33 @@ export interface Screenshot {
     height: number;
 }
 
-/** Frames a screenshot as a window of the app, with the image of the active theme. */
-export function Shot({ shot, alt, className = '' }: { shot: Screenshot; alt: string; className?: string }) {
+/**
+ * Frames a screenshot as a window of the app, with the image of the active theme; a phone's screen
+ * goes without the window's title bar.
+ */
+export function Shot({
+    shot,
+    alt,
+    phone = false,
+    className = '',
+}: {
+    shot: Screenshot;
+    alt: string;
+    phone?: boolean;
+    className?: string;
+}) {
     const { light, dark, width, height } = shot;
     return (
         <figure
             className={`overflow-hidden rounded-xl border bg-card shadow-2xl shadow-primary/15 ring-1 ring-foreground/5 ${className}`}
         >
-            <div aria-hidden="true" className="flex gap-1.5 border-b bg-secondary px-3 py-2.5">
-                {[0, 1, 2].map((dot) => (
-                    <span key={dot} className="size-2.5 rounded-full bg-foreground/15" />
-                ))}
-            </div>
+            {!phone && (
+                <div aria-hidden="true" className="flex gap-1.5 border-b bg-secondary px-3 py-2.5">
+                    {[0, 1, 2].map((dot) => (
+                        <span key={dot} className="size-2.5 rounded-full bg-foreground/15" />
+                    ))}
+                </div>
+            )}
             <img src={light} alt={alt} width={width} height={height} className="block h-auto w-full dark:hidden" />
             <img src={dark} alt={alt} width={width} height={height} className="hidden h-auto w-full dark:block" />
         </figure>
@@ -76,28 +91,17 @@ const panels = {
 };
 
 /**
- * Sets a screenshot on a brand-colour panel with the ring behind it; the window runs off the
- * panel's right and bottom edge, so the panel shows the top left of the screen. `flip` moves the ring
- * to the other side, for a panel on the left of its text.
+ * Sets a screenshot on a brand-colour panel with the ring in its corner; the window runs off the
+ * panel's right and bottom edge, so the panel shows the top left of the screen.
  */
-export function ShotPanel({
-    shot,
-    alt,
-    tone,
-    flip = false,
-}: {
-    shot: Screenshot;
-    alt: string;
-    tone: keyof typeof panels;
-    flip?: boolean;
-}) {
+export function ShotPanel({ shot, alt, tone }: { shot: Screenshot; alt: string; tone: keyof typeof panels }) {
     return (
         <div className={`site-reveal relative overflow-hidden rounded-3xl ${panels[tone]}`}>
             <Ring
                 stroke={tone === 'tint' ? undefined : 'currentColor'}
-                className={`pointer-events-none absolute -bottom-24 size-72 opacity-15 ${flip ? '-left-20' : '-right-20'}`}
+                className="pointer-events-none absolute -top-16 -left-16 size-48 opacity-20"
             />
-            <div className="relative pt-8 pl-8 sm:pt-12 sm:pl-12">
+            <div className="relative pt-10 pl-10 sm:pt-14 sm:pl-14">
                 <Shot shot={shot} alt={alt} className="w-[125%] max-w-none rounded-b-none" />
             </div>
         </div>
@@ -123,7 +127,7 @@ export function SignUpSoon({ className = '' }: { className?: string }) {
     const t = useMessages();
     return (
         <p
-            className={`inline-flex h-10 items-center gap-2 rounded-md border border-dashed border-input px-4 text-sm font-medium ${className}`}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-md border border-dashed border-input px-4 py-1 text-sm font-medium ${className}`}
         >
             {t.site.signUp}
             <Soon />
@@ -158,7 +162,7 @@ export function Section({
 export function PageTitle({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
     return (
         <div className="relative overflow-hidden border-b bg-linear-to-b from-muted to-secondary">
-            <Ring className="site-draw pointer-events-none absolute top-1/2 -right-24 hidden size-[30rem] -translate-y-1/2 opacity-15 md:block" />
+            <Ring className="site-draw pointer-events-none absolute top-1/2 right-[6%] hidden size-56 -translate-y-1/2 opacity-25 md:block" />
             <div className="site-rise relative mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-14 lg:py-20">
                 <h1 className="w-full text-4xl font-extrabold tracking-[-0.035em] text-balance hyphens-auto sm:text-5xl">
                     {title}
