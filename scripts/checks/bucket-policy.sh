@@ -6,7 +6,7 @@
 # server's, it names one IPv4 /32 and one IPv6 /64 as placeholders only (no
 # real address in the repository), and it uses no NotAction, which Hetzner
 # Object Storage does not support ("Supported actions"). It then fills the
-# placeholders as deploy/hetzner/README.md step 10 does, with documentation
+# placeholders as deploy/hetzner/README.md step 13.4 does, with documentation
 # addresses (RFC 5737, RFC 3849), and checks the result.
 # No specification governs the rest: our own design.
 #

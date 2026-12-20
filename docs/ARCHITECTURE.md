@@ -23,13 +23,14 @@ Server facts are in [deploy/hetzner/README.md](../deploy/hetzner/README.md), ver
 | Hosting | Hetzner Cloud, Falkenstein (FSN1) | App server CAX21: app, workers, PostgreSQL, backups (owner, 2026-12-17). OpenBao server CAX11: OpenBao alone (owner, 2026-12-19, #367). Private network `opencash`. |
 | Files | Documents and kept bank files on the app server's disk, encrypted per vereniging | Moving them to Object Storage is #1167. Backups go to Object Storage in Nuremberg (NBG1). |
 | Alerts | Mail to `ops@opencash.nl`, a Google Group of the team (owner, 2026-12-17) | A failed unit mails only the server, unit and time. `.github/workflows/uptime.yml` checks `https://opencash.nl/up` every 15 minutes and opens "opencash.nl is down" after three failures. |
-| Errors and traces | Sentry, organisation `stichting-openhospi`, EU region (`de.sentry.io`) | Every 5xx of a handler, command or job, caught panics included, goes through the framework reporter with only type, status and stack frames (`tests/it/sentry.rs`). A CSP report sends only the directive and blocked origin (#467). Traces go through `src/telemetry.rs` with the route template only (`tests/it/traces.rs`); Sentry's tracing layers stay off because the `LogLayer` forwards every log line. Problem reports (owner, 2026-12-20; #1229): a member reports a problem in the app through Sentry user feedback with a masked screenshot (everything hidden but the app chrome) and no name or e-mail field. A production error opens a GitHub issue by itself; user feedback never does, and becomes an issue only by hand after someone read it. Runbook: `docs/operations/sentry.md`. |
+| Errors and traces | Sentry, organisation `stichting-openhospi`, EU region (`de.sentry.io`) | Every 5xx of a handler, command or job, caught panics included, goes through the framework reporter with only type, status and stack frames (`tests/it/sentry.rs`). A CSP report sends only the directive and blocked origin (#467). Traces go through `src/telemetry.rs` with the route template only (`tests/it/traces.rs`); Sentry's tracing layers stay off because the `LogLayer` forwards every log line. Problem reports (owner, 2026-12-20; #1229): a member reports a problem in the app ("Probleem melden" in the user menu) through Sentry user feedback with a masked screenshot: while the form is open the page masks everything not marked `data-feedback-safe`, so only the app chrome shows, and there is no name or e-mail field (#1229, #1237). A new production error in `opencash-server` or `opencash-frontend` opens a GitHub issue labelled `sentry` through Sentry's GitHub integration; neither client sends an error's text or breadcrumbs. user feedback never does, and becomes an issue only by hand after someone read it. Runbook: `docs/operations/sentry.md`. |
 | Docs site | docs.opencash.nl, VitePress in `docs-site/` on GitHub Pages | `.github/workflows/docs.yml`. |
 
 ## 3. Overview
 
 ```mermaid
 flowchart TB
+  accTitle: The servers and what they talk to
   people["Members, bestuur, penningmeester, OpenCash team"] --> nginx
   subgraph app["App server (CAX21, FSN1)"]
     nginx["nginx: TLS 1.3, X25519MLKEM768"] --> web["OpenCash binary<br/>opencash.nl: site<br/>app.opencash.nl: app (#1243)<br/>admin.opencash.nl: dashboard<br/>queue:work and schedule:run"]
@@ -83,6 +84,7 @@ One Laravel for Rust binary serves `opencash.nl` (public site and, until #1243 l
 
 ```mermaid
 sequenceDiagram
+  accTitle: How the app unwraps a vereniging's data key
   participant A as App (request, command or job)
   participant D as PostgreSQL
   participant B as OpenBao Transit
@@ -112,6 +114,7 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
+  accTitle: The states of a vereniging's application
     [*] --> pending: passkey created at step 3
     pending --> active: team approves
     pending --> rejected: team rejects with a reason
@@ -144,6 +147,7 @@ stateDiagram-v2
 
 ```mermaid
 sequenceDiagram
+  accTitle: E-mail-first sign-in
     participant B as Browser
     participant O as OpenCash
     participant I as Issuer of the vereniging
@@ -260,6 +264,7 @@ The bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4; Wet OB 1968 art. 34a) rests 
 
 ```mermaid
 stateDiagram-v2
+  accTitle: Leaving OpenCash
     [*] --> Active
     Active --> Leaving: a bestuurslid sets leaves_on
     Leaving --> Active: a bestuurslid withdraws
@@ -307,7 +312,7 @@ The stichting's bestuur handles every demand with [legal/procedure-vorderingen.m
 
 ### 4.15 MCP server
 
-OpenCash offers an MCP server at `https://opencash.nl/mcp` through which Claude or another client does nearly all bookkeeping the user may do, over OAuth 2.1 with OpenCash as its own authorization server, never an API key (owner, 2026-12-20; #1135). The design, sources and threat model are in [research/mcp-server.md](research/mcp-server.md). Built: the authorization server (#1136), the switch and the connection lists (#1137), and `/mcp` (#1138); most tools are planned (the other sub-issues of #1135). `/mcp` runs on the official Rust SDK `rmcp` 3.16.0, so OpenCash keeps no protocol code of its own (owner, 2026-12-20): the framework route hands the request to `rmcp`'s stateless Streamable HTTP service, one JSON answer per request (MCP `basic/index.mdx`, "Statelessness"), and the tools live in `src/mcp/tools.rs`. `rmcp` runs each request in its own Tokio task without the framework's context, so a tool hands its work back to the request's task, which runs it in the vereniging's scope (laravel-rust `context.md`, "Spawned tasks"). Only revision 2026-07-28: a missing or other `MCP-Protocol-Version` gets `400`, a foreign `Origin` or `Host` `403`. Limits per minute: 600 per client address and 120 per connection (`MCP_LIMIT_PER_ADDRESS`, `MCP_LIMIT_PER_GRANT`). A tool outside the token's scopes answers `403 insufficient_scope`; a tool the role refuses returns a tool error (`isError`) the model can tell the user.
+OpenCash offers an MCP server at `https://opencash.nl/mcp` through which Claude or another client does nearly all bookkeeping the user may do, over OAuth 2.1 with OpenCash as its own authorization server, never an API key (owner, 2026-12-20; #1135). The design, sources and threat model are in [research/mcp-server.md](research/mcp-server.md). Built: the authorization server (#1136), the switch and the connection lists (#1137), and `/mcp` (#1138); the read tools (#1139): the chart of accounts, the boekingen with search and pages, one boeking with its lines and document metadata, the relaties, the kostenplaatsen with their begroting, Te verwerken, the balans, the staat van baten en lasten, the kostenplaatsen report, the btw overview and the declaraties. Each tool is guarded by the policy of the app page for the same data; a refusal or a foreign id is a tool error. The write tools are planned (#1140). `/mcp` runs on the official Rust SDK `rmcp` 3.16.0, so OpenCash keeps no protocol code of its own (owner, 2026-12-20): the framework route hands the request to `rmcp`'s stateless Streamable HTTP service, one JSON answer per request (MCP `basic/index.mdx`, "Statelessness"), and the tools live in `src/mcp/tools.rs`. `rmcp` runs each request in its own Tokio task without the framework's context, so a tool hands its work back to the request's task, which runs it in the vereniging's scope (laravel-rust `context.md`, "Spawned tasks"). Only revision 2026-07-28: a missing or other `MCP-Protocol-Version` gets `400`, a foreign `Origin` or `Host` `403`. Limits per minute: 600 per client address and 120 per connection (`MCP_LIMIT_PER_ADDRESS`, `MCP_LIMIT_PER_GRANT`). A tool outside the token's scopes answers `403 insufficient_scope`; a tool the role refuses returns a tool error (`isError`) the model can tell the user.
 
 **Decided (owner, 2026-12-20).**
 
@@ -348,6 +353,7 @@ Mollie holds a member's payment on the vereniging's Mollie-saldo and transfers t
 
 ```mermaid
 sequenceDiagram
+  accTitle: A Mollie payment from payment to the bank
     autonumber
     actor L as Member
     participant C as Congressus
@@ -388,7 +394,8 @@ The PSD2 link runs through Ponto Connect (Isabel NV, #181). The vereniging contr
 
 - **Recommand (built, `src/recommand.rs`).** OpenCash is a public client without a secret: its client id is the address of its own metadata document (`/api/oauth/recommand/client.json`). The penningmeester grants one team; a grant for more teams or fewer rights is refused and revoked at once. `state` and `iss` are checked (RFC 9207). The refresh token is stored encrypted and replaced before every fetch, because Recommand treats a reused token as theft; `invalid_grant` shows "Actie nodig". The Recommand account belongs on the vereniging's general or bestuur address, so a bestuurswissel changes nothing (owner, 2026-12-20).
 - **Fetch.** Daily at 05:30 and after a signed webhook, OpenCash reads the inbox with the raw XML per invoice or credit note. Each document gets one row under Recommand's document id (unique per vereniging) with its outcome: stored, duplicate, refused by the UBL reader of #28 (4.10) with the reason, or skipped. It then marks the document as read; a failed mark is retried by the next run. The document stands in the name of the penningmeester who connected; the audit record names the source `recommand`. Stored documents wait in Te verwerken.
-- **Webhook.** OpenCash asks no right to create webhooks: the page shows an address per connection and a 32-byte random secret, stored encrypted, which the penningmeester enters at Recommand. A call is checked with HMAC-SHA256 over the raw body in `X-Signature` and only queues a fetch; its content never books anything.
+- **Scopes and Peppol IDs (#1236, #1245).** OpenCash asks exactly `exchange.documents.read exchange.documents.mark_as_read exchange.companies.read exchange.webhooks.write exchange.webhooks.delete` (owner, 2026-12-20: a default beats a manual step). Each fetch reads the team's companies, and the page shows the `scheme:number` of each company that receives over Peppol; the first fetch starts at linking, so the ID shows at once.
+- **Webhook (#1245).** OpenCash registers it itself (`POST /api/v1/webhooks`) with an address per connection and a 32-byte random secret, stored encrypted, and keeps Recommand's webhook id; a fetch without an id registers again. Unlinking deletes the webhook before it revokes the grant; a failed delete does not block the unlink, because a webhook left behind reaches a connection that no longer exists and is refused. A call is checked with HMAC-SHA256 over the raw body in `X-Signature` and only queues a fetch; its content never books anything.
 
 ## 6. Other owner decisions
 
