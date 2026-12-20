@@ -28,6 +28,10 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("declaraties", "iban_index"),
         ("documents", "invoice_key_index"),
         ("known_devices", "hash"),
+        // The SHA-256 of a redirect URI, a random code or a random token (RFC 6749 10.3, 10.5).
+        ("mcp_grants", "code_hash"),
+        ("mcp_grants", "redirect_uri_hash"),
+        ("mcp_tokens", "token_hash"),
         ("mollie_codings", "recognition"),
         ("mollie_transactions", "recognition"),
         ("recurring_bookings", "iban_index"),

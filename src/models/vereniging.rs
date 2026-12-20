@@ -145,6 +145,9 @@ pub struct Vereniging {
     /// The day the OpenCash team recorded that end.
     #[default]
     pub liquidation_recorded_on: Option<Date>,
+    /// Whether MCP clients may connect: the MCP-koppeling, off by default.
+    #[default]
+    pub mcp_enabled: bool,
     /// The number of digits of every account number, 4 to 6.
     #[default]
     pub account_number_length: i16,
