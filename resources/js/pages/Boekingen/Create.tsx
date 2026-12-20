@@ -103,7 +103,7 @@ interface Props {
               date: string | null;
               cents: number | null;
               /** The memoriaal OpenCash proposes for an e-invoice, and whether its VAT is shifted. */
-              purchase: { form: Draft; reverseCharge: boolean } | null;
+              purchase?: { form: Draft; reverseCharge: boolean };
           })
         | null;
     /** The recurring booking whose due booking the form books, dated on its due date. */

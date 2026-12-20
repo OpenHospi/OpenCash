@@ -321,10 +321,9 @@ pub async fn create(
             let mut shown = document.shown().await?;
             shown["date"] = json!(document.dated_on);
             shown["cents"] = json!(document.cents);
-            shown["purchase"] = match document.invoice().await? {
-                Some(invoice) => json!(Purchase::of(user.vereniging_id, &invoice).await?),
-                None => Value::Null,
-            };
+            if let Some(invoice) = document.invoice().await? {
+                shown["purchase"] = json!(Purchase::of(user.vereniging_id, &invoice).await?);
+            }
             shown
         }
         None => Value::Null,
