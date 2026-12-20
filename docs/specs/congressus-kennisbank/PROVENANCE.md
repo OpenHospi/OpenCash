@@ -8,8 +8,7 @@
   "kennisbank <number>": sign-in with OpenID Connect, the OAuth2 app, the
   scopes, `acr` and `amr`, two-step verification, the API and its keys,
   the difference between the API and sign-in, webhooks, users and the
-  rights of user groups, folders and groups, handing over the board,
-  SEPA mandates and payments; and one Congressus
+  rights of user groups, SEPA mandates and payments; and one Congressus
   discovery document, of a vereniging
   website that serves it publicly, for the endpoints, the scopes and the
   algorithms a Congressus issuer announces (`docs/ARCHITECTURE.md` 4.4,
@@ -22,7 +21,7 @@
   git-ignored `.vendor-cache/congressus-kennisbank/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
-- Cache tree digest: `1f1831d40cf92de98f49971cbc772bd7359c6c0183406e1c46994d49b9b647d6`
+- Cache tree digest: `80e142cb4f66e9ec5d664fc7057a942beaeb40352dd289ee0b4d19f751e70b2f`
   (the "Congressus kennisbank articles" row; sha256 over the sorted `pin  path` listing)
 
 ## Files
@@ -35,15 +34,11 @@ is pinned on the text of its first such element only, so a change to the
 site's navigation or footer keeps the pin. The pin of a PDF or XML file is
 the sha256 of its bytes.
 
-- `1163422.html` pin `18ab1abda559744af45b8dcb276bf80f9bbd0644e2b38e87463d3cdf9304ba15` (99840 bytes as served)
+- `1163422.html` pin `18ab1abda559744af45b8dcb276bf80f9bbd0644e2b38e87463d3cdf9304ba15` (99834 bytes as served)
   <https://support.congressus.nl/nl/articles/1163422-authenticatie-in-twee-stappen-instellen>
-- `1722960.html` pin `3473148ccc5ced70ea1d49438f6ab5fc776fdab51ca5530cc10490147cb9dd43` (106419 bytes as served)
-  <https://support.congressus.nl/nl/articles/1722960-mappen-en-groepen-indelen-toevoegen-en-bewerken>
-- `1744723.html` pin `6f2b7513b87256128099beb8253309d3d07a9316e8fc8ee145de7c5168f5677c` (84080 bytes as served)
-  <https://support.congressus.nl/nl/articles/1744723-groep-toevoegen-aan-je-webpagina>
-- `1770842.html` pin `2c9583f05fa5e524ae4c1fd2bb381b8a93fb79e0e8c1f3d5123a854ffa0901dc` (94281 bytes as served)
+- `1770842.html` pin `2c9583f05fa5e524ae4c1fd2bb381b8a93fb79e0e8c1f3d5123a854ffa0901dc` (94299 bytes as served)
   <https://support.congressus.nl/nl/articles/1770842-gebruikers-en-gebruikersgroepen>
-- `1770865.html` pin `0ef5c40d99b0ea8a2e97209185883909e298cc3fe6aac5cdf23d68174d46c00e` (112140 bytes as served)
+- `1770865.html` pin `0ef5c40d99b0ea8a2e97209185883909e298cc3fe6aac5cdf23d68174d46c00e` (112146 bytes as served)
   <https://support.congressus.nl/nl/articles/1770865-rechten-van-gebruikersgroepen>
 - `2579854.html` pin `2f7fa90576bc9d5476629d92392fa6604e4aeba915903f4fc30f4feb06d0344c` (84599 bytes as served)
   <https://support.congressus.nl/nl/articles/2579854-introductie-inloggen-met-congressus-oauth2-en-openid-connect>
@@ -63,13 +58,11 @@ the sha256 of its bytes.
   <https://support.congressus.nl/nl/articles/2781292-wat-is-het-verschil-tussen-de-congressus-api-en-inloggen-met-congressus-oauth2-en-openid-connect>
 - `4449174.html` pin `9bbd0c29e63aa6c7349188b8c96bdc875d9eb2f839d53342cd82c41b96940621` (99977 bytes as served)
   <https://support.congressus.nl/nl/articles/4449174-sepa-machtiging-toevoegen-en-of-iban-met-incasso-machtiging-wijzigen>
-- `4860333.html` pin `4a264dc7991453db0181077643ec0bf14256bd7f1a728cc248e0ccaee272d291` (99833 bytes as served)
+- `4860333.html` pin `4a264dc7991453db0181077643ec0bf14256bd7f1a728cc248e0ccaee272d291` (99839 bytes as served)
   <https://support.congressus.nl/nl/articles/4860333-een-creditfactuur-maken>
-- `6087302.html` pin `2439a3060246f4b0ec6f3250264b51c31782f9ca525c628b17679037f0feaa66` (90092 bytes as served)
+- `6087302.html` pin `2439a3060246f4b0ec6f3250264b51c31782f9ca525c628b17679037f0feaa66` (90098 bytes as served)
   <https://support.congressus.nl/nl/articles/6087302-je-mollie-account-koppelen-aan-congressus>
-- `7924344.html` pin `f4dc1494de7c5fbcb56b4cab84a66997933cab99f02f02a40bb6cb8b9ee94987` (90176 bytes as served)
-  <https://support.congressus.nl/nl/articles/7924344-ga-je-je-congressus-beheer-overdragen-maak-je-eigen-checklist>
-- `9665410.html` pin `7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8` (114555 bytes as served)
+- `9665410.html` pin `7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8` (114543 bytes as served)
   <https://support.congressus.nl/nl/articles/9665410-betalingen-ontvangen-en-verwerken>
 - `18356268.html` pin `89d39ef841cb8fb87ac992243b0ed75c35f92ef6f64ae417bfee662e40ebe9d8` (96687 bytes as served)
   <https://support.congressus.nl/nl/articles/18356268-inloggen-met-congressus-via-openid-connect>

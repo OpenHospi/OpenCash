@@ -35,7 +35,6 @@ pub async fn vereniging(
         ),
         "gebruikers" => users(&variant),
         "kostenplaatsen" => kostenplaatsen(&variant),
-        "congressus-rollen" => congressus_rollen(&variant),
         "begroting" => begroting(budget.versie, &variant)?,
         "boekjaren" => boekjaren(&variant),
         "btw" => btw(&variant),
@@ -99,7 +98,6 @@ fn users(variant: &Variant) -> Page {
             can => json!({ "change": books, "propose": books || bestuur, "book": books, "configure": books }),
             hardwareKey => false,
             startSkipped => false,
-            congressus => books && variant.state != "zonder-uitgever",
             list => !invites.is_empty() && variant.state == "zonder-uitgever",
             tooFew => false,
         },
@@ -310,72 +308,6 @@ fn kostenplaatsen(variant: &Variant) -> Page {
             canBook => writes(&variant.role),
             canConfigure => writes(&variant.role),
             moneyAccounts => money,
-        },
-    )
-}
-
-/// Rollen uit Congressus with a mapped bestuur folder whose functions the penningmeester picks, the
-/// kascommissie of last year mapped with the new year's group suggested, four open proposals and a
-/// role whose membership ended; empty (`leeg`) or with Congressus unreachable (`fout`).
-fn congressus_rollen(variant: &Variant) -> Page {
-    let empty = variant.state == "leeg";
-    let pen = writes(&variant.role);
-    let live = pen && variant.state != "fout";
-    let mappings = if empty {
-        json!([])
-    } else {
-        json!([
-            {
-                "id": 1, "label": "Bestuur", "kind": "bestuur", "folder": true,
-                "functions": ["Penningmeester Vereniging", "Penningmeester Societeit"],
-                "choices": live.then(|| json!(["Penningmeester Societeit", "Penningmeester Vereniging", "Secretaris", "Voorzitter"])),
-                "suggestion": null,
-            },
-            {
-                "id": 2, "label": "Commissies / Kascommissie 2025-2026", "kind": "kascommissie", "folder": false,
-                "functions": [], "choices": null,
-                "suggestion": live.then(|| json!({ "id": 61, "name": "Commissies / Kascommissie 2026-2027", "start": "2026-10-15", "end": null })),
-            },
-        ])
-    };
-    let proposals = if empty {
-        json!([])
-    } else {
-        json!([
-            { "id": 1, "name": "Robin de Voorzitter", "kind": "bestuur", "startsOn": "2026-09-01", "known": true, "byEmail": false },
-            { "id": 2, "name": "Jip de Secretaris", "kind": "penningmeester", "startsOn": "2026-09-01", "known": true, "byEmail": true },
-            { "id": 3, "name": "Tess de Vries", "kind": "bestuur", "startsOn": "2026-09-01", "known": false, "byEmail": false },
-            { "id": 4, "name": "Kim van de Kascommissie", "kind": "kascommissie", "startsOn": "2026-10-15", "known": true, "byEmail": false },
-        ])
-    };
-    let ended = if empty {
-        json!([])
-    } else {
-        json!([{ "id": 5, "name": "Sam Oudbestuur", "kind": "bestuur", "endedOn": "2026-12-01" }])
-    };
-    let sources = live.then(|| {
-        json!({
-            "groups": [
-                { "id": 50, "name": "Bestuur / Bestuur 26/27", "start": "2026-09-01", "end": null },
-                { "id": 60, "name": "Commissies / Kascommissie 2025-2026", "start": "2025-10-01", "end": "2026-09-30" },
-                { "id": 61, "name": "Commissies / Kascommissie 2026-2027", "start": "2026-10-15", "end": null },
-            ],
-            "folders": [{ "id": 5, "name": "Bestuur" }, { "id": 9, "name": "Commissies" }],
-        })
-    });
-
-    inertia::render(
-        "Settings/CongressusRoles",
-        props! {
-            shell => shell(variant),
-            connected => true,
-            canMap => pen,
-            canAppoint => pen || variant.role == "bestuur",
-            mappings,
-            proposals,
-            ended,
-            sources,
-            error => (variant.state == "fout").then_some("congressusUnreachable"),
         },
     )
 }

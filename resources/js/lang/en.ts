@@ -230,10 +230,6 @@ const en: Messages = {
     },
     validation: {
         relatie: 'Pick a relatie of the vereniging, only on a debtors or creditors account.',
-        source: 'Choose a group or folder from Congressus.',
-        mapped: 'This group or folder is already mapped.',
-        function: 'A function belongs to a board group only, of at most 255 characters.',
-        noEmail: 'This member has no e-mail address in Congressus; add it there.',
         agreementAccepted: 'Confirm that you are authorised and accept the processing agreement and the terms of use.',
         endsBeforeStart: 'Choose an end date that is not before the first booking.',
         recurringMismatch: 'This bank line does not match the recurring booking.',
@@ -1850,43 +1846,6 @@ const en: Messages = {
         kvk: 'KvK number',
         notices: 'Address for notices',
     },
-    congressusRoles: {
-        button: 'Roles from Congressus',
-        title: 'Roles from Congressus',
-        mappings: 'Mapped groups',
-        noMappings: 'No group mapped yet.',
-        group: 'Group',
-        folder: 'Folder (current year)',
-        source: 'Group or folder',
-        pick: 'Choose a group or folder',
-        kind: 'Proposes as',
-        function: "Treasurer's functions",
-        functionHint: 'A member with one of these functions in the group is proposed as penningmeester.',
-        pickFunctions: 'Choose functions',
-        from: 'from',
-        suggest: (name: string, label: string) => `Map ${name} instead of ${label}?`,
-        add: 'Map',
-        remove: 'Unmap',
-        sync: 'Fetch now',
-        confirmAll: 'Confirm all',
-        confirmedAll: (confirmed: number, open: number) =>
-            `${confirmed === 1 ? '1 proposal' : `${confirmed} proposals`} confirmed.` +
-            (open === 0
-                ? ''
-                : ` ${open === 1 ? '1 proposal' : `${open} proposals`} could not be confirmed at once; confirm ${open === 1 ? 'it' : 'them'} one by one.`),
-        proposed: (count: number) => (count === 1 ? '1 new proposal.' : `${count} new proposals.`),
-        proposals: 'Proposals',
-        noProposals: 'No open proposals.',
-        since: 'Since',
-        invite: 'Gets an invitation',
-        byEmail: 'Found by e-mail address',
-        confirm: 'Confirm',
-        dismiss: 'Dismiss',
-        appointedOn: 'Appointed by the ALV on',
-        ended: (name: string, role: string, date: string) =>
-            `${name} left the group in Congressus on ${date}. The ${role} role stays until you change it.`,
-        notConnected: 'Connect Congressus under Integrations first.',
-    },
     leden: {
         inviteList: 'Invite a list',
         inviteListButton: 'List or CSV',
@@ -2129,7 +2088,7 @@ const en: Messages = {
         apiKeyHelp: {
             label: 'Where do I make the key?',
             href: 'https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api',
-            rights: 'In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view: Leden, Groepen, Groepsleden and the sales invoices.',
+            rights: 'In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view: Leden and the sales invoices.',
         },
         connected: 'Connected',
         notConnected: 'Not connected',

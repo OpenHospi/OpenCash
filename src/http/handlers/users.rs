@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    CongressusKey, Grant, Invitation, InvitationError, InvitationPolicy, Invitee, Issuer, LedgerPolicy, PasskeyReset,
-    Person, Role, RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
+    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, Issuer, LedgerPolicy, PasskeyReset, Person, Role,
+    RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -183,20 +183,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             hardwareKey => Vereniging::hardware_key_required(user.vereniging_id).await?,
             tooFew => Role::too_few(user.vereniging_id).await?,
             startSkipped => skipped_start_items(&user).await?,
-            congressus => congressus_roles(&user).await?,
             list,
         },
     ))
-}
-
-/// Tells whether the page links to the roles from Congressus groups.
-async fn congressus_roles(user: &User) -> laravel::Result<bool> {
-    if CongressusKey::of(user.vereniging_id).await?.is_none() {
-        return Ok(false);
-    }
-
-    user.can(InvitationPolicy::create, &Invitee { kind: None, user: None })
-        .await
 }
 
 /// Tells the penningmeester of an approved vereniging whether an item of "Aan de slag" is skipped,

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The webhooks OpenCash registers in a vereniging's Congressus administration, whose signed calls
-//! only start the role watch sooner (#56). The watch reads Congressus itself, so a missed,
-//! repeated or forged call costs time at most.
+//! The webhooks OpenCash registers in a vereniging's Congressus administration for the `member`
+//! signal, whose signed calls only start the member sync sooner (#856, #995). The sync reads
+//! Congressus itself, so a missed, repeated or forged call costs time at most.
 
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
@@ -19,7 +19,7 @@ use laravel::url;
 use crate::congressus::Congressus;
 use crate::congressus::webhooks::{self, SIGNALS};
 use crate::encryption;
-use crate::models::{CongressusMemberChange, CongressusMemberSync, CongressusRoleWatch, VerenigingId, today};
+use crate::models::{CongressusMemberChange, CongressusMemberSync, VerenigingId, today};
 
 /// Why a webhook could not be registered.
 #[derive(Debug, thiserror::Error, Status)]
@@ -150,9 +150,9 @@ impl CongressusWebhook {
         Ok(())
     }
 
-    /// Checks a call at the URL of `token` against its webhook's signing secret and queues the role
-    /// watch, or the read of the members it names, of its vereniging, by the webhook's signal. A
-    /// webhook whose registration runs answers without acting.
+    /// Checks a call at the URL of `token` against its webhook's signing secret and queues the read
+    /// of the members it names, or the member sync, of its vereniging. A webhook whose registration
+    /// runs answers without acting.
     ///
     /// # Errors
     ///
@@ -172,25 +172,23 @@ impl CongressusWebhook {
             .into_iter()
             .next()
             .or_abort(401)?;
-        let (signal, secret) = vereniging
+        let secret = vereniging
             .scope(async || {
                 let found = Self::query()
                     .filter(Self::vereniging_id.eq(vereniging) & Self::token_hash.eq(token_hash))
                     .first()
                     .await?
                     .or_abort(401)?;
-                let secret = match found.signing_secret {
-                    Some(sealed) => Some(
-                        encryption::decrypt(
-                            vereniging,
-                            &encryption::record("congressus_webhooks", found.id, "signing_secret"),
-                            &sealed,
-                        )
-                        .await?,
-                    ),
-                    None => None,
-                };
-                Ok((found.signal, secret))
+                match found.signing_secret {
+                    Some(sealed) => encryption::decrypt(
+                        vereniging,
+                        &encryption::record("congressus_webhooks", found.id, "signing_secret"),
+                        &sealed,
+                    )
+                    .await
+                    .map(Some),
+                    None => Ok(None),
+                }
             })
             .await?;
         let Some(secret) = secret else {
@@ -201,20 +199,15 @@ impl CongressusWebhook {
             .then_some(())
             .or_abort(401)?;
 
-        // NOTE: Congressus API v30 OpenAPI, "Webhooks": each webhook carries one signal, so a member
-        // change reads the members it names, or starts the member sync, and a group membership
-        // change the role watch.
-        if signal == "member" {
-            match webhooks::named(body) {
-                Some(members) => {
-                    for member in members {
-                        CongressusMemberChange { vereniging, member }.dispatch().await?;
-                    }
+        // NOTE: Congressus API v30 OpenAPI, "Webhooks": a member call reads the members it names, or
+        // starts the member sync when it names none or too many.
+        match webhooks::named(body) {
+            Some(members) => {
+                for member in members {
+                    CongressusMemberChange { vereniging, member }.dispatch().await?;
                 }
-                None => CongressusMemberSync { vereniging }.dispatch().await.map(drop)?,
             }
-        } else {
-            CongressusRoleWatch { vereniging }.dispatch().await?;
+            None => CongressusMemberSync { vereniging }.dispatch().await.map(drop)?,
         }
 
         Ok(())

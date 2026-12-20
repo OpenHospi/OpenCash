@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     ArrowRightLeftIcon,
     CircleAlertIcon,
     InfoIcon,
     KeyRoundIcon,
     MailIcon,
-    ShieldCheckIcon,
     Undo2Icon,
     UserCheckIcon,
     UserCogIcon,
@@ -38,7 +37,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -84,8 +83,6 @@ type Props = {
     hardwareKey: boolean;
     /** Whether the penningmeester skipped an item of Aan de slag, which this page shows again. */
     startSkipped: boolean;
-    /** Whether the page links to the roles from Congressus groups. */
-    congressus: boolean;
     /** Whether the user may invite a pasted list of addresses: only without an issuer. */
     list: boolean;
     /** Fewer than two people hold the penningmeester or a bestuur role. */
@@ -109,18 +106,7 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({
-    people,
-    invites,
-    me,
-    can,
-    hardwareKey,
-    startSkipped,
-    congressus,
-    list,
-    tooFew,
-    errors,
-}: Props) {
+export default function Users({ people, invites, me, can, hardwareKey, startSkipped, list, tooFew, errors }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -232,14 +218,8 @@ export default function Users({
             sections={sections}
             current={users}
             action={
-                (invites.length > 0 || congressus || list) && (
+                (invites.length > 0 || list) && (
                     <div className="flex flex-wrap gap-2">
-                        {congressus && (
-                            <Link href={`${users}/congressus-roles`} className={buttonVariants({ variant: 'outline' })}>
-                                <ShieldCheckIcon data-icon="inline-start" />
-                                {t.congressusRoles.button}
-                            </Link>
-                        )}
                         {list && <InviteList />}
                         {invites.length > 0 && <Invite invites={invites} />}
                     </div>

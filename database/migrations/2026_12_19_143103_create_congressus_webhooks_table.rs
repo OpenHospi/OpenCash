@@ -47,7 +47,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.unique(["vereniging_id", "signal"]);
             table.check(
                 "congressus_webhooks_signal_check",
-                db::raw!("signal IN ('member', 'group_membership')"),
+                db::raw!("signal = 'member'"),
             );
             table.check(
                 "congressus_webhooks_token_check",
