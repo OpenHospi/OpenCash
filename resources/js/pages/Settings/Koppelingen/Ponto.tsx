@@ -100,7 +100,8 @@ export default function Ponto({ integration, details, canEdit }: Props) {
                 )
             }
         >
-            <PontoConsentBanner consent={details?.consent ?? null} />
+            {/* The page states the last read time itself, so the banner leaves it out. */}
+            <PontoConsentBanner consent={details?.consent ? { ...details.consent, readAt: null } : null} />
             {details?.reauthorize && !details.consent && (
                 <Alert variant="destructive">
                     <TriangleAlertIcon />

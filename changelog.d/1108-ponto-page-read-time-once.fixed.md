@@ -1,0 +1,1 @@
+- The Ponto page names the last read time once when reading stopped.
