@@ -1,1 +1,0 @@
-- The ⋯ menu of a kostenplaats and a subkostenplaats names its actions for what they do (Deactiveren or Activeren, Markeren als commissie or Geen commissie meer) instead of showing Actief and Commissie as checkboxes.

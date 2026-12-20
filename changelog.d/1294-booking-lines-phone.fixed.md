@@ -1,1 +1,0 @@
-- On a phone every booking line shows its fields one under the other, so no category, kostenplaats or amount is cut off, and the kinds Geld uit, Geld in, Overboeking and Memoriaal sit in two rows.

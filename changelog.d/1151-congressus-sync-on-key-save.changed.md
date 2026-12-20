@@ -1,1 +1,0 @@
-- Saving or replacing the Congressus API key starts the member sync and the sale invoice sync at once, so the members and invoices show up without a click on "Nu ophalen".

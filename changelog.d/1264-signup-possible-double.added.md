@@ -1,1 +1,0 @@
-- The admin review marks a signup as "Mogelijk dubbel" when it shares name and plaats, or the general e-mail address, with an administration or application and one of the two has no KvK number, and names the match.
