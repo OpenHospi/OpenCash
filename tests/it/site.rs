@@ -59,7 +59,15 @@ async fn a_guest_gets_the_home_page_with_its_title_and_description(app: Applicat
             "description",
             "Gratis en open source boekhouding voor verenigingen, vooral studie- en studentenverenigingen. Voor studenten, door studenten.",
         )
-        .link("canonical", "http://localhost");
+        .link("canonical", "http://localhost")
+        .link("alternate", "http://localhost?lang=en")
+        .meta("robots", "all")
+        .meta("og:locale", "nl_NL")
+        .meta("og:image", "http://localhost/og/opencash-nl.png")
+        .meta("twitter:card", "summary_large_image")
+        .schema("SoftwareApplication");
+    // Without a configured publisher there is no stichting to describe.
+    assert!(!page.text().contains("Organization"));
 }
 
 #[laravel::test]
@@ -74,7 +82,10 @@ async fn every_public_page_has_its_own_title_description_and_canonical_link(app:
         page.assert_head()
             .title(&format!("{title} - {}", laravel::config().app.name))
             .has("description")
-            .link("canonical", &format!("http://localhost{path}"));
+            .link("canonical", &format!("http://localhost{path}"))
+            .link("alternate", &format!("http://localhost{path}?lang=en"))
+            .meta("robots", "all")
+            .has("og:image");
     }
 }
 
@@ -84,6 +95,87 @@ async fn a_public_page_takes_the_chosen_language(app: Application) {
     let page = app.get("/functies").with_cookies_from(&chosen).await;
     page.assert_head()
         .title(&format!("Features - {}", laravel::config().app.name));
+}
+
+#[laravel::test]
+async fn the_english_address_of_a_page_shows_it_in_english_and_names_both_versions(app: Application) {
+    let page = app.get("/prijzen?lang=en").await;
+    page.assert_inertia().equals("locale", "en");
+    page.assert_head()
+        .title(&format!("Pricing - {}", laravel::config().app.name))
+        .link("canonical", "http://localhost/prijzen?lang=en")
+        .link("alternate", "http://localhost/prijzen")
+        .meta("og:locale", "en_GB")
+        .meta("og:image", "http://localhost/og/opencash-en.png");
+    // Choosing Dutch leaves the English address.
+    app.put("/language")
+        .with_cookies_from(&page)
+        .form([("locale", "nl")])
+        .await
+        .assert_redirect_to("http://localhost/prijzen");
+    // The visitor keeps the language on the next page.
+    let page = app.get("/prijzen?lang=en").await;
+    app.get("/functies")
+        .with_cookies_from(&page)
+        .await
+        .assert_inertia()
+        .equals("locale", "en");
+}
+
+/// Returns the text of the `<title>` and of the description in a page's served HTML.
+fn title_and_description(html: &str) -> (String, String) {
+    let between = |start: &str, end: &str| {
+        let rest = &html[html.find(start).expect("the head has the tag") + start.len()..];
+        rest[..rest.find(end).expect("the tag ends")].to_owned()
+    };
+    (
+        between("<title data-inertia=\"title\">", "</title>"),
+        between("name=\"description\" content=\"", "\""),
+    )
+}
+
+#[laravel::test]
+async fn every_public_page_has_a_title_and_description_of_its_own_in_both_languages(app: Application) {
+    for query in ["", "?lang=en"] {
+        let mut seen = std::collections::HashSet::new();
+        for path in std::iter::once("/").chain(PAGES.map(|(path, _, _)| path)) {
+            let html = app.get(format!("{path}{query}")).await.assert_ok().text();
+            let (title, description) = title_and_description(&html);
+            assert!(seen.insert(title.clone()), "{path}{query} repeats the title {title}");
+            assert!(
+                seen.insert(description.clone()),
+                "{path}{query} repeats the description {description}"
+            );
+        }
+    }
+}
+
+#[laravel::test]
+async fn the_app_asks_search_engines_to_stay_out(app: Application) {
+    app.get("/sign-in")
+        .await
+        .assert_head()
+        .meta("robots", "noindex, nofollow");
+}
+
+#[laravel::test(app = app_with_a_publisher)]
+async fn the_home_page_describes_the_stichting_with_its_set_details(app: Application) {
+    let html = app.get("/").await.text();
+    let organization = html
+        .split("<script")
+        .find(|script| script.contains("\"Organization\"") && script.contains("ld+json"))
+        .expect("the home page describes the stichting");
+    assert!(organization.contains("\"name\":\"Stichting Voorbeeld\""));
+    assert!(organization.contains("\"value\":\"12345678\""));
+    assert!(organization.contains("info@example.test"));
+    // The address is empty, so it is left out.
+    assert!(!organization.contains("\"address\""));
+    let application = html
+        .split("<script")
+        .find(|script| script.contains("SoftwareApplication"))
+        .expect("the home page describes OpenCash");
+    assert!(application.contains("\"price\":\"0\""));
+    assert!(application.contains("\"priceCurrency\":\"EUR\""));
 }
 
 #[laravel::test]
@@ -176,7 +268,7 @@ async fn a_legal_page_renders_the_repository_text_with_its_language(app: Applica
 }
 
 #[laravel::test]
-async fn the_sitemap_lists_every_public_page_and_robots_names_it(app: Application) {
+async fn the_sitemap_lists_every_public_page_in_both_languages_and_robots_names_it(app: Application) {
     let sitemap = app.get("/sitemap.xml").await;
     sitemap
         .assert_ok()
@@ -187,12 +279,26 @@ async fn the_sitemap_lists_every_public_page_and_robots_names_it(app: Applicatio
         .skip(1)
         .filter_map(|rest| rest.split("</loc>").next())
         .collect();
-    let mut expected = vec![String::from("http://localhost")];
-    expected.extend(PAGES.map(|(path, _, _)| format!("http://localhost{path}")));
+    let mut expected = Vec::new();
+    for path in std::iter::once("").chain(PAGES.map(|(path, _, _)| path)) {
+        expected.push(format!("http://localhost{path}"));
+        expected.push(format!("http://localhost{path}?lang=en"));
+    }
     assert_eq!(listed, expected);
+    assert_eq!(
+        xml.matches("hreflang=\"en\" href=\"http://localhost/prijzen?lang=en\"")
+            .count(),
+        2
+    );
     for url in listed {
         let path = url.trim_start_matches("http://localhost");
-        app.get(if path.is_empty() { "/" } else { path }).await.assert_ok();
+        app.get(if path.starts_with('?') {
+            format!("/{path}")
+        } else {
+            path.to_owned()
+        })
+        .await
+        .assert_ok();
     }
 
     app.get("/robots.txt")

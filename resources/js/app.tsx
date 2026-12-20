@@ -8,6 +8,7 @@ import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/rea
 import { lazy } from 'react';
 
 import { ThemeProvider } from '@/components/theme-provider';
+import { loadMessages, locales } from '@/lang';
 
 // Loaded with the first page of the app, so the public site does not carry the frame.
 const AppLayout = lazy(() => import('./layouts/AppLayout').then((module) => ({ default: module.AppLayout })));
@@ -25,12 +26,15 @@ void createInertiaApp({
     progress: {
         color: 'var(--oc-primary)',
     },
-    resolve: async (name) => {
-        const page = pages[`./pages/${name}.tsx`];
-        if (!page) {
+    resolve: async (name, page) => {
+        const component = pages[`./pages/${name}.tsx`];
+        if (!component) {
             throw new Error(`Page not found: ${name}`);
         }
-        return (await page()).default;
+        // Without a page to read the language from, both are loaded.
+        const languages = page ? [page.props.locale] : locales.map(({ code }) => code);
+        const [module] = await Promise.all([component(), ...languages.map(loadMessages)]);
+        return module.default;
     },
     // The public site, the error page, the sign-in pages and the admin dashboard stand outside the app.
     layout: (name) =>
