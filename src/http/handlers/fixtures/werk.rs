@@ -81,19 +81,38 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
     ))
 }
 
-/// Shows the kas: its balance in the books, the last counts, and a new kasopname that books the
-/// difference with a reason.
-pub async fn kas(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+/// Picks the kas and the counted amount whose difference the kas page previews.
+#[laravel::query]
+pub struct KasPreview {
+    rekening: Option<u32>,
+    geteld: Option<i64>,
+}
+
+/// Shows the kas: each kas with its saldo in the books, the counts, and the difference of a count
+/// being typed.
+pub async fn kas(Query(variant): Query<Variant>, Query(preview): Query<KasPreview>) -> laravel::Result<Page> {
+    const KASSEN: [(u32, &str, &str, i64); 2] = [
+        (1, "1000", "Kas", 23050),
+        (2, "1010", "Kas Activiteitencommissie", 4520),
+    ];
+    let difference = match (preview.rekening, preview.geteld.filter(|cents| *cents >= 0)) {
+        (Some(id), Some(counted)) => match KASSEN.iter().find(|kas| kas.0 == id) {
+            Some(kas) => Some(minus(counted, kas.3)?),
+            None => None,
+        },
+        _ => None,
+    };
     Ok(inertia::render(
-        "Fixtures/Kas",
+        "Kas/Index",
         props! {
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
-            accounts => json!([{ "number": "1000", "name": "Kas", "saldo": 23050 }, { "number": "1010", "name": "Kas Activiteitencommissie", "saldo": 4520 }]),
+            accounts => KASSEN.map(|(id, number, name, saldo)| json!({ "id": id, "number": number, "name": name, "saldo": saldo })),
             counts => json!([
-                { "date": "2026-09-22", "account": "Kas", "counted": 21050, "difference": 2000, "reason": "Fooi borrel niet geboekt", "entry": "2026-0017" },
-                { "date": "2026-08-31", "account": "Kas", "counted": 18000, "difference": 0, "reason": null, "entry": null },
+                { "id": 2, "date": "2026-09-22", "account": "Kas", "counted": 21050, "difference": 2000, "reason": "Fooi borrel niet geboekt", "entry": { "id": 17, "number": "2026-0017" } },
+                { "id": 1, "date": "2026-08-31", "account": "Kas", "counted": 18000, "difference": 0, "reason": null, "entry": null },
             ]),
+            difference,
         },
     ))
 }
@@ -275,6 +294,10 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
                 "teVerwerken": 5,
                 "debiteuren": 13210,
             }),
+            kassen => json!([
+                { "name": "Kas", "lastCount": "2026-08-31" },
+                { "name": "Kas Activiteitencommissie", "lastCount": null },
+            ]),
             open,
             term => json!({ "months": 6, "due": "2027-02-28", "extension": null }),
             grondslagen => Table::new(Locale::Nl, "grondslagen", String::new())?.text("grondslagenDefault")?,
