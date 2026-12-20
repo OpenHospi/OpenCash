@@ -49,8 +49,8 @@ const RECEIPT = Buffer.from(
     'base64',
 );
 
-/** Runs the queued jobs of every queue the journey dispatches for `seconds`: the member sync waits out
- * its two-minute debounce before it may run, and `--stop-when-empty` would exit before it. */
+/** Runs the queued jobs of every queue the journey dispatches for `seconds`, so a job one of them
+ * queues runs too. */
 function work(seconds: number) {
     const binary = process.env.OPENCASH_BIN;
     if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
@@ -114,18 +114,14 @@ test('a synced Congressus member signs in through the demo issuer and hands in a
     await page.getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByText('Gekoppeld')).toBeVisible({ timeout: 30_000 });
 
-    // The API key, then "Nu ophalen": saving the key queues no sync, and the member sync brings the demo
-    // members in without a mail.
+    // The API key: saving it starts the member sync at once, which brings the demo members in without
+    // a mail.
     await page.goto('/settings/koppelingen/congressus');
     await page.getByRole('button', { name: 'Koppelen' }).click();
     await page.getByLabel('API-sleutel').fill(keys.CONGRESSUS_TEST_API_KEY);
     await page.getByRole('dialog').getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 60_000 });
-    await Promise.all([
-        page.waitForResponse((response) => response.url().endsWith('/integrations/congressus/sync')),
-        page.getByRole('button', { name: 'Nu ophalen' }).click(),
-    ]);
-    work(150);
+    work(120);
     await page.reload();
     await expect(page.getByRole('switch', { name: /Leden mogen inloggen/ })).toBeChecked();
 
