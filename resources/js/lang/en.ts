@@ -99,6 +99,7 @@ const en: Messages = {
                         'Btw per line, at the rate of the booking date',
                         'Save drafts and book them later',
                         'Correct with a reversing entry: a posted entry never changes',
+                        'Switch from another package with an XAF 4.0 file',
                     ],
                     image: 'A new Money out entry with btw',
                 },

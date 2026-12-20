@@ -102,6 +102,7 @@ const nl = {
                         'Btw per regel, met het tarief van de boekingsdatum',
                         'Concepten bewaren en later boeken',
                         'Corrigeren met een tegenboeking: een geboekte boeking verandert nooit',
+                        'Overstappen uit een ander pakket met een XAF 4.0-bestand',
                     ],
                     image: 'Een nieuwe boeking Geld uit met btw',
                 },
