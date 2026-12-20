@@ -9,6 +9,8 @@ You book cash on a cash account with [Money out, Money in or a Transfer](./booki
 
 Count the cash regularly, and in any case at the end of the financial year.
 
+![The Cash page](/screenshots/en/kas.webp)
+
 1. Open **Entries**, **Cash**.
 2. Choose the **Cash** account and enter what you counted under **Counted**. OpenCash shows **In the books** and the **Difference**.
 3. When there is a difference, enter the **Reason for the difference**.

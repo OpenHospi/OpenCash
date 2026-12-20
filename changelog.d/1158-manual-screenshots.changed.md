@@ -1,0 +1,1 @@
+- Every page of the Handleiding and the English manual whose screen you have to find shows a current screenshot of it, in the page's own language.

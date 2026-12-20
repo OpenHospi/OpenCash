@@ -100,7 +100,7 @@ const en: Messages = {
                         'Save drafts and book them later',
                         'Correct with a reversing entry: a posted entry never changes',
                     ],
-                    image: 'A new Money out entry with btw',
+                    image: 'A new Money out entry with its receipt beside it',
                 },
                 kostenplaatsen: {
                     title: 'Cost centres and budget',
@@ -141,7 +141,7 @@ const en: Messages = {
                         'A new treasurer with a second board member',
                         'The kascommissie reads along and changes nothing',
                     ],
-                    image: 'Users and roles with an invitation',
+                    image: 'Users and roles with a role per person',
                 },
                 documenten: {
                     title: 'Documents',
@@ -157,7 +157,7 @@ const en: Messages = {
                         'A proposal from the last line of the same counterparty',
                         'Bank balance next to the ledger balance',
                     ],
-                    image: 'The Te verwerken page with two open lines',
+                    image: 'The Te verwerken page with open bank lines',
                 },
                 koppelingen: {
                     title: 'Integrations',

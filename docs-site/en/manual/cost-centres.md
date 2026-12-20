@@ -12,6 +12,8 @@ The treasurer manages them under **Settings**, **Cost centres**. Whoever may boo
 1. Choose **Add cost centre**.
 2. Enter the name. When you have named groups, choose the **Group** too. OpenCash picks a free three-digit number.
 
+![Cost centres in the settings](/screenshots/en/kostenplaatsen.webp)
+
 The **...** menu of a row lets you rename a cost centre, change its number, mark it as **Commissie**, or switch it off. Commissies get their own block on the Overview; the mark changes nothing else. An inactive cost centre leaves the lists you book from and stays in the reports. A cost centre that an entry uses cannot be removed, only switched off. With **Show** you choose All, Active or Inactive.
 
 ## Own cash or bank account
@@ -22,8 +24,6 @@ When a commissie has its own cash box or bank account, link it through the **...
 
 Under **Groups** you name a range of a hundred, such as 200 to 299 Activities. The reports show that name as a heading. Choose **Save**.
 
-![Cost centres and groups](/screenshots/kostenplaatsen.png)
-
 ## Sub cost centres
 
 A sub cost centre splits a cost centre further, such as 210.01 Borrel november under 210 Borrel.
@@ -32,5 +32,3 @@ A sub cost centre splits a cost centre further, such as 210.01 Borrel november u
 2. Choose **Add sub cost centre**, choose the cost centre and enter a name. OpenCash picks the next free number.
 
 When you book, the **Sub cost centre** field appears below Cost centre as soon as that cost centre has active sub cost centres. You can create a new one there as well.
-
-![Sub cost centres](/screenshots/subkostenplaatsen.png)

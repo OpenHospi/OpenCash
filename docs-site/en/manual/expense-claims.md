@@ -13,6 +13,8 @@ Every member can submit an expense claim (declaratie): money you paid for the as
 4. Enter your **IBAN** and the **Account holder name**. When you used an IBAN before, you can choose it again. When your association signs in through Congressus, your IBAN may be filled in already.
 5. Choose **Submit**.
 
+![Your own expense claims on a phone](/screenshots/en/declaraties-indienen-telefoon.webp)
+
 You get an e-mail and see the claim under **My expense claims**, with its status: **Submitted**, **Approved**, **Rejected** or **Paid**.
 
 When you submit after your association's deadline, or for an expense in a closed financial year, OpenCash asks for the **Reason for submitting late**. The treasurer decides.
@@ -20,6 +22,8 @@ When you submit after your association's deadline, or for an expense in a closed
 ## Review
 
 The treasurer sees the submitted claims under **Expense claims**, **Review**. Open a claim to see the receipt.
+
+![Reviewing expense claims](/screenshots/en/declaraties-beoordelen.webp)
 
 - **Approve:** choose the **Kind** (Purchase for the association or Own costs), the account, the cost centre and optionally the sub cost centre. When the association is liable for btw and the receipt is an invoice, choose the **VAT on the receipt** too and tick that the VAT can be deducted. Choose **Approve and book**. OpenCash books the cost against the expense claims payable, with the receipt attached.
 - **Reject:** enter a **Reason**. The member gets an e-mail.

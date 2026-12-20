@@ -15,16 +15,16 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
-// Screenshots the browser journeys took of a synthetic vereniging in light mode, most of them shared
-// with the manual (docs.opencash.nl).
-import begroting from '../../../../docs-site/public/screenshots/begroting.png';
-import begrotingRapport from '../../../../docs-site/public/screenshots/begroting-rapport.png';
+// Screenshots of a synthetic vereniging in light mode, most of them the manual's own
+// (tests/e2e/manual-screenshots.spec.ts, docs.opencash.nl).
+import begroting from '../../../../docs-site/public/screenshots/nl/begroting.webp';
+import begrotingRapport from '../../../../docs-site/public/screenshots/nl/begroting-rapport.webp';
 import declaratie from '../../../images/site/declaratie-beoordelen.png';
-import documenten from '../../../../docs-site/public/screenshots/documenten.png';
-import gebruikers from '../../../../docs-site/public/screenshots/gebruikers-en-rollen-uitgenodigd.png';
+import documenten from '../../../../docs-site/public/screenshots/nl/documenten.webp';
+import gebruikers from '../../../../docs-site/public/screenshots/nl/gebruikers-en-rollen.webp';
 import koppelingen from '../../../images/site/koppelingen.png';
-import nieuweBoeking from '../../../../docs-site/public/screenshots/nieuwe-boeking-btw.png';
-import teVerwerken from '../../../../docs-site/public/screenshots/te-verwerken.png';
+import nieuweBoeking from '../../../../docs-site/public/screenshots/nl/nieuwe-boeking.webp';
+import teVerwerken from '../../../../docs-site/public/screenshots/nl/te-verwerken.webp';
 import { IconTile, PageTitle, SiteLayout, Soon, type Publisher } from '@/components/site';
 import { useMessages } from '@/lang';
 
@@ -34,13 +34,13 @@ export default function Features({ publisher }: { publisher: Publisher }) {
     const page = t.featuresPage;
     const groups: { key: keyof typeof page.groups; icon: LucideIcon; image: string; width: number; height: number }[] =
         [
-            { key: 'boeken', icon: BookOpenIcon, image: nieuweBoeking, width: 1440, height: 1044 },
-            { key: 'kostenplaatsen', icon: LayersIcon, image: begroting, width: 1440, height: 900 },
+            { key: 'boeken', icon: BookOpenIcon, image: nieuweBoeking, width: 1440, height: 1047 },
+            { key: 'kostenplaatsen', icon: LayersIcon, image: begroting, width: 1440, height: 1295 },
             { key: 'declaraties', icon: ReceiptTextIcon, image: declaratie, width: 1440, height: 900 },
-            { key: 'rapporten', icon: ChartColumnIcon, image: begrotingRapport, width: 1440, height: 900 },
+            { key: 'rapporten', icon: ChartColumnIcon, image: begrotingRapport, width: 1440, height: 1131 },
             { key: 'rollen', icon: UsersIcon, image: gebruikers, width: 1440, height: 900 },
             { key: 'documenten', icon: FileTextIcon, image: documenten, width: 1440, height: 900 },
-            { key: 'bank', icon: LandmarkIcon, image: teVerwerken, width: 1280, height: 720 },
+            { key: 'bank', icon: LandmarkIcon, image: teVerwerken, width: 1440, height: 1379 },
             { key: 'koppelingen', icon: PlugIcon, image: koppelingen, width: 1280, height: 725 },
         ];
 
