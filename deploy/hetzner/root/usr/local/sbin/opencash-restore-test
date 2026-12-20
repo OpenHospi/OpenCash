@@ -81,7 +81,7 @@ unbalanced="$(scratch opencash "SELECT count(*) FROM journal_entries e
 ((unbalanced == 0)) || fail "$unbalanced restored journal entries do not balance"
 
 # The files: every restored document has its file in files.list, and every object it lists is in
-# the bucket. Only the newest document's file comes down, sealed as OpenCash wrote it.
+# the bucket; no vereniging's file comes down.
 missing="$(comm -23 <(scratch opencash "SELECT 'private/documents/' || vereniging_id || '/' || id FROM documents" | LC_ALL=C sort) \
   <(awk -F '\t' '{split($1, p, "/"); if (p[2] == "documents") print p[1] "/" p[2] "/" p[3] "/" p[4]}' "$work/set/files.list" |
     LC_ALL=C sort -u) | wc -l)"
@@ -90,42 +90,37 @@ absent="$(comm -23 <(cut -f 2 "$work/set/files.list" | LC_ALL=C sort) \
   <(aws s3 ls --recursive "s3://$BACKUP_BUCKET/files/" | awk '{print $4}' | LC_ALL=C sort) | wc -l)"
 ((absent == 0)) || fail "$absent objects files.list names are not in the bucket"
 echo "opencash-restore-test: every restored document has its file in the bucket"
-IFS='|' read -r vereniging document wrapped < <(scratch opencash "SELECT d.vereniging_id, d.id, k.wrapped
-  FROM documents d JOIN data_keys k ON k.vereniging_id = d.vereniging_id
-  WHERE k.retiring IS NULL ORDER BY d.uploaded_at DESC, d.id DESC LIMIT 1") || true
-WANT="private/documents/$vereniging/$document/original" OUT="$work/files/sealed"
+# The canary document, the one document the test opens (owner, 2026-12-20): OpenCash's own,
+# sealed as a vereniging's document is, with its data key wrapped by restore-canary-document.
 install -d -m 700 "$work/files"
-if [[ -n ${vereniging:-} ]]; then
-  IFS=$'\t' read -r _ key sum < <(awk -F '\t' -v want="$WANT" '$1 == want' "$work/set/files.list") ||
-    fail "files.list names no $WANT"
+fetch() {
+  local key sum
+  IFS=$'\t' read -r _ key sum < <(awk -F '\t' -v want="$1" '$1 == want' "$work/set/files.list") ||
+    fail "files.list names no $1"
   aws s3 cp --quiet "s3://$BACKUP_BUCKET/$key" "$work/files/object"
   [[ $(sha256sum "$work/files/object" | cut -d ' ' -f 1) == "$sum" ]] || fail "$key does not match files.list"
-  decrypt "$work/files/object" >"$OUT" || fail "$key does not decrypt"
-fi
+  decrypt "$work/files/object" >"$2" || fail "$key does not decrypt"
+}
+fetch private/restore-canary/original "$work/files/canary"
+fetch private/restore-canary/key "$work/files/canary-key"
 
-# The OpenBao half, over SSH to a key that starts only opencash-bao-restore-test there. The
-# vereniging's data key needs the app's own token: the backup token reaches no vereniging key.
+# The OpenBao half, over SSH to a key that starts only opencash-bao-restore-test there, with the
+# backup token, which reaches no vereniging key.
 install -d -m 700 "$work/bao"
 decrypt "$work/set/openbao.snap.gpg" >"$work/bao/openbao.snap"
 mapfile -t canary <"$work/set/canary.txt"
 printf '%s' "${canary[1]}" >"$work/bao/ciphertext"
 printf '%s' "$BAO_TOKEN" >"$work/bao/token"
-printf '%s' "${vereniging:-}" >"$work/bao/vereniging"
-printf '%s' "${wrapped:-}" >"$work/bao/wrapped"
-sed -n 's/^OPENBAO_TOKEN=//p' /etc/opencash/app.env >"$work/bao/app-token"
-answer="$(tar -c -C "$work/bao" openbao.snap ciphertext token vereniging wrapped app-token |
+cp "$work/files/canary-key" "$work/bao/wrapped"
+answer="$(tar -c -C "$work/bao" openbao.snap ciphertext token wrapped |
   ssh -T -i /etc/opencash/backup/restore-test.key -o BatchMode=yes \
     -o UserKnownHostsFile=/etc/opencash/backup/known_hosts -o StrictHostKeyChecking=yes \
-    restore-test@10.0.0.3)" || fail "the restored OpenBao refused the snapshot, the canary or the data key"
-rm -f "$work/bao/app-token"
+    restore-test@10.0.0.3)" || fail "the restored OpenBao refused the snapshot, the canary or the canary document's key"
 mapfile -t plain <<<"$answer"
 [[ ${plain[0]} == "${canary[0]}" ]] || fail "the canary decrypted to other text"
-if [[ -n ${vereniging:-} ]]; then
-  [[ -s $OUT ]] || fail "the bucket holds no $WANT"
-  printf '%s' "${plain[1]:-}" | node /usr/local/lib/opencash/open-document.mjs "$OUT" "$vereniging/documents/$document/original" ||
-    fail "document $document does not open with the restored key of vereniging $vereniging"
-  echo "opencash-restore-test: document $document opens with the restored key of vereniging $vereniging"
-fi
+printf '%s' "${plain[1]:-}" | node /usr/local/lib/opencash/open-document.mjs "$work/files/canary" restore-canary-document/original ||
+  fail "the canary document does not open with its restored key"
+echo "opencash-restore-test: the canary document opens with its restored key"
 
 install -d -m 700 /var/lib/opencash-restore-test
 touch /var/lib/opencash-restore-test/passed

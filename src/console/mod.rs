@@ -17,7 +17,7 @@ use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
     CongressusMemberSync, CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
-    RecommandFetch, TakeoverRequest, decision, dormancy, notice, ponto_consent, retention,
+    RecommandFetch, TakeoverRequest, decision, dormancy, notice, ponto_consent, restore_canary, retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
@@ -28,6 +28,9 @@ fn schedule(schedule: &mut Schedule) {
         .call(async |bao: Section<OpenBao>| renew_token(&bao.address, &bao.token).await)
         .daily();
     schedule.call(PasskeyReset::expire_lapsed).hourly();
+    // NOTE: owner decision of 2026-12-20: the restore test opens only this canary; a missing one is
+    // made within the hour, before the nightly backup.
+    schedule.call(restore_canary::ensure).name("restore-canary").hourly();
     // NOTE: ARCHITECTURE 4.4 ("Uitloggen en intrekken"): a revoked member loses access within 5 minutes.
     schedule
         .call(IssuerGrant::check_due)
