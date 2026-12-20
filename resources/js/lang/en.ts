@@ -211,7 +211,7 @@ const en: Messages = {
                 google: 'sponsored by Google',
                 errors: 'Error reports (Sentry)',
                 sentry: 'sponsored by Sentry',
-                total: 'Total, excluding VAT, rounded',
+                total: 'Total, including VAT',
             },
             elsewhere: {
                 title: 'Costs elsewhere',
@@ -224,7 +224,7 @@ const en: Messages = {
                 ],
                 congressus: [
                     'Congressus',
-                    'Only if your association uses Congressus: its own subscription.',
+                    'Only if your association uses Congressus. Sign-in and members work from the Start plan; reading invoices needs the financial module of Plus.',
                     'Congressus pricing',
                 ],
                 bank: ['Your bank', 'The bank charges its own fees for the account.'],
@@ -248,14 +248,14 @@ const en: Messages = {
                 note: (n: number) => `Note ${n}`,
                 back: (n: number) => `Back to note ${n} in the text`,
                 hetzner: (app: string, vault: string, storage: string) =>
-                    `CAX21 ${app} and CAX11 ${vault} a month, each with an IPv4 address; Object Storage ${storage} a month, with 1 TB of storage. Amounts excluding 21% VAT.`,
-                domain: (year: string, now: string, month: string) =>
-                    `Renewal at Vimexx: ${year} a year from 1 January 2027 (until then ${now}), excluding 21% VAT; ${month} a month, rounded. Stated by the stichting, 20 December 2026.`,
+                    `CAX21 ${app} and CAX11 ${vault} a month, each with an IPv4 address; Object Storage ${storage} a month, with 1 TB of storage. These are Hetzner's prices without VAT; this page adds 21% VAT, because the stichting cannot reclaim VAT.`,
+                domain: (year: string, now: string, withBtw: string, month: string) =>
+                    `Renewal at Vimexx: ${year} a year from 1 January 2027 (until then ${now}), without VAT. With 21% VAT that is ${withBtw} a year, ${month} a month, rounded. Stated by the stichting, 20 December 2026.`,
                 mollie: (ideal: string) =>
                     `iDEAL and Wero: ${ideal} per successful payment. Other payment methods have their own rate.`,
                 ponto: 'Ponto names no amount on its site: a monthly subscription per linked account, the first 14 days free.',
-                congressus: (base: string, member: string) =>
-                    `From ${base} a month plus ${member} per member (Start plan), excluding 21% VAT.`,
+                congressus: (start: string, plus: string, member: string) =>
+                    `Start from ${start} a month, Plus from ${plus} a month, each plus ${member} per member; excluding 21% VAT, as Congressus lists them.`,
                 checked: (date: string) => `Last checked on ${date}.`,
             },
         },

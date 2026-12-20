@@ -214,7 +214,7 @@ const nl = {
                 google: 'gesponsord door Google',
                 errors: 'Foutmeldingen (Sentry)',
                 sentry: 'gesponsord door Sentry',
-                total: 'Totaal, exclusief btw, afgerond',
+                total: 'Totaal, inclusief btw',
             },
             elsewhere: {
                 title: 'Kosten bij anderen',
@@ -227,7 +227,7 @@ const nl = {
                 ],
                 congressus: [
                     'Congressus',
-                    'Alleen als jullie Congressus gebruiken: een eigen abonnement.',
+                    'Alleen als jullie Congressus gebruiken. Inloggen en leden werken vanaf het abonnement Start; facturen inlezen vraagt de financiële module van Plus.',
                     'Prijzen van Congressus',
                 ],
                 bank: ['Je bank', 'De bank rekent haar eigen kosten voor de rekening.'],
@@ -251,14 +251,14 @@ const nl = {
                 note: (n: number) => `Voetnoot ${n}`,
                 back: (n: number) => `Terug naar voetnoot ${n} in de tekst`,
                 hetzner: (app: string, vault: string, storage: string) =>
-                    `CAX21 ${app} en CAX11 ${vault} per maand, elk met een IPv4-adres; Object Storage ${storage} per maand, met 1 TB opslag. Bedragen exclusief 21% btw.`,
-                domain: (year: string, now: string, month: string) =>
-                    `Verlenging bij Vimexx: ${year} per jaar vanaf 1 januari 2027 (tot dan ${now}), exclusief 21% btw; per maand afgerond ${month}. Opgave van de stichting, 20 december 2026.`,
+                    `CAX21 ${app} en CAX11 ${vault} per maand, elk met een IPv4-adres; Object Storage ${storage} per maand, met 1 TB opslag. Dit zijn de prijzen van Hetzner zonder btw; deze pagina telt er 21% btw bij op, omdat de stichting de btw niet kan terugvragen.`,
+                domain: (year: string, now: string, withBtw: string, month: string) =>
+                    `Verlenging bij Vimexx: ${year} per jaar vanaf 1 januari 2027 (tot dan ${now}), zonder btw. Met 21% btw is dat ${withBtw} per jaar, per maand afgerond ${month}. Opgave van de stichting, 20 december 2026.`,
                 mollie: (ideal: string) =>
                     `iDEAL en Wero: ${ideal} per geslaagde betaling. Andere betaalmethoden hebben een eigen tarief.`,
                 ponto: 'Ponto noemt op zijn site geen bedrag: een abonnement per maand per gekoppelde rekening, de eerste 14 dagen gratis.',
-                congressus: (base: string, member: string) =>
-                    `Vanaf ${base} per maand plus ${member} per lid (abonnement Start), exclusief 21% btw.`,
+                congressus: (start: string, plus: string, member: string) =>
+                    `Start vanaf ${start} per maand, Plus vanaf ${plus} per maand, elk plus ${member} per lid; exclusief 21% btw, zoals Congressus ze noemt.`,
                 checked: (date: string) => `Laatst gecontroleerd op ${date}.`,
             },
         },

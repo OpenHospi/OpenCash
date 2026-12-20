@@ -21,7 +21,7 @@ test('a guest reads the prices, follows a footnote and opens an answer', async (
 
     const costs = page.getByRole('table', { name: /kosten van OpenCash per maand/ });
     await expect(costs.getByRole('rowheader', { name: /Totaal/ })).toBeVisible();
-    await expect(costs.getByRole('row', { name: /Totaal/ })).toContainText('€ 24,55');
+    await expect(costs.getByRole('row', { name: /Totaal/ })).toContainText('€ 29,71');
     await expect(costs.getByRole('row', { name: /Google Workspace/ })).toContainText('gesponsord door Google');
     await expect(page.getByRole('link', { name: 'Prijzen van Mollie' })).toHaveAttribute(
         'href',
@@ -40,7 +40,7 @@ test('a guest reads the prices, follows a footnote and opens an answer', async (
     const question = page.getByRole('button', { name: 'Wat als de donaties stoppen?' });
     await question.click();
     await expect(question).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByText(/OpenCash kost €\s24,55 per maand/)).toBeVisible();
+    await expect(page.getByText(/OpenCash kost €\s29,71 per maand/)).toBeVisible();
     await expectNoAxeViolations(page);
 
     // Reflow at 320 px: the page itself never scrolls sideways.

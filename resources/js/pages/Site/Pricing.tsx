@@ -14,7 +14,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
-import { IconTile, PageTitle, SiteLayout, Soon, type Publisher } from '@/components/site';
+import { IconTile, PageTitle, Ring, SiteLayout, Soon, type Publisher } from '@/components/site';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
@@ -29,7 +29,10 @@ import {
 } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 
-/** The prices the page names, in euro cents excluding VAT, and the day they were read. */
+/**
+ * The prices the page names in euro cents, and the day they were read: the providers' list prices
+ * without btw, and what OpenCash itself costs with btw, as the server computes it.
+ */
 interface Prices {
     checked: string;
     hetzner_app: number;
@@ -37,10 +40,15 @@ interface Prices {
     hetzner_storage: number;
     domain_now: number;
     domain_year: number;
+    app: number;
+    vault: number;
+    storage: number;
+    domain_year_incl: number;
     domain_month: number;
     total: number;
     mollie_ideal: number;
-    congressus_base: number;
+    congressus_start: number;
+    congressus_plus: number;
     congressus_member: number;
 }
 
@@ -79,10 +87,15 @@ export default function Pricing({ publisher, prices }: { publisher: Publisher; p
         0,
     );
     const running: { label: string; by: string; cents: number; note?: Note }[] = [
-        { label: own.app, by: own.hetzner, cents: prices.hetzner_app, note: 'hetzner' },
-        { label: own.vault, by: own.hetzner, cents: prices.hetzner_vault, note: 'hetzner' },
-        { label: own.backups, by: own.hetzner, cents: prices.hetzner_storage, note: 'hetzner' },
-        { label: own.domain, by: own.perYear(money(prices.domain_year)), cents: prices.domain_month, note: 'domain' },
+        { label: own.app, by: own.hetzner, cents: prices.app, note: 'hetzner' },
+        { label: own.vault, by: own.hetzner, cents: prices.vault, note: 'hetzner' },
+        { label: own.backups, by: own.hetzner, cents: prices.storage, note: 'hetzner' },
+        {
+            label: own.domain,
+            by: own.perYear(money(prices.domain_year_incl)),
+            cents: prices.domain_month,
+            note: 'domain',
+        },
         { label: own.mail, by: own.google, cents: 0 },
         { label: own.errors, by: own.sentry, cents: 0 },
     ];
@@ -115,13 +128,22 @@ export default function Pricing({ publisher, prices }: { publisher: Publisher; p
             ],
         },
         domain: {
-            text: page.notes.domain(money(prices.domain_year), money(prices.domain_now), money(prices.domain_month)),
+            text: page.notes.domain(
+                money(prices.domain_year),
+                money(prices.domain_now),
+                money(prices.domain_year_incl),
+                money(prices.domain_month),
+            ),
             sources: [],
         },
         mollie: { text: page.notes.mollie(money(prices.mollie_ideal)), sources: ['https://www.mollie.com/nl/pricing'] },
         ponto: { text: page.notes.ponto, sources: ['https://myponto.com/en/pricing/customer-paying-model/'] },
         congressus: {
-            text: page.notes.congressus(money(prices.congressus_base), money(prices.congressus_member)),
+            text: page.notes.congressus(
+                money(prices.congressus_start),
+                money(prices.congressus_plus),
+                money(prices.congressus_member),
+            ),
             sources: ['https://www.congressus.nl/tarieven'],
         },
     };
@@ -136,43 +158,52 @@ export default function Pricing({ publisher, prices }: { publisher: Publisher; p
             <PageTitle title={t.pages.pricing} lead={page.lead} />
             <div className="mx-auto flex max-w-6xl flex-col gap-20 px-6 py-16 lg:py-24">
                 <div className="grid gap-6 md:grid-cols-2">
-                    <section aria-labelledby="opencash" className="flex">
-                        <Card className="w-full">
-                            <CardHeader className="gap-2">
+                    <section aria-labelledby="opencash" className="site-reveal flex">
+                        <Card className="relative w-full overflow-hidden bg-primary text-primary-foreground ring-0">
+                            <Ring
+                                stroke="currentColor"
+                                bars={false}
+                                className="pointer-events-none absolute -right-16 -bottom-20 size-64 opacity-10"
+                            />
+                            <CardHeader className="relative gap-2">
                                 <h2 id="opencash" className="text-2xl font-extrabold tracking-tight">
                                     OpenCash
                                 </h2>
                                 <p className="flex items-baseline gap-2">
                                     <span className="text-5xl font-extrabold tracking-tight">{zero}</span>
-                                    <span className="text-muted-foreground">{page.forever}</span>
+                                    <span className="text-primary-foreground/85">{page.forever}</span>
                                 </p>
                             </CardHeader>
-                            <CardContent className="flex flex-col gap-4">
+                            <CardContent className="relative flex flex-col gap-4">
                                 <p className="text-base font-semibold">{page.unlimited}</p>
                                 <ul className="flex flex-col gap-3 text-base">
                                     {page.points.map((point) => (
                                         <li key={point} className="flex gap-3">
-                                            <CheckIcon
-                                                className="mt-1 size-4 shrink-0 text-primary"
-                                                aria-hidden="true"
-                                            />
+                                            <CheckIcon className="mt-1 size-4 shrink-0" aria-hidden="true" />
                                             {point}
                                         </li>
                                     ))}
                                 </ul>
-                                <p className="text-sm text-muted-foreground">{page.fileSize}</p>
+                                <p className="text-sm text-primary-foreground/85">{page.fileSize}</p>
                             </CardContent>
                         </Card>
                     </section>
-                    <section aria-labelledby="funding" className="flex">
-                        <Card className="w-full">
-                            <CardHeader className="gap-4">
-                                <IconTile icon={HeartIcon} />
+                    <section aria-labelledby="funding" className="site-reveal flex">
+                        <Card className="relative w-full overflow-hidden bg-brand-accent text-on-brand-accent ring-0">
+                            <Ring
+                                stroke="currentColor"
+                                bars={false}
+                                className="pointer-events-none absolute -right-16 -bottom-20 size-64 opacity-10"
+                            />
+                            <CardHeader className="relative gap-4">
+                                <span className="flex size-11 items-center justify-center rounded-lg bg-on-brand-accent/10">
+                                    <HeartIcon className="size-5" aria-hidden="true" />
+                                </span>
                                 <h2 id="funding" className="text-2xl font-extrabold tracking-tight">
                                     {page.funding[0]}
                                 </h2>
                             </CardHeader>
-                            <CardContent className="flex flex-col gap-4 text-base">
+                            <CardContent className="relative flex flex-col gap-4 text-base">
                                 <p>{page.funding[1]}</p>
                                 <p className="flex flex-wrap items-center gap-2 font-semibold">
                                     {t.aboutPage.donate}
@@ -183,7 +214,7 @@ export default function Pricing({ publisher, prices }: { publisher: Publisher; p
                     </section>
                 </div>
 
-                <section aria-labelledby="own" className="flex max-w-3xl flex-col gap-6">
+                <section aria-labelledby="own" className="site-reveal flex max-w-3xl flex-col gap-6">
                     <h2 id="own" className="text-3xl font-extrabold tracking-tight">
                         {own.title}
                     </h2>
@@ -233,7 +264,10 @@ export default function Pricing({ publisher, prices }: { publisher: Publisher; p
                     </div>
                     <ul className="grid gap-4 md:grid-cols-2">
                         {elsewhere.map(({ id, icon, text: [title, body, link], href }) => (
-                            <li key={id} className="flex flex-col gap-4 rounded-xl border bg-card p-6 sm:flex-row">
+                            <li
+                                key={id}
+                                className="site-reveal flex flex-col gap-4 rounded-xl border bg-card p-6 sm:flex-row"
+                            >
                                 <IconTile icon={icon} />
                                 <div className="flex min-w-0 flex-col gap-2">
                                     <h3 className="text-lg font-bold">{title}</h3>

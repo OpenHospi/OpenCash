@@ -212,8 +212,9 @@ pub async fn features(publisher: Section<Publisher>, request: Request) -> larave
     SitePage::Features.render(&publisher, &request)
 }
 
-/// The prices the pricing page names, in euro cents excluding VAT, as read on `checked` from each
-/// provider's own pricing page; the page cites the sources.
+/// The prices the pricing page names, in euro cents, as read on `checked` from each provider's own
+/// pricing page; the page cites the sources. The list prices exclude btw; what OpenCash itself
+/// costs is shown including it, because the stichting cannot reclaim btw.
 #[derive(Serialize)]
 struct Prices {
     checked: &'static str,
@@ -222,30 +223,48 @@ struct Prices {
     hetzner_storage: i64,
     domain_now: i64,
     domain_year: i64,
+    app: i64,
+    vault: i64,
+    storage: i64,
+    domain_year_incl: i64,
     domain_month: i64,
     total: i64,
     mollie_ideal: i64,
-    congressus_base: i64,
+    congressus_start: i64,
+    congressus_plus: i64,
     congressus_member: i64,
 }
 
-// NOTE: Hetzner's cost-optimized page lists the CAX21 and CAX11 "incl. IPv4"; its Object Storage
-// page gives the base price with 1 TB. The .nl renewal at Vimexx from 2027-01-01 is the stichting's
-// own statement, and its monthly share is rounded half up to whole cents. Google Workspace and
-// Sentry are sponsored (owner, 2026-12-20).
+/// Adds 21% btw to an amount without it, rounded half up to whole cents.
+const fn with_btw(cents: i64) -> i64 {
+    (cents * 121 + 50) / 100
+}
+
+// NOTE: Hetzner's cost-optimized and Object Storage pages and Congressus's tarieven page list these
+// prices excl. 21% btw; the .nl renewal at Vimexx from 2027-01-01 is the stichting's own statement.
+// Btw is rounded half up per line (the domain per year, then its monthly share half up) and the total
+// is the sum of the lines, so the table adds up. Google Workspace and Sentry are sponsored.
+const HETZNER_APP: i64 = 1099;
+const HETZNER_VAULT: i64 = 649;
+const HETZNER_STORAGE: i64 = 649;
 const DOMAIN_YEAR: i64 = 699;
-const DOMAIN_MONTH: i64 = (DOMAIN_YEAR + 6) / 12;
+const DOMAIN_MONTH: i64 = (with_btw(DOMAIN_YEAR) + 6) / 12;
 const PRICES: Prices = Prices {
     checked: "2026-12-20",
-    hetzner_app: 1099,
-    hetzner_vault: 649,
-    hetzner_storage: 649,
+    hetzner_app: HETZNER_APP,
+    hetzner_vault: HETZNER_VAULT,
+    hetzner_storage: HETZNER_STORAGE,
     domain_now: 657,
     domain_year: DOMAIN_YEAR,
+    app: with_btw(HETZNER_APP),
+    vault: with_btw(HETZNER_VAULT),
+    storage: with_btw(HETZNER_STORAGE),
+    domain_year_incl: with_btw(DOMAIN_YEAR),
     domain_month: DOMAIN_MONTH,
-    total: 1099 + 649 + 649 + DOMAIN_MONTH,
+    total: with_btw(HETZNER_APP) + with_btw(HETZNER_VAULT) + with_btw(HETZNER_STORAGE) + DOMAIN_MONTH,
     mollie_ideal: 32,
-    congressus_base: 2900,
+    congressus_start: 2900,
+    congressus_plus: 4400,
     congressus_member: 10,
 };
 
