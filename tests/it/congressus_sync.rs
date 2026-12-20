@@ -6,9 +6,10 @@
 //! Congressus API v30 document.
 
 use app::config::services::OpenBao;
+use app::congressus::CongressusError;
 use app::congressus::money::{Euros, EurosError};
 use app::models::{
-    CongressusInvoice, CongressusKey, CongressusSync, Ran, SyncOutcome, Vereniging, VerenigingId, VerenigingStatus,
+    CongressusInvoice, CongressusKey, CongressusSync, SyncOutcome, Vereniging, VerenigingId, VerenigingStatus,
 };
 use laravel::http::client::{self, Request};
 use laravel::model::update;
@@ -189,8 +190,8 @@ async fn the_sync_reads_every_page_once_and_keeps_the_details_encrypted(app: App
     let (a, pen) = vereniging(&app, "A").await?;
     with_key(&app, a, &pen).await;
 
-    assert_eq!(CongressusSync::run(a).await?, Ran::Done);
-    assert_eq!(CongressusSync::run(a).await?, Ran::Done);
+    CongressusSync::run(a).await?;
+    CongressusSync::run(a).await?;
 
     http.assert_sent(|request: &Request| {
         let url = request.url();
@@ -291,22 +292,37 @@ async fn an_item_without_a_vat_category_reads_as_no_btw_only_on_an_invoice_witho
     Ok(())
 }
 
-// NOTE: Congressus API v30, "Rate limiting": a 429 carries `Retry-After` in seconds.
+// NOTE: Congressus API v30, "Rate limiting": a 429 carries `Retry-After` in seconds; one without
+// it waits a minute, the length of the shorter window.
 #[laravel::test]
-async fn a_rate_limit_asks_to_run_again_after_retry_after(app: Application) -> laravel::Result<()> {
-    let _http = congressus(
-        client::response()
-            .status(429)
-            .header("Retry-After", "30")
-            .json(json!({})),
-    );
+async fn a_rate_limit_releases_the_job_after_retry_after(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
-    with_key(&app, a, &pen).await;
-
-    assert_eq!(CongressusSync::run(a).await?, Ran::RetryAfter(30));
-
-    assert!(kept(a).await?.is_empty());
-    assert_eq!(key(a).await?.sync_outcome, None);
+    {
+        let _http = congressus(json!({}));
+        with_key(&app, a, &pen).await;
+    }
+    for (answer, seconds) in [
+        (
+            client::response()
+                .status(429)
+                .header("Retry-After", "30")
+                .json(json!({})),
+            30,
+        ),
+        (client::response().status(429).json(json!({})), 60),
+    ] {
+        let _http = congressus(answer);
+        // The gate holds the vereniging's requests back until the last `Retry-After` has passed.
+        app.travel(2.minutes());
+        let error = CongressusSync::run(a).await.expect_err("a rate limit");
+        assert!(matches!(
+            error.downcast_ref::<CongressusError>(),
+            Some(CongressusError::RateLimited(wait)) if *wait == seconds
+        ));
+        app.job(CongressusSync { vereniging: a }).await.assert_released();
+        assert!(kept(a).await?.is_empty());
+        assert_eq!(key(a).await?.sync_outcome, None);
+    }
 
     Ok(())
 }
@@ -339,7 +355,7 @@ async fn an_expired_key_or_no_financial_module_is_shown_never_an_empty_list(app:
         ),
     ] {
         let _http = congressus(answer);
-        assert_eq!(CongressusSync::run(a).await?, Ran::Done);
+        CongressusSync::run(a).await?;
         assert_eq!(key(a).await?.sync_outcome, Some(outcome));
         assert!(key(a).await?.synced_at.is_none());
         let page = as_user(app.get(SETTINGS), a, &pen).await;
@@ -474,7 +490,7 @@ async fn a_dormant_vereniging_reads_nothing_from_congressus(app: Application) ->
     })
     .await?;
 
-    assert_eq!(CongressusSync::run(a).await?, Ran::Done);
+    CongressusSync::run(a).await?;
 
     http.assert_not_sent(|request: &Request| request.url().starts_with(INVOICES));
     assert!(kept(a).await?.is_empty());

@@ -17,7 +17,6 @@ import {
     SettingsIcon,
 } from 'lucide-react';
 
-import mark from '../../../assets/brand/opencash-mark.svg';
 import { NavUser } from '@/components/nav-user';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
@@ -36,6 +35,7 @@ import {
     SidebarMenuSubItem,
     SidebarRail,
 } from '@/components/ui/sidebar';
+import { VerenigingSwitcher } from '@/components/vereniging-switcher';
 import { useMessages } from '@/lang';
 import type { BoekjaarChoice } from '@/components/boekjaar-menu';
 import type { Messages } from '@/lang/nl';
@@ -113,17 +113,7 @@ export function AppSidebar({ shell }: { shell: Shell }) {
     return (
         <Sidebar collapsible="icon">
             <SidebarHeader>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" render={<div />}>
-                            <img src={shell.logo ?? mark} alt="" className="size-8 shrink-0 rounded-md" />
-                            <div className="grid flex-1 text-left text-sm leading-tight">
-                                <span className="truncate font-semibold">{shell.vereniging}</span>
-                                <span className="truncate text-xs">OpenCash</span>
-                            </div>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
+                <VerenigingSwitcher current={shell.vereniging} logo={shell.logo} />
             </SidebarHeader>
             <SidebarContent>
                 <nav aria-label={t.layout.navigation} className="contents">

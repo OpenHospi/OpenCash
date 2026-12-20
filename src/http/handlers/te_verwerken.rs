@@ -151,6 +151,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             automaticStill => automatic_still,
             accounts,
             lines => lines(vereniging, &waiting, &names).await?,
+            changedByBank => changed_by_bank(vereniging, &names).await?,
             parked => parked(vereniging).await?,
             invoices => InvoiceProposal::waiting(vereniging).await?,
             receivables => receivables(vereniging).await?,
@@ -271,6 +272,30 @@ pub async fn lines(
             "congressus": collectable.as_ref().and_then(|collectable| collectable.proposal(line, &details)),
             "tarieven": tarieven,
             "possibleDuplicate": line.possible_duplicate_of.is_some() && line.duplicate.is_none(),
+        }));
+    }
+
+    Ok(lines)
+}
+
+/// Describes each booked line the bank changed afterwards, with the parts it changed and the
+/// entry it got, for the penningmeester to correct with a new entry where needed.
+async fn changed_by_bank(
+    vereniging: VerenigingId,
+    names: &HashMap<BankAccountId, String>,
+) -> laravel::Result<Vec<Value>> {
+    let mut lines = Vec::new();
+    for line in BankLine::changed_by_bank(vereniging).await? {
+        let details = line.decrypt_details().await?;
+        lines.push(json!({
+            "id": line.id,
+            "account": names.get(&line.bank_account_id),
+            "date": line.booked_on,
+            "counterparty": details.counterparty,
+            "description": details.description,
+            "cents": line.cents,
+            "changes": line.bank_changes.map(|changes| changes.0),
+            "entry": line.journal_entry_id,
         }));
     }
 

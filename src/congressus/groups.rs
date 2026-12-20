@@ -7,7 +7,7 @@
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use super::{Congressus, CongressusError, Listed, send};
+use super::{Congressus, CongressusError, Listed};
 
 /// A group or a group folder to map. A group carries its folder and the dates it runs, so a
 /// board of this year can be told from last year's.
@@ -188,7 +188,7 @@ impl Congressus {
     /// Returns a [`CongressusError`] when Congressus refuses, does not answer or sends no group.
     // NOTE: Congressus API v30 OpenAPI, `GET /v30/groups/{obj_id}`.
     pub async fn group(&self, id: i64) -> Result<Option<Source>, CongressusError> {
-        let response = match send(self.api().get(format!("/groups/{id}"))).await {
+        let response = match self.send(self.api().get(format!("/groups/{id}"))).await {
             Ok(response) => response,
             Err(CongressusError::Failed(404)) => return Ok(None),
             Err(error) => return Err(error),

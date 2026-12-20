@@ -84,9 +84,9 @@ pub use asset::{
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
-    BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, BankStatements,
-    COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing, Proposal, Registration,
-    UPLOAD, typed_iban,
+    BankAccount, BankAccountId, BankChange, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement,
+    BankStatements, COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing,
+    Proposal, Registration, UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
 pub use betaling_aan_persoon::{
@@ -103,9 +103,7 @@ pub use concept::{Concept, ConceptId};
 pub use congressus_collection::{
     Collectable, CollectedInvoice, CollectionProposal, CongressusCollection, CongressusCollectionId,
 };
-pub use congressus_invoice::{
-    CongressusInvoice, CongressusInvoiceId, CongressusSync, Ran, RefusedInvoice, SyncOutcome,
-};
+pub use congressus_invoice::{CongressusInvoice, CongressusInvoiceId, CongressusSync, RefusedInvoice, SyncOutcome};
 pub use congressus_key::CongressusKey;
 pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
@@ -180,7 +178,7 @@ pub use signup::{
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
-pub use user::{CONGRESSUS_MEMBER_INDEX, ONE_FACTOR, Person, SESSION_LIFETIME, User, UserId, Users};
+pub use user::{CONGRESSUS_MEMBER_INDEX, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId, Users};
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,
