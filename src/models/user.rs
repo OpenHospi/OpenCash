@@ -62,6 +62,11 @@ pub struct User {
     /// The platform-wide blind index of the lower-case e-mail address, which finds the account on
     /// the sign-in screen ([`encryption::sign_in_index`]).
     pub sign_in_index: Option<Vec<u8>>,
+    /// A new e-mail address that waits for its confirmation link, encrypted as record
+    /// `users/<id>/pending_email`.
+    pub pending_email: Option<Vec<u8>>,
+    /// When the user asked for `pending_email`; the confirmation link names this moment.
+    pub pending_email_at: Option<Timestamp>,
     /// The Congressus member id, encrypted as record `users/<id>/congressus_member`.
     pub congressus_member: Option<Vec<u8>>,
     /// The blind index of `congressus_member`, which the member sync and a Congressus `sub` find

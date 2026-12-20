@@ -264,6 +264,8 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await page.getByRole('button', { name: /Sam Proef/ }).click();
     await page.getByRole('menuitem', { name: 'Mijn account' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Mijn account' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Profiel' })).toBeVisible();
+    await page.getByRole('link', { name: 'Passkeys' }).click();
     const passkeys = page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
     await expect(passkeys).toHaveCount(1);
     await expect(passkeys.first()).toContainText('Nog niet gebruikt');

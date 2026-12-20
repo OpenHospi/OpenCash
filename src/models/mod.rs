@@ -72,6 +72,7 @@ mod signup;
 mod subkostenplaats;
 mod takeover;
 mod user;
+mod user_profile;
 mod user_session;
 mod vereniging;
 pub mod vereniging_details;
@@ -200,6 +201,7 @@ pub use user::{
     Admission, CONGRESSUS_MEMBER_INDEX, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId,
     Users, usable,
 };
+pub use user_profile::{EMAIL_CONFIRMATION_LIFETIME, ProfileError};
 pub use user_session::UserSession;
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
