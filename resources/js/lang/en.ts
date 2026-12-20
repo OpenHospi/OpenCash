@@ -1910,6 +1910,10 @@ const en: Messages = {
         name: 'Name',
         kvk: 'KvK number',
         notices: 'Address for notices',
+        noKvk: 'No KvK number',
+        kvkWhy: 'Is the KvK number wrong?',
+        kvkContact: 'Contact the OpenCash team.',
+        saved: 'Saved.',
     },
     leden: {
         inviteList: 'Invite a list',

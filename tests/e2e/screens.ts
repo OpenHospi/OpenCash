@@ -112,6 +112,8 @@ export const screens: Screen[] = [
         slug: `instellingen-rekeningen-${banner}`,
         path: `/_fixtures/instellingen/rekeningen?banner=${banner}`,
     })),
+    { slug: 'instellingen-vereniging-zonder-kvk', path: '/_fixtures/instellingen/vereniging?state=zonder-kvk' },
+    { slug: 'instellingen-vereniging-aspirant', path: '/_fixtures/instellingen/vereniging?role=aspirant' },
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
     {
         slug: 'instellingen-gebruikers-zonder-uitgever',

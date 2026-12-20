@@ -54,6 +54,7 @@ test('the penningmeester sees users and roles and is offered no revoke of their 
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Gebruikers en rollen' }).click();
 
     await expect(page.getByRole('heading', { level: 2, name: 'Gebruikers en rollen' })).toBeVisible();
     const row = page.getByRole('row', { name: /Sam Proef/ });

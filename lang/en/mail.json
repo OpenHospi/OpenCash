@@ -96,6 +96,17 @@
         "unexpected": "Not expected? Contact the board right away.",
         "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
     },
+    "vereniging_details": {
+        "subject": "Details of :vereniging changed",
+        "title": "Details of the association changed",
+        "body": ":name changed the details of :vereniging:",
+        "fields": {
+            "name": "the name",
+            "notices": "the address for notices"
+        },
+        "unexpected": "Not expected? Check the details and contact the board.",
+        "why": "You get this e-mail because you are on the board of :vereniging, or because this is the association's address for notices."
+    },
     "recovery_codes_renewed": {
         "subject": "New recovery codes for the account of :name",
         "title": "New recovery codes",
