@@ -112,7 +112,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [verify-before-implementing-old-issues](verify-before-implementing-old-issues.md): Before building an older issue, check it against current main and the current sources; close what is done or obsolete with evidence
 - [readme-versions-checked](readme-versions-checked.md): The README's version badges and stack table must match the pinned versions; scripts/checks/readme-versions.sh fails CI on a stale minor, so a bump updates the README in the same PR
 - [verify-versions-live](verify-versions-live.md): Verify every crate and npm version, and every claim about a tool's capabilities, against a live source before pinning or writing it down
-- [worker-cap-ten](worker-cap-ten.md): Up to 10 implementation workers may run at once, each on disjoint files
+- [workers-in-parallel](workers-in-parallel.md): Run as many workers in parallel as the open work allows, each on disjoint files; no fixed cap (owner 2026-12-20)
 - [worker-scratch-subfolders](worker-scratch-subfolders.md): Each worker writes scratch files under its own subfolder of the session scratchpad, checks a file is its own before publishing it, and re-reads every PR body after setting it
 - [worker-wait-loops](worker-wait-loops.md): Never poll with a pgrep -f whose pattern the loop contains; every wait loop has a time limit; run long commands in the background; push a finished branch; stop a process by PID, never pkill
 - [workers-never-idle-on-merge-queue](workers-never-idle-on-merge-queue.md): A worker whose PR waits on checks or a queue starts its next independent issue in a fresh worktree instead of waiting

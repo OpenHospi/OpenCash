@@ -405,6 +405,8 @@ const en: Messages = {
             'The first digit does not fit the RGS code: 0 to 3 belong to the balance sheet, 4 to 9 to income and expenses.',
         accountSideKept: 'This account has bookings and stays on the same side of the balance sheet.',
         accountBalance: 'This account has a balance in an open financial year. Transfer it first.',
+        accountCongressusDebiteuren:
+            'Payments through Congressus go on Debiteuren. First clear the Congressus website profile under Koppelingen, Mollie.',
         accountNumberLength: 'Choose a length of 4 to 6 digits, not shorter than now.',
         twoLines: 'A journal entry has at least two lines.',
         debitOrCredit: 'Fill in debit or credit, not both.',
@@ -588,6 +590,7 @@ const en: Messages = {
         mollieDayChanged: 'The payments of this day changed. Reload the page.',
         mollieSaldoCoding: 'Choose an account other than the Mollie balance.',
         mollieProfile: 'Choose a website profile of your Mollie account.',
+        mollieProfileDebiteuren: 'Add a Debiteuren account first: payments through Congressus go on it.',
         mollieCongressusDebiteuren: 'A payment through Congressus goes on Debiteuren, without btw.',
         mollieOpeningNone: 'The Mollie balance agrees already; there is nothing to book.',
         iban: 'Enter a valid IBAN.',
@@ -1250,7 +1253,7 @@ const en: Messages = {
         role: 'Your role on the board',
         yearStart: 'Start of the financial year',
         yearStartHint: 'Look in the statutes.',
-        address: 'Role address for notices',
+        address: 'General e-mail address of the association',
         accept: 'I am authorised to represent the association in this and accept the processing agreement and the terms of use on its behalf.',
         lookup: 'Search',
         withoutKvk: 'Continue without a KvK number',
@@ -1268,7 +1271,8 @@ const en: Messages = {
         btwHint: 'Does your association file btw returns? Check with the Belastingdienst.',
         yes: 'Yes',
         no: 'No',
-        addressHint: 'This board address gets the notices about retention and deletion.',
+        addressHint:
+            'An address of the association, such as board@ or info@, not of one person. It gets the important notices, also after a change of board.',
         free: 'Free, forever',
         motto: 'Voor studenten, door studenten.',
         points: [

@@ -413,6 +413,8 @@ const nl = {
             'Het eerste cijfer past niet bij de RGS-code: 0 tot 3 hoort bij de balans, 4 tot 9 bij de baten en lasten.',
         accountSideKept: 'Deze rekening heeft boekingen en blijft aan dezelfde kant van de balans.',
         accountBalance: 'Deze rekening heeft een saldo in een open boekjaar. Boek het eerst over.',
+        accountCongressusDebiteuren:
+            'Betalingen via Congressus komen op Debiteuren. Haal eerst het websiteprofiel van Congressus weg onder Koppelingen, Mollie.',
         accountNumberLength: 'Kies een lengte van 4 tot en met 6 cijfers, niet korter dan nu.',
         twoLines: 'Een memoriaal heeft minstens twee regels.',
         debitOrCredit: 'Vul debet of credit in, niet allebei.',
@@ -596,6 +598,7 @@ const nl = {
         mollieDayChanged: 'De betalingen van deze dag zijn veranderd. Laad de pagina opnieuw.',
         mollieSaldoCoding: 'Kies een andere rekening dan het Mollie-saldo.',
         mollieProfile: 'Kies een websiteprofiel van je Mollie-account.',
+        mollieProfileDebiteuren: 'Voeg eerst een rekening Debiteuren toe: daar komen de betalingen via Congressus op.',
         mollieCongressusDebiteuren: 'Een betaling via Congressus komt op Debiteuren, zonder btw.',
         mollieOpeningNone: 'Het Mollie-saldo sluit al aan; er is niets te boeken.',
         iban: 'Vul een geldig IBAN in.',
@@ -1258,7 +1261,7 @@ const nl = {
         role: 'Jouw rol in het bestuur',
         yearStart: 'Begin van het boekjaar',
         yearStartHint: 'Kijk in de statuten.',
-        address: 'Rol-adres voor meldingen',
+        address: 'Algemeen e-mailadres van de vereniging',
         accept: 'Ik ben bevoegd de vereniging hierin te vertegenwoordigen en accepteer namens haar de verwerkersovereenkomst en de gebruiksvoorwaarden.',
         lookup: 'Zoeken',
         withoutKvk: 'Verder zonder KvK-nummer',
@@ -1276,7 +1279,8 @@ const nl = {
         btwHint: 'Doet jullie vereniging aangifte omzetbelasting? Kijk het na bij de Belastingdienst.',
         yes: 'Ja',
         no: 'Nee',
-        addressHint: 'Dit adres van het bestuur krijgt de meldingen over bewaren en verwijderen.',
+        addressHint:
+            'Een adres van de vereniging, zoals bestuur@ of info@, niet van één persoon. Het krijgt de belangrijke meldingen, ook na een bestuurswissel.',
         free: 'Gratis, voor altijd',
         motto: 'Voor studenten, door studenten.',
         points: [

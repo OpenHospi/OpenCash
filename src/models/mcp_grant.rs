@@ -634,6 +634,7 @@ fn secret() -> laravel::Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn hash(value: &str) -> Vec<u8> {
+/// Returns the SHA-256 of a code, token or redirect URI, as the database stores it.
+pub(crate) fn hash(value: &str) -> Vec<u8> {
     digest(&SHA256, value.as_bytes()).as_ref().to_vec()
 }

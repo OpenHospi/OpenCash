@@ -39,6 +39,7 @@ mod kostenplaats;
 mod kvk_extract;
 mod leaving;
 mod locale;
+mod mcp_access;
 mod mcp_grant;
 mod mollie_automatic;
 mod mollie_connection;
@@ -143,6 +144,7 @@ pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use kvk_extract::{KvkExtract, KvkExtractPolicy};
 pub use leaving::{ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
 pub use locale::Locale;
+pub use mcp_access::McpAccess;
 pub use mcp_grant::{
     Issued, McpConnection, McpGrant, McpGrantId, McpGrantPolicy, McpToken, OAuthAnswer, OAuthError, RandomError,
     Redemption, Refresh, TokenKind, switch_mcp, switched_on,

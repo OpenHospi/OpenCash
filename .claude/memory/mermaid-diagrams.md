@@ -14,6 +14,9 @@ mermaid fence: `flowchart` for components, `sequenceDiagram` for a flow,
 
 **Why:** the owner: "ASCII diagrams aren't readable".
 
-**How to apply:** render each fence before the PR
-(`npx -y -p @mermaid-js/mermaid-cli mmdc -i x.mmd -o x.svg`); use `<br/>`
-for line breaks and quote labels with parentheses or colons.
+**How to apply:** the docs-site build draws every fence of a published page
+as an inline SVG and fails on one that does not parse (`flowchart`,
+`sequenceDiagram` and `stateDiagram-v2` are loaded); render a fence on an
+unpublished page with
+`npx -y -p @mermaid-js/mermaid-cli mmdc -i x.mmd -o x.svg`. Use `<br/>` for
+line breaks and quote labels with parentheses or colons.
