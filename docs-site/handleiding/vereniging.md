@@ -5,6 +5,8 @@
 
 Kies **Instellingen**, **Vereniging**. Je ziet de naam van de vereniging, het adres voor meldingen en het KvK-nummer.
 
+![De gegevens van de vereniging in de instellingen](/screenshots/nl/vereniging.webp)
+
 ## Naam en adres voor meldingen wijzigen
 
 De penningmeester en elk bestuurslid wijzigen de naam en het adres voor meldingen. Pas ze aan en kies **Opslaan**. Elk bestuurslid krijgt een e-mail met wie wat heeft gewijzigd; het adres voor meldingen krijgt hem ook.

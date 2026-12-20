@@ -5,6 +5,8 @@
 
 Choose **Settings**, **Association**. You see the name of the association, the address for notices and the KvK number.
 
+![The association's details in the settings](/screenshots/en/vereniging.webp)
+
 ## Change the name and the address for notices
 
 The treasurer and every board member change the name and the address for notices. Edit them and choose **Save**. Every board member gets an e-mail saying who changed what; the address for notices gets it too.

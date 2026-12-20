@@ -46,6 +46,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'btw-overzicht', path: '/_fixtures/rapporten/btw' },
     { name: 'rapporten', path: '/_fixtures/rapporten/balans' },
     { name: 'jaarafsluiting', path: '/_fixtures/jaarafsluiting' },
+    { name: 'vereniging', path: '/_fixtures/instellingen/vereniging' },
     { name: 'gebruikers-en-rollen', path: '/_fixtures/instellingen/gebruikers' },
     { name: 'inloggen-instellen', path: '/_fixtures/instellingen/inloggen' },
     { name: 'mollie', path: '/_fixtures/instellingen/mollie?state=geboekt' },
