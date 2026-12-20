@@ -5,6 +5,8 @@
 //! issuer, the resource every code and token is bound to, the scopes and the lifetimes.
 
 pub mod client;
+pub mod server;
+pub mod tools;
 
 use std::fmt;
 

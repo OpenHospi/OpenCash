@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 //! The endpoints MCP clients call without a session: the authorization server's metadata, the
-//! token endpoint and the revocation endpoint. They run neither the web nor the api group, so they
-//! hold no session or CSRF check and sit at the paths RFC 8414 and the metadata name.
+//! token endpoint, the revocation endpoint, and the MCP server with its resource metadata. They run
+//! neither the web nor the api group, so they hold no session or CSRF check and sit at the paths
+//! RFC 8414, RFC 9728 and the metadata name.
 
+use laravel::auth::Authenticate;
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{oauth_metadata, oauth_revocations, oauth_tokens};
-use crate::http::middleware::keep_admin_apart;
+use crate::http::guards::McpTokens;
+use crate::http::handlers::{mcp, mcp_metadata, oauth_metadata, oauth_revocations, oauth_tokens};
+use crate::http::middleware::{guard_mcp, keep_admin_apart, throttle_mcp_grant};
 
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
@@ -23,5 +26,10 @@ pub fn routes(route: &mut Router) {
         route
             .post("/oauth/revoke", oauth_revocations::store)
             .middleware(Throttle::per_minute(60).bucket("oauth-revoke"));
+        route.get("/.well-known/oauth-protected-resource", mcp_metadata::show);
+        route.get("/.well-known/oauth-protected-resource/mcp", mcp_metadata::show);
+        route
+            .post("/mcp", mcp::store)
+            .middleware((guard_mcp, Authenticate::via::<McpTokens>(), throttle_mcp_grant));
     });
 }

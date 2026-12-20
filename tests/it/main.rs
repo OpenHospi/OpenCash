@@ -74,6 +74,7 @@ mod mail;
 mod mail_content;
 mod mailables;
 mod mcp_oauth;
+mod mcp_server;
 mod mollie;
 mod mollie_automatic;
 mod mollie_congressus;

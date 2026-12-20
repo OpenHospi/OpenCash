@@ -87,6 +87,8 @@ pub mod kostenplaatsgroepen;
 pub mod kvk_extracts;
 pub mod language;
 pub mod leaving;
+pub mod mcp;
+pub mod mcp_metadata;
 pub mod mollie_authorizations;
 pub mod mollie_automatics;
 pub mod mollie_congressus_profiles;

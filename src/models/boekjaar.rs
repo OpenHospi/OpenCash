@@ -329,7 +329,12 @@ impl Boekjaren {
         Self::pick(Self::all(vereniging).await?, None, today()?)
     }
 
-    async fn all(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
+    /// Loads the boekjaren of `vereniging` that are not deleted, the newest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn all(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
         Boekjaar::query()
             .filter(Boekjaar::vereniging_id.eq(vereniging))
             .filter(Boekjaar::erased_on.is_null())
