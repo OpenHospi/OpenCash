@@ -3977,6 +3977,7 @@ dependencies = [
  "hickory-resolver",
  "http",
  "image",
+ "infer",
  "jiff 1.1.1",
  "laravel-rust",
  "lettre",

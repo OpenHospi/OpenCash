@@ -5,6 +5,7 @@
 //! penningmeester's decision on it (docs/ARCHITECTURE.md 4.5).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use laravel::auth::{Authorizable, policy};
 use laravel::db;
@@ -23,8 +24,9 @@ use crate::encryption;
 use crate::mail::DeclaratieNotice;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarState, Booking, BookingKind, BookingLine,
-    Categories, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, Relatie,
-    RelatieId, RoleKind, SubkostenplaatsId, User, UserId, VerenigingId, today, typed_iban,
+    Categories, Document, DocumentError, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId,
+    LedgerPolicy, ReadUpload, Relatie, RelatieId, RoleKind, SubkostenplaatsId, User, UserId, VerenigingId, today,
+    typed_iban,
 };
 use crate::rules::BtwTariefKind;
 use opencash_money::Cents;
@@ -118,15 +120,19 @@ pub struct Declaratie {
 /// What a member hands in. The IBAN and holder come from the member's last declaratie when
 /// `reuse` is set.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct Submission {
+    /// Required; [`Declaratie::hand_in`] refuses a declaratie without one.
     #[validate(
-        required.message("required"),
         mimes("pdf", "jpg", "png", "webp", "heif").message("documentKind"),
         max_kilobytes(10240).message("documentSize")
     )]
+    #[schemars(skip)]
     pub receipt: Option<UploadedFile>,
     #[validate(required.message("required"), invalid = "date")]
+    #[schemars(with = "String", extend("format" = "date"))]
     pub date: Date,
     #[validate(required.message("required"), min_value(1).message("amount"))]
     pub cents: i64,
@@ -216,7 +222,26 @@ impl Declaratie {
     /// the error of the file storage.
     // NOTE: docs/ARCHITECTURE.md 4.4 and 4.5 (owner, 2026-12-15 and 2026-12-16): every member hands
     // in the receipt, date, amount, description, IBAN and holder; ASVS 5.0 2.4.1 limits how often.
-    pub async fn submit(actor: &User, form: Submission) -> laravel::Result<Self> {
+    pub async fn submit(actor: &User, mut form: Submission) -> laravel::Result<Self> {
+        let file = form.receipt.take();
+        Self::hand_in(actor, form, async || match &file {
+            Some(file) => Some(Document::read(file).await),
+            None => None,
+        })
+        .await
+    }
+
+    /// Hands in a declaratie of `actor` as [`Declaratie::submit`] does, with the receipt that
+    /// `receipt` reads once the form's own fields passed; `None` when no receipt came.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Declaratie::submit`].
+    pub async fn hand_in(
+        actor: &User,
+        form: Submission,
+        receipt: impl AsyncFnOnce() -> Option<Result<Arc<ReadUpload>, DocumentError>>,
+    ) -> laravel::Result<Self> {
         let config = laravel::config();
         let limits = config.section::<DeclaratieLimits>();
         rate_limit::attempt(
@@ -251,12 +276,10 @@ impl Declaratie {
         if description.is_empty() {
             invalid!(description => "required");
         }
-        let Some(file) = &form.receipt else {
-            invalid!(receipt => "required");
-        };
-        let read = match Document::read(file).await {
-            Ok(read) => read,
-            Err(error) => match error.message() {
+        let read = match receipt().await {
+            None => invalid!(receipt => "required"),
+            Some(Ok(read)) => read,
+            Some(Err(error)) => match error.message() {
                 Some(message) => invalid!(receipt => message),
                 None => return Err(error.into()),
             },

@@ -7,7 +7,7 @@
 //! RFC 8414, RFC 9728 and the metadata name.
 
 use laravel::auth::Authenticate;
-use laravel::http::middleware::Throttle;
+use laravel::http::middleware::{LimitBody, Throttle};
 use laravel::prelude::*;
 
 use crate::http::guards::McpTokens;
@@ -29,6 +29,7 @@ pub fn routes(route: &mut Router) {
         route.get("/.well-known/oauth-protected-resource", mcp_metadata::show);
         route.get("/.well-known/oauth-protected-resource/mcp", mcp_metadata::show);
         route.post("/mcp", mcp::store).middleware((
+            LimitBody::megabytes(crate::mcp::MAX_BODY_MEGABYTES),
             throttle_mcp_address,
             Authenticate::via::<McpTokens>(),
             throttle_mcp_grant,
