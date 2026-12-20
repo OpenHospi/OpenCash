@@ -42,6 +42,8 @@ pub struct Kept {
     pub pages: Vec<Vec<u8>>,
     /// The pages of the file, shown or not.
     pub file_pages: usize,
+    /// What an e-invoice states, read and checked; `None` for a PDF or a photo.
+    pub invoice: Option<Box<opencash_ubl::Invoice>>,
 }
 
 /// Why an upload cannot be kept.
@@ -63,6 +65,8 @@ pub enum Unreadable {
     Slow,
     #[error("the PDF has no pages")]
     NoPages,
+    #[error("the e-invoice is refused: {0}")]
+    Invoice(#[source] Arc<opencash_ubl::UblError>),
 }
 
 impl From<image::ImageError> for Unreadable {
@@ -111,6 +115,7 @@ pub fn photo(bytes: &[u8]) -> Result<Kept, Unreadable> {
         original: None,
         pages: vec![jpeg(&image)?],
         file_pages: 1,
+        invoice: None,
     })
 }
 
@@ -160,6 +165,7 @@ pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
         original: None,
         pages: vec![jpeg(&fit(image))?],
         file_pages: 1,
+        invoice: None,
     })
 }
 
@@ -208,6 +214,32 @@ pub fn pdf(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
         original: Some(original),
         pages: drawn,
         file_pages: pages.len(),
+        invoice: None,
+    })
+}
+
+/// Keeps an e-invoice byte for byte, read and checked, with the pages of the PDF it embeds drawn
+/// as [`pdf`] draws them.
+///
+/// # Errors
+///
+/// Returns [`Unreadable::Invoice`] for a file [`opencash_ubl::read`] refuses.
+// NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: the kept XML is the invoice, so it is never written
+// again; the embedded PDF (BT-125) is only its picture, and one that does not draw leaves no page.
+pub fn einvoice(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
+    let mut invoice = opencash_ubl::read(&bytes).map_err(|error| Unreadable::Invoice(Arc::new(error)))?;
+    let pages = invoice
+        .pdf
+        .take()
+        .and_then(|embedded| pdf(embedded, deadline).ok())
+        .map(|drawn| drawn.pages)
+        .unwrap_or_default();
+
+    Ok(Kept {
+        original: Some(bytes),
+        file_pages: pages.len(),
+        pages,
+        invoice: Some(Box::new(invoice)),
     })
 }
 

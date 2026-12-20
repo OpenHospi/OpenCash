@@ -16,6 +16,8 @@ use serde::Serialize;
 
 use opencash_money::Cents;
 
+use super::congressus_mollie::MollieSettlement;
+use super::mollie_day::CongressusProfile;
 use crate::congressus::invoices::{Details, InvoiceStatus, InvoiceType};
 use crate::congressus::money::Euros;
 use crate::congressus::proposal::{self, SplitError};
@@ -385,10 +387,11 @@ impl CongressusInvoice {
         let (Some(day), Some(receivable)) = (proposal.date, proposal.receivable_account) else {
             invalid!(invoice => "congressusNoReceivableAccount");
         };
-        let mut lines = Vec::with_capacity(proposal.rates.len() * 2 + 1);
+        let mut lines = Vec::with_capacity(proposal.rates.len() * 2 + 3);
         let (debit, credit) = sides(proposal.receivable, Side::Debit);
+        let relatie = member_relatie(vereniging, proposal.member).await?;
         lines.push(BookingLine {
-            relatie: member_relatie(vereniging, proposal.member).await?,
+            relatie,
             ..line(receivable, debit, credit, None, None, None)
         });
         let mut chosen = Vec::with_capacity(proposal.rates.len());
@@ -420,12 +423,30 @@ impl CongressusInvoice {
                 lines.push(line(btw, debit, credit, None, None, code));
             }
         }
+        // NOTE: #1120: what Congressus reports paid through Mollie moves off the relatie onto the
+        // Mollie day's debiteuren, for this invoice and for those whose payment came after booking.
+        let settlement = match CongressusProfile::of(vereniging)
+            .await?
+            .and_then(|profile| profile.debiteuren.first().copied())
+        {
+            Some(mollie) => {
+                let mut settlement = MollieSettlement::pending(vereniging, mollie).await?;
+                let open = invoice.mollie_paid.checked_sub(invoice.mollie_settled)?;
+                settlement.add(id, open, relatie.map(|relatie| (receivable, relatie)))?;
+                lines.extend(settlement.lines()?);
+                Some(settlement)
+            }
+            None => None,
+        };
         let booking = memoriaal(day, description(&proposal), lines);
         let posted = JournalEntry::post(actor, source, booking.entry(vereniging, Categories::Either).await?).await?;
         update!(invoice {
             journal_entry_id: Some(posted.id)
         })
         .await?;
+        if let Some(settlement) = settlement {
+            settlement.record(vereniging).await?;
+        }
         if form.remember {
             remember(actor, source, proposal.invoice_type, &chosen).await?;
         }

@@ -33,19 +33,13 @@ Is de vereniging btw-plichtig op de datum van de boeking, dan kiest elke regel v
 
 Staat er op de bon een ander btw-bedrag, pas het dan aan. OpenCash toont **Btw wijkt af van het tarief** en vraagt een reden.
 
-![Een nieuwe boeking Geld uit met btw](/screenshots/nieuwe-boeking-btw.png)
-
-De btw-status stelt de penningmeester in bij **Instellingen**, **Btw en vpb**: kies een **Ingangsdatum**, kies Btw-plichtig, KOR of Niet btw-plichtig en kies **Status vastleggen**. Een eerdere status blijft gelden voor boekingen van vóór de ingangsdatum.
+De btw-status stelt de penningmeester in bij **Instellingen**, **Btw en vpb** (zie [Btw en vpb](./btw-en-vpb.md)).
 
 ## Een bon of factuur toevoegen
 
-- Bij een nieuwe boeking: kies bij **Document** de knop **Bestand kiezen of foto maken**.
-- Bij een geboekte boeking: kies **Document toevoegen**.
-- Eerst uploaden en later boeken: open **Documenten** en kies **Uploaden**. Het document staat onder **Nog te koppelen** tot je het aan een boeking koppelt of er een boeking van maakt met **Boeken vanuit document**. Gekoppelde documenten staan in het **Archief**.
+Bij **Document** kies je **Bestand kiezen of foto maken**. Dat kan op elke soort boeking. Heb je de bon al geüpload, boek dan vanuit het document. Zie [Documenten](./documenten.md).
 
-Een document is een PDF of een foto (JPEG, PNG of WebP) van hoogstens 10 MB. Je uploadt hoogstens 5 bestanden tegelijk.
-
-![De pagina Documenten](/screenshots/documenten.png)
+![Een nieuwe boeking Geld uit met een bon ernaast](/screenshots/nl/nieuwe-boeking.webp)
 
 ## Concepten
 
@@ -55,12 +49,21 @@ Ben je nog niet klaar, kies dan **Bewaren als concept**. Alleen jij ziet je conc
 
 Een geboekte boeking verandert nooit. Klopt er iets niet, open dan de boeking en kies **Corrigeren**.
 
+![Een correctie op een geboekte boeking invullen](/screenshots/nl/corrigeren.webp)
+
 1. Pas aan wat fout was.
 2. Vul een **Reden** in.
 3. Kies **Corrigeren en boeken**.
 
 OpenCash legt twee boekingen tegelijk vast: een tegenboeking die het origineel ongedaan maakt, en de verbeterde boeking. Het origineel toont daarna **Gecorrigeerd door**, de nieuwe boeking **Corrigeert**. Een boeking corrigeer je één keer; klopt de verbeterde boeking ook niet, corrigeer dan die.
 
-![Een boeking corrigeren](/screenshots/corrigeren.png)
+![Een boeking die een andere corrigeert](/screenshots/nl/boeking-correctie.webp)
 
-![Een boeking die een andere corrigeert](/screenshots/boeking.png)
+## Kopiëren en herhalen
+
+- **Kopiëren** op een geboekte boeking opent een nieuwe boeking met dezelfde regels.
+- **Herhalen** op het formulier van een nieuwe boeking bewaart het als terugkerende boeking: kies **Hoe vaak** (Elke maand, Elk kwartaal of Elk jaar), en eventueel een einddatum en het IBAN van de tegenpartij. Dat doet de penningmeester. Op elke datum staat de boeking klaar in [Te verwerken](./te-verwerken.md), om te boeken of over te slaan. Je ziet ze onder **Boekingen**, **Terugkerend**, waar je er een ook stopt.
+
+## Gegevens verwijderen
+
+Staat er een persoonsgegeven in een geboekte boeking dat er niet in hoort, dan haalt de penningmeester het eruit met **Gegevens verwijderen**. Kies **Wat** (de omschrijving, de reden, de bestandsnaam of tegenpartij van een document, of één pagina) en **Waarom**. De tekst wordt `[verwijderd]` en een pagina wordt leeg. Bedragen, rekeningen en datums blijven staan.

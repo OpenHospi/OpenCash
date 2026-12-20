@@ -125,34 +125,114 @@ const technischSidebar: DefaultTheme.SidebarItem[] = [
 
 const handleiding: DefaultTheme.SidebarItem[] = [
     {
-        text: 'Handleiding',
+        text: 'Beginnen',
         items: [
             { text: 'Aan de slag', link: '/handleiding/aan-de-slag' },
+            { text: 'Inloggen', link: '/handleiding/inloggen' },
+            { text: 'Je vereniging aanmelden', link: '/handleiding/aanmelden' },
             { text: 'Overzicht', link: '/handleiding/overzicht' },
+        ],
+    },
+    {
+        text: 'Boekhouden',
+        items: [
             { text: 'Boeken', link: '/handleiding/boeken' },
+            { text: 'Te verwerken', link: '/handleiding/te-verwerken' },
+            { text: 'Bankrekeningen en afschriften', link: '/handleiding/bank' },
+            { text: 'Documenten', link: '/handleiding/documenten' },
+            { text: 'Relaties', link: '/handleiding/relaties' },
+            { text: 'Kas en kasopname', link: '/handleiding/kas' },
+            { text: 'Declaraties', link: '/handleiding/declaraties' },
+            { text: 'Betalingen aan personen', link: '/handleiding/betalingen-aan-personen' },
+            { text: 'Vaste activa', link: '/handleiding/vaste-activa' },
             { text: 'Beginbalans', link: '/handleiding/beginbalans' },
+        ],
+    },
+    {
+        text: 'Plannen en rapporteren',
+        items: [
             { text: 'Kostenplaatsen', link: '/handleiding/kostenplaatsen' },
             { text: 'Begroting', link: '/handleiding/begroting' },
-            { text: 'Rapporten en export', link: '/handleiding/rapporten' },
+            { text: 'Rapporten', link: '/handleiding/rapporten' },
+            { text: 'Btw en vpb', link: '/handleiding/btw-en-vpb' },
+            { text: 'Jaarafsluiting', link: '/handleiding/jaarafsluiting' },
+        ],
+    },
+    {
+        text: 'Koppelingen',
+        items: [
+            { text: 'Ponto', link: '/handleiding/ponto' },
+            { text: 'Mollie', link: '/handleiding/mollie' },
+            { text: 'Congressus', link: '/handleiding/congressus' },
+            { text: 'Inloggen via je vereniging', link: '/handleiding/inloggen-via-je-vereniging' },
+        ],
+    },
+    {
+        text: 'Beheer',
+        items: [
             { text: 'Gebruikers en rollen', link: '/handleiding/gebruikers-en-rollen' },
+            { text: 'Mijn account', link: '/handleiding/mijn-account' },
             { text: 'Passkeys en herstelcodes', link: '/handleiding/passkeys' },
+            { text: 'Rekeningschema en boekjaren', link: '/handleiding/rekeningschema-en-boekjaren' },
+            { text: 'Export en opzeggen', link: '/handleiding/export-en-opzeggen' },
+            { text: 'Veiligheid en privacy', link: '/handleiding/veiligheid-en-privacy' },
         ],
     },
 ];
 
 const manual: DefaultTheme.SidebarItem[] = [
     {
-        text: 'Manual',
+        text: 'Start',
         items: [
             { text: 'Getting started', link: '/en/manual/getting-started' },
+            { text: 'Signing in', link: '/en/manual/signing-in' },
+            { text: 'Signing up your association', link: '/en/manual/signing-up' },
             { text: 'Overview', link: '/en/manual/overview' },
+        ],
+    },
+    {
+        text: 'Bookkeeping',
+        items: [
             { text: 'Booking', link: '/en/manual/booking' },
+            { text: 'To process', link: '/en/manual/to-process' },
+            { text: 'Bank accounts and statements', link: '/en/manual/bank' },
+            { text: 'Documents', link: '/en/manual/documents' },
+            { text: 'Relations', link: '/en/manual/relations' },
+            { text: 'Cash and cash counts', link: '/en/manual/cash' },
+            { text: 'Expense claims', link: '/en/manual/expense-claims' },
+            { text: 'Payments to people', link: '/en/manual/payments-to-people' },
+            { text: 'Fixed assets', link: '/en/manual/fixed-assets' },
             { text: 'Opening balance', link: '/en/manual/opening-balance' },
+        ],
+    },
+    {
+        text: 'Planning and reports',
+        items: [
             { text: 'Cost centres', link: '/en/manual/cost-centres' },
             { text: 'Budget', link: '/en/manual/budget' },
-            { text: 'Reports and export', link: '/en/manual/reports' },
+            { text: 'Reports', link: '/en/manual/reports' },
+            { text: 'Btw and vpb', link: '/en/manual/vat' },
+            { text: 'Year end', link: '/en/manual/year-end' },
+        ],
+    },
+    {
+        text: 'Integrations',
+        items: [
+            { text: 'Ponto', link: '/en/manual/ponto' },
+            { text: 'Mollie', link: '/en/manual/mollie' },
+            { text: 'Congressus', link: '/en/manual/congressus' },
+            { text: 'Association sign-in', link: '/en/manual/association-sign-in' },
+        ],
+    },
+    {
+        text: 'Administration',
+        items: [
             { text: 'Users and roles', link: '/en/manual/users-and-roles' },
+            { text: 'My account', link: '/en/manual/my-account' },
             { text: 'Passkeys and recovery codes', link: '/en/manual/passkeys' },
+            { text: 'Chart of accounts and financial years', link: '/en/manual/chart-and-years' },
+            { text: 'Export and leaving', link: '/en/manual/export-and-leaving' },
+            { text: 'Security and privacy', link: '/en/manual/security-and-privacy' },
         ],
     },
 ];

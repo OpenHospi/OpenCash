@@ -33,19 +33,13 @@ When the association is liable for btw (Dutch VAT) on the date of the entry, eac
 
 When the receipt shows a different btw amount, change it. OpenCash shows **Btw differs from the tariff** and asks for a reason.
 
-![A new Money out entry with btw](/screenshots/nieuwe-boeking-btw.png)
-
-The treasurer sets the btw status under **Settings**, **Btw and vpb**: choose a **Start date**, choose Liable for btw, KOR or Not liable for btw, and choose **Record status**. An earlier status keeps applying to entries before the start date.
+The treasurer sets the btw status under **Settings**, **Btw and vpb** (see [Btw and vpb](./vat.md)).
 
 ## Add a receipt or invoice
 
-- On a new entry: under **Document**, choose **Choose a file or take a photo**.
-- On a booked entry: choose **Add document**.
-- Upload first and book later: open **Documents** and choose **Upload**. The document stays under **To link** until you link it to an entry or make an entry from it with **Book from document**. Linked documents are in the **Archive**.
+Under **Document**, choose **Choose a file or take a photo**. That works on every kind of entry. When you uploaded the receipt already, book from the document. See [Documents](./documents.md).
 
-A document is a PDF or a photo (JPEG, PNG or WebP) of at most 10 MB. You upload at most 5 files at once.
-
-![The Documents page](/screenshots/documenten.png)
+![A new Money out entry with its receipt beside it](/screenshots/en/nieuwe-boeking.webp)
 
 ## Drafts
 
@@ -55,12 +49,21 @@ When you are not done yet, choose **Save as draft**. Only you see your drafts. A
 
 A booked entry never changes. When something is wrong, open the entry and choose **Correct**.
 
+![Filling in a correction of a posted entry](/screenshots/en/corrigeren.webp)
+
 1. Change what was wrong.
 2. Enter a **Reason**.
 3. Choose **Correct and book**.
 
 OpenCash records two entries at once: a reversal that undoes the original, and the corrected entry. The original then shows **Corrected by**, the new entry **Corrects**. You correct an entry once; when the corrected entry is wrong too, correct that one.
 
-![Correcting an entry](/screenshots/corrigeren.png)
+![An entry that corrects another](/screenshots/en/boeking-correctie.webp)
 
-![An entry that corrects another](/screenshots/boeking.png)
+## Copy and repeat
+
+- **Copy** on a booked entry opens a new entry with the same lines.
+- **Repeat** on the form of a new entry saves it as a recurring booking: choose **How often** (Every month, Every quarter or Every year), and optionally an end date and the counterparty's IBAN. The treasurer does this. On each date the booking waits in [To process](./to-process.md), to book or skip. You find them under **Entries**, **Recurring**, where you also stop one.
+
+## Remove personal data
+
+When a booked entry holds personal data that does not belong there, the treasurer takes it out with **Remove personal data**. Choose **What** (the description, the reason, the file name or counterparty of a document, or one page) and **Why**. The text becomes a placeholder and a page becomes blank. Amounts, accounts and dates stay.

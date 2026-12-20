@@ -355,8 +355,8 @@ async fn a_page_of_a_pdf_and_a_photo_becomes_blank(app: Application) -> laravel:
             "the page is blank"
         );
     }
-    let (original, media_type) = a.scope(async || pdf_document.original().await).await?;
-    assert_eq!(media_type, "application/pdf");
+    let (original, kind) = a.scope(async || pdf_document.original().await).await?;
+    assert_eq!(kind, app::models::FileKind::Pdf);
     let text = String::from_utf8_lossy(&original);
     assert!(
         !text.contains("Bon synthetisch"),

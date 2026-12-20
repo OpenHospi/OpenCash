@@ -5,10 +5,10 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { KeyRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
+import { AccountLayout } from '@/components/account-layout';
 import { FormDialog } from '@/components/form-dialog';
 import { type Passkey, PasskeyList } from '@/components/passkey-list';
 import { type RowDialog } from '@/components/row-actions';
-import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     AlertDialog,
@@ -131,10 +131,8 @@ export default function Passkeys({
         );
 
     return (
-        <SettingsLayout
-            title={t.settings.myAccount.title}
-            sections={[{ href, label: t.settings.myAccount.sections.passkeys }]}
-            current={href}
+        <AccountLayout
+            current="passkeys"
             action={
                 <AddDialog
                     proposedName={proposedName}
@@ -232,7 +230,7 @@ export default function Passkeys({
                     </ItemActions>
                 </Item>
             )}
-        </SettingsLayout>
+        </AccountLayout>
     );
 }
 

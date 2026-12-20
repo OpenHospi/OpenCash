@@ -21,6 +21,7 @@ mod congressus_collection;
 mod congressus_invoice;
 mod congressus_key;
 pub mod congressus_member_sync;
+mod congressus_mollie;
 mod congressus_proposal;
 mod congressus_webhook;
 pub mod decision;
@@ -66,6 +67,7 @@ mod signup;
 mod subkostenplaats;
 mod takeover;
 mod user;
+mod user_session;
 mod vereniging;
 pub mod vereniging_logo;
 pub mod xaf_switch;
@@ -100,7 +102,7 @@ pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
     CHOSEN_BOEKJAAR, ClosingReason, ClosingReasonId, Length, Reopening, ReopeningId, today,
 };
-pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
+pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine, Purchase};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
 pub use congressus_collection::{
@@ -119,8 +121,8 @@ pub use declaratie::{
     Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission, TE_BETALEN_DECLARATIES,
 };
 pub use document::{
-    Current, Decoding, Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, MAX_SLOT_WAIT, ReadUpload,
-    Typed,
+    Current, Decoding, Document, DocumentError, DocumentId, FileKind, INVOICE_INDEX, MAX_KILOBYTES, MAX_READ_TIME,
+    MAX_SLOT_WAIT, ReadUpload, Typed,
 };
 pub use fiscal_status::{
     BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,
@@ -182,6 +184,7 @@ pub use user::{
     Admission, CONGRESSUS_MEMBER_INDEX, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId,
     Users, usable,
 };
+pub use user_session::UserSession;
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,
