@@ -223,7 +223,7 @@ export default function TeVerwerken({
                                             {v.proposal}
                                         </TableHead>
                                         {canBook && (
-                                            <TableHead scope="col">
+                                            <TableHead scope="col" className="hidden sm:table-cell">
                                                 <span className="sr-only">{t.common.actions}</span>
                                             </TableHead>
                                         )}
@@ -279,8 +279,10 @@ function AccountCard({ account, selected }: { account: BankAccount; selected: bo
         >
             <Card
                 className={cn(
-                    'h-full transition-shadow group-hover:ring-foreground/25',
-                    selected && 'ring-2 ring-primary group-hover:ring-primary',
+                    'h-full transition-shadow',
+                    selected
+                        ? 'ring-2 ring-primary'
+                        : 'group-hover:ring-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-primary/50',
                 )}
             >
                 <CardHeader>
@@ -361,7 +363,7 @@ function LineRow({
     const v = t.teVerwerken;
     const format = useFormat();
     const decisions = useDecisions();
-    const trigger = useRef<HTMLButtonElement>(null);
+    const trigger = useRef<HTMLElement>(null);
     const [booking, setBooking] = useState(false);
     const proposed = choices.ledgerAccounts.find((account) => account.value === line.proposal?.account);
     const place = choices.kostenplaatsen.find((item) => item.value === String(line.proposal?.kostenplaats));
@@ -392,6 +394,23 @@ function LineRow({
         ...(line.possibleDuplicate ? decisions(line.id) : []),
     ];
     const Icon = primary.icon;
+    const actions = (
+        <>
+            <Button
+                size="sm"
+                variant={line.proposal || collection || line.recurring ? 'default' : 'outline'}
+                aria-label={`${primary.label}: ${who}`}
+                onClick={(event) => {
+                    trigger.current = event.currentTarget;
+                    primary.onClick();
+                }}
+            >
+                <Icon data-icon="inline-start" />
+                {primary.label}
+            </Button>
+            {rest.length > 0 && <RowActions name={who} actions={rest} />}
+        </>
+    );
 
     return (
         <TableRow>
@@ -408,12 +427,18 @@ function LineRow({
                 <div className="text-muted-foreground tabular-nums sm:hidden">
                     {format.date(line.date)}
                     {showAccount && ` · ${line.account}`}
+                    {proposed && ` · ${proposed.number} ${proposed.name}`}
                 </div>
                 {proposed && (
-                    <div className="text-muted-foreground md:hidden">
+                    <div className="hidden text-muted-foreground sm:block md:hidden">
                         {proposed.number} {proposed.name}
                     </div>
                 )}
+                {canBook && <div className="mt-2 flex items-center gap-1 sm:hidden">{actions}</div>}
+                {canBook &&
+                    !collection &&
+                    !line.recurring &&
+                    dialog({ open: booking, onOpenChange: setBooking, finalFocus: trigger })}
             </TableCell>
             <TableCell className="text-right tabular-nums">{format.money(line.cents)}</TableCell>
             <TableCell className="hidden md:table-cell">
@@ -440,27 +465,11 @@ function LineRow({
                 )}
             </TableCell>
             {canBook && (
-                <TableCell className="text-right">
+                <TableCell className="hidden text-right sm:table-cell">
                     <div className="flex items-center justify-end gap-1">
-                        <Button
-                            ref={trigger}
-                            size="sm"
-                            variant={line.proposal || collection || line.recurring ? 'default' : 'outline'}
-                            aria-label={`${primary.label}: ${who}`}
-                            onClick={primary.onClick}
-                        >
-                            <Icon data-icon="inline-start" />
-                            <span className="max-sm:sr-only">{primary.label}</span>
-                        </Button>
-                        {rest.length > 0 ? (
-                            <RowActions name={who} actions={rest} />
-                        ) : (
-                            <span className={cn(rowActionsCell, 'max-sm:hidden')} aria-hidden />
-                        )}
+                        {actions}
+                        {rest.length === 0 && <span className={rowActionsCell} aria-hidden />}
                     </div>
-                    {!collection &&
-                        !line.recurring &&
-                        dialog({ open: booking, onOpenChange: setBooking, finalFocus: trigger })}
                 </TableCell>
             )}
         </TableRow>
