@@ -6,7 +6,7 @@
 //! without its key. The demo holds synthetic data only: the checks add synthetic members where it
 //! has none, and print field names, never values.
 
-use app::congressus::invoices::SaleInvoice;
+use app::congressus::invoices::{Order, SaleInvoice};
 use app::congressus::{Congressus, CongressusError};
 use app::models::VerenigingId;
 use laravel::testing::prelude::*;
@@ -280,7 +280,7 @@ async fn congressus_live_reads_every_sale_invoice(_app: Application) -> laravel:
     invoiced(&api, ids[0]).await?;
     let from = Date::new(2026, 1, 1)?;
     let to = Date::new(2027, 12, 31)?;
-    let page = api.sale_invoices(from, to, 1).await?;
+    let page = api.sale_invoices(from, to, Order::All, 1).await?;
     eprintln!("sale invoices on the first page: {}", page.data.len());
     if let Some(raw) = page.data.first() {
         let invoice: Value = serde_json::from_str(raw.get())?;
@@ -582,6 +582,43 @@ async fn congressus_live_shows_the_fee_of_a_member_status(_app: Application) -> 
             invoice["contribution_start"],
             invoice["contribution_end"],
             invoice["price_inclusive_vat"]
+        );
+    }
+
+    Ok(())
+}
+
+/// Whether `items` hold `modified` and come newest first, as `order=modified:desc` asks.
+fn newest_first(items: &[Value]) -> (bool, bool) {
+    let modified: Vec<&str> = items.iter().filter_map(|item| item["modified"].as_str()).collect();
+    let present = !items.is_empty() && modified.len() == items.len();
+
+    (present, present && modified.windows(2).all(|pair| pair[0] >= pair[1]))
+}
+
+// NOTE: Congressus API v30, "Rate limiting" (the X-RateLimit headers) and the `order` parameter of
+// `GET /members` and `GET /sale-invoices`: #1054 reads changes newest first by `modified`.
+#[laravel::test]
+#[ignore = "live Congressus demo; run with scripts/dev/live-checks.sh congressus"]
+async fn congressus_live_orders_by_modified_and_reports_the_window(_app: Application) -> laravel::Result<()> {
+    let Some(api) = api() else { return Ok(()) };
+    for path in ["/members", "/sale-invoices"] {
+        let answer = api
+            .send(
+                api.api()
+                    .get(path)
+                    .query([("order", "modified:desc"), ("page_size", "20")]),
+            )
+            .await?;
+        let page: Value = serde_json::from_str(&answer.text()).map_err(|_| CongressusError::Unreadable)?;
+        let items = page["data"].as_array().cloned().unwrap_or_default();
+        let (present, ordered) = newest_first(&items);
+        println!(
+            "{path}: {} items, modified on each: {present}, newest first: {ordered}, limit {:?}, remaining {:?}, reset present {}",
+            items.len(),
+            answer.header("x-ratelimit-limit"),
+            answer.header("x-ratelimit-remaining"),
+            answer.header("x-ratelimit-reset").is_some(),
         );
     }
 

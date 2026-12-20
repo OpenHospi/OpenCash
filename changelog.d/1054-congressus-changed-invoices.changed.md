@@ -1,0 +1,1 @@
+- The nightly Congressus read asks only for the sale invoices that changed since the last read, and reads every invoice of the open boekjaren once a week; an invoice that did not change is not written again.
