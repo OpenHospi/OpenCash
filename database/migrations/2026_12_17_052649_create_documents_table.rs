@@ -20,9 +20,9 @@ BEGIN
     -- A replacement of the data key re-encrypts the name, counterparty and invoice key, as the rekey user only.
     IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
         AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.file_pages, NEW.journal_entry_id, NEW.cents,
-             NEW.dated_on)
+             NEW.dated_on, NEW.stored_bytes)
             IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages, OLD.file_pages,
-             OLD.journal_entry_id, OLD.cents, OLD.dated_on) THEN
+             OLD.journal_entry_id, OLD.cents, OLD.dated_on, OLD.stored_bytes) THEN
         RETURN NEW;
     END IF;
     -- A redaction of the same transaction takes the name or counterparty out of a linked document.
@@ -69,8 +69,8 @@ ALTER TABLE documents ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON documents USING (vereniging_id = current_vereniging());
 ";
 
-// A document is a receipt, invoice or statement; its file and its preview pages are encrypted under
-// the vereniging's key before they reach the file storage, which holds them by id.
+// A document is a receipt, invoice or statement; its file is encrypted under
+// the vereniging's key before it reaches the file storage, which holds it by id.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("documents", |table| {
@@ -83,7 +83,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp_tz("uploaded_at").use_current();
             // The file name the uploader gave, encrypted as record `documents/<id>/name`.
             table.binary("name");
-            // The number of preview images: one for a photo, one per page shown of a PDF.
+            // The number of pages shown: one for a photo, one per page shown of a PDF.
             table.small_integer("pages");
             // The pages of the file: those of a PDF, shown or not; one for a photo.
             table.small_integer("file_pages");
@@ -100,7 +100,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // and their blind index, unique per vereniging so the same invoice is kept once.
             table.binary("invoice_key").nullable();
             table.binary("invoice_key_index").nullable();
-            // The bytes its file and preview pages take in the file storage, encrypted, as the disk
+            // The bytes its file takes in the file storage, encrypted, as the disk
             // and the backups hold them; the admin dashboard reads only this and the count.
             table.big_integer("stored_bytes");
             table.unique(["vereniging_id", "id"]);

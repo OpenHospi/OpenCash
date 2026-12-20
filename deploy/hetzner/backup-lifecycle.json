@@ -1,10 +1,10 @@
 {
   "Rules": [
     {
-      "ID": "expire-backups-after-35-days",
+      "ID": "expire-sets-after-35-days",
       "Status": "Enabled",
       "Filter": {
-        "Prefix": ""
+        "Prefix": "opencash/"
       },
       "Expiration": {
         "Days": 35

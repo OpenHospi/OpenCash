@@ -40,20 +40,28 @@ ontvangen".
 
 ### The government's guidance
 
-- The Belastingdienst's brochure "Geautomatiseerde administratie en fiscale
-  bewaarplicht" (`al0401z13fd`), which set out the conditions for
-  conversion, answers 404 at
-  `download.belastingdienst.nl` on 2026-12-20. Its vendored pages
-  `administratie-bewaren` and `administratie-opzetten`
-  (`docs/specs/belastingdienst/pages/`) say that data "op papier of in
-  digitale vorm" belong to the administration and that the vorm can be
-  agreed with the Belastingdienst; they say nothing on conversion.
-- The RVO page "Facturen maken en versturen" on Ondernemersplein
-  (<https://ondernemersplein.overheid.nl/wetten-en-regels/facturen-maken-en-versturen/>,
-  read 2026-12-20, not vendored) says: "U bewaart facturen in de vorm waarin
-  u ze heeft verstuurd of ontvangen. U mag facturen en bonnetjes scannen en
-  digitaal bewaren. Deze moeten dan wel de juiste en volledige weergaven van
-  het origineel zijn."
+- The Belastingdienst's brochure "Uw geautomatiseerde administratie en de
+  fiscale bewaarplicht" (`AL 040 - 1Z*14FD`, July 2026; cache only, pinned in
+  `docs/specs/retention-guidance/PROVENANCE.md`) replaces `al0401z13fd`,
+  whose URL answers 404. Section 2.2.2 allows conversion of every record
+  but a paper balans and staat van baten en lasten, on five conditions:
+  "U zet álle gegevens over. U zet de gegevens inhoudelijk juist over. De
+  nieuwe gegevensdrager is tijdens de hele bewaartermijn beschikbaar. U
+  kunt de geconverteerde gegevens binnen redelijke tijd (re)produceren en
+  leesbaar maken. Een controle van de geconverteerde gegevens kan binnen
+  redelijke termijn plaatsvinden." A scan carries every page, front and
+  back; an echtheidskenmerk that cannot be converted is compensated "met
+  technische en/of organisatorische maatregelen", for example by matching
+  the invoice to its payment on a bank statement. "Voldoet u aan de
+  voorwaarden? Dan hoeft u de originele gegevens niet te bewaren na een
+  conversie." The vendored pages `administratie-bewaren` and
+  `administratie-opzetten` (`docs/specs/belastingdienst/pages/`) add that
+  data "op papier of in digitale vorm" belong to the administration.
+- The RVO page "Facturen maken en versturen" on Ondernemersplein (cache
+  only, pinned in `docs/specs/retention-guidance/PROVENANCE.md`) says: "U
+  bewaart facturen in de vorm waarin u ze heeft verstuurd of ontvangen. U
+  mag facturen en bonnetjes scannen en digitaal bewaren. Deze moeten dan
+  wel de juiste en volledige weergaven van het origineel zijn."
 
 ### What follows
 
@@ -79,9 +87,9 @@ ontvangen".
   JPEG as an acceptable format for images, and JPEG is on the "pas toe of
   leg uit" list of the Forum Standaardisatie ("National Archives of the
   Netherlands preferred and acceptable formats", version 1.0, November
-  2016, sha256
-  `889846e6486658aed786b541050dafc146a818b69b39e5c7515560a49b28d165`, read
-  2026-12-20, not vendored). Every viewer on every device opens it, which
+  2016: images preferred as TIFF or PNG, acceptable as JPEG, JPG, JP2 or
+  JPX; cache only, pinned in `docs/specs/retention-guidance/PROVENANCE.md`).
+  Every viewer on every device opens it, which
   serves "binnen redelijke tijd leesbaar" for 8 years. WebP and AVIF are
   smaller, but `image` 0.25 writes WebP only lossless and an AVIF encoder
   adds a large dependency; neither is on the Nationaal Archief's list.

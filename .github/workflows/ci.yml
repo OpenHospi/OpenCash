@@ -111,6 +111,9 @@ jobs:
       - name: The backup bucket's policy
         if: ${{ !cancelled() }}
         run: scripts/checks/bucket-policy.sh
+      - name: The backup of the files on a stub bucket
+        if: ${{ !cancelled() }}
+        run: scripts/checks/backup-files.sh
       - name: Licence headers
         if: ${{ !cancelled() }}
         run: |
