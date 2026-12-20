@@ -31,6 +31,8 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
     await page.getByRole('button', { name: 'factuur-zaalhuur.pdf', exact: true }).click();
     const view = page.getByRole('dialog', { name: 'factuur-zaalhuur.pdf' });
     await expect(view.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toBeVisible();
+    // The sheet fades in by a transition that may not have started yet when the scan looks.
+    await expect(view).toHaveCSS('opacity', '1');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'document-bekijken');
     await page.keyboard.press('Escape');
