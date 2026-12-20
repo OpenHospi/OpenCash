@@ -54,7 +54,7 @@ test('the bestuur writes a notice to every vereniging from the list', async ({ p
     await page.getByRole('button', { name: 'Bericht aan alle verenigingen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Bericht aan alle verenigingen' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Het bestuur en het algemene adres krijgen het per e-mail.')).toBeVisible();
+    await expect(dialog.getByText('Het bestuur en het algemene e-mailadres van de vereniging krijgen het per e-mail.')).toBeVisible();
     await expectNoAxeViolations(page);
 });
 
