@@ -511,7 +511,11 @@ test('a booking line on an asset account becomes a fixed asset with its cost and
     await page.getByRole('button', { name: 'Activum maken van regel 0100 Inventaris' }).click();
     const dialog = page.getByRole('dialog', { name: 'Activum maken' });
     await expect(dialog).toContainText('Aanschafprijs € 1.200,00 op 5 okt 2026');
-    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats' })).toHaveValue(/Algemeen/);
+    await expect(dialog.getByRole('textbox', { name: 'Naam' })).toHaveValue('Geluidsinstallatie');
+    // A line on a balance account has no kostenplaats, so the dialog asks one instead of guessing.
+    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats' })).toHaveValue('');
+    // The btw comes from the entry's own voorbelasting.
+    await expect(dialog.getByRole('textbox', { name: 'Btw op de aankoop' })).toHaveValue('252,00');
     await expect(dialog.getByLabel('Restwaarde')).toHaveValue('0,00');
     await expect(dialog).toContainText('Afschrijving: Lineair');
     await page.goto('/_fixtures/boekingen/2026-0026?role=kascommissie');
@@ -524,7 +528,12 @@ test('the fixed asset register meets the balance and the server computes a dispo
     await expect(page.getByRole('listitem').filter({ hasText: 'Saldo 0100 Inventaris' })).toContainText(
         'Sluit aan op de balans',
     );
-    await expect(page.getByRole('link', { name: '2026-0026 Geluidsinstallatie' })).toBeVisible();
+    const waiting = page.getByRole('listitem').filter({ hasText: '2026-0026' });
+    await expect(waiting.getByRole('link', { name: 'Geluidsinstallatie' })).toBeVisible();
+    await expect(waiting.getByRole('button', { name: 'Activum maken van regel Geluidsinstallatie' })).toBeVisible();
+    await expect(
+        page.getByRole('listitem').filter({ hasText: '2026-0027' }).getByRole('link', { name: 'Naar kosten' }),
+    ).toBeVisible();
     const trigger = page.getByRole('button', { name: 'Acties voor Tap-installatie' });
     await trigger.click();
     await page.getByRole('menuitem', { name: 'Afvoeren of verkopen' }).click();
