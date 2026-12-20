@@ -34,7 +34,7 @@ CREATE VIEW admin_verenigingen WITH (security_barrier) AS
         s.sign_in, s.email_domain, s.board_role, s.about, s.link,
         CASE WHEN k.outcome = 'passed' AND k.uploader_is_bestuurder THEN true
             WHEN s.vereniging_id IS NOT NULL THEN false END AS fast_lane,
-        s.kind, s.btw_plichtig,
+        s.kind, s.btw_plichtig, s.duplicate_of, s.duplicate_on, d.name AS duplicate_name,
         coalesce((SELECT h.action = 'hold_started' FROM admin_audit_records h
                    WHERE h.vereniging_id = v.id AND h.action IN ('hold_started', 'hold_lifted')
                    ORDER BY h.seq DESC LIMIT 1), false) AS held,
@@ -43,6 +43,7 @@ CREATE VIEW admin_verenigingen WITH (security_barrier) AS
           WHERE o.vereniging_id = v.id AND o.action IN ('objection_received', 'objection_upheld', 'objection_dismissed')
           ORDER BY o.seq DESC LIMIT 1) AS objection_received_on
     FROM verenigingen v LEFT JOIN signups s ON s.vereniging_id = v.id
+        LEFT JOIN verenigingen d ON d.id = s.duplicate_of
         LEFT JOIN kvk_extracts k ON k.vereniging_id = v.id;
 
 -- The storage of each vereniging per boekjaar: how many documents and how many encrypted bytes,

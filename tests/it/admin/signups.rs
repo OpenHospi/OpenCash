@@ -7,7 +7,7 @@
 use super::*;
 use app::models::Signup;
 
-use crate::signup::{found, kvk_answers, signed_up};
+use crate::signup::{found, kvk_answers, signed_up, signed_up_as};
 
 #[laravel::test]
 async fn the_review_reads_the_signup_without_the_applicant(app: Application) -> laravel::Result<()> {
@@ -140,6 +140,174 @@ async fn the_team_opens_and_closes_the_signup(app: Application) -> laravel::Resu
             assert!(refused.to_string().contains("permission denied"), "{refused}");
         }
         assert!(!Signup::are_open().await?);
+
+        Ok(())
+    })
+    .await
+}
+
+/// The queue entry of the signup named `name`.
+async fn queued(app: &Application, support: &TestResponse, name: &str) -> Value {
+    let queue = app.get("/admin/aanmeldingen").with_cookies_from(support).await;
+    queue
+        .assert_ok()
+        .assert_inertia()
+        .prop("pending")
+        .and_then(Value::as_array)
+        .and_then(|pending| pending.iter().find(|vereniging| vereniging["name"] == name).cloned())
+        .expect("in the queue")
+}
+
+// NOTE: owner, 2026-12-20 (#1264): no automatic refusal; a signup without a KvK number that shares
+// name and plaats, or the general address, with an administration or application is marked for the
+// review, naming the match, and so is a signup with a number that matches one without.
+#[laravel::test]
+async fn a_signup_that_may_double_another_is_marked_for_the_review(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_signup_doubles", 4, &SIGN_IN, async |app| {
+        let google = Google::new();
+        let support = signed_in(app, &google, &SUPPORTER).await;
+        app.put("/admin/aanmeldingen/open")
+            .with_cookies_from(&support)
+            .json(json!({ "open": true }))
+            .await
+            .assert_redirect_to("/admin/aanmeldingen");
+        let _kvk = kvk_answers(found());
+        let mark = |entry: &Value| (entry["duplicate_name"].clone(), entry["duplicate_on"].clone());
+
+        signed_up_as(
+            app,
+            true,
+            (
+                "Studievereniging Synthetica",
+                "Utrecht",
+                "bestuur@synthetica.example.test",
+            ),
+            "een@example.test",
+            [203, 0, 113, 41],
+        )
+        .await
+        .assert_redirect_to("/recovery-codes");
+        let first = queued(app, &support, "Studievereniging Synthetica").await;
+        assert_eq!(
+            mark(&first),
+            (Value::Null, Value::Null),
+            "the first signup doubles nothing"
+        );
+
+        // Case, diacritics and spaces differ; the name itself is the same.
+        signed_up_as(
+            app,
+            false,
+            ("studievereniging  SYNTHÉTICA", " utrecht", "ander@example.test"),
+            "twee@example.test",
+            [203, 0, 113, 42],
+        )
+        .await
+        .assert_redirect_to("/recovery-codes");
+        assert_eq!(
+            mark(&queued(app, &support, "studievereniging  SYNTHÉTICA").await),
+            (json!("Studievereniging Synthetica"), json!("name"))
+        );
+
+        // Another name, the same general address.
+        signed_up_as(
+            app,
+            false,
+            ("Dispuut Anders", "Leiden", "Bestuur@Synthetica.example.test"),
+            "drie@example.test",
+            [203, 0, 113, 43],
+        )
+        .await
+        .assert_redirect_to("/recovery-codes");
+        assert_eq!(
+            mark(&queued(app, &support, "Dispuut Anders").await),
+            (json!("Studievereniging Synthetica"), json!("address"))
+        );
+
+        // The same name in another plaats, with another address, is no double.
+        signed_up_as(
+            app,
+            false,
+            ("Studievereniging Synthetica", "Delft", "delft@example.test"),
+            "vier@example.test",
+            [203, 0, 113, 44],
+        )
+        .await
+        .assert_redirect_to("/recovery-codes");
+        let other = app
+            .get("/admin/aanmeldingen")
+            .with_cookies_from(&support)
+            .await
+            .assert_inertia()
+            .prop("pending")
+            .and_then(Value::as_array)
+            .cloned()
+            .expect("a queue")
+            .into_iter()
+            .find(|vereniging| vereniging["city"] == "Delft")
+            .expect("in the queue");
+        assert_eq!(mark(&other), (Value::Null, Value::Null));
+
+        // The review page names the match and links to it.
+        let second = queued(app, &support, "Dispuut Anders").await;
+        app.get(format!("/admin/verenigingen/{}", second["id"]))
+            .with_cookies_from(&support)
+            .await
+            .assert_inertia()
+            .equals("vereniging.duplicate_of", first["id"].clone())
+            .equals("vereniging.duplicate_on", "address");
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: owner, 2026-12-20 (#1264): a signup with a KvK number is marked when it matches one without.
+#[laravel::test]
+async fn a_signup_with_a_number_is_marked_when_it_matches_one_without(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_signup_doubles_kvk", 4, &SIGN_IN, async |app| {
+        let google = Google::new();
+        let support = signed_in(app, &google, &SUPPORTER).await;
+        app.put("/admin/aanmeldingen/open")
+            .with_cookies_from(&support)
+            .json(json!({ "open": true }))
+            .await
+            .assert_redirect_to("/admin/aanmeldingen");
+        let _kvk = kvk_answers(found());
+
+        signed_up_as(
+            app,
+            false,
+            ("Dispuut Synthetica", "Groningen", "dispuut@example.test"),
+            "een@example.test",
+            [203, 0, 113, 51],
+        )
+        .await
+        .assert_redirect_to("/recovery-codes");
+        signed_up_as(
+            app,
+            true,
+            ("Dispuut Synthetica", "Groningen", "bestuur@example.test"),
+            "twee@example.test",
+            [203, 0, 113, 52],
+        )
+        .await
+        .assert_redirect_to("/recovery-codes");
+        let entries = app
+            .get("/admin/aanmeldingen")
+            .with_cookies_from(&support)
+            .await
+            .assert_inertia()
+            .prop("pending")
+            .and_then(Value::as_array)
+            .cloned()
+            .expect("a queue");
+        let with_number = entries
+            .iter()
+            .find(|vereniging| vereniging["kvk_check"] == "passed")
+            .expect("the signup with a number");
+        assert_eq!(with_number["duplicate_name"], "Dispuut Synthetica");
+        assert_eq!(with_number["duplicate_on"], "name");
 
         Ok(())
     })

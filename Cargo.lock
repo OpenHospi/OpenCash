@@ -4006,6 +4006,7 @@ dependencies = [
  "tokio-rustls",
  "tracing",
  "tracing-subscriber",
+ "unicode-normalization",
  "url",
  "webauthn-rs",
  "webauthn-rs-proto",

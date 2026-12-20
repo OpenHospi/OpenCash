@@ -12,6 +12,8 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 use webauthn_rs::prelude::Passkey as Credential;
 
 use super::agreement::{self, AgreementAcceptance};
@@ -71,6 +73,41 @@ pub struct Signup {
     pub link: Option<String>,
     pub kind: Option<VerenigingKind>,
     pub btw_plichtig: Option<bool>,
+    /// Name and plaats as [`match_key`] gives them.
+    pub name_key: String,
+    /// The platform blind index of the bestuur's general address.
+    pub role_address_index: Vec<u8>,
+    /// The earliest administration or application this signup may double, for the review.
+    #[default]
+    pub duplicate_of: Option<VerenigingId>,
+    #[default]
+    pub duplicate_on: Option<DuplicateOn>,
+}
+
+/// What a signup shares with the administration it may double.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum DuplicateOn {
+    /// The same name and plaats.
+    Name,
+    /// The same general address of the bestuur.
+    Address,
+}
+
+/// Returns name and plaats in lower case, without diacritics and with single spaces, so two
+/// spellings of one vereniging compare equal.
+// NOTE: owner, 2026-12-20 (#1264): exact after this, nothing dropped from the name itself.
+#[must_use]
+pub fn match_key(name: &str, city: &str) -> String {
+    let plain = |text: &str| {
+        let folded: String = text
+            .nfd()
+            .filter(|c| !is_combining_mark(*c))
+            .flat_map(char::to_lowercase)
+            .collect();
+        folded.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    format!("{}\n{}", plain(name), plain(city))
 }
 
 /// The vereniging a signup names: with a KvK number and what the KvK source said of it, or with a
@@ -141,6 +178,20 @@ impl Signup {
         update!(vereniging { role_address }).await?;
         let user = User::register_as(application.user, id, &applicant.name, &applicant.email).await?;
         Vereniging::furnish(&user, registration.boekjaar_start, Length::TwelveMonths, "signup").await?;
+        let name_key = match_key(&registration.name, &registration.city);
+        let role_address_index = encryption::sign_in_index(&registration.role_address).await?;
+        let with_kvk = kvk_number.is_some();
+        let double =
+            db::query!("SELECT vereniging, reason FROM signup_double({name_key}, {role_address_index}, {with_kvk})")
+                .select_one()
+                .await?
+                .or_abort(500)?;
+        let duplicate_of: Option<VerenigingId> = double.try_get("vereniging")?;
+        let duplicate_on = match double.try_get::<Option<String>>("reason")?.as_deref() {
+            Some("name") => Some(DuplicateOn::Name),
+            Some(_) => Some(DuplicateOn::Address),
+            None => None,
+        };
         let email_domain = applicant
             .email
             .rsplit_once('@')
@@ -157,6 +208,10 @@ impl Signup {
             link: registration.link.as_deref(),
             kind: registration.kind,
             btw_plichtig: registration.btw_plichtig,
+            name_key: &name_key,
+            role_address_index: &role_address_index,
+            duplicate_of,
+            duplicate_on,
         })
         .await?;
         let codes = Passkey::enrol(&user, credential, passkey_name).await?;

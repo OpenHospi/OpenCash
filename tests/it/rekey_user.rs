@@ -39,6 +39,8 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("relaties", "iban_index"),
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
+        // Under OpenBao's own `sign-in-lookup` key, as `users.sign_in_index` (#1264).
+        ("signups", "role_address_index"),
         ("users", "congressus_member_index"),
         ("users", "email_index"),
         ("users", "issuer_iban_index"),
