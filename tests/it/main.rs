@@ -103,6 +103,7 @@ mod ponto_live;
 mod ponto_read;
 mod ponto_register;
 mod ponto_webhooks;
+mod profile;
 mod recommand;
 mod recommand_live;
 mod recovery;

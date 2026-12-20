@@ -9,7 +9,9 @@ use laravel::time::{SignedDuration, Timestamp};
 use laravel::url;
 use serde::{Deserialize, Serialize};
 
-use crate::http::handlers::{account_passkeys, home, second_factor, sign_in, sign_in_verenigingen};
+use crate::http::handlers::{
+    account_passkeys, email_changes, home, profiles, second_factor, sign_in, sign_in_verenigingen,
+};
 use crate::http::middleware::SignedIn;
 use crate::models::{
     AuditAction, AuditRecord, DEVICE_COOKIE, InvitationError, Invited, Issuer, IssuerError, IssuerGrant, KnownDevice,
@@ -363,6 +365,9 @@ async fn confirm(
             inertia.flash("issuer", "refused");
         }
         Err(error) => return Err(error),
+    }
+    if session.pull::<bool>(email_changes::ASKED) == Some(true) {
+        return Ok(redirect!(profiles::index));
     }
 
     Ok(redirect!(account_passkeys::index))
