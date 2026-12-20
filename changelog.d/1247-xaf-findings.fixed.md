@@ -1,0 +1,2 @@
+- Read in an XAF of the last closed year and one of the current year together when each is close to 32 MB, without a "too large" refusal for the form.
+- Propose on a manual booking the relatie of the last history line from the package before, until a booking in OpenCash names one.

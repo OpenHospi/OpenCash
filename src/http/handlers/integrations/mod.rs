@@ -114,7 +114,7 @@ fn action(integration: Integration) -> laravel::Result<String> {
         Integration::Ponto => route!(ponto_connections::store),
         Integration::Congressus => route!(congressus_keys::store),
         Integration::Recommand => route!(recommand_connections::store),
-        Integration::Mcp => route!(mcp_switches::update),
+        Integration::Mcp => route!(mcp_switches::store),
     }
 }
 

@@ -1514,7 +1514,7 @@ const en: Messages = {
         noticeAll: 'Notice to every association',
         noticeTitle: (name: string) => `Notice to ${name}`,
         noticeAllTitle: 'Notice to every association',
-        noticeLine: 'The board and the general address receive it by e-mail.',
+        noticeLine: 'The board and the general e-mail address of the association receive it by e-mail.',
         noticeSubject: 'Subject',
         noticeBody: 'Message',
         noticeSend: 'Send',
@@ -2042,7 +2042,6 @@ const en: Messages = {
     vereniging: {
         name: 'Name',
         kvk: 'KvK number',
-        notices: 'Address for notices',
         noKvk: 'No KvK number',
         kvkWhy: 'Is the KvK number wrong?',
         kvkAdd: 'Add the KvK number',
@@ -2551,6 +2550,11 @@ const en: Messages = {
         endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
         apps: {
             caption: 'Connected apps',
+            scopes: {
+                declaraties: 'Submit and view own expense claims',
+                'boekhouding:lezen': 'Read the bookkeeping',
+                'boekhouding:schrijven': 'Change the bookkeeping',
+            },
             none: 'You have no connected apps.',
             hint: (address: string) =>
                 `You connect an app such as Claude from the app itself, with the address ${address}.`,
