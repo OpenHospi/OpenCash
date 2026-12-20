@@ -14,6 +14,14 @@ test('the penningmeester skips an item of Aan de slag and shows it again', async
         'href',
         '/te-verwerken',
     );
+    const first = page.getByRole('link', { name: 'Overstappen van een ander pakket?' });
+    await expect(first).toHaveAttribute('href', '/beginbalans');
+    await expect(
+        page
+            .getByRole('link')
+            .filter({ hasText: /^(Overstappen|Boekjaar)/ })
+            .first(),
+    ).toHaveText('Overstappen van een ander pakket?');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aan-de-slag');
 

@@ -101,6 +101,7 @@ const en: Messages = {
                         'Btw per line, at the rate of the booking date',
                         'Save drafts and book them later',
                         'Correct with a reversing entry: a posted entry never changes',
+                        'Switch from another package with an XAF 4.0 file',
                     ],
                     image: 'A new Money out entry with its receipt beside it',
                 },
@@ -2479,6 +2480,7 @@ const en: Messages = {
         skipped: 'Skipped',
         showAgain: 'Show again',
         items: {
+            overstap: 'Switching from another package?',
             beginbalans: 'Check the financial year and opening balance',
             congressus: 'Connect Congressus',
             mollie: 'Connect Mollie',
@@ -2486,6 +2488,7 @@ const en: Messages = {
             bestuur: 'Invite board members',
         },
         hints: {
+            overstap: 'Read in your XAF file first, before you book anything.',
             beginbalans:
                 'Is the start of the financial year right? Enter the opening balance or read in the XAF of your previous package.',
             congressus: 'Members then sign in through your Congressus site.',
