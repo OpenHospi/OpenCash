@@ -4,7 +4,7 @@
 //! The penningmeester's mapping of a switch and its confirmation, which posts the beginbalans and
 //! keeps the history.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use laravel::db;
 use laravel::model::{create, update};
@@ -14,14 +14,16 @@ use laravel::validation::{Sometimes, invalid};
 use opencash_money::{Amount, Cents, Side, Signed};
 use serde::Serialize;
 
+use super::relaties::OpenItems;
 use super::{CodeKind, FileKind, XafAccount, XafAccountId, XafCode, XafCodeId, XafSwitch, startable};
 use crate::models::boekjaar::today;
 
-use crate::models::report;
+use crate::models::relatie::holds_open_items;
+use crate::models::report::{self, RECEIVABLE};
 use crate::models::{
     Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, BtwAangifte, BtwPlicht, JournalEntry,
-    Kostenplaats, KostenplaatsId, LedgerPolicy, NewAccount, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId,
-    User, Vereniging,
+    Kostenplaats, KostenplaatsId, LedgerPolicy, NewAccount, NewEntry, NewLine, RelatieId, Subkostenplaats,
+    SubkostenplaatsId, User, Vereniging,
 };
 
 /// An account of a pending switch with what OpenCash proposes for it.
@@ -256,18 +258,20 @@ impl XafSwitch {
         let mut taken = taken_numbers(vereniging, length).await?;
         let mut sums: Vec<(AccountId, i64)> = Vec::new();
         let mut result = 0_i64;
+        let mut open_accounts: HashMap<String, AccountId> = HashMap::new();
+        let mut receivable: HashSet<AccountId> = HashSet::new();
         for mut row in rows {
             let index = by_id.get(&row.id).copied().or_abort(500)?;
             let choice = choices.rows.get(index).or_abort(500)?;
             let side = if row.balans { 'B' } else { 'W' };
             let saldo = opening.get(&row.id).copied().map_or(0, Cents::get);
-            let account = match choice.account {
+            let (account, rgs_code) = match choice.account {
                 Some(id) => match chart.iter().find(|account| account.id == id) {
                     Some(account) if account.rgs_code.starts_with(side) => {
                         if !account.enabled {
                             enable(actor, id).await?;
                         }
-                        id
+                        (id, account.rgs_code.as_str())
                     }
                     _ => invalid!(format!("rows.{index}.account") => "xafAccount"),
                 },
@@ -284,7 +288,7 @@ impl XafSwitch {
                     };
                     taken.insert(number.clone());
                     let name = row.decrypt_name().await?;
-                    Account::add(
+                    let id = Account::add(
                         actor,
                         NewAccount {
                             number,
@@ -295,9 +299,16 @@ impl XafSwitch {
                         },
                     )
                     .await?
-                    .id
+                    .id;
+                    (id, code.as_str())
                 }
             };
+            if row.balans && holds_open_items(rgs_code) {
+                if RECEIVABLE.iter().any(|code| rgs_code.starts_with(code)) {
+                    receivable.insert(account);
+                }
+                open_accounts.insert(row.acc_id.clone(), account);
+            }
             let kostenplaats = match choice.kostenplaats {
                 None => None,
                 Some(_) if row.balans => invalid!(format!("rows.{index}.kostenplaats") => "xafKostenplaats"),
@@ -333,22 +344,25 @@ impl XafSwitch {
             *sum = total;
         }
         switch.map_lines().await?;
+        let open = OpenItems {
+            accounts: &open_accounts,
+            receivable: &receivable,
+        };
+        let carried = switch.carry_relaties(actor, &open).await?;
 
-        let mut lines = Vec::with_capacity(sums.len());
-        for (account, cents) in sums.into_iter().filter(|(_, cents)| *cents != 0) {
-            let side = if cents > 0 { Side::Debit } else { Side::Credit };
-            let Ok(amount) = Amount::new(cents.saturating_abs()) else {
-                invalid!(rows => "amount");
-            };
-            lines.push(NewLine {
-                account,
-                booking: Signed::new(side, amount),
-                kostenplaats: None,
-                subkostenplaats: None,
-                btw_code: None,
-                rgs_mutatie: None,
-                relatie: None,
-            });
+        let mut lines = Vec::with_capacity(sums.len() + carried.len());
+        for (account, cents) in sums {
+            let mut rest = cents;
+            for relatie in carried.iter().filter(|relatie| relatie.account == account) {
+                let Some(left) = rest.checked_sub(relatie.cents) else {
+                    invalid!(rows => "amount");
+                };
+                rest = left;
+                lines.push(opening_line(account, relatie.cents, Some(relatie.relatie))?);
+            }
+            if rest != 0 {
+                lines.push(opening_line(account, rest, None)?);
+            }
         }
         if lines.is_empty() {
             invalid!(rows => "xafEmpty");
@@ -707,4 +721,22 @@ async fn proposed_codes(switch: &XafSwitch, boekjaar: &Boekjaar) -> laravel::Res
     .await?;
 
     Ok(rows.into_iter().map(|row| (row.id, row.code)).collect())
+}
+
+/// Returns a line of the beginbalans of `cents`, debit positive, for `relatie` when given.
+fn opening_line(account: AccountId, cents: i64, relatie: Option<RelatieId>) -> laravel::Result<NewLine> {
+    let side = if cents > 0 { Side::Debit } else { Side::Credit };
+    let Ok(amount) = Amount::new(cents.saturating_abs()) else {
+        invalid!(rows => "amount");
+    };
+
+    Ok(NewLine {
+        account,
+        booking: Signed::new(side, amount),
+        kostenplaats: None,
+        subkostenplaats: None,
+        btw_code: None,
+        rgs_mutatie: None,
+        relatie,
+    })
 }

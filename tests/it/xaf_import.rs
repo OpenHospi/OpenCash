@@ -121,7 +121,7 @@ pub(crate) fn file() -> Auditfile {
 /// The synthetic audit file of boekjaar 2026-2027 up to 2027-01-01, the day the vereniging
 /// switches: its beginbalans is the closing balance of [`file`] with the result in the reserve, a
 /// sale with 21% btw on kostenplaats 210, printing with voorbelasting, and contributie.
-fn current() -> Auditfile {
+pub(crate) fn current() -> Auditfile {
     Auditfile {
         fiscal_year: FiscalYear::new(date(2026, 9, 1), date(2027, 8, 31)).expect("a boekjaar"),
         created_on: date(2027, 1, 2),
@@ -185,7 +185,7 @@ pub(crate) fn bytes(file: &Auditfile) -> Vec<u8> {
 
 // NOTE: XAF 4.0 (XSD vatCode, trLine/vat): the writer of the export has no btw codes, so the test
 // file gets them here, in the place the XSD gives them.
-fn with_vat(file: &Auditfile) -> Vec<u8> {
+pub(crate) fn with_vat(file: &Auditfile) -> Vec<u8> {
     let mut xml = file.to_xml().expect("a valid audit file").replacen(
         "</generalLedger>",
         "</generalLedger>\n<vatCodes>\
@@ -213,7 +213,7 @@ async fn upload(app: &Application, vereniging: VerenigingId, user: &User, file: 
         .await
 }
 
-async fn switch(
+pub(crate) async fn switch(
     app: &Application,
     vereniging: VerenigingId,
     user: &User,
@@ -236,7 +236,7 @@ async fn switch(
 /// The mapping OpenCash proposes for every account and code of the pending switch, with the
 /// kostenplaats `commissie` on 4210, RGS WBedAlkOal for a new account, the proposed kostenplaats
 /// for each cost code and the btw codes 1a for V21 and 5b for V5B.
-async fn proposed(commissie: Option<String>) -> laravel::Result<Value> {
+pub(crate) async fn proposed(commissie: Option<String>) -> laravel::Result<Value> {
     let switch = XafSwitch::query().first_or_fail().await?;
     let mut rows = Vec::new();
     for mapping in switch.mappings().await? {
@@ -265,7 +265,7 @@ async fn proposed(commissie: Option<String>) -> laravel::Result<Value> {
     Ok(json!({ "rows": rows, "codes": codes }))
 }
 
-async fn confirm(app: &Application, vereniging: VerenigingId, user: &User, body: Value) -> TestResponse {
+pub(crate) async fn confirm(app: &Application, vereniging: VerenigingId, user: &User, body: Value) -> TestResponse {
     app.post("/beginbalans/xaf/bevestiging")
         .acting_as(user)
         .with_session(session(vereniging))
@@ -281,11 +281,11 @@ async fn number_of(id: app::models::AccountId) -> laravel::Result<String> {
         .number)
 }
 
-async fn get(app: &Application, path: &str, vereniging: VerenigingId, user: &User) -> TestResponse {
+pub(crate) async fn get(app: &Application, path: &str, vereniging: VerenigingId, user: &User) -> TestResponse {
     app.get(path).acting_as(user).with_session(session(vereniging)).await
 }
 
-fn prop(response: &TestResponse, path: &str) -> Value {
+pub(crate) fn prop(response: &TestResponse, path: &str) -> Value {
     response
         .assert_ok()
         .assert_inertia()

@@ -33,4 +33,4 @@ Elk pakket heeft eigen schermen. Volg de hulppagina van je pakket; hieronder sta
 
 Lees de bestanden in op de pagina **Beginbalans**; zie [Overstappen vanuit een ander pakket](./beginbalans.md#overstappen-vanuit-een-ander-pakket).
 
-Relaties, openstaande posten en documenten komen niet mee uit het XAF-bestand. Bewaar de export van je oude pakket, met de bonnen en facturen, bij je administratie.
+Een relatie die op de overstapdatum nog iets open heeft, komt mee met haar openstaande posten, zodat Debiteuren en Crediteuren meteen kloppen. Relaties zonder openstaand bedrag en documenten komen niet mee. Bewaar de export van je oude pakket, met de bonnen en facturen, bij je administratie.

@@ -33,4 +33,4 @@ Each package has its own screens. Follow your package's help page; the table sho
 
 Read the files on the **Opening balance** page; see [Switch from another package](./opening-balance.md#switch-from-another-package).
 
-Relations, open items and documents do not come with the XAF file. Keep the export of your old package, with the receipts and invoices, with your records.
+A relation with something still open on the switch date comes along with its open items, so Debiteuren and Crediteuren agree at once. Relations with nothing open and documents do not come along. Keep the export of your old package, with the receipts and invoices, with your records.
