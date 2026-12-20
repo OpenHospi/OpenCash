@@ -43,7 +43,8 @@ pub const TE_BETALEN_DECLARATIES: &str = "BSchOvsLed";
 pub const SIMPLIFIED_INVOICE_CENTS: i64 = 10_000;
 
 /// Where a declaratie stands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "snake_case")]
 pub enum DeclaratieStatus {
     Ingediend,

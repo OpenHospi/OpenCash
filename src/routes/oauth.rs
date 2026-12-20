@@ -12,7 +12,7 @@ use laravel::prelude::*;
 
 use crate::http::guards::McpTokens;
 use crate::http::handlers::{mcp, mcp_metadata, oauth_metadata, oauth_revocations, oauth_tokens};
-use crate::http::middleware::{guard_mcp, keep_admin_apart, throttle_mcp_grant};
+use crate::http::middleware::{keep_admin_apart, throttle_mcp_address, throttle_mcp_grant};
 
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
@@ -28,8 +28,10 @@ pub fn routes(route: &mut Router) {
             .middleware(Throttle::per_minute(60).bucket("oauth-revoke"));
         route.get("/.well-known/oauth-protected-resource", mcp_metadata::show);
         route.get("/.well-known/oauth-protected-resource/mcp", mcp_metadata::show);
-        route
-            .post("/mcp", mcp::store)
-            .middleware((guard_mcp, Authenticate::via::<McpTokens>(), throttle_mcp_grant));
+        route.post("/mcp", mcp::store).middleware((
+            throttle_mcp_address,
+            Authenticate::via::<McpTokens>(),
+            throttle_mcp_grant,
+        ));
     });
 }

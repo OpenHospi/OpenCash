@@ -10,7 +10,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use app::mcp::Scopes;
 use app::mcp::client::McpClient;
-use app::mcp::server::VERSION;
 use app::models::{McpGrant, Redemption, User, VerenigingId};
 use aws_lc_rs::digest::{SHA256, digest};
 use base64::Engine as _;
@@ -25,6 +24,10 @@ use serde_json::{Value, json};
 use crate::declaraties::submit;
 use crate::roles::Cast;
 
+/// The one MCP revision the server serves.
+const VERSION: &str = "2026-07-28";
+/// What every MCP client accepts (MCP 2026-07-28 `basic/transports/streamable-http.mdx`, "Sending Messages").
+const ACCEPT: &str = "application/json, text/event-stream";
 const CLIENT: &str = "https://client.example.test/oauth/metadata.json";
 const REDIRECT: &str = "https://client.example.test/callback";
 const VERIFIER: &str = "synthetic-verifier-0123456789-abcdefghijklmnopqrstuvwxyz";
@@ -92,7 +95,9 @@ fn rpc(app: &Application, token: &str, method: &str, params: Value) -> TestReque
     if let Some(name) = params.get("name").and_then(Value::as_str) {
         request = request.header("mcp-name", name);
     }
-    request.json(json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params }))
+    request
+        .json(json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params }))
+        .header("accept", ACCEPT)
 }
 
 async fn tools(app: &Application, token: &str) -> Vec<String> {
@@ -424,17 +429,32 @@ async fn the_request_metadata_must_match(app: Application) -> laravel::Result<()
         .header("authorization", format!("Bearer {token}"))
         .header("mcp-method", "tools/list")
         .json(&body)
+        .header("accept", ACCEPT)
         .await;
     missing.assert_status(400);
     assert_eq!(code(&missing), json!(-32020));
 
-    let old = rpc(&app, &token, "tools/list", json!({}))
+    let mismatch = rpc(&app, &token, "tools/list", json!({}))
         .header("mcp-protocol-version", "2025-11-25")
         .await;
+    mismatch.assert_status(400);
+    assert_eq!(code(&mismatch), json!(-32020));
+    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": { "_meta": {
+        "io.modelcontextprotocol/protocolVersion": "2025-11-25",
+        "io.modelcontextprotocol/clientCapabilities": {},
+    }}});
+    let old = app
+        .post("/mcp")
+        .with_ip(address())
+        .header("authorization", format!("Bearer {token}"))
+        .header("mcp-protocol-version", "2025-11-25")
+        .header("mcp-method", "tools/list")
+        .json(&body)
+        .header("accept", ACCEPT)
+        .await;
     old.assert_status(400);
-    assert_eq!(code(&old), json!(-32022));
+    assert_eq!(code(&old), json!(-32022), "{}", old.text());
     assert_eq!(old.json()["error"]["data"]["supported"], json!([VERSION]));
-    assert_eq!(old.json()["error"]["data"]["requested"], json!("2025-11-25"));
 
     let method = rpc(&app, &token, "tools/list", json!({}))
         .header("mcp-method", "server/discover")
@@ -463,6 +483,7 @@ async fn the_request_metadata_must_match(app: Application) -> laravel::Result<()
         .header("mcp-protocol-version", VERSION)
         .header("mcp-method", "tools/list")
         .json(body)
+        .header("accept", ACCEPT)
         .await;
     no_meta.assert_status(400);
     assert_eq!(code(&no_meta), json!(-32602));
@@ -480,6 +501,7 @@ async fn other_messages_get_their_json_rpc_answer(app: Application) -> laravel::
             .header("content-type", "application/json")
             .header("mcp-protocol-version", VERSION)
             .body(body.to_owned())
+            .header("accept", ACCEPT)
     };
 
     let unknown = rpc(&app, &token, "resources/list", json!({})).await;
@@ -487,15 +509,19 @@ async fn other_messages_get_their_json_rpc_answer(app: Application) -> laravel::
     assert_eq!(unknown.json()["error"]["code"], json!(-32601));
     send("{not json").await.assert_status(400);
     send(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+        .header("mcp-method", "notifications/initialized")
         .await
         .assert_status(202);
     let unknown_tool = rpc(&app, &token, "tools/call", json!({ "name": "delete_everything" })).await;
-    unknown_tool.assert_status(400);
+    // NOTE: MCP 2026-07-28 `schema.mdx`, `InvalidParamsError`: an unknown tool is `-32602`; only
+    // malformed request metadata must also be `400` (`basic/index.mdx`, "_meta").
+    unknown_tool.assert_ok();
     assert_eq!(unknown_tool.json()["error"]["code"], json!(-32602));
     // NOTE: `streamable-http.mdx`, "Earlier Streamable HTTP Revisions": no GET stream any more.
     app.get("/mcp")
         .with_ip(address())
         .header("authorization", format!("Bearer {token}"))
+        .header("accept", ACCEPT)
         .await
         .assert_status(405);
     Ok(())
@@ -581,7 +607,8 @@ async fn a_failing_call_reaches_sentry_without_its_data(app: Application) -> lar
         token.as_str(),
         "Synthetisch Geheim",
         "Synthetische client",
-        "list_own_declaraties",
+        // The tool's name as a value; the stack trace names the code that runs it.
+        "\"list_own_declaraties\"",
         "Boodschappen",
         "1250",
     ] {

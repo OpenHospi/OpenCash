@@ -61,7 +61,8 @@ impl Reopening {
 }
 
 /// Where a boekjaar stands. Only an afgesloten boekjaar opens again; a vastgesteld one is final.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "snake_case")]
 pub enum BoekjaarState {
     Open,
