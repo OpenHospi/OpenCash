@@ -67,6 +67,7 @@ mod signup;
 mod subkostenplaats;
 mod takeover;
 mod user;
+mod user_session;
 mod vereniging;
 pub mod vereniging_logo;
 pub mod xaf_switch;
@@ -183,6 +184,7 @@ pub use user::{
     Admission, CONGRESSUS_MEMBER_INDEX, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId,
     Users, usable,
 };
+pub use user_session::UserSession;
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,

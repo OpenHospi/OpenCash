@@ -46,7 +46,7 @@ test('the user menu switches the theme, and a page without a session follows it'
 });
 
 test('a settings nav item shows a tint on hover and no underline', async ({ page }) => {
-    await page.goto('/_fixtures/account/profiel');
+    await page.goto('/_fixtures/account/weergave');
     const item = page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link', { name: 'Passkeys' });
     const before = await item.evaluate((element) => getComputedStyle(element).backgroundColor);
     await item.hover();

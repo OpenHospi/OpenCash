@@ -24,7 +24,7 @@ In the **...** menu of a passkey, choose **Change name** or **Remove**. To remov
 
 ## Sign out on other devices
 
-After a change to your passkeys, the page shows **End other sessions**. Choose it when your other devices should sign in again. In the menu under your name, choose **Sign out**, or **Sign out everywhere** for all your devices.
+After a change to your passkeys, the page shows **End other sessions**. Choose it when your other devices should sign in again. You see where you are signed in under [Sessions](./my-account.md#sessions).
 
 ## Link sign-in through your association
 
@@ -36,6 +36,8 @@ When you sign in only through your association and want to add a passkey, OpenCa
 
 You get your recovery codes once, after your first passkey (see [Getting started](./getting-started.md#keep-your-recovery-codes)). Keep them apart from your devices. When you have lost all your passkeys, recover your account with a code (see [Signing in](./signing-in.md#lost-your-passkey)).
 
+Under **My account**, **Recovery codes** you see how many codes you have left. When they run out, or you think someone saw them, choose **Create new codes**. You first sign in again with a passkey; then OpenCash shows ten new codes and the old ones stop working.
+
 ## Notices
 
-You get an e-mail on every change to your passkeys, and when you sign in from a browser you did not use in the last 90 days.
+You get an e-mail on every change to your passkeys or recovery codes, and when you sign in from a browser you did not use in the last 90 days.
