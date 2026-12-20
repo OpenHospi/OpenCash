@@ -1,1 +1,0 @@
-- The admin dashboard has a Storage page: per vereniging and boekjaar the number of documents and the encrypted bytes they take, with the median and a mark on a vereniging far above it.

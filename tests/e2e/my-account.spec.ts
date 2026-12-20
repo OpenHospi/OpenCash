@@ -25,6 +25,29 @@ test('a penningmeester changes the name and asks a new e-mail address', async ({
     await expectNoAxeViolations(page);
 });
 
+test('a long e-mail address stays readable on a phone', async ({ page }, testInfo) => {
+    // A synthetic address of 60 characters, unique per run.
+    const local = `sam.${testInfo.project.name}.${testInfo.workerIndex}.${Date.now()}.`;
+    const email = `${local.padEnd(47, 'x')}@example.test`;
+    expect(email).toHaveLength(60);
+    await signInAsPenningmeester(page, testInfo, email);
+    await page.goto('/account/profiel');
+    const address = page.getByRole('definition').filter({ hasText: email });
+    await expect(address).toHaveText(email);
+
+    for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        // WCAG 2.2 SC 1.4.10 Reflow: the page never scrolls sideways, and the address wraps inside the page.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        const box = await address.boundingBox();
+        expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+        expect(await address.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+        await expectNoAxeViolations(page);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await screenshot(page, testInfo, 'account-profiel-long-email');
+});
+
 test('a penningmeester makes new recovery codes after a fresh sign-in', async ({ page }, testInfo) => {
     await signInAsPenningmeester(page, testInfo);
     await page.goto('/account/herstelcodes');

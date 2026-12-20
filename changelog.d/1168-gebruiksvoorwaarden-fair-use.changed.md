@@ -1,1 +1,0 @@
-- Artikel 5 of the gebruiksvoorwaarden now says OpenCash stores the documents of the administration and is no general file storage, and that the team contacts the bestuur before it removes anything else.

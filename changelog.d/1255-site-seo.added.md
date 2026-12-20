@@ -1,1 +1,0 @@
-- Every page of opencash.nl has an English address (`?lang=en`) next to the Dutch one, with language alternates, a link preview with an OpenCash image per language, structured data for the stichting and for OpenCash at no cost, a sitemap of both languages and a web app manifest; the app and the admin dashboard ask search engines to stay out, and the site loads faster on a phone.
