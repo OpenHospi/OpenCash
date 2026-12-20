@@ -15,6 +15,8 @@ Choose **Sign in with a passkey** and confirm with your fingerprint, face, PIN o
 2. When your address is at a domain your association verified, you go straight to your association's sign-in.
 3. Otherwise you choose **Sign in with a passkey**, or **Sign in through your association**. Then search for your association by name or town and choose it. The list holds only associations with a sign-in of their own.
 
+![The OpenCash sign-in screen](/screenshots/en/inloggen.webp)
+
 When you signed in through your association in this browser before, a button with your association's name offers that sign-in at once.
 
 When you get **You have no invitation yet. Ask your treasurer.**, your association has not let you in yet. Ask the treasurer for an invitation.

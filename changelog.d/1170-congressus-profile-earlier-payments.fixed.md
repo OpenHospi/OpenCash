@@ -1,0 +1,1 @@
+- Marking the Congressus profile under Mollie no longer moves the Mollie payments from before the marking off the members' relaties. Those payments were booked like any other Mollie payment.

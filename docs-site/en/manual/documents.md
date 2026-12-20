@@ -5,9 +5,9 @@
 
 Under **Documents** are the receipts, invoices and other papers of the bookkeeping. OpenCash keeps them encrypted with your association's own key. Everyone with a role reads them; whoever may book uploads.
 
-A document is a PDF or a photo (JPEG, PNG, WebP or HEIC) of at most 10 MB. You upload at most 5 files at once. OpenCash refuses a PDF with a password and a file with known malware.
+![The Documents page](/screenshots/en/documenten.webp)
 
-![The Documents page](/screenshots/documenten.png)
+A document is a PDF or a photo (JPEG, PNG, WebP or HEIC) of at most 10 MB. You upload at most 5 files at once. OpenCash refuses a PDF with a password and a file with known malware.
 
 ## Upload now, book later
 

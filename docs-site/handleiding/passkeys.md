@@ -9,12 +9,14 @@ Open je naam linksonder en kies **Mijn account**, **Passkeys**.
 
 Voeg een tweede passkey toe, zodat je niet buitengesloten raakt als je een apparaat kwijtraakt.
 
+![De pagina Passkeys](/screenshots/nl/passkeys.webp)
+
+![De pagina Passkeys op een telefoon](/screenshots/nl/passkeys-telefoon.webp)
+
 1. Kies **Passkey toevoegen** en volg je browser of telefoon.
 2. Geef de passkey een naam die je herkent, zoals Telefoon of Laptop.
 
 Bij elke passkey staat **Met back-up**, **Back-up mogelijk** of **Alleen op dit apparaat**. Een passkey met back-up staat ook in je wachtwoordbeheer, zodat je hem op een nieuw apparaat terugkrijgt.
-
-![Twee passkeys op de pagina Passkeys](/screenshots/6-passkeys-toegevoegd.png)
 
 ## Hernoemen of verwijderen
 

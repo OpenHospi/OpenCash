@@ -13,6 +13,8 @@ Rechtsboven kies je het **Boekjaar**. Elke pagina toont daarna dat boekjaar, tot
 
 Je ziet vier cijfers. Klik op een cijfer om de boekingen erachter te openen.
 
+![Het Overzicht van de penningmeester](/screenshots/nl/overzicht.webp)
+
 - **Saldo bank en kas:** wat er op alle bank- en kasrekeningen staat.
 - **Resultaat boekjaar:** baten min lasten tot nu toe.
 - **Te ontvangen:** wat de vereniging nog krijgt. Het opent de Saldibalans met alleen de debiteuren.
@@ -21,8 +23,6 @@ Je ziet vier cijfers. Klik op een cijfer om de boekingen erachter te openen.
 Daaronder staan de **Commissies**: elke kostenplaats met het vinkje Commissie, met haar baten, lasten en saldo. Onder **Te doen** staat wat op je wacht: bankregels in Te verwerken, declaraties om te beoordelen, documenten om te koppelen en je concepten. **Laatste boekingen** toont de nieuwste boekingen.
 
 Wie mag boeken, ziet de knop **Nieuwe boeking**.
-
-![Het Overzicht van de penningmeester](/screenshots/overzicht.png)
 
 ## Aan de slag
 
@@ -40,7 +40,7 @@ Een punt vinkt zichzelf af zodra het werk gedaan is. Wat je niet nodig hebt, kie
 
 De kascommissie ziet de **Contributie** van het boekjaar en de **Saldibalans** naast het boekjaar ervoor, en wijzigt niets. Elke pagina toont **Alleen lezen**.
 
-![Het Overzicht van de kascommissie](/screenshots/overzicht-kascommissie.png)
+![Het Overzicht van de kascommissie](/screenshots/nl/overzicht-kascommissie.webp)
 
 ## Lid zonder rol
 

@@ -9,6 +9,8 @@ Contant geld boek je op een kasrekening, met [Geld uit, Geld in of een Overboeki
 
 Tel de kas geregeld, en in elk geval op het eind van het boekjaar.
 
+![De pagina Kas](/screenshots/nl/kas.webp)
+
 1. Open **Boekingen**, **Kas**.
 2. Kies de **Kas** en vul bij **Geteld** in wat je telde. OpenCash toont **Volgens de boeken** en het **Verschil**.
 3. Is er een verschil, vul dan de **Reden van het verschil** in.

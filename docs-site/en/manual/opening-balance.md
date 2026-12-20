@@ -5,6 +5,8 @@
 
 The opening balance brings last year's balances into OpenCash, so your first financial year starts with the right amounts. The treasurer enters it once, for the first financial year.
 
+![Entering the opening balance](/screenshots/en/beginbalans.webp)
+
 1. Open **Entries** and choose **Opening balance**. The button is there in the first financial year.
 2. For each balance sheet account, enter the **Opening balance** as last year's balance sheet shows it. Leave an account without a balance empty.
 3. Check the **Total** at the bottom. You can book only when debit and credit are equal; OpenCash then shows **Balanced**.
@@ -25,5 +27,3 @@ When your books came from another package, read in its XML Auditfile Financieel 
 5. Choose **Confirm mapping and book**.
 
 The opening balance then comes from the file. When you switch in the middle of the year, the entries before the switch stay as history and OpenCash books from the first day. When the file is wrong, choose **Remove file** and start again. The file itself goes into the [export](./export-and-leaving.md) of that year.
-
-![Entering the opening balance](/screenshots/beginbalans.png)

@@ -13,6 +13,8 @@ Elk lid kan een declaratie indienen: geld dat je voorschoot voor de vereniging e
 4. Vul je **IBAN** en de **Naam rekeninghouder** in. Gebruikte je eerder een IBAN, dan kun je dat opnieuw kiezen. Logt je vereniging in via Congressus, dan kan je IBAN al ingevuld zijn.
 5. Kies **Indienen**.
 
+![Je eigen declaraties op een telefoon](/screenshots/nl/declaraties-indienen-telefoon.webp)
+
 Je krijgt een e-mail en ziet de declaratie onder **Mijn declaraties**, met haar status: **Ingediend**, **Goedgekeurd**, **Afgewezen** of **Uitbetaald**.
 
 Dien je een declaratie in na de termijn van je vereniging, of voor een uitgave in een afgesloten boekjaar, dan vraagt OpenCash de **Reden van te laat indienen**. De penningmeester beslist.
@@ -20,6 +22,8 @@ Dien je een declaratie in na de termijn van je vereniging, of voor een uitgave i
 ## Beoordelen
 
 De penningmeester ziet de ingediende declaraties onder **Declaraties**, **Beoordelen**. Open een declaratie om de bon te bekijken.
+
+![Declaraties beoordelen](/screenshots/nl/declaraties-beoordelen.webp)
 
 - **Goedkeuren:** kies de **Soort** (Aankoop voor de vereniging of Eigen kosten), de rekening, de kostenplaats en eventueel de subkostenplaats. Is de vereniging btw-plichtig en is de bon een factuur, kies dan ook de **Btw op de bon** en vink aan dat de btw af te trekken is. Kies **Goedkeuren en boeken**. OpenCash boekt de kosten tegen Te betalen declaraties, met de bon erbij.
 - **Afwijzen:** vul een **Reden** in. Het lid krijgt een e-mail.

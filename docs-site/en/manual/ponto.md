@@ -11,6 +11,8 @@ With Ponto, OpenCash reads the bank lines itself, without you uploading statemen
 2. Sign in at Ponto, choose your bank and the accounts, and give consent.
 3. You come back to OpenCash, which reads the accounts at once.
 
+![Ponto under Integrations](/screenshots/en/ponto.webp)
+
 Every current or savings account in euro becomes a bank account of the association by itself. OpenCash does not read an account without an IBAN or in another currency; the page says so at the account.
 
 ## Reading

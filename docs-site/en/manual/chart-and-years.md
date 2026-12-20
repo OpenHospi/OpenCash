@@ -7,6 +7,8 @@
 
 A new association starts with a chart of accounts for student associations. Each account has a number and an RGS code; the RGS code decides where the account shows in the reports. The treasurer changes the chart under **Settings**, **Chart of accounts**.
 
+![The chart of accounts](/screenshots/en/rekeningschema.webp)
+
 - **On or off:** switch an account on when you need it. Off works only when the account has no balance in any open financial year. An account switched off stays in the old entries.
 - **Add account:** enter the **Number** and the name and choose the **RGS code**. A **Name in English** is optional; left empty, it takes the Dutch name.
 - **Edit:** rename an account or give it another number, in the **...** menu of the row.
@@ -19,6 +21,8 @@ When a new RGS version comes out, the page says it is ready. Choose a code for e
 ## Financial years
 
 Each association has its own financial year of twelve months, starting on the date you chose at signup. The treasurer manages them under **Settings**, **Financial years**.
+
+![Financial years in the settings](/screenshots/en/boekjaren.webp)
 
 - **Open next financial year:** opens the next twelve months. When the financial year changed with a change of the statutes, tick **Transition year after a change of the statuten** and enter the **Last day** and the **Date of the statuten change**.
 - **Close:** after that nobody can book in that year. Do it from the [Year end](./year-end.md).

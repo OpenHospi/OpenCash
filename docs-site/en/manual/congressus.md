@@ -15,6 +15,8 @@ The treasurer sets up both, once the OpenCash team has approved the association.
 1. In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view: Leden and the sales invoices. Make an API key for it (see [Toegang tot de Congressus API](https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api)).
 2. In OpenCash, open **Settings**, **Integrations**, choose **Connect** at Congressus and paste the **API key**.
 
+![Congressus under Integrations](/screenshots/en/congressus.webp)
+
 OpenCash checks the key with Congressus, keeps it encrypted and never shows it again. **Replace** sets a new key, **Disconnect** makes OpenCash forget it. When the key has expired, the page says so; extend it in Congressus Manager and save it again.
 
 ## Members
