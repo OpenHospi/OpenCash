@@ -35,10 +35,13 @@ for (const path of [
     '/_fixtures/rapporten/grootboek',
     '/_fixtures/rapporten/saldibalans',
     '/_fixtures/rapporten/btw',
+    '/_fixtures/rapporten/reserves',
 ]) {
     test(`every amount on ${path} is whole on a 390 px phone`, async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(path);
+        // The amounts are measured once the page drew its heading.
+        await page.locator('h1').first().waitFor();
         await page.evaluate(() => document.fonts.ready);
         const cut = await page.evaluate(() =>
             Array.from(document.querySelectorAll('main td, main th'))
