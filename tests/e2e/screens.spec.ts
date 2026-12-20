@@ -251,6 +251,77 @@ test('the subkostenplaats of a line follows its kostenplaats and leaves out inac
     await expect(subkostenplaats).toHaveCount(0);
 });
 
+test('a compact line shows a subkostenplaats only under a kostenplaats that has them', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=drie');
+    const sub = (line: number) => page.getByRole('combobox', { name: `Subkostenplaats Regel ${line}` });
+    await expect(sub(1)).toHaveValue('310.01 Gala');
+    await expect(sub(2)).toHaveCount(0);
+    await expect(sub(3)).toHaveValue('');
+    // Beside the document the line is compact: the subkostenplaats sits under its kostenplaats.
+    const kostenplaats = await page.getByRole('combobox', { name: 'Kostenplaats Regel 1', exact: true }).boundingBox();
+    const under = await sub(1).boundingBox();
+    expect(under && kostenplaats && under.y > kostenplaats.y + kostenplaats.height).toBe(true);
+    // Every compact line shows its labels.
+    const shown = await page
+        .locator('label', { hasText: /^Categorie$/ })
+        .evaluateAll((labels) => labels.filter((label) => label.getBoundingClientRect().height > 1).length);
+    expect(shown).toBe(3);
+
+    const second = page.getByRole('combobox', { name: 'Kostenplaats Regel 2', exact: true });
+    await second.fill('310');
+    await page.getByRole('option', { name: '310 Activiteitencommissie' }).click();
+    await expect(sub(2)).toHaveValue('');
+    const third = page.getByRole('combobox', { name: 'Kostenplaats Regel 3', exact: true });
+    await third.fill('410');
+    await page.getByRole('option', { name: '410 Huisvesting' }).click();
+    await expect(sub(3)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+});
+
+test('a wide line has the subkostenplaats column only while a kostenplaats has them', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/_fixtures/boekingen/nieuw?soort=uit&state=drie');
+    const header = page.locator('[aria-hidden] > span', { hasText: /^Subkostenplaats$/ });
+    await expect(header).toBeVisible();
+    // A wide line keeps its fields on one row.
+    const category = await page.getByRole('combobox', { name: 'Categorie Regel 1' }).boundingBox();
+    const amount = await page.getByRole('textbox', { name: 'Bedrag incl. btw Regel 1' }).boundingBox();
+    expect(category && amount && Math.abs(category.y - amount.y) < 4).toBe(true);
+    await expectNoAxeViolations(page);
+    for (const line of [1, 3]) {
+        await page.getByRole('combobox', { name: `Kostenplaats Regel ${line}`, exact: true }).fill('410');
+        await page.getByRole('option', { name: '410 Huisvesting' }).click();
+    }
+    await expect(header).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: /Subkostenplaats/ })).toHaveCount(0);
+});
+
+for (const { width, height, path } of [
+    { width: 1024, height: 700, path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=drie' },
+    { width: 390, height: 844, path: '/_fixtures/boekingen/nieuw?soort=uit&state=drie' },
+]) {
+    test(`at ${width} px the lines keep "Regel toevoegen" in view and focus a new line`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(path);
+        const add = page.getByRole('button', { name: 'Regel toevoegen' });
+        for (let line = 4; line <= 7; line++) {
+            await add.click();
+            const category = page.getByRole('combobox', { name: `Categorie Regel ${line}` });
+            await expect(category).toBeFocused();
+            const field = await category.boundingBox();
+            const footer = await add.boundingBox();
+            // The sticky footer never covers the field that has the focus.
+            expect(field && footer && field.y + field.height <= footer.y).toBe(true);
+        }
+        await page.getByRole('combobox', { name: 'Categorie Regel 2' }).scrollIntoViewIfNeeded();
+        await expect(add).toBeInViewport();
+        await expect(page.getByText('Totaal', { exact: true })).toBeInViewport();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await expectNoAxeViolations(page);
+    });
+}
+
 test('without subkostenplaatsen the lines have no subkostenplaats', async ({ page }) => {
     await page.goto('/_fixtures/boekingen/nieuw?soort=uit&state=split&subkostenplaatsen=uit');
     await expect(page.getByRole('combobox', { name: 'Kostenplaats Regel 1', exact: true })).toBeVisible();
