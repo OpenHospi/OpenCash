@@ -338,20 +338,23 @@ fn knows_a_ubl_root_past_a_byte_order_mark_comments_and_processing_instructions(
         "<ubl:Invoice xmlns:ubl=\"{}\"/>",
         "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
     );
-    for head in [
+    for (index, head) in [
         format!("\u{feff}{}", undeclared()),
         format!("<!-- exported -->\n<?app note?>\r\n\t{}", undeclared()),
         credit_note.to_owned(),
         prefixed,
         INVOICE.to_owned(),
-    ] {
-        assert!(opens_as_ubl(head.as_bytes()), "{head:.60}");
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert!(opens_as_ubl(head.as_bytes()), "case {index}");
     }
 }
 
 #[test]
 fn knows_no_ubl_root_in_other_text_or_xml() {
-    for head in [
+    for (index, head) in [
         "<html><script>alert(1)</script></html>",
         "<svg xmlns=\"http://www.w3.org/2000/svg\"><script/></svg>",
         "<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:camt.053.001.02\"/>",
@@ -361,7 +364,10 @@ fn knows_no_ubl_root_in_other_text_or_xml() {
         "<InvoiceLine/>",
         "<Invoice",
         "",
-    ] {
-        assert!(!opens_as_ubl(head.as_bytes()), "{head}");
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert!(!opens_as_ubl(head.as_bytes()), "case {index}");
     }
 }
