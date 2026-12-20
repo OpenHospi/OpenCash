@@ -57,3 +57,16 @@ test('a recovery code and the e-mailed code give a lost account a new passkey', 
     await expect(page.getByRole('button', { name: 'Andere sessies beëindigen' })).toBeVisible();
     await expectNoAxeViolations(page);
 });
+
+test('the sign-in screen and the method choice link to account recovery', async ({ page }, testInfo) => {
+    await page.goto('/sign-in');
+    await expect(page.getByRole('link', { name: 'Passkey kwijt?' })).toHaveAttribute('href', '/recovery');
+    await expectNoAxeViolations(page);
+
+    await page.getByLabel('E-mailadres').fill(`niemand.${testInfo.project.name}@example.test`);
+    await page.getByRole('button', { name: 'Verder' }).click();
+    await expect(page).toHaveURL(/\/sign-in\/methods$/);
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Passkey kwijt?' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Account herstellen' })).toBeVisible();
+});
