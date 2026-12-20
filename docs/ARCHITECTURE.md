@@ -32,7 +32,7 @@ Server facts are in [deploy/hetzner/README.md](../deploy/hetzner/README.md), ver
 flowchart TB
   people["Members, bestuur, penningmeester, OpenCash team"] --> nginx
   subgraph app["App server (CAX21, FSN1)"]
-    nginx["nginx: TLS 1.3, X25519MLKEM768"] --> web["OpenCash binary<br/>opencash.nl: site and app<br/>admin.opencash.nl: dashboard<br/>queue:work and schedule:run"]
+    nginx["nginx: TLS 1.3, X25519MLKEM768"] --> web["OpenCash binary<br/>opencash.nl: site<br/>app.opencash.nl: app (#1243)<br/>admin.opencash.nl: dashboard<br/>queue:work and schedule:run"]
     web --> db[("PostgreSQL 18, RLS per vereniging<br/>users opencash and opencash_admin")]
     web --> files[("Documents on disk<br/>encrypted per vereniging")]
   end
@@ -41,7 +41,9 @@ flowchart TB
   web --> ext["External services<br/>free.bedrijfsdata.nl, each vereniging's OIDC issuer,<br/>Mollie, Congressus, Ponto Connect, Recommand,<br/>Google Workspace (admin sign-in, mail), Sentry EU"]
 ```
 
-One Laravel for Rust binary serves `opencash.nl` (public site and app) and `admin.opencash.nl` (admin dashboard, database user `opencash_admin`, 4.1); there is no separate app host. The workers and the scheduler run the same binary. OpenBao runs alone on its own server, reached only over the private network. Backups leave for Object Storage nightly (4.11).
+One Laravel for Rust binary serves `opencash.nl` (public site and, until #1243 lands, the app) and `admin.opencash.nl` (admin dashboard, database user `opencash_admin`, 4.1). The workers and the scheduler run the same binary. OpenBao runs alone on its own server, reached only over the private network. Backups leave for Object Storage nightly (4.11).
+
+**Hosts (owner, 2026-12-20; #1243, planned).** The vereniging's app moves to its own host, `app.opencash.nl`; the public site stays on `opencash.nl` and the admin on `admin.opencash.nl`, all three answered by the one binary. No redirects: the old app paths on `opencash.nl` answer 404. The app's session cookie is host-only on `app.opencash.nl`, links between the hosts come from configuration, and passkeys keep the RP ID `opencash.nl`, so one passkey works on the app and the admin.
 
 **Security headers (#428).** Every response carries a CSP with a nonce per request: scripts only with that nonce (`'strict-dynamic'`), `object-src` and `base-uri` `'none'`, `frame-ancestors 'none'`, `form-action 'self'`, otherwise the own host plus Sentry's EU region. Inline styles are allowed for React, Base UI and the Inertia progress bar (ASVS 5.0 3.4.3, 3.4.6). A response with its own policy, such as a document, keeps it. Debug mode sends the policy report-only for Vite; the Playwright journeys run without debug. nginx sets HSTS, the framework `nosniff` and `X-Frame-Options`.
 
