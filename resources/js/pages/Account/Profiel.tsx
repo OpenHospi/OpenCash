@@ -72,29 +72,27 @@ export default function Profiel({ name, email, pendingEmail, synced, confirm, is
     return (
         <AccountLayout current="profiel">
             <FieldGroup>
-                <form
-                    className="flex flex-col gap-4"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        form.put('/account/profiel', { preserveScroll: true });
-                    }}
-                >
-                    <Field data-invalid={form.errors.name ? true : undefined}>
-                        <FieldLabel htmlFor="profile-name">{t.common.name}</FieldLabel>
-                        <Input
-                            id="profile-name"
-                            value={form.data.name}
-                            onChange={(event) => form.setData('name', event.target.value)}
-                            readOnly={synced}
-                            required
-                            maxLength={200}
-                            autoComplete="name"
-                            aria-invalid={form.errors.name ? true : undefined}
-                            aria-describedby={synced ? 'profile-synced' : undefined}
-                        />
-                        <FieldError>{form.errors.name && validationMessage(t, form.errors.name)}</FieldError>
-                    </Field>
-                    {!synced && (
+                {!synced && (
+                    <form
+                        className="flex flex-col gap-4"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            form.put('/account/profiel', { preserveScroll: true });
+                        }}
+                    >
+                        <Field data-invalid={form.errors.name ? true : undefined}>
+                            <FieldLabel htmlFor="profile-name">{t.common.name}</FieldLabel>
+                            <Input
+                                id="profile-name"
+                                value={form.data.name}
+                                onChange={(event) => form.setData('name', event.target.value)}
+                                required
+                                maxLength={200}
+                                autoComplete="name"
+                                aria-invalid={form.errors.name ? true : undefined}
+                            />
+                            <FieldError>{form.errors.name && validationMessage(t, form.errors.name)}</FieldError>
+                        </Field>
                         <div className="flex flex-wrap items-center gap-3">
                             <Button type="submit" disabled={form.processing}>
                                 {t.common.save}
@@ -103,20 +101,24 @@ export default function Profiel({ name, email, pendingEmail, synced, confirm, is
                                 {renamed && !form.isDirty ? t.vereniging.saved : ''}
                             </p>
                         </div>
-                    )}
-                </form>
+                    </form>
+                )}
 
-                <Field>
-                    <FieldLabel htmlFor="profile-email">{t.common.email}</FieldLabel>
-                    <Input
-                        id="profile-email"
-                        type="email"
-                        value={email}
-                        readOnly
-                        aria-describedby={synced ? 'profile-synced' : undefined}
-                    />
-                    {synced && <FieldDescription id="profile-synced">{m.syncedWhy}</FieldDescription>}
-                </Field>
+                <div className="flex flex-col gap-2">
+                    <dl className="flex flex-col gap-4">
+                        {synced && (
+                            <div className="flex flex-col gap-1">
+                                <dt className="text-sm font-medium">{t.common.name}</dt>
+                                <dd className="wrap-anywhere">{name}</dd>
+                            </div>
+                        )}
+                        <div className="flex flex-col gap-1">
+                            <dt className="text-sm font-medium">{t.common.email}</dt>
+                            <dd className="wrap-anywhere">{email}</dd>
+                        </div>
+                    </dl>
+                    {synced && <FieldDescription>{m.syncedWhy}</FieldDescription>}
+                </div>
 
                 <p role="status" className="text-sm empty:hidden">
                     {pendingEmail !== null ? m.emailWaits(pendingEmail) : ''}
