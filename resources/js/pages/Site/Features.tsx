@@ -9,6 +9,8 @@ import {
     FileTextIcon,
     LandmarkIcon,
     LayersIcon,
+    PlugIcon,
+    ReceiptTextIcon,
     UsersIcon,
     type LucideIcon,
 } from 'lucide-react';
@@ -17,8 +19,10 @@ import {
 // proefvereniging in light mode.
 import begroting from '../../../../docs-site/public/screenshots/begroting.png';
 import begrotingRapport from '../../../../docs-site/public/screenshots/begroting-rapport.png';
+import declaratie from '../../../../docs-site/public/screenshots/declaratie-beoordelen.png';
 import documenten from '../../../../docs-site/public/screenshots/documenten.png';
 import gebruikers from '../../../../docs-site/public/screenshots/gebruikers-en-rollen-uitgenodigd.png';
+import koppelingen from '../../../../docs-site/public/screenshots/koppelingen.png';
 import nieuweBoeking from '../../../../docs-site/public/screenshots/nieuwe-boeking-btw.png';
 import teVerwerken from '../../../../docs-site/public/screenshots/te-verwerken.png';
 import { IconTile, PageTitle, SiteLayout, Soon, type Publisher } from '@/components/site';
@@ -32,10 +36,12 @@ export default function Features({ publisher }: { publisher: Publisher }) {
         [
             { key: 'boeken', icon: BookOpenIcon, image: nieuweBoeking, width: 1440, height: 1044 },
             { key: 'kostenplaatsen', icon: LayersIcon, image: begroting, width: 1440, height: 900 },
+            { key: 'declaraties', icon: ReceiptTextIcon, image: declaratie, width: 1440, height: 900 },
             { key: 'rapporten', icon: ChartColumnIcon, image: begrotingRapport, width: 1440, height: 900 },
             { key: 'rollen', icon: UsersIcon, image: gebruikers, width: 1440, height: 900 },
             { key: 'documenten', icon: FileTextIcon, image: documenten, width: 1440, height: 900 },
             { key: 'bank', icon: LandmarkIcon, image: teVerwerken, width: 1280, height: 720 },
+            { key: 'koppelingen', icon: PlugIcon, image: koppelingen, width: 1280, height: 725 },
         ];
 
     return (

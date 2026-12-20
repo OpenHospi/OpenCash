@@ -5,11 +5,11 @@
     },
     "functies": {
         "title": "Features",
-        "description": "What OpenCash does: booking, bank statements, cost centres and budgets, reports, roles and documents. And what is still to come."
+        "description": "What OpenCash does: booking, expense claims, the bank, cost centres and budgets, reports, roles, documents and integrations. And what is still to come."
     },
     "veiligheid": {
         "title": "Security and privacy",
-        "description": "A key of its own for every association, no access for the OpenCash team, hosting in the EU and sign-in with a passkey."
+        "description": "A key of its own for every association, no access for the OpenCash team, hosting in the EU and sign-in without a password."
     },
     "over": {
         "title": "About OpenCash",

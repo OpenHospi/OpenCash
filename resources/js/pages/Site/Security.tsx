@@ -12,7 +12,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
-import { IconTile, PageTitle, SiteLayout, Soon, repository, type Publisher } from '@/components/site';
+import { IconTile, PageTitle, SiteLayout, repository, type Publisher } from '@/components/site';
 import { buttonVariants } from '@/components/ui/button';
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { useMessages } from '@/lang';
@@ -21,11 +21,11 @@ import { useMessages } from '@/lang';
 export default function Security({ publisher }: { publisher: Publisher }) {
     const t = useMessages().site;
     const items = t.securityPage.items;
-    const safeguards: { icon: LucideIcon; text: string[]; issuer?: boolean; code?: boolean }[] = [
+    const safeguards: { icon: LucideIcon; text: string[]; code?: boolean }[] = [
         { icon: LockKeyholeIcon, text: items.encryption },
         { icon: EyeOffIcon, text: items.access },
         { icon: ServerIcon, text: items.hosting },
-        { icon: FingerprintIcon, text: items.signIn, issuer: true },
+        { icon: FingerprintIcon, text: items.signIn },
         { icon: CodeXmlIcon, text: items.openSource, code: true },
     ];
     const read = [
@@ -42,7 +42,7 @@ export default function Security({ publisher }: { publisher: Publisher }) {
             <PageTitle title={t.pages.security} lead={t.securityPage.lead} />
             <div className="mx-auto flex max-w-6xl flex-col gap-16 px-6 py-16 lg:py-24">
                 <ul className="grid gap-4 md:grid-cols-2">
-                    {safeguards.map(({ icon, text: [title, body], issuer, code }) => (
+                    {safeguards.map(({ icon, text: [title, body], code }) => (
                         <Item key={title} variant="outline" className="items-start bg-card p-5" render={<li />}>
                             <ItemMedia>
                                 <IconTile icon={icon} />
@@ -52,12 +52,6 @@ export default function Security({ publisher }: { publisher: Publisher }) {
                                     <h2>{title}</h2>
                                 </ItemTitle>
                                 <ItemDescription className="line-clamp-none text-base">{body}</ItemDescription>
-                                {issuer && (
-                                    <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                                        {t.privacy.issuer}
-                                        <Soon />
-                                    </p>
-                                )}
                                 {code && (
                                     <a
                                         href={repository}
