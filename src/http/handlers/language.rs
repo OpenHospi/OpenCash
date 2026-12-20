@@ -26,5 +26,16 @@ pub async fn update(
         user.choose_language(input.locale).await?;
     }
 
-    Ok(Redirect::back())
+    // A page whose address carries `?lang=` would choose that language again, so it comes back
+    // without it.
+    Ok(
+        match session
+            .previous_url()
+            .as_deref()
+            .and_then(|url| url.split_once("?lang="))
+        {
+            Some((page, _)) => Redirect::to(page),
+            None => Redirect::back(),
+        },
+    )
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! A pasted list or CSV of e-mail addresses, one invitation without a role each, for a vereniging
-//! without an issuer.
+//! while no domain switch lets everyone at a domain in.
 
 use laravel::auth::Authenticated;
 use laravel::inertia::Inertia;

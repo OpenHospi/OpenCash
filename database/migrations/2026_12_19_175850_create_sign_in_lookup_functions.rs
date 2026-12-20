@@ -27,7 +27,7 @@ BEGIN
         FROM verenigingen
         JOIN issuers ON issuers.vereniging_id = verenigingen.id
         LEFT JOIN signups ON signups.vereniging_id = verenigingen.id
-        WHERE verenigingen.status = 'active'
+        WHERE verenigingen.status = 'active' AND issuers.confirmed_at IS NOT NULL
         ORDER BY verenigingen.name, verenigingen.id;
     PERFORM set_config('opencash.sign_in_list', '', true);
 END $$;

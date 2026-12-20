@@ -67,6 +67,7 @@ pub async fn show(
                     Some(RecommandConnectionError::MissingScope) => "scopes",
                     Some(RecommandConnectionError::Teams) => "teams",
                     Some(RecommandConnectionError::Taken) => "taken",
+                    Some(RecommandConnectionError::OtherCompany) => "otherCompany",
                     Some(RecommandConnectionError::Recommand(
                         RecommandError::Unreachable(_) | RecommandError::Slow(_),
                     )) => "unreachable",
@@ -96,7 +97,13 @@ async fn connect(user: &User, code: &str, verifier: &str, source: &str) -> larav
             "refresh token",
         )))?;
     let stored = match RecommandConnection::team(&tokens.teams) {
-        Ok(team) => RecommandConnection::connect(user, &client_id, team, refresh_token, source).await,
+        Ok(team) => {
+            let access = recommand::Access::new(tokens.access_token.clone(), team.id.clone());
+            match RecommandConnection::check_company(user.vereniging_id, &access).await {
+                Ok(()) => RecommandConnection::connect(user, &client_id, team, refresh_token, source).await,
+                Err(error) => Err(error),
+            }
+        }
         Err(error) => Err(error.into()),
     };
     if stored.is_err()

@@ -26,6 +26,8 @@ const NAMES = [
     'CONGRESSUS_TEST_API_KEY',
     'CONGRESSUS_TEST_MEMBER_USERNAME',
     'CONGRESSUS_TEST_MEMBER_PASSWORD',
+    'CONGRESSUS_TEST_TREASURER_USERNAME',
+    'CONGRESSUS_TEST_TREASURER_PASSWORD',
 ] as const;
 
 /** The demo's keys from the live checks' environment file, or the names of what is missing. */
@@ -107,12 +109,23 @@ test('a synced Congressus member signs in through the demo issuer and hands in a
 
     // The demo website as the issuer; its app has this server's callback as the redirect URI.
     await page.goto('/settings/sign-in');
-    await page.getByRole('radio', { name: 'Congressus' }).check();
-    await page.getByRole('textbox', { name: 'Website of issuer-URL' }).fill(keys.CONGRESSUS_TEST_ISSUER);
+    await page.getByRole('radio', { name: /Congressus/ }).click();
+    await page.getByRole('textbox', { name: 'Adres van je Congressus-website' }).fill(keys.CONGRESSUS_TEST_ISSUER);
     await page.getByLabel('Client ID').fill(keys.CONGRESSUS_TEST_OIDC_CLIENT_ID);
     await page.getByLabel('Client secret').fill(keys.CONGRESSUS_TEST_OIDC_CLIENT_SECRET);
-    await page.getByRole('button', { name: 'Opslaan' }).click();
-    await expect(page.getByText('Gekoppeld')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    await expect(page.getByText('Nog niet getest', { exact: true })).toBeVisible({ timeout: 30_000 });
+
+    // Members see the issuer only after a sign-in through it worked: the penningmeester tests it with
+    // an own demo account, which links that account too.
+    await page.getByRole('button', { name: 'Testen' }).click();
+    await congressusSignIn(
+        page,
+        new URL(page.url()).origin,
+        keys.CONGRESSUS_TEST_TREASURER_USERNAME,
+        keys.CONGRESSUS_TEST_TREASURER_PASSWORD,
+    );
+    await expect(page.getByText('Werkt', { exact: true })).toBeVisible({ timeout: 30_000 });
 
     // The API key: saving it starts the member sync at once, which brings the demo members in without
     // a mail.

@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use crate::bank_import::iban;
 use crate::declaraties::{last, submit};
 use crate::issuer_sign_in::{
-    CLIENT_ID, ISSUER, Idp, SECRET, accept_through_issuer, authorization, callback, claims, connect, discovery, info,
-    invite, join, start,
+    Idp, accept_through_issuer, authorization, callback, claims, connect, discovery, info, invite, join, make_generic,
+    start,
 };
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
@@ -207,18 +207,7 @@ async fn only_the_penningmeester_switches_the_prefill_of_a_congressus_issuer(app
     );
 
     // A generic issuer has no `bank` scope to ask.
-    as_user(
-        app.put("/settings/sign-in/issuer").form([
-            ("kind", "generic"),
-            ("address", ISSUER),
-            ("client_id", CLIENT_ID),
-            ("client_secret", SECRET),
-        ]),
-        cast.id,
-        &cast.pen,
-    )
-    .await
-    .assert_redirect();
+    make_generic(cast.id).await?;
     switch(&app, cast.id, &cast.pen, true).await.assert_not_found();
 
     Ok(())

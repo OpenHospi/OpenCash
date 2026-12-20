@@ -39,6 +39,10 @@ export interface AdminVereniging {
     kind: keyof Messages['signup']['kinds'] | null;
     btw_plichtig: boolean | null;
     kvk_extract: keyof Messages['admin']['kvkExtracts'] | null;
+    /** The administration its signup may double, and what they share. */
+    duplicate_of: number | null;
+    duplicate_name: string | null;
+    duplicate_on: keyof Messages['admin']['duplicateOn'] | null;
 }
 
 interface Props {

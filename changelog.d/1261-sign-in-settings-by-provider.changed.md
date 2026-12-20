@@ -1,0 +1,2 @@
+- Instellingen, Inloggen first asks how members sign in (passkeys only, Congressus, Microsoft 365, Google Workspace or another issuer) and shows only the steps of that choice, with the state at a glance; a new issuer is listed only after a test sign-in, which also links the penningmeester's own account.
+- Connecting Congressus after its API key admits the members at once instead of after the nightly sync, domains belong only to a non-Congressus issuer, and the pasted list of invitations stays available while no domain lets everyone in.

@@ -93,6 +93,10 @@ pub enum RecommandConnectionError {
     #[error("Recommand granted more than one team")]
     #[status(422)]
     Teams,
+    /// No company of the team receives on the vereniging's KvK number or btw-id.
+    #[error("no company of the Recommand team is this vereniging")]
+    #[status(422)]
+    OtherCompany,
     /// The team is linked to another vereniging.
     #[error("the Recommand team is linked to another vereniging")]
     #[status(409)]
@@ -150,6 +154,39 @@ impl RecommandConnection {
         let row = Vereniging::find_or_fail(vereniging).await?;
 
         Ok(row.kvk_number.is_some() || row.btw_id.is_some())
+    }
+
+    /// Checks that a company of the team receives on the vereniging's KvK number or btw-id, so
+    /// another organisation's invoices never enter the books.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RecommandConnectionError::OtherCompany`] when none does, a
+    /// [`RecommandConnectionError::Recommand`] when Recommand does not list the companies, a
+    /// [`KeyError`](encryption::KeyError) and the database's error.
+    // NOTE: NL PASR §1: a Dutch end user receives on NL:KVK (0106) or NL:VAT (9944); Recommand
+    // OpenAPI, `GET /api/v1/companies`, gives each company's scheme and number.
+    pub async fn check_company(vereniging: VerenigingId, access: &recommand::Access) -> laravel::Result<()> {
+        let row = Vereniging::find_or_fail(vereniging).await?;
+        let btw_id = row.decrypt_btw_id().await?;
+        let ours: Vec<String> = row
+            .kvk_number
+            .iter()
+            .map(|kvk| format!("0106:{kvk}"))
+            .chain(btw_id.iter().map(|btw| format!("9944:{btw}")))
+            .collect();
+        let listed = recommand::peppol_ids(access)
+            .await
+            .map_err(RecommandConnectionError::from)?;
+        let same = |id: &str| {
+            let compact: String = id.split_whitespace().collect();
+            ours.iter().any(|our| our.eq_ignore_ascii_case(&compact))
+        };
+        if !listed.iter().any(|id| same(id)) {
+            return Err(RecommandConnectionError::OtherCompany.into());
+        }
+
+        Ok(())
     }
 
     /// Picks the one team of a grant, which must hold every permission OpenCash asks.

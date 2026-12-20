@@ -93,6 +93,20 @@ fn fake(webhooks: impl Into<client::FakeHandler>) -> client::HttpFake {
         .with(&format!("{API}/v1/companies"), companies())
 }
 
+/// Fakes Recommand for a link, with `listed` as the team's companies.
+fn recommand_listing(listed: Value) -> client::HttpFake {
+    let openbao = laravel::config()
+        .section::<app::config::services::OpenBao>()
+        .address
+        .trim_end_matches('/')
+        .to_owned();
+    client::fake()
+        .allow_stray_requests([format!("{openbao}/*")])
+        .with(&format!("{API}/v1/companies"), listed)
+        .with(&format!("{API}/core/oauth/token"), tokens(REFRESH, &[(TEAM, SCOPES)]))
+        .with(&format!("{API}/core/oauth/revoke"), json!({}))
+}
+
 /// Fakes Recommand with `token` at its token endpoint, `inbox` and the raw XML of every document.
 fn recommand(token: impl Into<client::FakeHandler>, inbox: Vec<Value>, xml: &str) -> client::HttpFake {
     fake(json!({ "success": true, "webhook": { "id": WEBHOOK } }))
@@ -724,6 +738,46 @@ async fn the_client_metadata_document_names_a_public_client(app: Application) ->
     assert_eq!(document["grant_types"], json!(["authorization_code", "refresh_token"]));
     assert!(document.get("client_secret").is_none());
     assert!(response.text().len() < 5 * 1024);
+
+    Ok(())
+}
+
+// NOTE: NL PASR §1: a Dutch end user receives on NL:KVK (0106) or NL:VAT (9944); a team whose
+// receiving companies use neither of the vereniging's numbers is another organisation (#1263).
+#[laravel::test]
+async fn only_a_team_that_receives_on_the_vereniging_s_numbers_links(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_kvk(a).await?;
+    let _queue = queue::fake();
+    let company = |scheme: &str, number: &str, receives: bool| {
+        json!({ "id": "c_synthetic09", "name": "Synthetische Organisatie", "enterpriseNumberScheme": scheme,
+                "enterpriseNumber": number, "isSmpRecipient": receives })
+    };
+    {
+        // Another KvK number, and the vereniging's own number on a company that only sends.
+        let http = recommand_listing(json!({ "success": true, "companies": [
+            company("0106", "00000009", true),
+            company("0106", "00000002", false),
+        ] }));
+        assert_eq!(
+            outcome(&app, &link(&app, a, &pen, ANSWER).await, a, &pen).await,
+            "otherCompany"
+        );
+        assert!(connection(a).await?.is_none());
+        http.assert_sent(|sent: &Request| {
+            sent.url() == format!("https://{API}/core/oauth/revoke") && sent.data()["token"] == REFRESH
+        });
+    }
+    a.scope(async || Vereniging::set_btw_id(&pen, Some("NL000000009B01")).await)
+        .await?;
+    {
+        let _http =
+            recommand_listing(json!({ "success": true, "companies": [company("9944", "nl000000009b01", true)] }));
+        assert_eq!(
+            outcome(&app, &link(&app, a, &pen, ANSWER).await, a, &pen).await,
+            "connected"
+        );
+    }
 
     Ok(())
 }

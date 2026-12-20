@@ -49,7 +49,7 @@ pub async fn store(
         Some(back) => session.put(BACK, back),
         None => session.forget(BACK),
     }
-    issuer_sign_in::reauthenticate(&user, &session, &inertia)
+    issuer_sign_in::reauthenticate(&user, false, &session, &inertia)
         .await?
         .or_abort(404)
 }

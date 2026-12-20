@@ -8,11 +8,13 @@ use std::collections::HashMap;
 use std::fmt::Write;
 
 use laravel::config::Section;
-use laravel::head::{self, Head};
+use laravel::head::schema::{Organization, Thing};
+use laravel::head::{self, Head, OgImage, OgType, Robots, TwitterCard};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::url;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::config::site::Publisher;
 use crate::models::{Locale, Signup};
@@ -181,26 +183,112 @@ struct Strings<'a> {
     description: &'a str,
 }
 
-/// Sets the server-rendered title, description and canonical link of the page named `key`.
-fn describe(request: &Request, key: &str) -> laravel::Result<()> {
-    let pages: HashMap<&str, Strings> = serde_json::from_str(match Locale::of(request) {
+/// Reads the titles and descriptions of the public pages in a language.
+fn pages(locale: Locale) -> serde_json::Result<HashMap<&'static str, Strings<'static>>> {
+    serde_json::from_str(match locale {
         Locale::Nl => include_str!("../../../lang/nl/site.json"),
         Locale::En => include_str!("../../../lang/en/site.json"),
-    })?;
+    })
+}
+
+/// Returns the address of a public page in a language: Dutch without a query, English with
+/// `?lang=en`, which [`HandleInertiaRequests`](crate::http::middleware::HandleInertiaRequests)
+/// reads.
+fn address(path: &str, locale: Locale) -> String {
+    match locale {
+        Locale::Nl => url::to(path),
+        Locale::En => format!("{}?lang=en", url::to(path)),
+    }
+}
+
+/// Sets the server-rendered head of the page named `key`: its title, description, canonical link
+/// and language alternates, the link preview and the robots' consent the app's pages lack.
+// NOTE: Google Search Central, "Localized versions of your pages": every version names itself and
+// each other version, with x-default for the page a visitor without a language gets.
+fn describe(request: &Request, key: &str) -> laravel::Result<()> {
+    let locale = Locale::of(request);
+    let pages = pages(locale)?;
     let strings = pages.get(key).ok_or_else(|| laravel::abort(500))?;
-    let title = Head::new();
-    let title = if key == "home" {
-        title.exact_title(strings.title)
+    let home = pages.get("home").ok_or_else(|| laravel::abort(500))?;
+    let head = if key == "home" {
+        Head::new().exact_title(strings.title)
     } else {
-        title.title(strings.title)
+        Head::new().title(strings.title)
     };
-    head::merge(title.description(strings.description).canonical());
+    let path = request.path();
+    let (tag, og_locale) = match locale {
+        Locale::Nl => ("nl", "nl_NL"),
+        Locale::En => ("en", "en_GB"),
+    };
+    head::merge(
+        head.description(strings.description)
+            .canonical_url(address(path, locale))
+            .alternate("nl", address(path, Locale::Nl))
+            .alternate("en", address(path, Locale::En))
+            .alternate("x-default", address(path, Locale::Nl))
+            .robots([Robots::All])
+            .og_type(OgType::Website)
+            .og_site_name(&laravel::config().app.name)
+            .og_locale(og_locale)
+            .og_image(
+                OgImage::new(format!("/og/opencash-{tag}.png"))
+                    .alt(home.title)
+                    .size(1200, 630),
+            )
+            .twitter_card(TwitterCard::SummaryLargeImage),
+    );
+    Ok(())
+}
+
+/// Describes the stichting and OpenCash for search engines, as the footer and the pricing page
+/// do: the stichting with the details its configuration sets, OpenCash free of charge.
+fn structured_data(publisher: &Publisher, request: &Request) -> laravel::Result<()> {
+    let pages = pages(Locale::of(request))?;
+    let home = pages.get("home").ok_or_else(|| laravel::abort(500))?;
+    let identity = publisher.identity();
+    let mut head = Head::new();
+    if let Some(name) = identity.name {
+        let mut organization = Organization::new()
+            .name(name)
+            .url(url::to("/"))
+            .logo(url::to("/icon-512.png"));
+        if let Some(email) = identity.email {
+            organization = organization.set("email", email);
+        }
+        if let Some(address) = identity.address {
+            organization = organization.set("address", address);
+        }
+        if let Some(kvk) = identity.kvk {
+            organization = organization.set(
+                "identifier",
+                json!({ "@type": "PropertyValue", "propertyID": "KvK", "value": kvk }),
+            );
+        }
+        head = head.schema(organization);
+    }
+    let mut application = Thing::new("SoftwareApplication")
+        .set("name", &laravel::config().app.name)
+        .set("description", home.description)
+        .set("url", url::to("/"))
+        .set("applicationCategory", "BusinessApplication")
+        .set("operatingSystem", "Web")
+        .set("inLanguage", ["nl", "en"])
+        .set("isAccessibleForFree", true)
+        .set(
+            "offers",
+            json!({ "@type": "Offer", "price": "0", "priceCurrency": "EUR" }),
+        );
+    if let Some(name) = identity.name {
+        application = application.set("publisher", json!({ "@type": "Organization", "name": name }));
+    }
+    head::merge(head.schema(application));
     Ok(())
 }
 
 /// Shows the home page to a guest; the route sends a signed-in user to the app's home page.
 pub async fn home(publisher: Section<Publisher>, request: Request) -> laravel::Result<Page> {
     describe(&request, "home")?;
+    structured_data(&publisher, &request)?;
     Ok(inertia::render(
         "Site/Home",
         props! { publisher => publisher.identity(), signupsOpen => Signup::are_open().await? },
@@ -314,16 +402,27 @@ pub async fn legal(
     ))
 }
 
-/// Lists every public page for search engines (sitemaps.org protocol 0.9).
+/// Lists every public page in both languages for search engines, each with its alternates.
+// NOTE: sitemaps.org protocol 0.9, and Google Search Central, "Localized versions of your pages":
+// a sitemap's xhtml:link elements name every language version of a URL, itself included.
 pub async fn sitemap() -> Response {
     let mut xml = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n",
     );
     let paths = std::iter::once(String::from("/"))
         .chain(SitePage::ALL.map(|page| format!("/{}", page.slug())))
         .chain(LegalDocument::ALL.map(|document| format!("/juridisch/{}", document.slug())));
     for path in paths {
-        let _ = writeln!(xml, "  <url><loc>{}</loc></url>", url::to(&path));
+        let (dutch, english) = (address(&path, Locale::Nl), address(&path, Locale::En));
+        for loc in [&dutch, &english] {
+            let _ = writeln!(
+                xml,
+                "  <url><loc>{loc}</loc>\
+                 <xhtml:link rel=\"alternate\" hreflang=\"nl\" href=\"{dutch}\"/>\
+                 <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{english}\"/>\
+                 <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{dutch}\"/></url>",
+            );
+        }
     }
     xml.push_str("</urlset>\n");
     xml.with_header("content-type", "application/xml; charset=utf-8")

@@ -29,6 +29,36 @@ REVOKE ALL ON FUNCTION kvk_number_in_use(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION kvk_number_in_use(text) TO opencash;
 ";
 
+// The signup marks a possible double across every vereniging the same way: the owner's policies
+// show every row only while the function's own setting is on, and it returns the id of the earliest
+// match and what matched, never the matched data (owner, 2026-12-20, #1264). A pair where both
+// sides have a KvK number is never a double here; the number itself is unique.
+const DOUBLE: &str = "
+CREATE POLICY signup_double ON verenigingen FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.signup_double', true) = 'on');
+CREATE POLICY signup_double ON signups FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.signup_double', true) = 'on');
+
+CREATE FUNCTION signup_double(key text, address bytea, with_kvk boolean,
+                              OUT vereniging bigint, OUT reason text)
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+    PERFORM set_config('opencash.signup_double', 'on', true);
+    SELECT s.vereniging_id, CASE WHEN s.name_key = key THEN 'name' ELSE 'address' END
+      INTO vereniging, reason
+      FROM signups s JOIN verenigingen v ON v.id = s.vereniging_id
+     WHERE v.status <> 'rejected'
+       AND (NOT with_kvk OR coalesce(v.kvk_number, s.kvk_number) IS NULL)
+       AND (s.name_key = key OR s.role_address_index = address)
+     ORDER BY s.submitted_at, s.vereniging_id
+     LIMIT 1;
+    PERFORM set_config('opencash.signup_double', '', true);
+END $$;
+
+REVOKE ALL ON FUNCTION signup_double(text, bytea, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION signup_double(text, bytea, boolean) TO opencash;
+";
+
 // The review reads a signup's metadata through the admin view, as it reads the vereniging's.
 const REVIEW: &str = "
 ALTER TABLE signups ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
@@ -56,6 +86,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // is btw-plichtig, for the review.
             table.text("kind").nullable();
             table.boolean("btw_plichtig").nullable();
+            // NOTE: owner, 2026-12-20 (#1264): name and plaats in lower case without diacritics or
+            // extra spaces, and the platform blind index of the bestuur's general address, so a later
+            // signup finds a possible double; the earliest match it found, and on what.
+            table.text("name_key");
+            table.binary("role_address_index");
+            table.foreign_id("duplicate_of").nullable().references("verenigingen").null_on_delete();
+            table.text("duplicate_on").nullable();
+            table.check(
+                "signups_duplicate_check",
+                db::raw!("(duplicate_of IS NULL OR duplicate_on IS NOT NULL) AND (duplicate_on IS NULL OR duplicate_on IN ('name', 'address'))"),
+            );
             table.check(
                 "signups_kvk_check_check",
                 db::raw!(
@@ -86,6 +127,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .await?;
     // The schema builder has no policies or function rights.
     tx.query(IN_USE).unprepared().await?;
+    tx.query(DOUBLE).unprepared().await?;
     tx.query(REVIEW).unprepared().await?;
 
     Ok(())

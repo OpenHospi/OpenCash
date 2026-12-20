@@ -15,7 +15,7 @@ Make the account at Recommand on the association's general or board address, suc
 
 1. Open **Settings**, **Integrations** and choose **Connect** at Recommand (Peppol).
 2. Sign in at Recommand with the association's account. Choose one team, the association's, and allow OpenCash to read documents and mark them as read, read the team's companies, and create and delete its own webhook. OpenCash asks nothing more.
-3. You come back to OpenCash, which fetches the invoices at once.
+3. You come back to OpenCash. It checks that a company in the team receives on the association's KvK number or btw-id, then fetches the invoices at once. When none does, OpenCash links nothing and the page says so.
 
 ![Recommand under Integrations](/screenshots/en/recommand.webp)
 

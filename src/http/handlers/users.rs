@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, Issuer, LedgerPolicy, PasskeyReset, Person, Role,
-    RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
+    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person, Role, RoleKind,
+    RolePolicy, SignInDomain, StartPolicy, User, UserId, Vereniging,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -165,8 +165,8 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         }
     }
 
-    // NOTE: decision on #995 (owner, 2026-12-19): a list of addresses only without an issuer.
-    let list = invites.contains(&"declaratieIndiener") && Issuer::of(user.vereniging_id).await?.is_none();
+    // NOTE: owner, 2026-12-20 (#1261): a list of addresses whenever no domain switch lets everyone in.
+    let list = invites.contains(&"declaratieIndiener") && !SignInDomain::admits(user.vereniging_id).await?;
 
     Ok(inertia::render(
         "Settings/Users",
