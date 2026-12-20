@@ -441,6 +441,11 @@ pub enum AuditAction {
     McpGrantRevoked,
     /// The client revoked an access token; the subject is the token.
     McpAccessTokenRevoked,
+    /// The penningmeester switched the MCP-koppeling on; the subject is the vereniging.
+    McpSwitchedOn,
+    /// The penningmeester switched the MCP-koppeling off, which ended every grant; the subject is
+    /// the vereniging.
+    McpSwitchedOff,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

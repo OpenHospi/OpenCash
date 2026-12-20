@@ -312,5 +312,17 @@
         "body": "On :date the consent through which Ponto reads the bank accounts of :vereniging ends. Renew it before then, so OpenCash keeps reading the bank lines.",
         "renew": "Renew consent",
         "why": "You get this e-mail because you are the treasurer of :vereniging."
+    },
+    "mcp_on": {
+        "subject": "The MCP connection of :vereniging is on",
+        "title": "MCP connection switched on",
+        "body": ":actor switched the MCP connection of :vereniging on. AI assistants such as Claude can now connect, each within the rights of the user who consents.",
+        "why": "You get this e-mail because you are on the board of :vereniging."
+    },
+    "mcp_off": {
+        "subject": "The MCP connection of :vereniging is off",
+        "title": "MCP connection switched off",
+        "body": ":actor switched the MCP connection of :vereniging off. Every connected AI assistant was disconnected.",
+        "why": "You get this e-mail because you are on the board of :vereniging."
     }
 }

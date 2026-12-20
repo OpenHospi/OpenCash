@@ -64,6 +64,7 @@ pub enum MailKind {
     DeclaratieSubmitted(VerenigingId),
     BoekjaarReopened(VerenigingId),
     PontoConsent(VerenigingId),
+    McpSwitched(VerenigingId),
     VerenigingDetailsChanged(VerenigingId),
 }
 
@@ -98,6 +99,7 @@ impl MailKind {
             Self::DeclaratieSubmitted(vereniging)
             | Self::BoekjaarReopened(vereniging)
             | Self::PontoConsent(vereniging)
+            | Self::McpSwitched(vereniging)
             | Self::VerenigingDetailsChanged(vereniging) => Some(vereniging),
         }
     }

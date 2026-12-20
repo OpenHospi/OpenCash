@@ -144,8 +144,8 @@ pub use kvk_extract::{KvkExtract, KvkExtractPolicy};
 pub use leaving::{ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
 pub use locale::Locale;
 pub use mcp_grant::{
-    Issued, McpGrant, McpGrantId, McpToken, OAuthAnswer, OAuthError, RandomError, Redemption, Refresh, TokenKind,
-    switched_on,
+    Issued, McpConnection, McpGrant, McpGrantId, McpGrantPolicy, McpToken, OAuthAnswer, OAuthError, RandomError,
+    Redemption, Refresh, TokenKind, switch_mcp, switched_on,
 };
 pub use mollie_automatic::MollieAutomatic;
 pub use mollie_connection::{
