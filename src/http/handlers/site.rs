@@ -274,7 +274,11 @@ pub async fn pricing(publisher: Section<Publisher>, request: Request) -> laravel
     describe(&request, SitePage::Pricing.slug())?;
     Ok(inertia::render(
         SitePage::Pricing.component(),
-        props! { publisher => publisher.identity(), prices => PRICES },
+        props! {
+            publisher => publisher.identity(),
+            signupsOpen => Signup::are_open().await?,
+            prices => PRICES,
+        },
     ))
 }
 

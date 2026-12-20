@@ -102,7 +102,7 @@ async fn the_team_opens_and_closes_the_signup(app: Application) -> laravel::Resu
             .assert_redirect_to("/admin/aanmeldingen");
         assert!(Signup::are_open().await?);
         app.get("/aanmelden").await.assert_inertia().component("Auth/Signup");
-        for page in ["/", "/over", "/juridisch/gebruiksvoorwaarden"] {
+        for page in ["/", "/over", "/prijzen", "/juridisch/gebruiksvoorwaarden"] {
             app.get(page).await.assert_inertia().equals("signupsOpen", true);
         }
         let opened = audited(AdminAction::SignupsOpened).await?;
