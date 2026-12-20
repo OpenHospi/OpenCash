@@ -1,0 +1,1 @@
+- The camt.053 and XML Auditfile readers refuse a file that holds more elements than a real file of the largest size the reader takes.
