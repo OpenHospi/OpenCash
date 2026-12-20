@@ -14,8 +14,17 @@
 # and a sha256 mismatch. No specification governs the rest: our own design.
 #
 # Usage: scripts/checks/deploy.sh
-# Requires: GNU coreutils, findutils and util-linux (flock), as on the server.
+# Requires: GNU coreutils, findutils and util-linux (flock), as on the server;
+# on macOS from Homebrew (brew install coreutils findutils util-linux).
 set -euo pipefail
+
+for gnu in {/opt/homebrew,/usr/local}/opt/{coreutils,findutils}/libexec/gnubin {/opt/homebrew,/usr/local}/opt/util-linux/bin; do
+  [[ -d $gnu ]] && PATH="$gnu:$PATH"
+done
+if ! mv --version >/dev/null 2>&1 || ! find / -maxdepth 0 -printf "" >/dev/null 2>&1 || ! command -v flock >/dev/null; then
+  echo "deploy: needs GNU coreutils, findutils and util-linux (flock), as on the server; on macOS: brew install coreutils findutils util-linux" >&2
+  exit 1
+fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 deploy="$root/deploy/hetzner/root/usr/local/sbin/opencash-deploy"
@@ -120,7 +129,8 @@ release 0.2.0 m1 m2
 release 0.2.1 m1 m2
 SILENT=1 release 0.2.2 m1 m2
 release 0.2.3 m1 m2
-sed -i 's/^[0-9a-f]\{64\}/'"$(printf '0%.0s' {1..64})"'/' "$DOWNLOADS/v0.2.3/SHA256SUMS"
+sums="$DOWNLOADS/v0.2.3/SHA256SUMS"
+sed 's/^[0-9a-f]\{64\}/'"$(printf '0%.0s' {1..64})"'/' "$sums" >"$sums.new" && mv "$sums.new" "$sums"
 
 expect "a first deploy" 0.1.0 0 0.1.0 "m1"
 expect "a newer release with a migration" 0.2.0 0 0.2.0 "m1 m2"
