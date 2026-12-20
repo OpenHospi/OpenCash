@@ -18,10 +18,10 @@ use serde_json::{Value, json};
 use crate::http::handlers::{journal_entries, recurring_bookings};
 use crate::models::Locale;
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
-    Declaratie, InvoiceProposal, LedgerPolicy, MollieConnection, MollieInvoice, MollieSettlement, MollieTransaction,
-    Payouts, PontoAccount, PontoConnection, PontoConsent, RecurringBooking, UPLOAD, User, VerenigingId, receivables,
-    relatie, today,
+    Account, AccountId, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankStatement, BankValues,
+    BtwStatus, Collectable, Declaratie, InvoiceProposal, LedgerPolicy, LineDetails, MollieConnection, MollieInvoice,
+    MollieSettlement, MollieTransaction, Payouts, PontoAccount, PontoConnection, PontoConsent, RecurringBooking,
+    UPLOAD, User, VerenigingId, receivables, relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -278,23 +278,51 @@ pub async fn lines(
     Ok(lines)
 }
 
-/// Describes each booked line the bank changed afterwards, with the parts it changed and the
-/// entry it got, for the penningmeester to correct with a new entry where needed.
+/// Describes each booked line the bank changed afterwards, with each part it changed as the line
+/// has it and as the bank now gives it, and the entry it got, for the penningmeester to correct
+/// with a new entry where needed.
 async fn changed_by_bank(
     vereniging: VerenigingId,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
+    let party = |details: &LineDetails| {
+        let parts: Vec<&str> = [&details.counterparty, &details.iban]
+            .into_iter()
+            .filter_map(Option::as_deref)
+            .collect();
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    };
     let mut lines = Vec::new();
     for line in BankLine::changed_by_bank(vereniging).await? {
-        let details = line.decrypt_details().await?;
+        let Some(bank) = line.bank_values().await? else {
+            continue;
+        };
+        let own = BankValues {
+            booked_on: line.booked_on,
+            cents: line.cents,
+            details: line.decrypt_details().await?,
+        };
+        let changes: Vec<Value> = own
+            .changes(&bank)
+            .into_iter()
+            .map(|part| {
+                let (old, new) = match part {
+                    BankChange::Date => (json!(own.booked_on), json!(bank.booked_on)),
+                    BankChange::Amount => (json!(own.cents), json!(bank.cents)),
+                    BankChange::Counterparty => (json!(party(&own.details)), json!(party(&bank.details))),
+                    BankChange::Description => (json!(own.details.description), json!(bank.details.description)),
+                };
+                json!({ "part": part, "old": old, "new": new })
+            })
+            .collect();
         lines.push(json!({
             "id": line.id,
             "account": names.get(&line.bank_account_id),
-            "date": line.booked_on,
-            "counterparty": details.counterparty,
-            "description": details.description,
-            "cents": line.cents,
-            "changes": line.bank_changes.map(|changes| changes.0),
+            "date": own.booked_on,
+            "counterparty": own.details.counterparty,
+            "description": own.details.description,
+            "cents": own.cents,
+            "changes": changes,
             "entry": line.journal_entry_id,
         }));
     }

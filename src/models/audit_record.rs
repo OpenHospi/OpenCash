@@ -328,17 +328,6 @@ pub enum AuditAction {
     CongressusKeySaved,
     /// The penningmeester removed the Congressus API key; the subject is the key's row.
     CongressusKeyRemoved,
-    /// The penningmeester mapped a Congressus group or folder to a role; the subject is the mapping.
-    CongressusMappingAdded,
-    /// The penningmeester picked the functions of a bestuur mapping that propose the penningmeester,
-    /// or moved a group mapping to the group of a new year; the subject is the mapping.
-    CongressusMappingChanged,
-    /// The penningmeester removed a mapping and the proposals it made; the subject is the mapping.
-    CongressusMappingRemoved,
-    /// A person confirmed a role a Congressus group proposed; the subject is the proposal.
-    CongressusRoleConfirmed,
-    /// A person dismissed a role a Congressus group proposed; the subject is the proposal.
-    CongressusRoleDismissed,
     /// A bestuurslid uploaded the KvK extract and OpenCash checked it; the subject is the
     /// extract's row, which keeps what the check found.
     KvkExtractChecked,
@@ -415,7 +404,8 @@ pub enum AuditAction {
     TakeoverInvited,
     /// A bestuurslid uploaded the vereniging's logo; the subject is the logo.
     LogoUploaded,
-    /// The Congressus member sync made a user without a role for a member; the subject is the user.
+    /// The Congressus member sync, or the issuer's sign-in at a proven domain whose switch is on,
+    /// made a user without a role; the subject is the user.
     MemberAdmitted,
     /// The Congressus member sync found a member outside the chosen statuses; the subject is the
     /// user.
@@ -423,6 +413,9 @@ pub enum AuditAction {
     /// The penningmeester changed which members the Congressus member sync reads or whether they
     /// sign in; the subject is the Congressus key.
     MemberAccessChanged,
+    /// The penningmeester switched whether everyone the issuer vouches for at a proven domain signs
+    /// in; the subject is the domain.
+    DomainAccessChanged,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

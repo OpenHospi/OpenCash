@@ -44,11 +44,11 @@ Nuremberg (NBG1).
 | `opencash-ssr.service` | `node bootstrap/ssr/app.js` of the release, Ubuntu's `nodejs`: renders the first page of a visit for the app (`INERTIA_SSR=true`); without it the app renders on the client | 127.0.0.1:13714 |
 | `opencash-schedule.timer` | `opencash schedule:run` every minute | none |
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
-| clamd (`clamav-daemon`) | Ubuntu package, ClamAV 1.5.5: scans every upload the app keeps, before it is read, encrypted and stored (`docs/ARCHITECTURE.md` 4.10); `StreamMaxLength 40M`, the socket only for the group `opencash` (mode 660), both set by cloud-init's debconf answers | `/run/clamav/clamd.ctl` |
+| clamd (`clamav-daemon`) | Ubuntu package, ClamAV 1.5.5: scans every upload the app keeps, before it is read, encrypted and stored (`docs/ARCHITECTURE.md` 4.10); `StreamMaxLength 40M`, the socket only for the group `opencash` (mode 660), both set by cloud-init's debconf answers; with the signatures loaded it uses 1,014,161,408 bytes (about 0.95 GiB, `MemoryCurrent` on the production CAX21, 2026-12-20), and about twice that while it reloads them (`ConcurrentDatabaseReload`) | `/run/clamav/clamd.ctl` |
 | `clamav-freshclam.service` | `freshclam` as a daemon: fetches the signatures from the ClamAV mirrors 24 times a day and tells clamd to reload them | none |
 | `clamd-check.timer` | `opencash-clamd-check` every 15 minutes: fails when clamd does not answer a ping or no signature update landed in the last 48 hours | none |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
-| `backup-new-key.timer` | `opencash-backup-new-key` every five minutes: starts `backup.service` when the database holds a vereniging the last backup did not, so its Transit key is in a backup within minutes | none |
+| `backup-new-key.timer` | `opencash-backup-new-key` every five minutes: starts `backup.service` when the database holds a vereniging or a Transit key version the last backup did not (`opencash-key-versions`), so a new or rotated key is in a backup within minutes | none |
 | `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours, no restore test passed in the last 35 days, or the disk is fuller than 70% | none |
 | `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster here and a throwaway OpenBao on the OpenBao server, checks them, removes both | none |
 | `key-deletion.timer` | `opencash vereniging:delete-departed` at 03:30, as its own user `opencash-keys` with the only OpenBao token that deletes a key (`/etc/opencash/key-deletion.env`): deletes each vereniging that left, its key first, at most three a day | none |
@@ -134,12 +134,14 @@ first boot. The files go to:
   2026-12-19). The bucket restores in minutes, and the freed disk is room
   for the database.
 
-Before the snapshot, the backup writes the ids of the verenigingen into
-`/var/lib/opencash-backup/verenigingen`. The app makes a vereniging's
-Transit key before it stores the vereniging, so each of them has its key in
-that snapshot. Every five minutes `opencash-backup-new-key` reads the ids
-again and starts `backup.service` when one is new, so a new vereniging's key
-is in a backup within minutes. The `sign-in-lookup` key, made once at the
+Before the snapshot, the backup writes each vereniging with the Transit key
+version of its data key (`opencash-key-versions`) into
+`/var/lib/opencash-backup/key-versions`. The app makes a vereniging's
+Transit key before it stores the vereniging, and `keys:rotate` adds a key
+version before it rewraps the data key under it, so each line has its key
+in that snapshot. Every five minutes `opencash-backup-new-key` reads the
+list again and starts `backup.service` when a line is new, so a new
+vereniging's key and a rotated key are in a backup within minutes. The `sign-in-lookup` key, made once at the
 first sign-in, waits for the nightly run. The backup token reaches no key
 names, so its policy stays as small as before. The OpenBao server holds no bucket key and no backup
 passphrase.

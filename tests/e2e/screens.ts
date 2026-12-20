@@ -47,9 +47,6 @@ export const screens: Screen[] = [
         path: '/_fixtures/boekingen/nieuw?soort=memoriaal&state=split',
     },
     { slug: 'kostenplaats', path: '/_fixtures/kostenplaatsen/3' },
-    { slug: 'congressus-rollen', path: '/_fixtures/instellingen/congressus-rollen' },
-    { slug: 'congressus-rollen-leeg', path: '/_fixtures/instellingen/congressus-rollen?state=leeg' },
-    { slug: 'congressus-rollen-fout', path: '/_fixtures/instellingen/congressus-rollen?state=fout' },
     { slug: 'kostenplaats-subkostenplaats', path: '/_fixtures/kostenplaatsen/5?subkostenplaats=Borrel+november' },
     { slug: 'kostenplaats-zonder-subkostenplaats', path: '/_fixtures/kostenplaatsen/5?subkostenplaats=zonder' },
     { slug: 'kostenplaats-zonder-subkostenplaatsen', path: '/_fixtures/kostenplaatsen/3?subkostenplaatsen=uit' },
@@ -115,6 +112,10 @@ export const screens: Screen[] = [
         path: `/_fixtures/instellingen/rekeningen?banner=${banner}`,
     })),
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
+    {
+        slug: 'instellingen-gebruikers-zonder-uitgever',
+        path: '/_fixtures/instellingen/gebruikers?state=zonder-uitgever',
+    },
     ...['', 'bijna', 'inlezen', 'vernieuwen', 'geblokkeerd', 'onbereikbaar', 'leeg'].map((state) => ({
         slug: `ponto${state && `-${state}`}`,
         path: `/_fixtures/instellingen/ponto${state && `?state=${state}`}`,

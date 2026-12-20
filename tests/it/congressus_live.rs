@@ -3,8 +3,8 @@
 
 //! Live checks against a Congressus demo administration, through the client code the app uses.
 //! They are ignored by default and run with `scripts/dev/live-checks.sh congressus`; each skips
-//! without its key. The demo holds synthetic data only: the checks add synthetic members and a
-//! group with memberships where it has none, and print field names, never values.
+//! without its key. The demo holds synthetic data only: the checks add synthetic members where it
+//! has none, and print field names, never values.
 
 use app::congressus::invoices::{Order, SaleInvoice};
 use app::congressus::{Congressus, CongressusError};
@@ -135,13 +135,9 @@ fn first(page: &Value) -> Option<&Value> {
     page["data"].as_array().and_then(|data| data.first())
 }
 
-fn today() -> Date {
-    laravel::now().date()
-}
-
-/// Makes sure the demo holds three synthetic members, a group with their memberships (one ended)
-/// and returns the member status, the group's id and the members' ids.
-async fn seeded(api: &Congressus) -> laravel::Result<(i64, i64, Vec<i64>)> {
+/// Makes sure the demo holds three synthetic members and returns the member status and the
+/// members' ids.
+async fn seeded(api: &Congressus) -> laravel::Result<(i64, Vec<i64>)> {
     let statuses = json(api, api.api().get("/member-statuses")).await?;
     let status = first(&statuses)
         .and_then(|status| status["id"].as_i64())
@@ -197,74 +193,7 @@ async fn seeded(api: &Congressus) -> laravel::Result<(i64, i64, Vec<i64>)> {
         members.extend(created["id"].as_i64());
     }
 
-    let groups = json(api, api.api().get("/groups").query([("page_size", "100")])).await?;
-    let found = groups["data"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|group| group["name"] == SYNTHETIC)
-        .and_then(|group| group["id"].as_i64());
-    let group = match found {
-        Some(group) => group,
-        None => {
-            let folders = json(api, api.api().get("/group-folders").query([("page_size", "100")])).await?;
-            let folder = match folders["data"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .find(|folder| folder["name"] == SYNTHETIC)
-                .and_then(|folder| folder["id"].as_i64())
-            {
-                Some(folder) => folder,
-                None => {
-                    let body = json!({ "name": SYNTHETIC, "slug": "opencash-synthetisch" });
-                    created(api, "a created group folder", "/group-folders", body).await?["id"]
-                        .as_i64()
-                        .or_abort(424)?
-                }
-            };
-            let body = json!({
-                "folder_id": folder,
-                "name": SYNTHETIC,
-                "slug": "opencash-synthetisch-bestuur",
-                "start": "2026-09-01",
-            });
-            created(api, "a created group", "/groups", body).await?["id"]
-                .as_i64()
-                .or_abort(424)?
-        }
-    };
-    let listed = json(
-        api,
-        api.api()
-            .get("/groups/memberships")
-            .query([("group_id", group.to_string())]),
-    )
-    .await?;
-    let seated: Vec<i64> = listed["data"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|membership| membership["member_id"].as_i64())
-        .collect();
-    let functions = ["Voorzitter", "Penningmeester", "Secretaris"];
-    for (index, (member, function)) in members.iter().zip(functions).enumerate() {
-        if seated.contains(member) {
-            continue;
-        }
-        let mut body = json!({
-            "group_id": group,
-            "member_id": member,
-            "start": "2026-09-01",
-            "function": function,
-        });
-        if index == 2 {
-            body["end"] = json!("2026-11-30");
-        }
-        created(api, "a created group membership", "/groups/memberships", body).await?;
-    }
-
-    Ok((status, group, members))
+    Ok((status, members))
 }
 
 // NOTE: Congressus API v30 OpenAPI, "Authentication": the key the penningmeester saves is checked
@@ -293,7 +222,7 @@ async fn congressus_live_lists_members_as_the_fakes_do(_app: Application) -> lar
     let Some(api) = api() else {
         return Ok(());
     };
-    let (status, _, ids) = seeded(&api).await?;
+    let (status, ids) = seeded(&api).await?;
     let statuses = api.member_statuses().await?;
     eprintln!("statuses: {}", statuses.items.len());
     shape(
@@ -339,63 +268,6 @@ async fn congressus_live_lists_members_as_the_fakes_do(_app: Application) -> lar
     Ok(())
 }
 
-// NOTE: Congressus API v30 OpenAPI, `GET /v30/groups`, `/v30/group-folders` and
-// `/v30/groups/memberships`: the dates and functions the role proposals read (#56).
-#[laravel::test]
-#[ignore = "live Congressus demo; run with scripts/dev/live-checks.sh congressus"]
-async fn congressus_live_reads_groups_and_memberships_as_the_fakes_do(_app: Application) -> laravel::Result<()> {
-    let Some(api) = api() else {
-        return Ok(());
-    };
-    let (_, group, ids) = seeded(&api).await?;
-    shape(
-        "a group",
-        first(&json(&api, api.api().get("/groups").query([("page_size", "1")])).await?).unwrap_or(&Value::Null),
-    );
-    shape(
-        "a group folder",
-        first(&json(&api, api.api().get("/group-folders").query([("page_size", "1")])).await?).unwrap_or(&Value::Null),
-    );
-    shape(
-        "a group membership",
-        first(
-            &json(
-                &api,
-                api.api()
-                    .get("/groups/memberships")
-                    .query(&[("group_id", group.to_string())]),
-            )
-            .await?,
-        )
-        .unwrap_or(&Value::Null),
-    );
-
-    assert!(
-        api.group_folders()
-            .await?
-            .items
-            .iter()
-            .any(|folder| folder.name.contains(SYNTHETIC))
-    );
-    assert!(api.groups(&[]).await?.items.iter().any(|source| source.id == group));
-    let memberships = api.group_memberships(&[group]).await?.items;
-    let running: Vec<i64> = memberships
-        .iter()
-        .filter(|membership| membership.runs_on(today()))
-        .map(|membership| membership.member_id)
-        .collect();
-    assert!(memberships.iter().all(|membership| ids.contains(&membership.member_id)));
-    assert!(running.contains(&ids[0]) && running.contains(&ids[1]));
-    assert!(!running.contains(&ids[2]), "the membership that ended on 30 November");
-    assert!(
-        memberships
-            .iter()
-            .any(|membership| membership.has_function(&["penningmeester".to_owned()]))
-    );
-
-    Ok(())
-}
-
 // NOTE: Congressus API v30 OpenAPI, `GET /v30/sale-invoices` and schema `SaleInvoice`: every
 // amount reads exactly (#697), and none is refused.
 #[laravel::test]
@@ -404,7 +276,7 @@ async fn congressus_live_reads_every_sale_invoice(_app: Application) -> laravel:
     let Some(api) = api() else {
         return Ok(());
     };
-    let (_, _, ids) = seeded(&api).await?;
+    let (_, ids) = seeded(&api).await?;
     invoiced(&api, ids[0]).await?;
     let from = Date::new(2026, 1, 1)?;
     let to = Date::new(2027, 12, 31)?;
@@ -625,7 +497,7 @@ async fn congressus_live_renders_the_name_parts(_app: Application) -> laravel::R
     let Some(api) = api() else {
         return Ok(());
     };
-    let (status, _, _) = seeded(&api).await?;
+    let (status, _) = seeded(&api).await?;
     let username = "opencash-synthetisch-namen";
     let listed = json(&api, api.api().get("/members").query([("username", username)])).await?;
     let id = match first(&listed).and_then(|member| member["id"].as_i64()) {
@@ -764,7 +636,7 @@ async fn congressus_live_syncs_the_members_as_relaties(app: Application) -> lara
     let Some(api) = api() else {
         return Ok(());
     };
-    let (_, _, ids) = seeded(&api).await?;
+    let (_, ids) = seeded(&api).await?;
     let (vereniging, pen) = crate::verenigingen::vereniging(&app, "Live").await?;
     crate::roles::as_user(
         app.post("/integrations/congressus").json(json!({ "key": key })),

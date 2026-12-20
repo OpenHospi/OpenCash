@@ -213,6 +213,8 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "audit_records.actor_id:INSERT",
             "audit_records.source:INSERT",
             "audit_records.subject_id:INSERT",
+            "bank_lines.bank_changes:SELECT",
+            "bank_lines.bank_changes:UPDATE",
             "bank_lines.counterparty_index:SELECT",
             "bank_lines.counterparty_index:UPDATE",
             "bank_lines.details:SELECT",

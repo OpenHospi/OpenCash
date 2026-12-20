@@ -17,7 +17,7 @@ use crate::encryption;
 use std::collections::HashSet;
 
 use crate::congressus::members::Member;
-use crate::models::{AuditAction, AuditRecord, CongressusKey, Locale, PasskeyError, Role, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, CongressusKey, Locale, PasskeyError, Role, SignInDomain, VerenigingId};
 
 /// The field of the blind index of a Congressus member id, for a user and a relatie alike.
 pub const CONGRESSUS_MEMBER_INDEX: &str = "users.congressus_member";
@@ -73,6 +73,9 @@ pub struct User {
     /// When the Congressus member sync last found the member outside the chosen statuses.
     #[default]
     pub left_at: Option<Timestamp>,
+    /// The proven domain whose switch let the user in, while that domain exists.
+    #[default]
+    pub sign_in_domain_id: Option<i64>,
 }
 
 /// The source of the audit records the Congressus member sync writes.
@@ -88,6 +91,9 @@ pub enum Admission {
     /// The Congressus member sync, without a mail: the member signs in through the issuer while
     /// the vereniging lets members sign in and the member is in the chosen statuses.
     Congressus,
+    /// The vereniging's issuer vouched for an address at a proven domain whose switch lets everyone
+    /// at it sign in, without a mail; the user signs in while that switch is on.
+    Domain,
 }
 
 /// The decrypted person fields of a [`User`].
@@ -264,15 +270,16 @@ impl User {
         .map(drop)
     }
 
-    /// Tells whether the user may sign in now: a role holder always, a user the member sync admitted
-    /// only while the vereniging keeps its Congressus key, lets members sign in, and finds the member
-    /// in the chosen statuses.
+    /// Tells whether the user may sign in now: an invited user and a role holder always, a user the
+    /// member sync admitted only while the vereniging keeps its Congressus key, lets members sign in,
+    /// and finds the member in the chosen statuses, and a user a proven domain admitted only while
+    /// that domain's switch is on.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
     // NOTE: decision on #995 (owner, 2026-12-19): the member list is the access list, and a role is
-    // given apart from it.
+    // given apart from it; the same holds for a proven domain (2026-12-20).
     pub async fn admitted(&self) -> laravel::Result<bool> {
         if self.admitted_by == Admission::Invitation {
             return Ok(true);
@@ -284,11 +291,23 @@ impl User {
         if role {
             return Ok(true);
         }
-        let sign_in = CongressusKey::of(self.vereniging_id)
-            .await?
-            .is_some_and(|key| key.members_sign_in);
-
-        Ok(sign_in && self.left_at.is_none())
+        match self.admitted_by {
+            Admission::Invitation => Ok(true),
+            Admission::Congressus => Ok(self.left_at.is_none()
+                && CongressusKey::of(self.vereniging_id)
+                    .await?
+                    .is_some_and(|key| key.members_sign_in)),
+            Admission::Domain => match self.sign_in_domain_id {
+                Some(domain) => {
+                    SignInDomain::query()
+                        .filter(SignInDomain::vereniging_id.eq(self.vereniging_id) & SignInDomain::id.eq(domain))
+                        .filter(SignInDomain::members_sign_in.eq(true) & SignInDomain::verified_at.is_not_null())
+                        .exists()
+                        .await
+                }
+                None => Ok(false),
+            },
+        }
     }
 
     /// Finds the user of Congressus member `member`, or, when `admit` holds, makes one without a role
@@ -429,6 +448,25 @@ impl User {
         db::query!(
             "UPDATE users u SET sessions_ended_at = {now}
               WHERE u.vereniging_id = {vereniging} AND u.admitted_by = 'congressus'
+                AND NOT EXISTS (SELECT 1 FROM roles r
+                                 WHERE r.vereniging_id = u.vereniging_id AND r.user_id = u.id AND r.ended_at IS NULL)"
+        )
+        .update()
+        .await
+        .map(drop)
+    }
+
+    /// Ends the sessions of every user without a role that proven domain `domain` let in, when the
+    /// domain stops letting everyone at it sign in or goes.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn end_domain_sessions(vereniging: VerenigingId, domain: i64) -> laravel::Result<()> {
+        let now = laravel::now().timestamp();
+        db::query!(
+            "UPDATE users u SET sessions_ended_at = {now}
+              WHERE u.vereniging_id = {vereniging} AND u.admitted_by = 'domain' AND u.sign_in_domain_id = {domain}
                 AND NOT EXISTS (SELECT 1 FROM roles r
                                  WHERE r.vereniging_id = u.vereniging_id AND r.user_id = u.id AND r.ended_at IS NULL)"
         )

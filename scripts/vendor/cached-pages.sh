@@ -81,8 +81,6 @@ privacy-guidance ap/stcrt-2019-64418.pdf 7003538e9c53589ca1a1443edc2de98e4d31c70
 privacy-guidance article29/wp248rev.01.pdf 4de1ee2df6bbe9517847b45ba8b0657e7de4c1bd796f107d940df255ca6ded67 https://ec.europa.eu/newsroom/article29/redirection/document/47711
 privacy-guidance edpb/EDPB_guidelines_202007_controllerprocessor_final_en.pdf f47d0428ebfab4e4767495bd87e11cbd370439105f35baf710fe9fb31a043e22 https://www.edpb.europa.eu/system/files/2023-10/EDPB_guidelines_202007_controllerprocessor_final_en.pdf
 congressus-kennisbank 1163422.html 18ab1abda559744af45b8dcb276bf80f9bbd0644e2b38e87463d3cdf9304ba15 https://support.congressus.nl/nl/articles/1163422-authenticatie-in-twee-stappen-instellen
-congressus-kennisbank 1722960.html 3473148ccc5ced70ea1d49438f6ab5fc776fdab51ca5530cc10490147cb9dd43 https://support.congressus.nl/nl/articles/1722960-mappen-en-groepen-indelen-toevoegen-en-bewerken
-congressus-kennisbank 1744723.html 6f2b7513b87256128099beb8253309d3d07a9316e8fc8ee145de7c5168f5677c https://support.congressus.nl/nl/articles/1744723-groep-toevoegen-aan-je-webpagina
 congressus-kennisbank 1770842.html 2c9583f05fa5e524ae4c1fd2bb381b8a93fb79e0e8c1f3d5123a854ffa0901dc https://support.congressus.nl/nl/articles/1770842-gebruikers-en-gebruikersgroepen
 congressus-kennisbank 1770865.html 0ef5c40d99b0ea8a2e97209185883909e298cc3fe6aac5cdf23d68174d46c00e https://support.congressus.nl/nl/articles/1770865-rechten-van-gebruikersgroepen
 congressus-kennisbank 2579854.html 2f7fa90576bc9d5476629d92392fa6604e4aeba915903f4fc30f4feb06d0344c https://support.congressus.nl/nl/articles/2579854-introductie-inloggen-met-congressus-oauth2-en-openid-connect
@@ -96,7 +94,6 @@ congressus-kennisbank 2781292.html 20e88e3f9b0714e744563a02eff64ad156819a2a82bd8
 congressus-kennisbank 4449174.html 9bbd0c29e63aa6c7349188b8c96bdc875d9eb2f839d53342cd82c41b96940621 https://support.congressus.nl/nl/articles/4449174-sepa-machtiging-toevoegen-en-of-iban-met-incasso-machtiging-wijzigen
 congressus-kennisbank 4860333.html 4a264dc7991453db0181077643ec0bf14256bd7f1a728cc248e0ccaee272d291 https://support.congressus.nl/nl/articles/4860333-een-creditfactuur-maken
 congressus-kennisbank 6087302.html 2439a3060246f4b0ec6f3250264b51c31782f9ca525c628b17679037f0feaa66 https://support.congressus.nl/nl/articles/6087302-je-mollie-account-koppelen-aan-congressus
-congressus-kennisbank 7924344.html f4dc1494de7c5fbcb56b4cab84a66997933cab99f02f02a40bb6cb8b9ee94987 https://support.congressus.nl/nl/articles/7924344-ga-je-je-congressus-beheer-overdragen-maak-je-eigen-checklist
 congressus-kennisbank 9665410.html 7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8 https://support.congressus.nl/nl/articles/9665410-betalingen-ontvangen-en-verwerken
 congressus-kennisbank 18356268.html 89d39ef841cb8fb87ac992243b0ed75c35f92ef6f64ae417bfee662e40ebe9d8 https://support.congressus.nl/nl/articles/18356268-inloggen-met-congressus-via-openid-connect
 congressus-kennisbank 18930796.html 870351f36dbe53094f1939b096e519abe9884abc1d87642a9ea891c214ad1b4e https://support.congressus.nl/nl/articles/18930796-webhooks
@@ -252,8 +249,7 @@ ABOUT
   "kennisbank <number>": sign-in with OpenID Connect, the OAuth2 app, the
   scopes, `acr` and `amr`, two-step verification, the API and its keys,
   the difference between the API and sign-in, webhooks, users and the
-  rights of user groups, folders and groups, handing over the board,
-  SEPA mandates and payments; and one Congressus
+  rights of user groups, SEPA mandates and payments; and one Congressus
   discovery document, of a vereniging
   website that serves it publicly, for the endpoints, the scopes and the
   algorithms a Congressus issuer announces (`docs/ARCHITECTURE.md` 4.4,

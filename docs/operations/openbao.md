@@ -83,11 +83,13 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
   every day, keeps 90 days and reloads OpenBao, whose SIGHUP makes the file
   audit device reopen its file (OpenBao docs, "File audit device").
   `scripts/checks/openbao-watch.sh` runs it on sample lines in CI.
-- **A snapshot right after each new vereniging.** Before each snapshot the
-  backup writes the ids of the verenigingen; the app makes a vereniging's
-  Transit key before it stores the vereniging. Every five minutes the app
-  server's `opencash-backup-new-key` reads them again and starts a backup
-  when one is new. The `sign-in-lookup` key, made once at the first
+- **A snapshot right after each new vereniging and each key rotation.**
+  Before each snapshot the backup writes each vereniging with the Transit
+  key version of its data key (`opencash-key-versions`); the app makes a
+  vereniging's Transit key before it stores the vereniging, and
+  `keys:rotate` adds a version before it rewraps the data key under it.
+  Every five minutes the app server's `opencash-backup-new-key` reads them
+  again and starts a backup when a vereniging or a version is new. The `sign-in-lookup` key, made once at the first
   sign-in, waits for the nightly run. This is the control the ASVS 13.3.3
   deviation records.
 
@@ -434,14 +436,16 @@ back, the app answers 503 on every page that reads encrypted fields.
    the tracker issue of the incident.
 
 A request made after the snapshot was taken is lost: a vereniging created
-after it has a wrapped data key in the database whose Transit key is not in
-OpenBao. The snapshot after each new vereniging keeps that window short: up to
+after it, or one whose key `keys:rotate` rotated after it, has a wrapped
+data key in the database whose Transit key version is not in OpenBao. The
+snapshot after each new vereniging and each rotation keeps that window short: up to
 five minutes until `opencash-backup-new-key` runs, plus the backup's own
 run, about a minute. A failed backup alerts and leaves the window open until
 the next one succeeds; start it by hand on the app server with
 `systemctl start backup.service`. List
-the verenigingen in the window (`data_keys` rows newer than the snapshot):
-their encrypted fields cannot be read. The OpenCash team mails each of
+the verenigingen in the window (`data_keys` rows newer than the snapshot,
+and those whose `opencash-key-versions` line names a version the restored
+key lacks): their encrypted fields cannot be read. The OpenCash team mails each of
 their bestuur the same day:
 
 - their administration was made on `<date>` at `<time>`, minutes before a

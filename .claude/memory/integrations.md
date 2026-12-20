@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: Integrations: Mollie (own payments), Congressus (sign-in, members and invoices only, through few polite requests; contributie and SEPA direct debit which Congressus makes, optional API key; no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-16)
+description: Integrations: Mollie (own payments), Congressus (sign-in, members and invoices only, through few polite requests; contributie and SEPA direct debit which Congressus makes, optional API key; no roles from groups, no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-16, 2026-12-19)
 metadata:
   type: project
 ---
@@ -30,10 +30,11 @@ Congressus API key per vereniging. Congressus has no declaraties module and
 no ledger, so OpenCash adds declaraties next to it, prefilling name, e-mail and
 (a per-vereniging setting, default on) IBAN and BIC; the
 member confirms the IBAN and gives the tenaamstelling, which Congressus does
-not hold. Congressus groups grant no role automatically, as every member may submit
-declaraties ([[kostenplaatsen]]); kascommissie, bestuur and penningmeester
-are proposed from a group mapped by its API id and confirmed
-by the penningmeester. Congressus always reports `amr: ["pwd"]`, so OpenCash
+not hold. Congressus serves OpenCash for three things only: sign-in, members
+and invoices (owner, 2026-12-19, #1056). OpenCash reads no Congressus groups
+and proposes no role from them; the penningmeester gives every role under
+Gebruikers en rollen, as at a vereniging without Congressus, and every member
+may submit declaraties ([[kostenplaatsen]]). Congressus always reports `amr: ["pwd"]`, so OpenCash
 asks its own second factor of every full-ledger role (owner, 2026-12-14, 2026-12-16;
 `docs/ARCHITECTURE.md` 4.4 and 4.5).
 

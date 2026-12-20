@@ -60,11 +60,12 @@ BEGIN
                  OLD.bank_changes_seen) THEN
             RETURN NEW;
         END IF;
-        -- The rekey user rewrites the ciphertext and the blind indexes only.
+        -- The rekey user rewrites the ciphertexts and the blind indexes only.
         IF current_user = 'opencash_rekey'
-            AND (NEW.line_key_version, NEW.journal_entry_id, NEW.duplicate, NEW.bank_changes, NEW.bank_changes_seen)
-                IS NOT DISTINCT FROM (OLD.line_key_version, OLD.journal_entry_id, OLD.duplicate, OLD.bank_changes,
-                 OLD.bank_changes_seen) THEN
+            AND (NEW.line_key_version, NEW.journal_entry_id, NEW.duplicate, NEW.bank_changes_seen)
+                IS NOT DISTINCT FROM (OLD.line_key_version, OLD.journal_entry_id, OLD.duplicate,
+                 OLD.bank_changes_seen)
+            AND (NEW.bank_changes IS NULL) = (OLD.bank_changes IS NULL) THEN
             RETURN NEW;
         END IF;
     END IF;
@@ -101,7 +102,8 @@ CREATE POLICY vereniging ON bank_statements USING (vereniging_id = current_veren
 ALTER TABLE bank_lines ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON bank_lines USING (vereniging_id = current_vereniging());
 
-GRANT SELECT (id, vereniging_id, details, line_key, counterparty_index), UPDATE (details, line_key, counterparty_index)
+GRANT SELECT (id, vereniging_id, details, line_key, counterparty_index, bank_changes),
+    UPDATE (details, line_key, counterparty_index, bank_changes)
     ON bank_lines TO opencash_rekey;
 ";
 
@@ -207,9 +209,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // (docs/ARCHITECTURE.md 5, #564).
             table.foreign_id("possible_duplicate_of").nullable();
             table.text("duplicate").nullable();
-            // What the bank changed in a line read through Ponto after it was booked, by field name
-            // only, and whether the penningmeester saw it; the line keeps its values (#1036).
-            table.jsonb("bank_changes").nullable();
+            // The values the bank gives for a line read through Ponto after it was booked, encrypted as
+            // record `bank_lines/<id>/bank_changes`, and whether the penningmeester saw them; the line
+            // keeps its own values (#1036, #1105).
+            table.binary("bank_changes").nullable();
             table.boolean("bank_changes_seen").default(false);
             table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "bank_account_id", "line_key"]);
@@ -242,8 +245,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "bank_lines_bank_changes_check",
                 db::raw!(
-                    "bank_changes IS NULL OR (journal_entry_id IS NOT NULL AND jsonb_typeof(bank_changes) = 'array'
-                     AND jsonb_array_length(bank_changes) > 0)"
+                    "bank_changes IS NULL OR (journal_entry_id IS NOT NULL AND length(bank_changes) > 29
+                     AND get_byte(bank_changes, 0) = 1)"
                 ),
             );
             table.check(

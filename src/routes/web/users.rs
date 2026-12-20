@@ -6,8 +6,7 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    booking_rights, congressus_role_syncs, congressus_roles, hardware_key, passkey_resets, penningmeester_proposals,
-    penningmeesters, role_proposal_batches, role_proposal_confirmations, role_proposal_dismissals, roles,
+    booking_rights, hardware_key, invitation_lists, passkey_resets, penningmeester_proposals, penningmeesters, roles,
     user_invitations, users,
 };
 
@@ -15,23 +14,7 @@ use crate::http::handlers::{
 pub fn routes(route: &mut Router) {
     route.get("/settings/users", users::index);
     route.post("/settings/users", users::store);
-    route.get("/settings/users/congressus-roles", congressus_roles::index);
-    route.post("/settings/users/congressus-roles", congressus_roles::store);
-    route.post("/settings/users/congressus-roles/sync", congressus_role_syncs::store);
-    route.put("/settings/users/congressus-roles/{mapping}", congressus_roles::update);
-    route.delete("/settings/users/congressus-roles/{mapping}", congressus_roles::destroy);
-    route.post(
-        "/settings/users/role-proposals/confirmation",
-        role_proposal_batches::store,
-    );
-    route.post(
-        "/settings/users/role-proposals/{proposal}/confirmation",
-        role_proposal_confirmations::store,
-    );
-    route.post(
-        "/settings/users/role-proposals/{proposal}/dismissal",
-        role_proposal_dismissals::store,
-    );
+    route.post("/settings/users/list", invitation_lists::store);
     route.put("/settings/users/hardware-key", hardware_key::update);
     route.post("/settings/users/{user}/invitation", user_invitations::store);
     route.put("/settings/users/{user}/role", roles::update);

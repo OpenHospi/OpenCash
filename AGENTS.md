@@ -137,7 +137,9 @@ Another bookkeeping package is prior art, never the oracle.
   `npm run types:check` and `npm run build`, as CI does.
 - The local gate before a pull request: `cargo fmt --check`,
   `cargo clippy --all-targets -- -D warnings`, `cargo test`,
-  `npm run types:check`, `npm run check`, `npm run build`, and the docs-site
+  `npm run types:check`, `npm run check`, `npm run build`,
+  `scripts/release/changelog.sh --check` (every fragment is a Markdown list
+  item, as CI's guards job checks), and the docs-site
   `npm run types:check` and `npm run build` when a page it renders changed
   (`docs/`, `docs-site/`).
 - Generate a migration: `scripts/dev/with-scratch-services.sh <scratch dir>

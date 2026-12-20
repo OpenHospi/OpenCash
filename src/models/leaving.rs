@@ -305,8 +305,6 @@ impl Vereniging {
 /// is not here.
 pub const TENANT_TABLES: &[&str] = &[
     "vereniging_logos",
-    "congressus_role_proposals",
-    "congressus_role_mappings",
     "congressus_collections",
     "congressus_invoices",
     "congressus_revenue_accounts",

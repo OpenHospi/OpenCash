@@ -16,7 +16,7 @@ use opencash_bank::{
 };
 
 use super::file::BankFile;
-use super::line::{BankLine, BankLineId, LineDetails};
+use super::line::{BankLine, BankLineId, BankValues, LineDetails};
 use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, LedgerPolicy, User, UserId, VerenigingId};
@@ -319,7 +319,14 @@ impl BankStatement {
                 Some(stored) => {
                     let details = LineDetails::of(key, line);
                     stored
-                        .take_bank_values(civil(line.booking_date)?, line.amount.cents(), details, source)
+                        .take_bank_values(
+                            BankValues {
+                                booked_on: civil(line.booking_date)?,
+                                cents: line.amount.cents(),
+                                details,
+                            },
+                            source,
+                        )
                         .await?;
                 }
                 None if civil(line.booking_date)? >= from => new.push(line),

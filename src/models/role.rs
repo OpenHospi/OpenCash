@@ -210,22 +210,6 @@ impl Role {
         Self::appoint(actor, old).await
     }
 
-    /// Makes a bestuurslid or aspirant-penningmeester whom a mapped Congressus group proposed
-    /// penningmeester; the proposal stands in for the first bestuurslid.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `403` when `actor` is not in the bestuur or is the user, and a `404` when the user
-    /// is neither a bestuurslid nor an aspirant-penningmeester.
-    // NOTE: decision 1 on #56 (2026-12-19): any other bestuurslid confirms the group's proposal.
-    pub async fn appoint_penningmeester(actor: &User, user: UserId) -> laravel::Result<()> {
-        actor.authorize(RolePolicy::appoint, ()).await?;
-        (actor.id != user).then_some(()).or_abort(403)?;
-        let old = Self::locked(actor, user, Self::candidates()).await?;
-
-        Self::appoint(actor, old).await
-    }
-
     /// Ends `old` and gives its user the penningmeester role that replaces it.
     async fn appoint(actor: &User, mut old: Self) -> laravel::Result<()> {
         let user = old.user_id;

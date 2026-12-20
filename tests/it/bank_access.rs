@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use app::encryption::rotation::ReplaceDataKey;
+use app::encryption::{self, rotation::ReplaceDataKey};
 use app::models::{
-    Account, AuditAction, AuditRecord, BankAccount, BankFile, Grant, Kostenplaats, KostenplaatsId, Role, User,
-    VerenigingId,
+    Account, AuditAction, AuditRecord, BankAccount, BankFile, BankValues, Grant, Kostenplaats, KostenplaatsId, Role,
+    User, VerenigingId,
 };
+use laravel::db;
 use laravel::queue;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -335,4 +336,60 @@ async fn only_the_penningmeester_changes_a_bank_accounts_kostenplaats(app: Appli
     assert_eq!((bank_owner(a).await?, bank_owner(b).await?), (None, None));
 
     Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.1 and 5.2 (#1105): the bank's values beside a booked line are a field
+// of the vereniging like the line's own, so a new data key re-encrypts them too.
+#[laravel::test]
+async fn a_new_data_key_keeps_the_banks_values_of_a_booked_line_readable(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "a_new_data_key_keeps_the_banks_values", 4, &[], async |app| {
+        let (a, pen) = super::encryption::vereniging(app, "A", "pen@example.test").await?;
+        register_and_import(app, a, &pen, 1).await;
+        let line = lines(a).await?.remove(0);
+        let contributie = number(a, "8000").await?;
+        app.post(format!("/te-verwerken/{}/boeking", line.id))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(json!({ "account": contributie, "description": "Contributie" }))
+            .await
+            .assert_redirect();
+        let bank = a
+            .scope(async || {
+                Ok::<_, laravel::Error>(BankValues {
+                    booked_on: line.booked_on,
+                    cents: line.cents,
+                    details: line.decrypt_details().await?,
+                })
+            })
+            .await?;
+        let id = line.id;
+        let record = format!("bank_lines/{id}/bank_changes");
+        let sealed = encryption::encrypt(a, &record, &serde_json::to_vec(&bank)?).await?;
+        a.scope(async || {
+            db::query!("UPDATE bank_lines SET bank_changes = {sealed} WHERE id = {id}")
+                .update()
+                .await
+                .map(drop)
+        })
+        .await?;
+
+        let _queue = queue::fake();
+        for finish in [false, true] {
+            app.job(ReplaceDataKey { vereniging: a, finish })
+                .await
+                .assert_succeeded();
+            app.travel(16.minutes());
+        }
+
+        let after = lines(a).await?;
+        let stored = after.iter().find(|stored| stored.id == id).expect("the booked line");
+        assert_ne!(stored.bank_changes.as_deref(), Some(sealed.as_slice()), "re-encrypted");
+        let read = app
+            .scope(async || a.scope(async || stored.bank_values().await).await)
+            .await?;
+        assert_eq!(read, Some(bank));
+
+        Ok(())
+    })
+    .await
 }
