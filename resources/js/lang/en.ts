@@ -407,7 +407,7 @@ const en: Messages = {
         accountSideKept: 'This account has bookings and stays on the same side of the balance sheet.',
         accountBalance: 'This account has a balance in an open financial year. Transfer it first.',
         accountCongressusDebiteuren:
-            'Payments through Congressus go on Debiteuren. First clear the Congressus website profile under Koppelingen, Mollie.',
+            'Payments through Congressus go on Debiteuren. First clear the Congressus website profile in the Mollie settings.',
         accountNumberLength: 'Choose a length of 4 to 6 digits, not shorter than now.',
         twoLines: 'A journal entry has at least two lines.',
         debitOrCredit: 'Fill in debit or credit, not both.',
@@ -1515,7 +1515,7 @@ const en: Messages = {
         noticeAll: 'Notice to every association',
         noticeTitle: (name: string) => `Notice to ${name}`,
         noticeAllTitle: 'Notice to every association',
-        noticeLine: 'The board and the general address receive it by e-mail.',
+        noticeLine: 'The board and the general e-mail address of the association receive it by e-mail.',
         noticeSubject: 'Subject',
         noticeBody: 'Message',
         noticeSend: 'Send',
@@ -2043,7 +2043,6 @@ const en: Messages = {
     vereniging: {
         name: 'Name',
         kvk: 'KvK number',
-        notices: 'Address for notices',
         noKvk: 'No KvK number',
         kvkWhy: 'Is the KvK number wrong?',
         kvkAdd: 'Add the KvK number',
@@ -2139,6 +2138,7 @@ const en: Messages = {
         nameEn: 'Name in English',
         nameEnHint: 'Left empty, it takes the Dutch name.',
         offSide: 'The first digit does not fit the side of the RGS code.',
+        mollieSettings: 'Open the Mollie settings',
         confirmSide: 'Use this number anyway',
         loading: 'Loading RGS codes…',
         searchCode: 'Search by RGS code',
@@ -2432,7 +2432,7 @@ const en: Messages = {
             roleAddress:
                 "Create the Recommand account on the association's general or board address, so a change of board leaves the link as it is.",
             peppolId: (id: string) => `Receives on ${id}`,
-            noPeppolId: 'No document received yet.',
+            noPeppolId: 'No company in the team receives over Peppol yet.',
             fetchedAt: (at: string) => `Last fetched ${at}`,
             fetchingNow: 'Fetching…',
             fetch: 'Fetch now',
@@ -2446,11 +2446,6 @@ const en: Messages = {
             } as Record<string, string>,
             refused: 'Not read',
             unknownSender: 'Unknown sender',
-            webhook: 'Webhook',
-            webhookWhy:
-                'In Recommand, under Webhooks, make a webhook with this address and this secret, and OpenCash fetches a new invoice at once. Without a webhook OpenCash fetches every day.',
-            webhookUrl: 'Address',
-            webhookSecret: 'Secret',
             disconnectConfirm:
                 'OpenCash revokes its access to the team at Recommand and fetches no more invoices. What was read stays.',
         },
@@ -2565,6 +2560,11 @@ const en: Messages = {
         endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
         apps: {
             caption: 'Connected apps',
+            scopes: {
+                declaraties: 'Submit and view own expense claims',
+                'boekhouding:lezen': 'Read the bookkeeping',
+                'boekhouding:schrijven': 'Change the bookkeeping',
+            },
             none: 'You have no connected apps.',
             hint: (address: string) =>
                 `You connect an app such as Claude from the app itself, with the address ${address}.`,

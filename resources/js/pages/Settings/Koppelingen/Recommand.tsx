@@ -9,15 +9,13 @@ import { Hint } from '@/components/hint';
 import { Disconnect, type Integration, IntegrationPage } from '@/components/integration';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 
-/** The linked team and how fetching goes; no token reaches the page, the webhook only for the penningmeester. */
+/** The linked team and how fetching goes; no token or secret reaches the page. */
 interface Details {
     team: string;
     connectedAt: string;
-    /** The Peppol address the last fetched document came in on. */
+    /** The Peppol IDs of the team's companies that receive over Peppol. */
     peppolId: string | null;
     fetchedAt: string | null;
     outcome: 'fetched' | 'refused_token' | 'unreachable' | 'unreadable' | 'refused' | null;
@@ -26,7 +24,6 @@ interface Details {
     relink: boolean;
     /** Documents the reader refused, newest first. */
     refused: { id: number; sender: string | null; reason: string; fetchedAt: string }[];
-    webhook: { url: string; secret: string } | null;
 }
 
 interface Props {
@@ -121,29 +118,6 @@ export default function Recommand({ integration, details, canEdit }: Props) {
                             </li>
                         ))}
                     </ul>
-                </section>
-            )}
-            {details?.webhook && (
-                <section aria-labelledby="recommand-webhook" className="flex max-w-xl flex-col gap-3">
-                    <h4 id="recommand-webhook" className="flex items-center gap-1 text-sm font-medium">
-                        {r.webhook}
-                        <Hint text={r.webhookWhy} />
-                    </h4>
-                    <Field>
-                        <FieldLabel htmlFor="recommand-webhook-url">{r.webhookUrl}</FieldLabel>
-                        <Input id="recommand-webhook-url" readOnly className="font-mono" value={details.webhook.url} />
-                    </Field>
-                    <Field>
-                        <FieldLabel htmlFor="recommand-webhook-secret">{r.webhookSecret}</FieldLabel>
-                        <Input
-                            id="recommand-webhook-secret"
-                            readOnly
-                            autoComplete="off"
-                            spellCheck={false}
-                            className="font-mono"
-                            value={details.webhook.secret}
-                        />
-                    </Field>
                 </section>
             )}
             {integration.available && integration.eligible && (

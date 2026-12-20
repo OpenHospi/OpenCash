@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The vereniging's own details: its name and the address for notices, which the bestuur changes,
+//! The vereniging's own details: its name and the general e-mail address, which the bestuur changes,
 //! and its KvK number, which only the OpenCash team changes.
 
 use laravel::auth::policy;
@@ -25,9 +25,9 @@ impl VerenigingPolicy {
 }
 
 impl Vereniging {
-    /// Changes the name and the address for notices of `actor`'s vereniging, with an audit record,
-    /// and tells every bestuurslid, the address for notices and, when it changed, the old address what
-    /// changed. Returns whether anything changed.
+    /// Changes the name and the general e-mail address of `actor`'s vereniging, with an audit record,
+    /// and tells every bestuurslid what changed, and the old general address when it changed.
+    /// Returns whether anything changed.
     ///
     /// # Errors
     ///

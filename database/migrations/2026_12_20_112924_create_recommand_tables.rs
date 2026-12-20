@@ -59,10 +59,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("team_name");
             // Encrypted as record `recommand_connections/<id>/refresh_token`.
             table.binary("refresh_token");
-            // The secret Recommand signs webhook calls with, which the penningmeester enters there;
-            // encrypted as record `recommand_connections/<id>/webhook_secret`.
+            // The secret Recommand signs webhook calls with, which OpenCash gives it when it
+            // registers its webhook; encrypted as record `recommand_connections/<id>/webhook_secret`.
             table.binary("webhook_secret");
-            // The Peppol address the last fetched document came in on; encrypted as record
+            // Recommand's id of that webhook, until a fetch registered it.
+            table.text("webhook_id").nullable();
+            // The Peppol IDs of the team's companies; encrypted as record
             // `recommand_connections/<id>/peppol_id`.
             table.binary("peppol_id").nullable();
             table.foreign_id("connected_by").references("users");
@@ -78,7 +80,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             );
             table.check(
                 "recommand_connections_team_check",
-                db::raw!("length(team_id) BETWEEN 1 AND 128"),
+                db::raw!("length(team_id) BETWEEN 1 AND 128 AND length(webhook_id) BETWEEN 1 AND 128"),
             );
             table.unique(["vereniging_id"]);
             table.unique(["team_id"]);

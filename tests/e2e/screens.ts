@@ -136,6 +136,7 @@ export const screens: Screen[] = [
         path: `/_fixtures/instellingen/mcp${state && `?state=${state}`}`,
     })),
     { slug: 'mcp-bestuur', path: '/_fixtures/instellingen/mcp?role=bestuur' },
+    { slug: 'mcp-aspirant', path: '/_fixtures/instellingen/mcp?role=aspirant' },
     ...['', 'verlopen', 'leeg'].map((state) => ({
         slug: `congressus${state && `-${state}`}`,
         path: `/_fixtures/instellingen/congressus${state && `?state=${state}`}`,

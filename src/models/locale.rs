@@ -6,7 +6,8 @@ use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 
 /// Lists the languages of the interface; Dutch is the default.
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "lowercase")]
 pub enum Locale {
     #[default]

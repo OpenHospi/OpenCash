@@ -32,7 +32,8 @@ number; a second claim goes to review. No invite codes, no captcha at launch.
 
 There are two signup limits, both configuration values: 3 administrations
 per IP address per 24 hours and 200 per day in total. At least two volunteers review, with a signed
-confidentiality commitment and a hardware security key; (owner, 2026-12-15).
+confidentiality commitment, signing in with the stichting's Google Workspace,
+which enforces a passkey second step (owner, 2026-12-15; #418, #520).
 
 **Why:** owner decision, 2026-12-14, after research into the abuse risks
 of a free signup (invitation spam, KvK squatting) and ASVS 5.0 2.4.1.

@@ -102,11 +102,11 @@
         "body": ":name heeft de gegevens van :vereniging gewijzigd:",
         "fields": {
             "name": "de naam",
-            "notices": "het adres voor meldingen",
+            "notices": "het algemene e-mailadres van de vereniging",
             "kvk": "een KvK-nummer aangevraagd, dat geldt zodra het OpenCash-team het goedkeurt"
         },
         "unexpected": "Niet verwacht? Bekijk de gegevens en neem contact op met het bestuur.",
-        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het adres voor meldingen van de vereniging is."
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het algemene e-mailadres van de vereniging is."
     },
     "recovery_codes_renewed": {
         "subject": "Nieuwe herstelcodes voor het account van :name",
@@ -232,7 +232,7 @@
     "notice": {
         "subject": "Bericht van OpenCash",
         "intro": "De stichting achter OpenCash stuurt dit bericht aan het bestuur van :vereniging.",
-        "why": "Je krijgt dit bericht omdat je een bestuursrol hebt bij :vereniging in OpenCash, of omdat dit het algemene adres van :vereniging is."
+        "why": "Je krijgt dit bericht omdat je een bestuursrol hebt bij :vereniging in OpenCash, of omdat dit het algemene e-mailadres van :vereniging is."
     },
     "suspended": {
         "subject": "OpenCash heeft de administratie van :vereniging beperkt",
@@ -320,7 +320,7 @@
         "title": "Jullie KvK-nummer is goedgekeurd",
         "body": "Het OpenCash-team heeft het KvK-nummer van :vereniging goedgekeurd. Het staat nu onder Instellingen, Vereniging.",
         "reply": "Vragen? Antwoord op deze e-mail.",
-        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het adres voor meldingen van de vereniging is."
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het algemene e-mailadres van de vereniging is."
     },
     "kvk_rejected": {
         "subject": "Het KvK-nummer van :vereniging is afgewezen",
@@ -328,7 +328,7 @@
         "body": "Het OpenCash-team heeft het KvK-nummer dat :vereniging aanvroeg afgewezen. Een ander nummer vraag je aan onder Instellingen, Vereniging.",
         "reason": "Reden",
         "reply": "Vragen? Antwoord op deze e-mail.",
-        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het adres voor meldingen van de vereniging is."
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het algemene e-mailadres van de vereniging is."
     },
     "team_answer": {
         "subject": "Antwoord van :vereniging",

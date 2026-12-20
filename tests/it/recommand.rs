@@ -38,7 +38,9 @@ const TEAM: &str = "team_synthetic01";
 const REFRESH: &str = "ort_SyntheticRecommandRefresh01";
 const NEXT_REFRESH: &str = "ort_SyntheticRecommandRefresh02";
 const ACCESS: &str = "SyntheticRecommandAccess01";
-const SCOPES: &str = "exchange.documents.read exchange.documents.mark_as_read";
+const SCOPES: &str = "exchange.documents.read exchange.documents.mark_as_read exchange.companies.read \
+                      exchange.webhooks.write exchange.webhooks.delete";
+const WEBHOOK: &str = "wh_synthetic01";
 
 /// Recommand's token answer, granting `teams` as `(id, scope)`.
 fn tokens(refresh: &str, teams: &[(&str, &str)]) -> Value {
@@ -63,14 +65,23 @@ fn entry(id: &str, kind: &str) -> Value {
         "direction": "incoming",
         "type": kind,
         "senderId": "0106:00000001",
-        "receiverId": "0106:00000002",
         "readAt": null,
         "createdAt": "2026-11-03T09:30:00Z",
     })
 }
 
-/// Fakes Recommand with `token` at its token endpoint, `inbox` and the raw XML of every document.
-fn recommand(token: impl Into<client::FakeHandler>, inbox: Vec<Value>, xml: &str) -> client::HttpFake {
+/// The team's companies: one that receives over Peppol and one that only sends.
+fn companies() -> Value {
+    json!({ "success": true, "companies": [
+        { "id": "c_synthetic01", "name": "Synthetische Studievereniging", "enterpriseNumberScheme": "0106",
+          "enterpriseNumber": "00000002", "vatNumber": "NL000000002B01", "isSmpRecipient": true },
+        { "id": "c_synthetic02", "name": "Synthetische Commissie", "enterpriseNumberScheme": "0106",
+          "enterpriseNumber": "00000003", "vatNumber": "NL000000003B01", "isSmpRecipient": false },
+    ] })
+}
+
+/// Fakes OpenBao, then Recommand's webhooks with `webhooks` before the rest.
+fn fake(webhooks: impl Into<client::FakeHandler>) -> client::HttpFake {
     let openbao = laravel::config()
         .section::<app::config::services::OpenBao>()
         .address
@@ -78,6 +89,13 @@ fn recommand(token: impl Into<client::FakeHandler>, inbox: Vec<Value>, xml: &str
         .to_owned();
     client::fake()
         .allow_stray_requests([format!("{openbao}/*")])
+        .with(&format!("{API}/v1/webhooks"), webhooks)
+        .with(&format!("{API}/v1/companies"), companies())
+}
+
+/// Fakes Recommand with `token` at its token endpoint, `inbox` and the raw XML of every document.
+fn recommand(token: impl Into<client::FakeHandler>, inbox: Vec<Value>, xml: &str) -> client::HttpFake {
+    fake(json!({ "success": true, "webhook": { "id": WEBHOOK } }))
         .with(&format!("{API}/core/oauth/token"), token)
         .with(&format!("{API}/core/oauth/revoke"), json!({}))
         .with(
@@ -230,17 +248,13 @@ async fn the_penningmeester_links_recommand_and_the_token_stays_encrypted(app: A
     let inertia = page.assert_inertia();
     let details = inertia.prop("details").cloned().expect("the connection");
     assert_eq!(details["team"], "Synthetische Studievereniging");
-    let secret = details["webhook"]["secret"]
-        .as_str()
-        .expect("the webhook secret")
-        .to_owned();
+    assert!(details.get("webhook").is_none(), "the penningmeester copies no webhook");
+    let secret = a
+        .scope(async || stored.decrypt_text("webhook_secret", &stored.webhook_secret).await)
+        .await?;
     assert_eq!(secret.len(), 64);
-    assert!(
-        details["webhook"]["url"]
-            .as_str()
-            .is_some_and(|url| url.ends_with(&format!("/api/webhooks/recommand/{}", stored.id)))
-    );
     assert!(!page.text().contains(REFRESH), "the page holds the token");
+    assert!(!page.text().contains(&secret), "the page holds the webhook secret");
 
     Ok(())
 }
@@ -379,10 +393,13 @@ async fn only_the_penningmeester_links_fetches_and_unlinks(app: Application) -> 
     }
     let back = link(&app, cast.id, &cast.pen, ANSWER).await;
     assert_eq!(outcome(&app, &back, cast.id, &cast.pen).await, "connected");
-    // A bestuurslid sees the page, without the webhook's secret.
+    // A bestuurslid sees the page.
     let page = as_user(app.get(SETTINGS), cast.id, &cast.bestuurslid).await;
-    let details = page.assert_inertia().prop("details").cloned().expect("the connection");
-    assert_eq!(details["webhook"], Value::Null);
+    assert!(
+        page.assert_inertia()
+            .prop("details")
+            .is_some_and(|details| !details.is_null())
+    );
 
     Ok(())
 }
@@ -441,12 +458,34 @@ async fn a_fetch_keeps_each_e_invoice_once_in_te_verwerken_and_marks_it_read(app
     inbox.assert_inertia().equals("inbox.0.cents", 17_550);
     let page = as_user(app.get(SETTINGS), a, &pen).await;
     let details = page.assert_inertia().prop("details").cloned().expect("the connection");
-    assert_eq!(details["peppolId"], "0106:00000002");
+    assert_eq!(details["peppolId"], "0106:00000002", "only the company that receives");
+    // NOTE: Recommand OpenAPI, `POST /api/v1/webhooks`: the URL, and the secret that signs calls.
+    let secret = a
+        .scope(async || stored.decrypt_text("webhook_secret", &stored.webhook_secret).await)
+        .await?;
+    let registration = format!("/api/webhooks/recommand/{}", stored.id);
+    http.assert_sent(|sent: &Request| {
+        sent.method() == Method::POST
+            && sent.url() == format!("https://{API}/v1/webhooks")
+            && sent.has_header("recommand-team", TEAM)
+            && sent.data()["secret"] == secret.as_str()
+            && sent.data()["url"]
+                .as_str()
+                .is_some_and(|url| url.ends_with(&registration))
+    });
+    assert_eq!(stored.webhook_id.as_deref(), Some(WEBHOOK));
 
-    // A second fetch of the same inbox, as when marking read failed, keeps nothing twice.
+    // A second fetch of the same inbox, as when marking read failed, keeps nothing twice, and
+    // registers no second webhook.
     RecommandConnection::fetch(a).await?;
     assert_eq!(documents(a).await?.len(), 1);
     assert_eq!(received(a).await?.len(), 2);
+    let registrations = http
+        .sent()
+        .iter()
+        .filter(|sent| sent.method() == Method::POST && sent.url().ends_with("/v1/webhooks"))
+        .count();
+    assert_eq!(registrations, 1);
 
     // Nothing reached the other vereniging.
     assert!(documents(b).await?.is_empty());
@@ -615,17 +654,56 @@ async fn a_signed_webhook_queues_a_fetch_and_a_forged_one_nothing(app: Applicati
 async fn unlinking_revokes_the_grant_and_keeps_what_was_read(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     linked(&app, a, &pen).await?;
-    let http = recommand(tokens(REFRESH, &[(TEAM, SCOPES)]), vec![], "");
+    {
+        let _http = recommand(tokens(REFRESH, &[(TEAM, SCOPES)]), vec![], "");
+        RecommandConnection::fetch(a).await?;
+    }
+    let http = recommand(tokens(NEXT_REFRESH, &[(TEAM, SCOPES)]), vec![], "");
 
     as_user(app.delete(RECOMMAND), a, &pen)
         .await
         .assert_redirect_to(SETTINGS);
 
+    // NOTE: Recommand OpenAPI, `DELETE /api/v1/webhooks/{webhookId}`.
     http.assert_sent(|sent: &Request| {
-        sent.url() == format!("https://{API}/core/oauth/revoke") && sent.data()["token"] == REFRESH
+        sent.method() == Method::DELETE
+            && sent.url() == format!("https://{API}/v1/webhooks/{WEBHOOK}")
+            && sent.has_header("recommand-team", TEAM)
+    });
+    // The refresh token spent on the deletion rotated; its successor is the one revoked.
+    http.assert_sent(|sent: &Request| {
+        sent.url() == format!("https://{API}/core/oauth/revoke") && sent.data()["token"] == NEXT_REFRESH
     });
     assert!(connection(a).await?.is_none());
     assert_eq!(actions(a, AuditAction::RecommandDisconnected).await?, 1);
+
+    Ok(())
+}
+
+// NOTE: no specification governs this: our own design. A registration Recommand refused is tried
+// again by the next fetch, and the fetch shows the refusal meanwhile.
+#[laravel::test]
+async fn a_webhook_registration_that_failed_is_tried_again_by_the_next_fetch(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    linked(&app, a, &pen).await?;
+    {
+        let _http = fake(client::response().status(503).json(json!({ "success": false })))
+            .with(
+                &format!("{API}/core/oauth/token"),
+                tokens(NEXT_REFRESH, &[(TEAM, SCOPES)]),
+            )
+            .with(&format!("{API}/v1/inbox"), json!({ "success": true, "documents": [] }));
+        assert!(RecommandConnection::fetch(a).await.is_err());
+    }
+    let stored = connection(a).await?.expect("a connection");
+    assert_eq!(stored.webhook_id, None);
+    assert_eq!(stored.fetch_outcome, Some(FetchOutcome::Unreachable));
+
+    let _http = recommand(tokens(REFRESH, &[(TEAM, SCOPES)]), vec![], "");
+    RecommandConnection::fetch(a).await?;
+    let stored = connection(a).await?.expect("a connection");
+    assert_eq!(stored.webhook_id.as_deref(), Some(WEBHOOK));
+    assert_eq!(stored.fetch_outcome, Some(FetchOutcome::Fetched));
 
     Ok(())
 }

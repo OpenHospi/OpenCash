@@ -20,19 +20,30 @@ const github = 'https://github.com/OpenHospi/OpenCash';
  * The repository files the Technisch part publishes where they stand, with the language each is
  * written in. Every other file of the repository stays out of the site, docs/specs/ included.
  */
-const technical: { file: string; title: string; lang: 'nl' | 'en'; concept?: boolean }[] = [
-    { file: 'docs/ARCHITECTURE.md', title: 'Architectuur (concept v0)', lang: 'nl' },
-    { file: 'docs/rules-as-code.md', title: 'Rules as code', lang: 'en' },
-    { file: 'docs/operations/database.md', title: 'PostgreSQL', lang: 'en' },
-    { file: 'docs/operations/openbao.md', title: 'OpenBao', lang: 'en' },
-    { file: 'docs/release.md', title: 'Release checklist', lang: 'en' },
-    { file: 'SECURITY.md', title: 'Security policy', lang: 'en' },
-    { file: 'CONTRIBUTING.md', title: 'Contributing and the DCO', lang: 'en' },
-    { file: 'docs/legal/verwerkersovereenkomst.md', title: 'Verwerkersovereenkomst', lang: 'nl', concept: true },
-    { file: 'docs/legal/privacyverklaring.md', title: 'Privacyverklaring', lang: 'nl', concept: true },
-    { file: 'docs/legal/privacy-statement.md', title: 'Privacy statement', lang: 'en', concept: true },
-    { file: 'docs/legal/belangenafweging.md', title: 'Belangenafweging', lang: 'nl', concept: true },
-    { file: 'docs/legal/geheimhoudingsverklaring.md', title: 'Geheimhoudingsverklaring', lang: 'nl', concept: true },
+type Group = 'Technisch' | 'Beheer' | 'Juridisch';
+
+const technical: { file: string; title: string; lang: 'nl' | 'en'; group: Group; concept?: boolean }[] = [
+    { file: 'docs/README.md', title: 'Overview', lang: 'en', group: 'Technisch' },
+    { file: 'docs/ARCHITECTURE.md', title: 'Architecture (draft)', lang: 'en', group: 'Technisch' },
+    { file: 'docs/rules-as-code.md', title: 'Rules as code', lang: 'en', group: 'Technisch' },
+    { file: 'docs/release.md', title: 'Release checklist', lang: 'en', group: 'Technisch' },
+    { file: 'CONTRIBUTING.md', title: 'Contributing and the DCO', lang: 'en', group: 'Technisch' },
+    { file: 'SECURITY.md', title: 'Security policy', lang: 'en', group: 'Technisch' },
+    { file: 'docs/operations/database.md', title: 'PostgreSQL', lang: 'en', group: 'Beheer' },
+    { file: 'docs/operations/openbao.md', title: 'OpenBao', lang: 'en', group: 'Beheer' },
+    { file: 'docs/operations/sentry.md', title: 'Sentry', lang: 'en', group: 'Beheer' },
+    { file: 'docs/operations/incident.md', title: 'Security incident', lang: 'en', group: 'Beheer' },
+    { file: 'docs/legal/verwerkersovereenkomst.md', title: 'Verwerkersovereenkomst', lang: 'nl', group: 'Juridisch' },
+    { file: 'docs/legal/privacyverklaring.md', title: 'Privacyverklaring', lang: 'nl', group: 'Juridisch' },
+    { file: 'docs/legal/privacy-statement.md', title: 'Privacy statement', lang: 'en', group: 'Juridisch' },
+    { file: 'docs/legal/belangenafweging.md', title: 'Belangenafweging', lang: 'nl', group: 'Juridisch' },
+    {
+        file: 'docs/legal/geheimhoudingsverklaring.md',
+        title: 'Geheimhoudingsverklaring',
+        lang: 'nl',
+        group: 'Juridisch',
+        concept: true,
+    },
 ];
 const published = new Set(technical.map((page) => page.file));
 const english = new Set(technical.filter((page) => page.lang === 'en').map((page) => page.file));
@@ -106,11 +117,17 @@ function diagrams(md: MarkdownIt) {
         const token = tokens[index];
         if (token.info.trim() !== 'mermaid') return fence(tokens, index, options, env, self);
         const page = (env as { relativePath?: string }).relativePath ?? '';
+        const line = (token.map?.[0] ?? 0) + 1;
+        // NOTE: mermaid turns accTitle into the SVG's <title> and aria-labelledby, the name
+        // WCAG 2.2 1.1.1 asks of an image (axe svg-img-alt).
+        if (!/^\s*accTitle\s*:\s*\S/m.test(token.content)) {
+            throw new Error(`${page}:${line}: mermaid: a diagram needs an accTitle line`);
+        }
         try {
             const { svg } = mermaid.renderSync(token.content, { id: `diagram-${index}` });
             return `<div class="diagram">${svg}</div>\n`;
         } catch (error) {
-            throw new Error(`${page}:${(token.map?.[0] ?? 0) + 1}: mermaid: ${(error as Error).message}`);
+            throw new Error(`${page}:${line}: mermaid: ${(error as Error).message}`);
         }
     };
 }
@@ -158,20 +175,15 @@ function checkHomeLinks(outDir: string) {
     if (dead.length) throw new Error(`The home page links to missing pages or headings: ${dead.join(', ')}`);
 }
 
-const technischSidebar: DefaultTheme.SidebarItem[] = [
-    {
-        text: 'Technisch',
-        items: technical
-            .filter((page) => !page.concept)
-            .map((page) => ({ text: page.title, link: `/${page.file.replace(/\.md$/, '')}` })),
-    },
-    {
-        text: 'Juridisch (concept)',
-        items: technical
-            .filter((page) => page.concept)
-            .map((page) => ({ text: `${page.title} (concept)`, link: `/${page.file.replace(/\.md$/, '')}` })),
-    },
-];
+const technischSidebar: DefaultTheme.SidebarItem[] = (['Technisch', 'Beheer', 'Juridisch'] as const).map((group) => ({
+    text: group,
+    items: technical
+        .filter((page) => page.group === group)
+        .map((page) => ({
+            text: page.concept ? `${page.title} (concept)` : page.title,
+            link: `/${page.file.replace(/\.md$/, '')}`,
+        })),
+}));
 
 const handleiding: DefaultTheme.SidebarItem[] = [
     {
@@ -359,7 +371,7 @@ export default defineConfig({
             themeConfig: {
                 nav: [
                     { text: 'Handleiding', link: '/handleiding/aan-de-slag', activeMatch: '^/handleiding/' },
-                    { text: 'Technisch', link: '/docs/ARCHITECTURE', activeMatch: '^/(docs|SECURITY|CONTRIBUTING)' },
+                    { text: 'Technisch', link: '/docs/README', activeMatch: '^/(docs|SECURITY|CONTRIBUTING)' },
                 ],
                 sidebar: {
                     '/handleiding/': handleiding,
@@ -397,7 +409,7 @@ export default defineConfig({
             themeConfig: {
                 nav: [
                     { text: 'Manual', link: '/en/manual/getting-started', activeMatch: '^/en/manual/' },
-                    { text: 'Technical', link: '/docs/ARCHITECTURE' },
+                    { text: 'Technical', link: '/docs/README' },
                 ],
                 sidebar: { '/en/manual/': manual },
                 outline: { label: 'On this page', level: [2, 3] },

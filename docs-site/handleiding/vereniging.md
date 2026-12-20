@@ -3,15 +3,15 @@
 
 # Gegevens van de vereniging
 
-Kies **Instellingen**, **Vereniging**. Je ziet de naam van de vereniging, het adres voor meldingen en het KvK-nummer.
+Kies **Instellingen**, **Vereniging**. Je ziet de naam van de vereniging, het algemene e-mailadres van de vereniging en het KvK-nummer.
 
 ![De gegevens van de vereniging in de instellingen](/screenshots/nl/vereniging.webp)
 
-## Naam en adres voor meldingen wijzigen
+## Naam en algemeen e-mailadres wijzigen
 
-De penningmeester en elk bestuurslid wijzigen de naam en het adres voor meldingen. Pas ze aan en kies **Opslaan**. Elk bestuurslid krijgt een e-mail met wie wat heeft gewijzigd; het adres voor meldingen krijgt hem ook, en bij een nieuw adres ook het oude.
+De penningmeester en elk bestuurslid wijzigen de naam en het **Algemeen e-mailadres van de vereniging**. Pas ze aan en kies **Opslaan**. Elk bestuurslid krijgt een e-mail met wie wat heeft gewijzigd; het algemene e-mailadres krijgt hem ook, en bij een nieuw adres ook het oude.
 
-Het adres voor meldingen krijgt elke melding van OpenCash aan het bestuur, zoals een einddatum of een bericht van het OpenCash-team. Kies een adres dat bij een nieuw bestuur blijft, zoals `bestuur@` van je vereniging.
+Het algemene e-mailadres krijgt elke melding van OpenCash aan het bestuur, zoals een einddatum of een bericht van het OpenCash-team. Kies een adres dat bij een nieuw bestuur blijft, zoals `bestuur@` van je vereniging.
 
 De aspirant-penningmeester ziet de gegevens maar wijzigt niets.
 
@@ -25,7 +25,7 @@ Heeft jullie vereniging zich zonder KvK-nummer aangemeld, dan voegen de penningm
 
 1. Vul onder **KvK-nummer toevoegen** het nummer van 8 cijfers in en kies **Opzoeken**.
 2. OpenCash zoekt het nummer op en toont de naam en plaats waarmee het bij de KVK staat ingeschreven, naast de naam van jullie vereniging. Klopt het, kies dan **Aanvragen**. Anders kies je **Ander nummer**.
-3. Het OpenCash-team keurt de aanvraag goed of af. Tot dan staat het nummer als aangevraagd. Het bestuur en het adres voor meldingen krijgen een e-mail bij de aanvraag en bij het besluit.
+3. Het OpenCash-team keurt de aanvraag goed of af. Tot dan staat het nummer als aangevraagd. Het bestuur en het algemene e-mailadres krijgen een e-mail bij de aanvraag en bij het besluit.
 
 Een nummer dat de KVK niet kent, of dat een andere administratie in OpenCash al heeft, kun je niet aanvragen. Heeft niemand van jullie nog toegang tot die administratie, dan vraag je een [overname](https://opencash.nl/overname) aan.
 

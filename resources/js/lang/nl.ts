@@ -415,7 +415,7 @@ const nl = {
         accountSideKept: 'Deze rekening heeft boekingen en blijft aan dezelfde kant van de balans.',
         accountBalance: 'Deze rekening heeft een saldo in een open boekjaar. Boek het eerst over.',
         accountCongressusDebiteuren:
-            'Betalingen via Congressus komen op Debiteuren. Haal eerst het websiteprofiel van Congressus weg onder Koppelingen, Mollie.',
+            'Betalingen via Congressus komen op Debiteuren. Haal eerst het websiteprofiel van Congressus weg in de Mollie-instellingen.',
         accountNumberLength: 'Kies een lengte van 4 tot en met 6 cijfers, niet korter dan nu.',
         twoLines: 'Een memoriaal heeft minstens twee regels.',
         debitOrCredit: 'Vul debet of credit in, niet allebei.',
@@ -1524,7 +1524,7 @@ const nl = {
         noticeAll: 'Bericht aan alle verenigingen',
         noticeTitle: (name: string) => `Bericht aan ${name}`,
         noticeAllTitle: 'Bericht aan alle verenigingen',
-        noticeLine: 'Het bestuur en het algemene adres krijgen het per e-mail.',
+        noticeLine: 'Het bestuur en het algemene e-mailadres van de vereniging krijgen het per e-mail.',
         noticeSubject: 'Onderwerp',
         noticeBody: 'Bericht',
         noticeSend: 'Versturen',
@@ -2033,7 +2033,6 @@ const nl = {
     vereniging: {
         name: 'Naam',
         kvk: 'KvK-nummer',
-        notices: 'Adres voor meldingen',
         noKvk: 'Geen KvK-nummer',
         kvkWhy: 'Klopt het KvK-nummer niet?',
         kvkContact: 'Neem contact op met het OpenCash-team.',
@@ -2129,6 +2128,7 @@ const nl = {
         nameEn: 'Naam in het Engels',
         nameEnHint: 'Leeg laten neemt de Nederlandse naam over.',
         offSide: 'Het eerste cijfer past niet bij de kant van de RGS-code.',
+        mollieSettings: 'Naar de Mollie-instellingen',
         confirmSide: 'Toch dit nummer gebruiken',
         loading: 'RGS-codes laden…',
         searchCode: 'Zoek op RGS-code',
@@ -2424,7 +2424,7 @@ const nl = {
             roleAddress:
                 'Maak het Recommand-account aan op het algemene of bestuursadres van de vereniging, zodat een bestuurswissel de koppeling niet raakt.',
             peppolId: (id: string) => `Ontvangt op ${id}`,
-            noPeppolId: 'Nog geen document ontvangen.',
+            noPeppolId: 'Nog geen bedrijf in het team dat via Peppol ontvangt.',
             fetchedAt: (at: string) => `Laatst opgehaald ${at}`,
             fetchingNow: 'Bezig met ophalen…',
             fetch: 'Nu ophalen',
@@ -2438,11 +2438,6 @@ const nl = {
             } as Record<string, string>,
             refused: 'Niet ingelezen',
             unknownSender: 'Onbekende afzender',
-            webhook: 'Webhook',
-            webhookWhy:
-                'Maak in Recommand bij Webhooks een webhook met dit adres en deze sleutel, dan haalt OpenCash een nieuwe factuur direct op. Zonder webhook haalt OpenCash elke dag op.',
-            webhookUrl: 'Adres',
-            webhookSecret: 'Sleutel',
             disconnectConfirm:
                 'OpenCash trekt zijn toegang tot het team bij Recommand in en haalt daarna geen facturen meer op. Wat al ingelezen is, blijft staan.',
         },
@@ -2557,6 +2552,11 @@ const nl = {
         endOthersLine: 'Je passkeys zijn gewijzigd. Log ook uit op je andere apparaten.',
         apps: {
             caption: 'Gekoppelde apps',
+            scopes: {
+                declaraties: 'Eigen declaraties indienen en bekijken',
+                'boekhouding:lezen': 'De boekhouding lezen',
+                'boekhouding:schrijven': 'De boekhouding wijzigen',
+            },
             none: 'Je hebt geen apps gekoppeld.',
             hint: (address: string) => `Een app zoals Claude koppel je vanuit de app zelf, met het adres ${address}.`,
             by: (user: string) => `Voor ${user}`,

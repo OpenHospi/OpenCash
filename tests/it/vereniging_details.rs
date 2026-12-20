@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The settings section Vereniging: the bestuur changes the name and the address for notices and
+//! The settings section Vereniging: the bestuur changes the name and the general e-mail address and
 //! every bestuurslid hears of it; nobody changes the KvK number there (decision on #1091).
 
 use app::encryption;
@@ -197,7 +197,7 @@ async fn a_missing_name_or_a_wrong_address_is_refused(app: Application) -> larav
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.3 (#558): a pending vereniging reaches no third party, and the
-// address for notices could be anyone's.
+// general e-mail address could be anyone's.
 #[laravel::test]
 async fn a_pending_vereniging_sends_no_mail_about_its_details(app: Application) -> laravel::Result<()> {
     let queue = queue::fake();

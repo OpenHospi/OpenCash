@@ -219,11 +219,12 @@ vereniging-year takes:
 |---|---|---|
 | Database, `pg_total_relation_size` growth of every table | 9.3 MB | the app server's disk |
 | `pg_dump --format=custom`, as the nightly backup takes it | 2.6 MB | the server's disk (last night only) and 35 nights in the backup bucket |
-| Documents and kept bank files | 398 MB (382.4 MB since the 400 KB ceiling of #1166) | the app server's disk, again in last night's backup there, and 35 nights in the backup bucket |
+| Documents and kept bank files | 398 MB (382.4 MB with the 400 KB ceiling of #1166, 234.4 MB since #1210 draws a PDF's pages on view) | the app server's disk, again in last night's backup there, and 35 nights in the backup bucket |
 
 Of the database, `journal_lines` takes 2.5 MB, `bank_lines` 1.9 MB, `audit_records`
-1.6 MB and `journal_entries` 1.4 MB. Of the documents, the kept pages take 394 MB (the
-photos and the drawn PDF pages; 378.5 MB with the 400 KB ceiling of #1166), the PDF originals 2.3 MB and the bank files 1.6 MB. Real
+1.6 MB and `journal_entries` 1.4 MB. Of the files, the photos take 230.4 MB, the PDF
+originals 2.3 MB and the bank files 1.6 MB; the drawn PDF pages, 148.0 MB before #1210,
+are no longer stored. Real
 supplier PDFs carry fonts and logos, so their originals weigh more than the synthetic ones.
 
 What fits, with 3 boekjaren per vereniging and with 8 (the 7 years of the bewaarplicht
@@ -233,15 +234,15 @@ plus one, `docs/ARCHITECTURE.md` 4.11):
   system, the releases and the logs, 50 GB is left. Documents stay on this disk until
   OpenCash has customers (owner, 2026-12-20; `docs/ARCHITECTURE.md` 4.10), and last
   night's backup on the disk holds them once more (#1203), so one vereniging-year takes
-  twice 382.4 MB of documents, 9.3 MB of database and 2.6 MB of last night's dump,
-  776.7 MB: about 64 vereniging-years, some 21 verenigingen with 3 years and 8 with 8.
+  twice 234.4 MB of documents, 9.3 MB of database and 2.6 MB of last night's dump,
+  480.7 MB: about 104 vereniging-years, some 34 verenigingen with 3 years and 13 with 8.
   The database alone, at 11.9 MB, would fit 4,200 vereniging-years.
 - **The backup bucket** keeps 35 nightly archives of the files, so while the documents
-  stay on the disk it holds 35 times 382.4 MB, 13.4 GB per vereniging-year, past its
-  included 1 TB at about 75 vereniging-years.
-- **1 TB of Object Storage** (#1167, when documents move there): 382.4 MB of documents
-  plus 35 nightly dumps of 2.6 MB, 473 MB per vereniging-year: about 2,110
-  vereniging-years, so about 700 verenigingen with 3 years and 260 with 8.
+  stay on the disk it holds 35 times 234.4 MB, 8.2 GB per vereniging-year, past its
+  included 1 TB at about 120 vereniging-years.
+- **1 TB of Object Storage** (#1167, when documents move there): 234.4 MB of documents
+  plus 35 nightly dumps of 2.6 MB, 325.4 MB per vereniging-year: about 3,070
+  vereniging-years, so about 1,020 verenigingen with 3 years and 380 with 8.
 
 The documents fill the disk long before the database does. The storage overview of the
 admin dashboard (#1165) and the 70% alert show when to move them; the costs are in
@@ -308,8 +309,7 @@ made since that backup are lost, so first export or note them:
 
 ## Owner steps
 
-These build both servers from nothing. `docs/operations/openbao-move.md` is
-the one-time move of OpenBao off the app server, on 2026-12-19.
+These build both servers from nothing.
 
 ### Before the servers
 
@@ -918,5 +918,5 @@ reopening it, systemd starting the units and timers and their sandboxing,
 certbot against Let's Encrypt, an upload to Hetzner Object Storage, the
 lifecycle rule on the bucket, a real alert mail, clamd and freshclam with
 their debconf answers and `opencash-clamd-check`, and the Uptime workflow
-against the live site. `docs/operations/openbao-move.md` runs most of them
-on production.
+against the live site. The move of OpenBao to its own server ran most of them
+on production on 2026-12-20 (#367); a rebuild drill is #1242.

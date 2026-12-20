@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::auth::Auth;
-use laravel::http::{Next, middleware};
+use laravel::http::{Method, Next, middleware};
 use laravel::prelude::*;
 use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, Unit};
 use laravel::validation::InvalidInput;
@@ -51,6 +51,9 @@ const STILL_WRITABLE: [&str; 6] = [
     "/sessions/others",
     "/language",
 ];
+
+/// What a user still removes in a vereniging that reads only: access is always reduced (#1223).
+const STILL_REMOVABLE: [&str; 2] = ["integrations/mcp", "mcp-grants/*"];
 
 /// Returns why nothing changes any more in the vereniging: it is past its end date or its
 /// vereffening, or the stichting suspended it.
@@ -272,7 +275,10 @@ pub async fn scope_to_vereniging(
             }
 
             let safe = request.method().is_safe();
+            let reduces =
+                request.method() == Method::DELETE && STILL_REMOVABLE.iter().any(|path| request.resembles(path));
             if !safe
+                && !reduces
                 && !STILL_WRITABLE.contains(&request.uri().path())
                 && let Some(refusal) = read_only(signed_in.vereniging).await?
             {

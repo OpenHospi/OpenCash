@@ -188,7 +188,7 @@ pub enum AuditAction {
     /// A bestuurslid set the last day before the vereniging leaves OpenCash; the subject is the
     /// vereniging.
     LeaveDateSet,
-    /// A bestuurslid changed the name or the address for notices; the subject is the vereniging.
+    /// A bestuurslid changed the name or the general e-mail address; the subject is the vereniging.
     VerenigingDetailsChanged,
     /// A bestuurslid asked the OpenCash team for the vereniging's KvK number; the subject is the
     /// request.
