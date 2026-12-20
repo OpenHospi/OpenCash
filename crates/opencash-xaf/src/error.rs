@@ -45,6 +45,9 @@ pub enum ErrorKind {
     /// Elements nest deeper than the reader takes.
     #[error("elements nest deeper than {0}")]
     TooDeep(usize),
+    /// More elements than the reader takes.
+    #[error("more than {0} elements")]
+    TooManyElements(usize),
     /// A text longer than the reader takes.
     #[error("a text longer than {0} characters")]
     TooLong(usize),
@@ -116,6 +119,7 @@ impl From<opencash_xml::Error> for XafError {
             Xml::UndeclaredEntity => ErrorKind::UndeclaredEntity,
             Xml::Malformed(message) => ErrorKind::Malformed(message),
             Xml::TooDeep(depth) => ErrorKind::TooDeep(depth),
+            Xml::TooManyElements(count) => ErrorKind::TooManyElements(count),
             Xml::TooLong(chars) => ErrorKind::TooLong(chars),
             Xml::Namespace => ErrorKind::Namespace,
             Xml::MixedContent => ErrorKind::UnexpectedText,

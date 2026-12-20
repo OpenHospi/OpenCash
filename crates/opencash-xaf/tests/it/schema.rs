@@ -5,7 +5,7 @@
 //! violation is refused at its element.
 
 use opencash_money::Cents;
-use opencash_xaf::{ErrorKind, Schema, read};
+use opencash_xaf::{ErrorKind, MAX_FILE_BYTES, Schema, read};
 
 use super::{ODB_TEST, edit, refusal, refused_at};
 
@@ -288,6 +288,16 @@ fn refuses_a_root_that_is_no_auditfile_or_names_no_older_version() {
     for xml in [other_root, newer, no_version, toelichting] {
         assert_eq!(refusal(&xml).kind, ErrorKind::NotXaf);
     }
+}
+
+// NOTE: OWASP ASVS 5.0 5.2.3: a file under the size limit may still hold too many elements.
+#[test]
+fn refuses_more_elements_than_the_limit() {
+    let limit = MAX_FILE_BYTES / 16;
+    let xml = edit(&ODB_TEST, "<header>", &format!("<header>{}", "<x/>".repeat(limit)));
+    assert!(xml.len() < MAX_FILE_BYTES);
+
+    refused_at(&xml, ErrorKind::TooManyElements(limit), "header");
 }
 
 #[test]

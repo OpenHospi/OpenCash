@@ -77,6 +77,15 @@ fn refuses_nesting_deeper_than_the_limit() {
     assert_eq!(refusal(&xml).kind, ErrorKind::TooDeep(40));
 }
 
+// NOTE: OWASP ASVS 5.0 5.2.3: a file under the size limit may still hold too many elements.
+#[test]
+fn refuses_more_elements_than_the_limit() {
+    let limit = MAX_FILE_BYTES / 16;
+    let xml = edit(EMPTY_DAY, "</GrpHdr>", &format!("{}</GrpHdr>", "<X/>".repeat(limit)));
+    assert!(xml.len() < MAX_FILE_BYTES);
+    refused_at(&xml, ErrorKind::TooManyElements(limit), "GrpHdr");
+}
+
 #[test]
 fn refuses_an_over_long_value() {
     let xml = edit(
