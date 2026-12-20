@@ -115,7 +115,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                         </ul>
                     </div>
                     <div className="site-rise relative [--site-delay:0.15s] lg:-mr-48">
-                        <Ring className="site-draw pointer-events-none absolute -top-24 -right-16 size-[34rem] opacity-20 sm:-top-32 lg:-top-40 lg:-left-28 lg:size-[44rem]" />
+                        <Ring className="site-draw pointer-events-none absolute -top-16 -left-10 size-56 sm:-top-24 sm:-left-20 sm:size-72 lg:-top-28 lg:-left-36 lg:size-96" />
                         <Shot shot={screenshots.overzicht} alt={t.shots.overzicht} className="relative" />
                         <Shot
                             shot={screenshots.declaratiesTelefoon}
@@ -210,6 +210,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
             <section aria-labelledby="privacy" className="relative overflow-hidden bg-primary text-primary-foreground">
                 <Ring
                     stroke="currentColor"
+                    bars={false}
                     className="pointer-events-none absolute -right-40 -bottom-56 size-[36rem] opacity-10"
                 />
                 <div className="relative mx-auto flex max-w-6xl flex-col gap-10 px-6 py-20 lg:py-24">
@@ -242,6 +243,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                     <Card className="site-reveal relative overflow-hidden bg-brand-accent text-on-brand-accent ring-0">
                         <Ring
                             stroke="currentColor"
+                            bars={false}
                             className="pointer-events-none absolute -right-16 -bottom-20 size-64 opacity-10"
                         />
                         <CardHeader className="relative gap-4">

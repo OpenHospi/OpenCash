@@ -24,9 +24,18 @@ export interface Publisher {
 
 /**
  * The open ring of assets/brand/README.md, drawn in the theme's tokens; `stroke` swaps the cobalt for
- * another token, such as `currentColor` on a cobalt surface.
+ * another token, such as `currentColor` on a cobalt surface. A faint background motif leaves out the
+ * bars, whose coral would read as pink at low opacity.
  */
-export function Ring({ className, stroke = 'var(--oc-primary)' }: { className: string; stroke?: string }) {
+export function Ring({
+    className,
+    stroke = 'var(--oc-primary)',
+    bars = true,
+}: {
+    className: string;
+    stroke?: string;
+    bars?: boolean;
+}) {
     return (
         <svg viewBox="0 0 48 48" aria-hidden="true" className={className}>
             <path
@@ -37,8 +46,12 @@ export function Ring({ className, stroke = 'var(--oc-primary)' }: { className: s
                 strokeWidth="8"
                 strokeLinecap="round"
             />
-            <rect x="3" y="18" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
-            <rect x="3" y="25.5" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
+            {bars && (
+                <>
+                    <rect x="3" y="18" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
+                    <rect x="3" y="25.5" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
+                </>
+            )}
         </svg>
     );
 }
@@ -158,7 +171,7 @@ export function Section({
 export function PageTitle({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
     return (
         <div className="relative overflow-hidden border-b bg-linear-to-b from-muted to-secondary">
-            <Ring className="site-draw pointer-events-none absolute top-1/2 right-[6%] hidden size-56 -translate-y-1/2 opacity-25 md:block" />
+            <Ring className="site-draw pointer-events-none absolute top-1/2 right-[8%] hidden size-40 -translate-y-1/2 md:block" />
             <div className="site-rise relative mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-14 lg:py-20">
                 <h1 className="w-full text-4xl font-extrabold tracking-[-0.035em] text-balance hyphens-auto sm:text-5xl">
                     {title}
