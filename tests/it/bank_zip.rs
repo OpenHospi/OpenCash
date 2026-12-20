@@ -3,6 +3,7 @@
 
 use laravel::storage;
 use laravel::testing::prelude::*;
+use opencash_bank::MAX_FILE_BYTES;
 use serde_json::json;
 
 use super::bank_import::{LINES, Line, by_iban, camt, iban, imported, kept, lines, number, upload_as, zipped};
@@ -105,6 +106,10 @@ async fn a_zip_file_with_a_refused_entry_is_refused_whole_by_name(app: Applicati
         (zipped(&[("../1.xml", &statement)]), "bankZipPath|../1.xml"),
         (zipped(&crowded), "bankZipEntries"),
         (zipped(&[("1.xml", &vec![b' '; 65 * 1024 * 1024])]), "bankZipSize"),
+        (
+            zipped(&[("1.xml", &vec![b' '; MAX_FILE_BYTES + 1])]),
+            "bankEntrySize|1.xml",
+        ),
         (zipped(&[]), "bankZipEmpty"),
         (b"PK\x03\x04 kapot".to_vec(), "bankZipDamaged"),
         (

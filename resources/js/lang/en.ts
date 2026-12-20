@@ -457,6 +457,8 @@ const en: Messages = {
         btwCode: 'Choose a btw box.',
         subkostenplaatsUnknown: 'This sub cost centre does not belong to the association.',
         bankEntryUnreadable: (name: string) => `${name} in the ZIP file is no camt.053 statement OpenCash can read.`,
+        bankEntrySize: (name: string) =>
+            `${name} in the ZIP file is larger than 16 MB. Export the statements over a shorter period.`,
         bankZipDamaged: 'This ZIP file is damaged or OpenCash cannot unpack it.',
         bankZipEntries: 'This ZIP file holds too many files. Upload the statements in smaller parts.',
         bankZipSize: 'The files in this ZIP file are too large together. Upload the statements in smaller parts.',
@@ -644,6 +646,8 @@ const en: Messages = {
         fromDocument: 'Book from document',
         reverseCharge:
             'The VAT of this e-invoice is shifted to the association. Fill in the rubriek and the VAT yourself.',
+        reverseChargeProposed:
+            'The VAT of this e-invoice is shifted to the association. It is calculated at the general rate; check the rate.',
         rubriekOf: (rubriek: string, name: string) => `Btw box ${rubriek}: ${name}`,
         differenceOf: (amount: string) => `Difference ${amount}`,
         correcting: (number: string) => `You are correcting ${number}`,

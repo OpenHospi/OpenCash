@@ -8,7 +8,7 @@ use laravel::http::UploadedFile;
 use laravel::inertia::Inertia;
 use laravel::prelude::*;
 use laravel::validation::invalid;
-use opencash_bank::{ArchiveError, ErrorKind};
+use opencash_bank::{ArchiveError, ErrorKind, MAX_FILE_BYTES};
 use serde_json::json;
 
 use crate::http::handlers::te_verwerken;
@@ -17,6 +17,8 @@ use crate::scan;
 
 // The validation attribute takes a literal only.
 const _: () = assert!(MAX_UPLOAD_BYTES == 10240 * 1024);
+// The message `bankEntrySize` names 16 MB.
+const _: () = assert!(MAX_FILE_BYTES == 16 * 1024 * 1024);
 
 // NOTE: laravel-rust 0.4 validation.md, "Files": XML has nothing in its contents that `mimes`
 // recognises, so the name is checked here, the reader refuses any file that is no camt.053, and
@@ -63,6 +65,9 @@ pub async fn store(
             Some(BankError::Unreadable(_)) => invalid!(file => "bankUnreadable"),
             Some(BankError::UnreadableEntry(_, read)) if read.kind == ErrorKind::NotEuro => {
                 invalid!(file => "bankNotEuro")
+            }
+            Some(BankError::UnreadableEntry(name, read)) if matches!(read.kind, ErrorKind::TooLarge(_)) => {
+                invalid!(file => format!("bankEntrySize|{name}"))
             }
             Some(BankError::UnreadableEntry(name, _)) => invalid!(file => format!("bankEntryUnreadable|{name}")),
             Some(BankError::Archive(archive)) => invalid!(file => match archive {
