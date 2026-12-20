@@ -1,1 +1,0 @@
-- Account recovery no longer tells whether an e-mail address has an account: an unknown address goes on to the e-mailed code like any other, and the code page names no vereniging.

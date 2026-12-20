@@ -1,1 +1,0 @@
-- The register of payments to people writes the hours worked as hours and minutes (`64:10`) in its Excel, CSV and PDF exports, exactly as entered.

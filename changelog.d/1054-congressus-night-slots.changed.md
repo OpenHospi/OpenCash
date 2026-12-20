@@ -1,1 +1,0 @@
-- OpenCash reads the Congressus sale invoices of each vereniging once a night at a fixed minute of its own between 01:00 and 06:00, instead of every vereniging at midnight at once.

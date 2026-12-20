@@ -1,1 +1,0 @@
-- The page of a posted entry links the account of each line to its page in the Grootboek and shows the file name of each document.

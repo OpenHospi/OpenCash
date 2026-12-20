@@ -1,1 +1,0 @@
-- A rotated encryption key of a vereniging is in a backup within minutes, so a restore can still read its data.

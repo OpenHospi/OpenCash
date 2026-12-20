@@ -1,1 +1,0 @@
-- Relaties keeps the members, suppliers and sponsors of the vereniging. A line on a debiteuren or crediteuren account names its relatie, and each relatie shows what it still owes or is owed, with its bookings. Only the penningmeester adds, edits or erases a relatie.

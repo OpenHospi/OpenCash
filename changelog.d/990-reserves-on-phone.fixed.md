@@ -1,1 +1,0 @@
-- On a phone, Reserves shows each reserve's saldo and each move's amount in full: the badges wrap under the name, and the date of a move sits under where it came from.

@@ -1,1 +1,0 @@
-- A Congressus member webhook now reads only the members it names, one request each, and the full member sync runs once a night in each vereniging's own slot.

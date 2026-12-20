@@ -1,1 +1,0 @@
-- A Congressus invoice of a member, its direct debit and its write-off name the member's relatie, so the relatie shows what is still open.

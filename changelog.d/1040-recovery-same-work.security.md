@@ -1,1 +1,0 @@
-- Account recovery takes the same steps for a known and an unknown e-mail address, so its response time no longer tells whether an address has an account.

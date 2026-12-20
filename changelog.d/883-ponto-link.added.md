@@ -1,1 +1,0 @@
-- Link a vereniging's Ponto organisation in Koppelingen with OAuth and PKCE over the client certificate, see its bank accounts, and unlink it, which ends the integration at Ponto. The vereniging pays Ponto itself.

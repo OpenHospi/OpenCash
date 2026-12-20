@@ -1,1 +1,0 @@
-- The Mollie page now says when Mollie does not report new payments right away, and the penningmeester can try the webhook subscription again.

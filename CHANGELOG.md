@@ -10,6 +10,93 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-20
+
+### Added
+
+- In a bestuurswissel the new bestuur takes over the role accounts: Gebruikers en rollen can hand a role account over to a new person, who gets a fresh invitation to the same address and keeps the role, and it warns when fewer than two people hold the penningmeester or a bestuur role. The wissel itself needs no record of its own (#1009).
+- The Congressus API key field says which rights the key needs (#1010).
+- Declaraties, their payouts and bank lines name their relatie by themselves: the member of a declaratie, or the relatie of the bank line's IBAN with its open item. A bank line from an unknown IBAN adds its counterparty as a new relatie with one click (#1028).
+- A Congressus invoice of a member, its direct debit and its write-off name the member's relatie, so the relatie shows what is still open (#1029).
+- A bank line read through Ponto that the bank corrects afterwards takes the new date, amount and text while it waits in Te verwerken. A line already booked keeps its values, and Te verwerken names what the bank changed, with a link to its entry, until the penningmeester marks it seen (#1036).
+- Bankrekeningen, Te verwerken and the Ponto page say why reading through Ponto stopped (the organisation is blocked, Ponto is unreachable or refused the read) with the time of the last read, and Bankrekeningen marks each account Ponto reads and one it no longer reads (#1037).
+- Count a kas under Boekingen, Kas: OpenCash shows the difference with the books and books it on Kasverschillen with your reason, and the year-end checklist shows when each kas was last counted (#1057).
+- The Congressus member list is the access list: a daily sync, and every signed member webhook from Congressus, turns the members of the chosen statuses (by default every status that is neither archived nor deceased) into relaties with their member number and IBAN, and, while "Leden mogen inloggen en declaraties indienen" is on, into users without a role who sign in through the vereniging's Congressus website without an invitation mail. A member who leaves those statuses loses access by itself and keeps the relatie, marked inactive. Under Gebruikers en rollen the penningmeester gives a member a role, which sends one invitation to make a passkey (#1074).
+- Closing a boekjaar while year-end points on the Jaarafsluiting page are not ticked asks a reason, as a Mollie difference does. OpenCash keeps the reason encrypted with the number of open points, and the audit log records it. The points never block the close (#108).
+- The jaarstukken now open their toelichting with the grondslagen: a sentence OpenCash proposes and the penningmeester may rewrite on the Jaarafsluiting page (#108).
+- The Jaarafsluiting page downloads the jaarstukken of a boekjaar as one PDF to sign, one Excel workbook with a sheet per report, or a ZIP with a CSV per report: the balans and the staat van baten en lasten with the lines for the bestuurders to sign (BW 2:48 lid 1), the movement of each reserve and of the result (BW 2:378 lid 1), and the movement of the vaste activa per group (BW 2:368 lid 1). OpenCash adds no toelichting or bestuursverslag text (#108).
+- A new Reserves report shows each reserve with its purpose, who decided it and when, and its movement per boekjaar (begin, additions, withdrawals, transfers, end, as BW 2:378 asks). The penningmeester can release a bestemmingsreserve or redesignate it on the decision date without touching the result, and can book the resultaatbestemming as one entry on the last day of the boekjaar. OpenCash proposes that entry: it withdraws the year's costs on a reserve's kostenplaats from that reserve (#108).
+- A new Jaarafsluiting page lists the year-end points per boekjaar: kas geteld, voorraad geteld (only with stock), debiteuren checked, overlopende posten, afschrijvingen and resultaatbestemming. The penningmeester ticks them; every role that reads the books sees them. The page also shows the date by which the jaarstukken go to the ALV: six months after the boekjaar under BW 2:48 lid 1, or fewer months if the statuten say so. An extension the ALV grants is recorded with its date (#108).
+- A verified sign-in domain has a switch, "Iedereen met een @domein-account mag declaraties indienen": with it on, everyone your Google Workspace or Microsoft Entra ID vouches for at that domain signs in and submits declaraties without an invitation (#1102).
+- Without an issuer, the penningmeester or a bestuurslid can paste a list of e-mail addresses or pick a CSV file under Gebruikers en rollen; each new address gets one invitation without a role (#1103).
+- Three Dutch models for a vereniging's own privacy records, linked from the Veiligheid en privacy page: a DPIA that opens with the check whether one is required, a paragraph about OpenCash for the vereniging's privacy statement, and a record of processing (AVG art. 30) for the bookkeeping, declaraties, payments to people and accounts (#116).
+- Someone with an account at more than one vereniging under the same e-mail address switches between them at the top of the sidebar. The first switch to a vereniging asks that vereniging's own sign-in; switching back within the same session takes one click (#812).
+- Connecting Mollie now subscribes to Mollie's payment and balance webhooks, so a new payment reaches Te verwerken sooner than the 15-minute pull. A call counts only with a valid Mollie signature, and disconnecting removes the subscription (#831).
+- The Mollie card under Koppelingen shows the Mollie-saldo account beside Mollie's own balance, and the difference when they disagree. Closing a boekjaar while they differ at its end, or while Mollie cannot be reached, asks for a reason, which is kept (#832).
+- The penningmeester can turn on Automatisch boeken for Mollie under Instellingen, Koppelingen; it is off by default. When it is on, OpenCash books each past day of Mollie payments whose accounts come from a rule kept with Onthouden, each payout's costs and each Mollie invoice's btw itself. Such an entry shows "OpenCash automatisch" with the rule and who turned it on. A proposal on only the last choice, one that is not complete, or one the books refuse stays in Te verwerken. When the penningmeester who turned it on steps down, Koppelingen and Te verwerken say that automatic booking stands still until a penningmeester turns it on again (#833).
+- The stichting's bestuur records on the admin dashboard that a bezwaar against a rejection runs, with the day it came in. Nothing of the vereniging is deleted while it runs, and its banner names the day the bezwaar came in instead of a last day. Upheld, the vereniging becomes active and its bestuur gets the approval by e-mail; dismissed, the 30 days for the export count from that day (#840).
+- Under Instellingen, Begroting the penningmeester plans a toevoeging and an onttrekking per reserve in each version of the begroting. The algemene reserve takes what is left, so it has no row. The budget report shows these amounts under Reserveringen, beside what the resultaatbestemming of the boekjaar booked (#859).
+- `sudo opencash-bao-root [command]` makes a temporary OpenBao root token from the recovery key on OpenBao 2.6 and later, runs the command or a shell with it, and revokes it. Copy the script to `/usr/local/sbin/` on a running server (`deploy/hetzner/README.md`, "Changing a running server") (#877).
+- Link a vereniging's Ponto organisation in Koppelingen with OAuth and PKCE over the client certificate, see its bank accounts, and unlink it, which ends the integration at Ponto. The vereniging pays Ponto itself (#883).
+- The Te ontvangen card on the Overzicht opens the Saldibalans narrowed to the debiteuren, with their totals and a chip that clears the filter (#887).
+- The Grootboek and the Saldibalans show each account's saldo of the boekjaar before beside this year's (#889).
+- In the register of vaste activa, Afgeschreven opens the ledger of the cumulatieve afschrijvingen and Boekwaarde the ledger of the asset account, in the boekjaar shown (#898).
+- A role holder who signs in through the vereniging's own sign-in and has no passkey can hand their own account over after signing in there again (#902).
+- The Excel, CSV and PDF export of the kostenplaatsen report now carries the Reserveringen as a table of its own: in Excel its own sheet, in CSV a section after the kostenplaatsen, and in PDF a table under them. It has the same columns as the block on the page (#904).
+- A bank account shows its bank's logo, recognised from the IBAN, on Bankrekeningen, Te verwerken, the Ponto page and the account picker of Uitbetalen: ING, ABN AMRO, Rabobank, bunq, Triodos, ASN Bank, SNS, RegioBank and Knab. OpenCash serves each logo itself; another bank keeps the plain bank icon (#911).
+- The page of a posted entry links the account of each line to its page in the Grootboek and shows the file name of each document (#929).
+- A booking made from a document starts on the date and the amount typed at upload, shows the amount of the document beside the total and says whether the lines match it; a new line proposes the amount still missing (#930).
+- OpenCash reads the booked transactions of every bank account linked through Ponto into Te verwerken four times a day, and at once with "Nu verversen". Each account reads from a first day the penningmeester can change, an upload leaves the days Ponto reads alone, and Te verwerken shows Ponto's balance with its time next to the ledger. When the bank's consent ends, the Koppelingen page asks to renew it (#936).
+- From two weeks before the bank's consent for Ponto ends, the overview and Bankrekeningen show a banner with "Toestemming vernieuwen", which renews the consent at Ponto in one step. The penningmeester also gets one e-mail a week before it ends. Once the consent has lapsed, the banner says reading stopped and offers the same button (#955).
+- OpenCash now hears Ponto's webhooks. When a bank account is added in Ponto, a synchronization finishes or the consent is renewed, the accounts are read right away instead of at the next scheduled read. Every call is checked against Ponto's signature first (#957).
+- Rapporten has Openstaande posten: who owes the vereniging and whom it owes on any date, per relatie, with the open items at the balansdatum in the toelichting of the jaarstukken (#963).
+- The Mollie page now says when Mollie does not report new payments right away, and the penningmeester can try the webhook subscription again (#966).
+- Relaties keeps the members, suppliers and sponsors of the vereniging. A line on a debiteuren or crediteuren account names its relatie, and each relatie shows what it still owes or is owed, with its bookings. Only the penningmeester adds, edits or erases a relatie (#973).
+- A euro checking or savings account the penningmeester links through Ponto becomes a bank account of the vereniging by itself, on a free bank or savings account of the chart or a new one after the bank accounts (#982).
+- Linking Ponto reads the bank accounts at once, and the Ponto page updates by itself while a read runs (#982).
+- A bestuurslid uploads the vereniging's logo under Instellingen, Logo; members see it at once, and the sign-in list shows it once the OpenCash team approves it in the new "Logo's" queue (#992).
+
+### Changed
+
+- The nightly Congressus read asks only for the sale invoices that changed since the last read, and reads every invoice of the open boekjaren once a week; an invoice that did not change is not written again (#1054).
+- A Congressus member webhook now reads only the members it names, one request each, and the full member sync runs once a night in each vereniging's own slot (#1054).
+- OpenCash reads the Congressus sale invoices of each vereniging once a night at a fixed minute of its own between 01:00 and 06:00, instead of every vereniging at midnight at once (#1054).
+- OpenCash asks Congressus more politely: one request at a time per vereniging, at least a quarter second apart and slower when the vereniging nears its rate limit, waiting out a rate limit or an outage with a little random delay, and a sync resumes from the page an outage stopped it at. A list of sale invoices longer than 20,000 shows as an outcome on the Congressus page of Koppelingen instead of being cut off in silence (#1054).
+- Te verwerken shows the old and the new value of each part the bank changed in a booked line read through Ponto, where it named only the parts (#1105).
+- The sign-in page no longer tells which verenigingen an e-mail address belongs to. An address at a domain a vereniging verified still goes straight to its own sign-in; every other address gets the same choice of "Inloggen met passkey" or "Inloggen via je vereniging", which searches the approved verenigingen with their own sign-in by name and plaats. The browser remembers the vereniging of the last sign-in, so the next one is a single click (#812).
+- The lines behind a figure of the btw overview show the description of their booking, with the entry number under it (#890).
+- Koppelingen is now a catalogue: each integration has a card with its status and one Koppelen button, plus its own page with its settings. Congressus connects through a dialog that asks for the API key (#909).
+- You choose the boekjaar once, at the top right of the top bar, and every page shows it for the rest of the session. The 16 pages that each had a Boekjaar selector no longer do. When the boekjaar shown is not the current one, a line on every page says so and leads back, and a new booking proposes a date in the chosen boekjaar (#910).
+- The register of payments to people writes the hours worked as hours and minutes (`64:10`) in its Excel, CSV and PDF exports, exactly as entered (#914).
+- Connecting Mollie starts reading the payments at once from the first day of the current boekjaar, on the Mollie-saldo account when the vereniging has one. The Mollie card shows "Ingelezen vanaf <datum>", and the penningmeester can change it until something of Mollie is booked (#934).
+
+### Removed
+
+- The bulk invitation of Congressus members under Gebruikers en rollen is gone; the member sync brings the members in (#1074).
+
+### Fixed
+
+- A Congressus member with a double surname keeps its second part, and the partner name is no longer joined into the name (#1010).
+- A Congressus invoice for a product without a VAT category, such as contributie, now reaches Te verwerken instead of being refused (#1015).
+- Settings breadcrumbs now read from Instellingen down to the page, such as Instellingen › Koppelingen › Mollie (#1031).
+- A request to Ponto that the network sends twice is processed once, and a Ponto notification signed with a newly rotated key starts a read instead of being refused (#1035).
+- An amount field tidies what you type or paste: it stops at two decimals, rounds a pasted amount to whole cents, reads Dutch 12.5 as 12,50 and writes every amount in the usual format when you leave the field (#1041).
+- Betalingen aan personen reads hours as you write them, so Dutch 1.000 is one thousand hours and 12.5 is twelve and a half, and text that holds no number is refused at the field (#1069).
+- A search in the vereniging picker that finds nothing reads out "Geen vereniging gevonden." to a screen reader as part of the list (#1079).
+- A rotated encryption key of a vereniging is in a backup within minutes, so a restore can still read its data (#1083).
+- The Ponto page names the last read time once when reading stopped (#1108).
+- Te verwerken sets the books against the balance Ponto reports for an account, which it never showed because OpenCash read the time of Ponto's synchronization from the wrong place (#181).
+- A member invited from Congressus keeps their full name: the nobility title and the second last name, each title directly before the last name it belongs to (#858).
+- A screen reader reads the error under a date field as the description of that field (#938).
+- Gebruikers en rollen no longer offers Rol intrekken or Rol wijzigen where OpenCash would refuse it: not on the only penningmeester's row, and not on the penningmeester's own row. A penningmeester hands their account over to a new person (#989).
+- On a phone, Reserves shows each reserve's saldo and each move's amount in full: the badges wrap under the name, and the date of a move sits under where it came from (#990).
+
+### Security
+
+- Account recovery takes the same steps for a known and an unknown e-mail address, so its response time no longer tells whether an address has an account (#1040).
+- Every uploaded document, bank statement and XAF file is scanned for known malware before OpenCash keeps it. A file with malware is refused, and so is every upload while the scanner does not answer (#1052).
+- Account recovery no longer tells whether an e-mail address has an account: an unknown address goes on to the e-mailed code like any other, and the code page names no vereniging (#999).
+
 ## [0.1.4] - 2026-12-19
 
 ### Added
@@ -331,7 +418,8 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/OpenHospi/OpenCash/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/OpenHospi/OpenCash/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/OpenHospi/OpenCash/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/OpenHospi/OpenCash/compare/v0.1.1...v0.1.2
