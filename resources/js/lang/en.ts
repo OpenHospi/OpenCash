@@ -2636,7 +2636,8 @@ const en: Messages = {
         allVerenigingen: 'Associations',
         issuer: {
             refused: 'Signing in through your association did not work. Please try again.',
-            not_invited: 'You have no access yet. Do you sign in with a passkey? Do so and link your association under My account, Passkeys.',
+            not_invited:
+                'You have no access yet. Do you sign in with a passkey? Do so and link your association under My account, Passkeys.',
             no_access: 'You can no longer sign in. Ask your treasurer.',
             other_account: 'This account is linked to another account in OpenCash already.',
             invitation_used: 'This invitation was used already, or a newer one replaced it.',

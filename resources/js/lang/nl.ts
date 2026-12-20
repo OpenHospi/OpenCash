@@ -2627,7 +2627,8 @@ const nl = {
         allVerenigingen: 'Verenigingen',
         issuer: {
             refused: 'Inloggen via je vereniging is niet gelukt. Probeer het opnieuw.',
-            not_invited: 'Je hebt nog geen toegang. Log je al in met een passkey? Doe dat en koppel je vereniging bij Mijn account, Passkeys.',
+            not_invited:
+                'Je hebt nog geen toegang. Log je al in met een passkey? Doe dat en koppel je vereniging bij Mijn account, Passkeys.',
             no_access: 'Je kunt niet meer inloggen. Vraag je penningmeester.',
             other_account: 'Dit account is al gekoppeld aan een ander account in OpenCash.',
             invitation_used: 'Deze uitnodiging is al gebruikt of vervangen door een nieuwe.',
