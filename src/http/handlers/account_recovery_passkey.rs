@@ -66,6 +66,15 @@ pub async fn store(
     };
     let name = proposed_name(&request);
     let vereniging = recovered.vereniging;
+    // NOTE: decision on #995 (owner, 2026-12-19): a member whose access ended gets no new passkey
+    // either; ASVS 5.0 16.3.1: the refusal is logged with ids only.
+    let admitted = vereniging
+        .scope(async || User::find_or_fail(recovered.user).await?.admitted().await)
+        .await?;
+    if !admitted {
+        tracing::info!(vereniging = %vereniging, user = %recovered.user, "a recovery of a member without access was refused");
+        laravel::validation::invalid!(credential => "noAccess");
+    }
     let user = vereniging
         .scope(async || Passkey::recover(&webauthn, &recovered, &answer, state, name).await)
         .await;
