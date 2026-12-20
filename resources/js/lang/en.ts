@@ -171,11 +171,12 @@ const en: Messages = {
                 },
                 koppelingen: {
                     title: 'Integrations',
-                    body: 'Congressus, Mollie and Ponto, each with a card of its own under Koppelingen.',
+                    body: 'Congressus, Mollie, Ponto and Recommand, each with a card of its own under Koppelingen.',
                     points: [
                         'Congressus: sign-in, members and invoices',
                         'Mollie: payments arrive in Te verwerken, or are booked by themselves when you turn that on',
                         'Ponto: your bank accounts read four times a day; your association signs up with Ponto and pays it itself',
+                        'Recommand: e-invoices over Peppol straight into Te verwerken; your association signs up with Recommand and pays it itself',
                     ],
                     image: 'The Koppelingen page with a card per integration',
                 },
@@ -2256,15 +2257,29 @@ const en: Messages = {
         since: (date: string) => ` Last read on ${date}.`,
     },
     koppelingen: {
-        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus', mcp: 'MCP connection' },
-        kinds: { betalingen: 'Payments', bank: 'Bank', leden: 'Members', assistenten: 'AI assistants' },
+        names: {
+            mollie: 'Mollie',
+            ponto: 'Ponto',
+            congressus: 'Congressus',
+            recommand: 'Recommand (Peppol)',
+            mcp: 'MCP connection',
+        },
+        kinds: {
+            betalingen: 'Payments',
+            bank: 'Bank',
+            leden: 'Members',
+            facturen: 'Invoices',
+            assistenten: 'AI assistants',
+        },
         lines: {
             mollie: 'Payments and settlements of your Mollie account.',
             ponto: 'Bank transactions straight from the bank.',
             congressus: 'Sale invoices and payments from Congressus.',
+            recommand: 'E-invoices over Peppol, straight into Te verwerken.',
             mcp: 'Let Claude or another AI assistant work within the rights of its user.',
         },
         unavailable: 'Not set up on this server.',
+        ineligible: 'Peppol needs a KvK number or VAT ID. Upload your e-invoices under Documenten.',
         attention: 'Action needed',
         connectTo: (name: string) => `Connect ${name}`,
         apiKey: 'API key',
@@ -2376,6 +2391,34 @@ const en: Messages = {
             disconnectConfirm:
                 'OpenCash ends the connection at Ponto, so Ponto no longer charges for it, and reads no more transactions. What was read stays.',
         },
+        recommand: {
+            pays: 'Your association signs up with Recommand and pays it itself.',
+            pricing: 'Recommand pricing',
+            roleAddress:
+                "Create the Recommand account on the association's general or board address, so a change of board leaves the link as it is.",
+            peppolId: (id: string) => `Receives on ${id}`,
+            noPeppolId: 'No document received yet.',
+            fetchedAt: (at: string) => `Last fetched ${at}`,
+            fetchingNow: 'Fetching…',
+            fetch: 'Fetch now',
+            relink: 'Connect again',
+            relinkWhy:
+                'Recommand refuses access: revoked, unused for 30 days, or the user left the team. Connect again to keep fetching.',
+            failed: {
+                unreachable: 'Recommand could not be reached at the last fetch.',
+                unreadable: 'At the last fetch Recommand answered in a form OpenCash does not read.',
+                refused: 'Recommand refused the last fetch.',
+            } as Record<string, string>,
+            refused: 'Not read',
+            unknownSender: 'Unknown sender',
+            webhook: 'Webhook',
+            webhookWhy:
+                'In Recommand, under Webhooks, make a webhook with this address and this secret, and OpenCash fetches a new invoice at once. Without a webhook OpenCash fetches every day.',
+            webhookUrl: 'Address',
+            webhookSecret: 'Secret',
+            disconnectConfirm:
+                'OpenCash revokes its access to the team at Recommand and fetches no more invoices. What was read stays.',
+        },
         mcp: {
             switch: 'MCP connection',
             switchHint:
@@ -2411,6 +2454,17 @@ const en: Messages = {
                 unreachable: 'Ponto cannot be reached. Try again later.',
             } as Record<string, string>,
             congressus: { queued: 'OpenCash is fetching the invoices from Congressus.' } as Record<string, string>,
+            recommand: {
+                connected: 'Recommand is connected. OpenCash is fetching the invoices.',
+                fetching: 'OpenCash is fetching the invoices now.',
+                denied: 'The link was declined at Recommand.',
+                invalid: 'This answer from Recommand belongs to no link of this session. Try again.',
+                scopes: 'Recommand granted fewer rights than OpenCash needs. Connect again and allow reading and marking as read.',
+                teams: "Choose one team at Recommand: the association's.",
+                taken: 'This Recommand team is linked to another administration already.',
+                refused: 'Recommand refused the link. Try again.',
+                unreachable: 'Recommand could not be reached. Try again later.',
+            } as Record<string, string>,
         },
     },
 

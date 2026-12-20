@@ -123,6 +123,10 @@ export const screens: Screen[] = [
         slug: `ponto${state && `-${state}`}`,
         path: `/_fixtures/instellingen/ponto${state && `?state=${state}`}`,
     })),
+    ...['', 'ophalen', 'opnieuw', 'onbereikbaar', 'geen-kvk', 'leeg'].map((state) => ({
+        slug: `recommand${state && `-${state}`}`,
+        path: `/_fixtures/instellingen/recommand${state && `?state=${state}`}`,
+    })),
     ...['', 'leeg'].map((state) => ({
         slug: `mcp${state && `-${state}`}`,
         path: `/_fixtures/instellingen/mcp${state && `?state=${state}`}`,
