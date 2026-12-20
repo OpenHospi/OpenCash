@@ -89,8 +89,8 @@ pub use asset::{
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankChange, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement,
-    BankStatements, COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing,
-    Proposal, Registration, UPLOAD, typed_iban,
+    BankStatements, BankValues, COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO,
+    Processing, Proposal, Registration, UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
 pub use betaling_aan_persoon::{

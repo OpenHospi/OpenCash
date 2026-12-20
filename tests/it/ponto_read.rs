@@ -8,8 +8,7 @@
 //! days alone.
 
 use app::models::{
-    AuditAction, BankChange, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, User,
-    VerenigingId,
+    AuditAction, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, User, VerenigingId,
 };
 use laravel::db;
 use laravel::http::Method;
@@ -495,10 +494,10 @@ async fn a_waiting_line_takes_the_banks_correction_once(app: Application) -> lar
     Ok(())
 }
 
-// NOTE: BW 2:10 lid 1: a booked line stays as it was booked; the bank's change shows as a warning
-// on Te verwerken until the penningmeester saw it.
+// NOTE: BW 2:10 lid 1: a booked line stays as it was booked; decision on #181: the bank's change
+// shows on Te verwerken with the old and the new values until the penningmeester saw it.
 #[laravel::test(app = with_ponto)]
-async fn a_booked_line_keeps_its_values_and_warns_what_the_bank_changed(app: Application) -> laravel::Result<()> {
+async fn a_booked_line_keeps_its_values_and_shows_what_the_bank_changed(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
     let a = cast.id;
     register(&app, a, &cast.pen, 1).await.assert_redirect();
@@ -527,14 +526,18 @@ async fn a_booked_line_keeps_its_values_and_warns_what_the_bank_changed(app: App
         (stored[0].booked_on.to_string(), stored[0].cents.get()),
         ("2026-10-05".to_owned(), 12_500)
     );
+    let sealed = stored[0].bank_changes.as_deref().expect("the bank's values");
+    assert!(
+        !sealed.windows(b"Twee".len()).any(|window| window == b"Twee"),
+        "the bank's values are stored encrypted"
+    );
+    let bank = a
+        .scope(async || stored[0].bank_values().await)
+        .await?
+        .expect("the bank's values");
     assert_eq!(
-        stored[0].bank_changes.as_ref().map(|changes| changes.0.clone()),
-        Some(vec![
-            BankChange::Date,
-            BankChange::Amount,
-            BankChange::Counterparty,
-            BankChange::Description
-        ])
+        (bank.booked_on.to_string(), bank.cents.get()),
+        ("2026-10-06".to_owned(), 12_650)
     );
     assert_eq!(actions(a, AuditAction::BankLineChangedByBank).await?, 1);
     assert_eq!(actions(a, AuditAction::BankLineCorrectedByBank).await?, 0);
@@ -543,11 +546,45 @@ async fn a_booked_line_keeps_its_values_and_warns_what_the_bank_changed(app: App
     let inertia = page.assert_inertia();
     let changed = inertia.prop("changedByBank").expect("the changed lines");
     assert_eq!(changed[0]["id"], json!(line));
+    let changes = &changed[0]["changes"];
     assert_eq!(
-        changed[0]["changes"],
-        json!(["date", "amount", "counterparty", "description"])
+        changes
+            .as_array()
+            .expect("the changes")
+            .iter()
+            .map(|change| change["part"].clone())
+            .collect::<Vec<_>>(),
+        [
+            json!("date"),
+            json!("amount"),
+            json!("counterparty"),
+            json!("description")
+        ]
+    );
+    assert_eq!(
+        (&changes[0]["old"], &changes[0]["new"]),
+        (&json!("2026-10-05"), &json!("2026-10-06"))
+    );
+    assert_eq!(
+        (&changes[1]["old"], &changes[1]["new"]),
+        (&json!(12_500), &json!(12_650))
+    );
+    assert_eq!(changes[2]["old"], json!(format!("Synthetisch Lid · {}", iban(2))));
+    assert_eq!(changes[2]["new"], json!(format!("Synthetisch Lid Twee · {}", iban(2))));
+    assert!(
+        changes[3]["new"]
+            .as_str()
+            .is_some_and(|text| text.contains("gecorrigeerd"))
     );
     assert_eq!(changed[0]["entry"], json!(stored[0].journal_entry_id));
+    // The roles that read the bank lines see the values; a member and another vereniging do not.
+    for reader in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant] {
+        let page = as_user(app.get("/te-verwerken"), a, reader).await;
+        assert_eq!(page.assert_inertia().prop("changedByBank"), Some(changed));
+    }
+    as_user(app.get("/te-verwerken"), a, &cast.lid).await.assert_forbidden();
+    let other = as_user(app.get("/te-verwerken"), b, &pen_b).await;
+    assert_eq!(other.assert_inertia().prop("changedByBank"), Some(&json!([])));
 
     let seen = format!("/te-verwerken/{line}/bankwijziging");
     for actor in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
@@ -558,10 +595,22 @@ async fn a_booked_line_keeps_its_values_and_warns_what_the_bank_changed(app: App
     as_user(app.post(&seen), a, &cast.pen).await.assert_not_found();
     assert_eq!(actions(a, AuditAction::BankLineBankChangesSeen).await?, 1);
 
-    // Seen stays seen while the bank keeps the same values.
+    // Seen stays seen while the bank keeps the same values, and keeps them.
     read_with(a, vec![corrected(false)]).await?;
     let page = as_user(app.get("/te-verwerken"), a, &cast.pen).await;
     assert_eq!(page.assert_inertia().prop("changedByBank"), Some(&json!([])));
+    let kept = lines(a).await?;
+    assert!(a.scope(async || kept[0].bank_values().await).await?.is_some());
+
+    // Another change by the bank replaces the values and shows again.
+    let mut again = corrected(false);
+    again["attributes"]["amount"] = json!(127);
+    read_with(a, vec![again]).await?;
+    let page = as_user(app.get("/te-verwerken"), a, &cast.pen).await;
+    let inertia = page.assert_inertia();
+    let changed = inertia.prop("changedByBank").expect("the changed lines");
+    assert_eq!(changed[0]["changes"][1]["new"], json!(12_700));
+    assert_eq!(actions(a, AuditAction::BankLineChangedByBank).await?, 2);
 
     Ok(())
 }

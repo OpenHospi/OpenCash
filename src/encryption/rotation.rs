@@ -80,6 +80,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("herziening_ratios", "reason"),
     ("bank_accounts", "iban"),
     ("bank_lines", "details"),
+    ("bank_lines", "bank_changes"),
     ("declaraties", "description"),
     ("declaraties", "iban"),
     ("declaraties", "holder"),

@@ -1559,8 +1559,10 @@ const en: Messages = {
     },
     teVerwerken: {
         changedByBank: 'Changed by the bank',
-        bankChanged: (parts: string[]) => `The bank changed this line after it was booked: ${parts.join(', ')}`,
-        bankChanges: { date: 'date', amount: 'amount', counterparty: 'counterparty', description: 'description' },
+        bankChanged: 'The bank changed this line after it was booked:',
+        bankChanges: { date: 'Date', amount: 'Amount', counterparty: 'Counterparty', description: 'Description' },
+        becomes: 'becomes',
+        none: 'none',
         entry: 'Entry',
         seen: 'Seen',
         newRelatie: (name: string) => `New relation: ${name}`,

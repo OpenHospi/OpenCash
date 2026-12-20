@@ -82,7 +82,7 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
             parked => 0,
             "changedByBank" => if variant.state == "bankwijziging" {
                 json!([{ "id": 31, "account": "Bank", "date": "2026-09-12", "counterparty": "Drukkerij Synthetisch",
-                         "description": "Factuur 2026-118", "cents": -18_150, "changes": ["amount", "description"],
+                         "description": "Factuur 2026-118", "cents": -18_150, "changes": [{ "part": "amount", "old": -18_150, "new": -18_510 }, { "part": "description", "old": "Factuur 2026-118", "new": "Factuur 2026-118 creditnota" }],
                          "entry": 21 }])
             } else {
                 json!([])
