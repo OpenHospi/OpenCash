@@ -8,7 +8,7 @@ use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use opencash_money::{Amount, Balance, Side, Signed};
+use opencash_money::{Amount, Balance, Cents, Side, Signed};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
@@ -197,6 +197,103 @@ impl Draft {
             reason: self.reason,
             document: None,
             files: None,
+        })
+    }
+}
+
+/// The booking OpenCash proposes for a received e-invoice, and whether its VAT is shifted to the
+/// vereniging, which the proposal leaves to the penningmeester.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Purchase {
+    pub form: Draft,
+    pub reverse_charge: bool,
+}
+
+impl Purchase {
+    /// Proposes the memoriaal of a received e-invoice on its issue date: a cost line per VAT
+    /// breakdown, for the penningmeester to give an account, the deductible VAT on Te vorderen btw
+    /// and the total on the crediteuren under the seller's relatie. A credit note takes the other
+    /// sides. Nothing is booked.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error and a [`KeyError`](crate::encryption::KeyError).
+    // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the voorbelasting is the VAT the invoice states, so
+    // each rate books its BT-117 as it stands; without btw-plicht nothing is deducted and the VAT
+    // is part of the cost. Reverse charge (art. 12 lid 2, category AE) and an intra-community
+    // acquisition (K) state no VAT, so their cost line waits for the penningmeester's rubriek.
+    pub async fn of(vereniging: VerenigingId, invoice: &opencash_ubl::Invoice) -> laravel::Result<Self> {
+        use opencash_ubl::{Kind, VatCategory};
+        let date = invoice.issued_on;
+        let accounts = Account::bookable(vereniging, date).await?;
+        // The account with the lowest number under the code, as the chart lists it.
+        let first = |rgs: &str| {
+            accounts
+                .iter()
+                .find(|account| account.rgs_code.starts_with(rgs))
+                .map(|account| account.id)
+        };
+        let voorbelasting = first("BSchBepBoo");
+        let crediteuren = first(relatie::CREDITEUREN);
+        let plichtig = BtwStatus::plichtig_on(vereniging, date).await?;
+        let debit = invoice.kind == Kind::Invoice;
+        let line = |account, cents: Cents, rubriek: Option<&str>, relatie| {
+            // A negative amount, as a corrective invoice may state, books on the other side.
+            let on_debit = (cents > Cents::ZERO) == debit;
+            let magnitude = cents.get().checked_abs();
+            DraftLine {
+                account,
+                kostenplaats: None,
+                subkostenplaats: None,
+                cents: None,
+                debit: on_debit.then_some(magnitude).flatten(),
+                credit: (!on_debit).then_some(magnitude).flatten(),
+                btw: None,
+                btw_cents: None,
+                rubriek: rubriek.map(str::to_owned),
+                rgs_mutatie: None,
+                relatie,
+            }
+        };
+        let mut lines = Vec::with_capacity(invoice.breakdown.len().saturating_mul(2).saturating_add(1));
+        let mut reverse_charge = false;
+        for row in &invoice.breakdown {
+            reverse_charge |= matches!(row.category, VatCategory::ReverseCharge | VatCategory::IntraCommunity);
+            let deductible = plichtig && row.category == VatCategory::Standard && voorbelasting.is_some();
+            let rubriek = deductible.then_some("5b");
+            let cost = if deductible {
+                row.taxable
+            } else {
+                row.taxable.checked_add(row.tax)?
+            };
+            if cost != Cents::ZERO {
+                lines.push(line(None, cost, rubriek, None));
+            }
+            if deductible && row.tax != Cents::ZERO {
+                lines.push(line(voorbelasting, row.tax, rubriek, None));
+            }
+        }
+        let relatie = Relatie::of_seller(vereniging, &invoice.seller).await?;
+        lines.push(line(
+            crediteuren,
+            Cents::ZERO.checked_sub(invoice.gross)?,
+            None,
+            relatie,
+        ));
+
+        Ok(Self {
+            form: Draft {
+                kind: BookingKind::Memoriaal,
+                date: Some(date),
+                description: Some(format!("{} {}", invoice.seller.name, invoice.number)),
+                from: None,
+                to: None,
+                cents: None,
+                lines,
+                reason: None,
+            },
+            reverse_charge,
         })
     }
 }

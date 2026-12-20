@@ -17,7 +17,7 @@ use crate::models::{
 /// How long a signed-in session may sit idle.
 // NOTE: ASVS 5.0 7.3.1; OWASP Session Management Cheat Sheet, "Session Expiration": 15 to 30 minutes
 // for low-risk and 2 to 5 for high-value applications. Decided by the owner on #66 (2026-12-16).
-const IDLE: SignedDuration = SignedDuration::from_mins(30);
+pub(crate) const IDLE: SignedDuration = SignedDuration::from_mins(30);
 
 pub(super) const SIGNED_IN: &str = "signed_in";
 
@@ -32,9 +32,10 @@ const HARDWARE_KEY_DUE: &str = "hardware_key_due";
 const PROOFS: &str = "sign_in_proofs";
 
 /// The pages a user who must add a passkey that cannot be backed up can still reach.
-const OPEN_WHILE_DUE: [&str; 6] = [
+const OPEN_WHILE_DUE: [&str; 7] = [
     "account/passkeys",
     "account/passkeys/*",
+    "account/sessies",
     "recovery-codes",
     "sessions",
     "sessions/*",
