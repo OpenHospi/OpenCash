@@ -89,6 +89,8 @@ pub mod kvk_number_lookups;
 pub mod kvk_number_requests;
 pub mod language;
 pub mod leaving;
+pub mod mcp_grants;
+pub mod mcp_switches;
 pub mod mollie_authorizations;
 pub mod mollie_automatics;
 pub mod mollie_congressus_profiles;

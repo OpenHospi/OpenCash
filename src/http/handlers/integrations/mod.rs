@@ -5,6 +5,7 @@
 //! with its own page (docs/ARCHITECTURE.md 5).
 
 mod congressus;
+mod mcp;
 mod mollie;
 mod ponto;
 
@@ -17,11 +18,11 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::config::mollie::Mollie;
-use crate::http::handlers::{congressus_keys, mollie_connections, ponto_connections};
+use crate::http::handlers::{congressus_keys, mcp_switches, mollie_connections, ponto_connections};
 use crate::integrations::Integration;
 use crate::models::{
     CongressusKey, IntegrationPolicy, MollieConnection, PontoConnection, PontoConsent, ReadOutcome, RolePolicy,
-    SyncOutcome, User, VerenigingId, ponto_consent,
+    SyncOutcome, User, VerenigingId, ponto_consent, switched_on,
 };
 use crate::ponto::PontoClient;
 
@@ -81,6 +82,7 @@ pub async fn show(
         Integration::Mollie => mollie::details(&user, can_edit, &request_id.to_string(), &request).await?,
         Integration::Ponto => ponto::details(&user).await?,
         Integration::Congressus => congressus::details(user.vereniging_id).await?,
+        Integration::Mcp => mcp::details(&user).await?,
     };
 
     Ok(inertia::render(
@@ -105,16 +107,17 @@ fn action(integration: Integration) -> laravel::Result<String> {
         Integration::Mollie => route!(mollie_connections::store),
         Integration::Ponto => route!(ponto_connections::store),
         Integration::Congressus => route!(congressus_keys::store),
+        Integration::Mcp => route!(mcp_switches::update),
     }
 }
 
 /// Whether this server can connect the integration: Mollie and Ponto need OpenCash's own app at
-/// the provider, a Congressus key needs nothing of the server.
+/// the provider, a Congressus key and the MCP-koppeling need nothing of the server.
 fn available(integration: Integration, mollie: &Mollie, ponto: &PontoClient) -> bool {
     match integration {
         Integration::Mollie => mollie.app().is_some(),
         Integration::Ponto => ponto.enabled(),
-        Integration::Congressus => true,
+        Integration::Congressus | Integration::Mcp => true,
     }
 }
 
@@ -133,6 +136,7 @@ async fn status(integration: Integration, vereniging: VerenigingId) -> laravel::
         Integration::Congressus => CongressusKey::of(vereniging)
             .await?
             .map(|key| matches!(key.sync_outcome, Some(SyncOutcome::Expired | SyncOutcome::Refused))),
+        Integration::Mcp => switched_on(vereniging).await?.then_some(false),
     };
 
     Ok(match attention {

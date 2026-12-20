@@ -10,7 +10,7 @@ use jiff::civil::Date;
 use opencash_money::{Cents, scaled};
 
 use crate::error::{ErrorKind, XafError};
-use crate::model::{AccountKind, HistoryLine, LedgerAccount, OpeningLine, VatCode};
+use crate::model::{AccountKind, CustomerSupplier, HistoryLine, LedgerAccount, OpeningLine, RelatieOpening, VatCode};
 use crate::schema::{NAMESPACE_3_2, Number, Schema};
 use crate::tree::{self, El, XafElement};
 
@@ -39,6 +39,10 @@ pub struct Imported {
     pub vat_codes: Vec<VatCode>,
     /// Every transaction line, in the order of the file.
     pub history: Vec<HistoryLine>,
+    /// The debiteuren and crediteuren, in the order of the file.
+    pub relaties: Vec<CustomerSupplier>,
+    /// What each relatie had open at the start of the boekjaar, as far as the file says.
+    pub relatie_opening: Vec<RelatieOpening>,
 }
 
 /// Reads `input` after validating it against the XSD of XAF 4.0, or against the structure of
@@ -73,11 +77,15 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
 
     let accounts = accounts(company, version)?;
     let vat_codes = vat_codes(company)?;
+    let (relaties, mut relatie_opening) = customers(company)?;
     let opening_balance_element = company.child("openingBalance");
     let mut opening = match opening_balance_element {
         Some(opening) => opening_balance(opening, &accounts)?,
         None => Vec::new(),
     };
+    if let Some(element) = opening_balance_element.filter(|_| version == Version::V3_2) {
+        relatie_opening.extend(opening_subledgers(element)?);
+    }
     let moved = match company.child("transactions") {
         Some(transactions) => movements(transactions, &accounts, &vat_codes, version)?,
         None => Moved::default(),
@@ -89,6 +97,7 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
             return Err(first.error(ErrorKind::SecondOpeningBalance));
         }
         opening = moved.opening;
+        relatie_opening.extend(moved.relatie_opening);
     }
 
     Ok(Imported {
@@ -102,6 +111,8 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
         movements: moved.movements,
         vat_codes,
         history: moved.history,
+        relaties,
+        relatie_opening,
     })
 }
 
@@ -130,6 +141,7 @@ struct Moved<'t> {
     movements: Vec<OpeningLine>,
     history: Vec<HistoryLine>,
     opening: Vec<OpeningLine>,
+    relatie_opening: Vec<RelatieOpening>,
     opening_at: Option<El<'t>>,
 }
 
@@ -202,6 +214,97 @@ fn rgs_concept(account: El<'_>) -> Option<String> {
     }
 
     found.map(str::to_owned)
+}
+
+/// Reads the debiteuren and crediteuren, and what XAF 4.0 says each had open at the start of the
+/// boekjaar.
+// NOTE: XMLAuditfileFinancieel_4.0_FunHie, customerSupplier: rule [0001] makes custSupID unique, as
+// XAF 3.2 does ("Unieke debiteuren- of crediteurennummer"); opBalDesc is the "Openstaand bedrag
+// in lokale valuta bij StartDateBookingperiod" and opBalTp says whether it is debit or credit.
+fn customers(company: El<'_>) -> Result<(Vec<CustomerSupplier>, Vec<RelatieOpening>), XafError> {
+    let Some(customers) = company.child("customersSuppliers") else {
+        return Ok((Vec::new(), Vec::new()));
+    };
+    let mut seen = HashSet::new();
+    let (mut relaties, mut opening) = (Vec::new(), Vec::new());
+    for customer in customers.all("customerSupplier") {
+        let id = required(customer, "custSupID")?;
+        if !seen.insert(id.text()) {
+            return Err(id.error(ErrorKind::Duplicate));
+        }
+        if let Some(amount) = customer.child("opBalDesc") {
+            let side = customer
+                .child("opBalTp")
+                .ok_or_else(|| customer.error(ErrorKind::MissingElement("opBalTp".to_owned())))?;
+            let amount = cents(amount)?;
+            opening.push(RelatieOpening {
+                relatie: id.text().to_owned(),
+                account: None,
+                cents: if side.text() == "C" { amount.negated() } else { amount },
+            });
+        }
+        relaties.push(CustomerSupplier {
+            id: id.text().to_owned(),
+            name: customer.child("custSupName").map(|name| name.text().to_owned()),
+            supplier: customer.child("custSupTp").is_some_and(|kind| kind.text() == "S"),
+            bank_account: customer
+                .child("bankAccount")
+                .and_then(|account| account.child("bankAccNr"))
+                .map(|number| number.text().to_owned()),
+        });
+    }
+
+    Ok((relaties, opening))
+}
+
+/// Reads what each relatie had open at the start of the boekjaar from the subledgers of an XAF 3.2
+/// opening balance, on the account of the `obLine` each line names.
+// NOTE: XAF 3.2 (2017), obSubledger: linesCount "Het aantal aanwezige regels" and totalDebit and
+// totalCredit the sums of the lines per amntTp, as for the opening balance; obLineNr names an obLine.
+fn opening_subledgers(opening: El<'_>) -> Result<Vec<RelatieOpening>, XafError> {
+    let accounts: HashMap<&str, &str> = opening
+        .all("obLine")
+        .filter_map(|line| Some((line.child("nr")?.text(), line.child("accID")?.text())))
+        .collect();
+    let mut found = Vec::new();
+    let Some(subledgers) = opening.child("obSubledgers") else {
+        return Ok(found);
+    };
+    for subledger in subledgers.all("obSubledger") {
+        let (mut debit, mut credit, mut count) = (Cents::ZERO, Cents::ZERO, 0_usize);
+        for line in subledger.all("obSbLine") {
+            let number = required(line, "obLineNr")?;
+            let Some(account) = accounts.get(number.text()) else {
+                return Err(number.error(ErrorKind::UnknownOpeningLine));
+            };
+            let amount = cents(required(line, "amnt")?)?;
+            let credit_side = required(line, "amntTp")?.text() == "C";
+            let total = if credit_side { &mut credit } else { &mut debit };
+            *total = total
+                .checked_add(amount)
+                .map_err(|_| line.error(ErrorKind::AmountRange))?;
+            count = count.saturating_add(1);
+            if let Some(relatie) = line.child("custSupID") {
+                found.push(RelatieOpening {
+                    relatie: relatie.text().to_owned(),
+                    account: Some((*account).to_owned()),
+                    cents: if credit_side { amount.negated() } else { amount },
+                });
+            }
+        }
+        let stated = required(subledger, "linesCount")?;
+        if number(stated.text()) != Some(i128::try_from(count).unwrap_or(i128::MAX)) {
+            return Err(stated.error(ErrorKind::TotalMismatch));
+        }
+        for (name, total) in [("totalDebit", debit), ("totalCredit", credit)] {
+            let stated = required(subledger, name)?;
+            if cents(stated)? != total {
+                return Err(stated.error(ErrorKind::TotalMismatch));
+            }
+        }
+    }
+
+    Ok(found)
 }
 
 /// Reads the btw codes of the general ledger.
@@ -292,7 +395,7 @@ fn movements<'t>(
     let mut moved = HashSet::new();
     let (mut debit, mut credit, mut count) = (Cents::ZERO, Cents::ZERO, 0_usize);
     let mut history = Vec::new();
-    let (mut opening, mut opening_at) = (Vec::new(), None);
+    let (mut opening, mut relatie_opening, mut opening_at) = (Vec::new(), Vec::new(), None);
     let (cost, project) = version.cost_and_project();
     let mut journals = HashSet::new();
     // NOTE: jrnID "Unieke dagboekcode", transaction nr "Moet uniek zijn binnen het dagboek" and
@@ -338,11 +441,17 @@ fn movements<'t>(
                 *total = total.checked_add(amount).map_err(out_of_range)?;
                 balance = balance.checked_add(signed).map_err(out_of_range)?;
                 count = count.saturating_add(1);
+                let relatie = line.child("custSupID").map(|id| id.text().to_owned());
                 if opens {
                     opening.push(OpeningLine {
                         account: account.text().to_owned(),
                         cents: signed,
                     });
+                    relatie_opening.extend(relatie.map(|relatie| RelatieOpening {
+                        relatie,
+                        account: Some(account.text().to_owned()),
+                        cents: signed,
+                    }));
                     continue;
                 }
                 *sum = sum.checked_add(signed).map_err(out_of_range)?;
@@ -357,6 +466,7 @@ fn movements<'t>(
                     cost: line.child(cost).map(|code| code.text().to_owned()),
                     project: line.child(project).map(|code| code.text().to_owned()),
                     vat: vat(line, vat_codes)?,
+                    relatie,
                 });
             }
             if balance != Cents::ZERO {
@@ -393,6 +503,7 @@ fn movements<'t>(
         movements,
         history,
         opening,
+        relatie_opening,
         opening_at,
     })
 }

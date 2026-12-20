@@ -132,3 +132,35 @@ test('a webhook Mollie refused shows a notice, and only the penningmeester retri
     await expect(page.getByText('Mollie meldt nieuwe betalingen niet direct', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toHaveCount(0);
 });
+
+test('the penningmeester switches the MCP-koppeling on, sees no apps yet and switches it off after a confirmation', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    await signInAsPenningmeester(page, testInfo);
+    await page.goto('/settings/koppelingen');
+
+    const mcp = page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'MCP-koppeling' }) });
+    await expect(mcp.getByText('Uit')).toBeVisible();
+    await mcp.getByRole('link', { name: 'MCP-koppeling' }).click();
+    await expect(page).toHaveURL(/\/settings\/koppelingen\/mcp$/);
+
+    const toggle = page.getByRole('switch', { name: 'MCP-koppeling' });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(page.getByText('Nog geen gekoppelde apps.')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await toggle.click();
+    const confirm = page.getByRole('alertdialog', { name: 'MCP-koppeling uitzetten?' });
+    await expect(confirm).toBeVisible();
+    await expectNoAxeViolations(page);
+    await confirm.getByRole('button', { name: 'Uitzetten' }).click();
+    await expect(toggle).not.toBeChecked();
+    await expect(page.getByText('Nog geen gekoppelde apps.')).toHaveCount(0);
+
+    await page.goto('/account/apps');
+    await expect(page.getByText('Je hebt geen apps gekoppeld.')).toBeVisible();
+    await expectNoAxeViolations(page);
+});
