@@ -56,7 +56,9 @@ pub async fn store(
     let other = target.scope(async || User::find_or_fail(account.user_id).await).await?;
     SignedIn::keep(&session, user.id);
 
-    if SignedIn::resume(&session, target, other.id) {
+    // NOTE: decision on #995 (owner, 2026-12-19): a member whose access ended resumes nothing; the
+    // account's own sign-in then refuses them.
+    if SignedIn::resume(&session, target, other.id) && target.scope(async || other.admitted().await).await? {
         auth.login(&other).await?;
         return Ok(redirect!(home::show)
             .with_cookie(sign_in_verenigingen::remember(target))

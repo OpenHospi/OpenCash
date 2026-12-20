@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use app::config::services::OpenBao;
 use app::congressus::webhooks::signed;
 use app::mail::EndedMail;
-use app::models::{CongressusRoleWatch, CongressusWebhook, RoleKind, VerenigingId};
+use app::models::{CongressusMemberSync, CongressusRoleWatch, CongressusWebhook, RoleKind, VerenigingId};
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
 use laravel::mail;
@@ -277,7 +277,11 @@ async fn only_a_signed_recent_call_queues_the_watch(app: Application) -> laravel
     let other = Cast::new(&app, "B").await?;
     confirmed(&app, &cast).await?;
     CongressusRoleWatch::run(cast.id).await?;
-    let hook = path(&urls.lock().expect("the URLs")[0]);
+    // The webhooks register in the order of `SIGNALS`: member, then group_membership.
+    let (member_hook, hook) = {
+        let urls = urls.lock().expect("the URLs");
+        (path(&urls[0]), path(&urls[1]))
+    };
     let queue = queue::fake();
 
     call(&app, &hook, None).await.assert_status(401);
@@ -308,6 +312,15 @@ async fn only_a_signed_recent_call_queues_the_watch(app: Application) -> laravel
         .assert_ok();
     queue.assert_pushed_where::<CongressusRoleWatch>(|job| job.job().vereniging == cast.id);
     queue.assert_not_pushed_where::<CongressusRoleWatch>(|job| job.job().vereniging == other.id);
+    // NOTE: decision on #1054 (2026-12-19): a group membership call starts the role watch only, a
+    // member call the member sync only.
+    queue.assert_not_pushed::<CongressusMemberSync>();
+    let pushed = queue.pushed::<CongressusRoleWatch>().len();
+    call(&app, &member_hook, Some((now(), signature(now(), BODY))))
+        .await
+        .assert_ok();
+    queue.assert_pushed_where::<CongressusMemberSync>(|job| job.job().vereniging == cast.id);
+    assert_eq!(queue.pushed::<CongressusRoleWatch>().len(), pushed);
 
     Ok(())
 }

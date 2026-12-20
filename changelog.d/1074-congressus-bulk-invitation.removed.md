@@ -1,0 +1,1 @@
+- The bulk invitation of Congressus members under Gebruikers en rollen is gone; the member sync brings the members in.

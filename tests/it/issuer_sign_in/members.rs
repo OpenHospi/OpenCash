@@ -1,0 +1,495 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The member list is the access list (#995): the Congressus member sync makes relaties and users
+//! without a role, who sign in through the vereniging's Congressus issuer by their member id, with
+//! no invitation mail; leaving the chosen statuses or the switch "Leden mogen inloggen en
+//! declaraties indienen" ends that access, and a role holder always signs in.
+
+use app::models::{Admission, CongressusMemberSync, Relatie, RelatieKind};
+
+use super::*;
+
+const KEY: &str = "SyntheticCongressusKey01";
+const MEMBERS: &str = "/integrations/congressus/members";
+
+fn page(data: Value) -> Value {
+    json!({ "data": data, "has_next": false, "has_prev": false, "next_num": null, "prev_num": null, "total": 0 })
+}
+
+/// A member of status `status` from 2025-09-01, with a synthetic IBAN.
+fn member(id: i64, first: &str, email: Option<&str>, status: i64) -> Value {
+    let membership = json!({ "status_id": status, "name": "Lid", "member_from": "2025-09-01", "member_to": null, "archived": false, "deceased": false });
+    json!({
+        "id": id, "username": format!("L{id}"), "first_name": first, "primary_last_name_main": "Synthetisch",
+        "email": email, "bank_account": { "iban": "NL91 ABNA 0417 1643 00" },
+        "status": membership, "statuses": [membership],
+    })
+}
+
+/// The members Congressus lists, which a test changes between syncs.
+type Listed = Arc<Mutex<Vec<Value>>>;
+
+/// Fakes the issuer and Congressus: statuses Lid (1), Reünist (2) and the archived Oud-lid (3), and
+/// the members `listed` holds for any status filter.
+fn fake(idp: &Idp, listed: &Listed) -> client::HttpFake {
+    let members = Arc::clone(listed);
+    idp.fake(discovery())
+        .with("api.congressus.nl/v30/vat-categories*", page(json!([])))
+        .with(
+            "api.congressus.nl/v30/webhooks*",
+            json!({ "id": 1, "signing_secret": "synthetic" }),
+        )
+        .with(
+            "api.congressus.nl/v30/member-statuses*",
+            page(json!([
+                { "id": 1, "name": "Lid", "archived": false, "deceased": false },
+                { "id": 2, "name": "Reünist", "archived": false, "deceased": false },
+                { "id": 3, "name": "Oud-lid", "archived": true, "deceased": false },
+            ])),
+        )
+        .with("api.congressus.nl/v30/members*", move |_: &Request| {
+            client::response().json(page(Value::Array(members.lock().expect("the members").clone())))
+        })
+}
+
+fn listed(members: Vec<Value>) -> Listed {
+    Arc::new(Mutex::new(members))
+}
+
+/// Connects the Congressus issuer and saves the API key for the vereniging.
+async fn connected(app: &Application, vereniging: VerenigingId, pen: &User) {
+    connect(app, vereniging, pen).await;
+    as_user(
+        app.post("/integrations/congressus").json(json!({ "key": KEY })),
+        vereniging,
+        pen,
+    )
+    .await
+    .assert_redirect_to("/settings/koppelingen/congressus");
+}
+
+async fn sync(vereniging: VerenigingId) -> laravel::Result<()> {
+    CongressusMemberSync::run(vereniging).await.map(drop)
+}
+
+/// The user the sync keeps for Congressus member `member`, if any.
+async fn synced(vereniging: VerenigingId, member: i64) -> laravel::Result<Option<User>> {
+    vereniging
+        .scope(async || {
+            let index = User::index_of_congressus_member(vereniging, member).await?;
+            User::query()
+                .filter(User::congressus_member_index.eq(index))
+                .first()
+                .await
+        })
+        .await
+}
+
+async fn relatie(vereniging: VerenigingId, member: i64) -> laravel::Result<Option<Relatie>> {
+    vereniging
+        .scope(async || Relatie::for_member(vereniging, member).await)
+        .await
+}
+
+// NOTE: decision on #995 (owner, 2026-12-19): the sync brings the members in without a mail; the
+// default is every status that is neither archived nor deceased (Congressus API v30, `MemberStatus`).
+#[laravel::test]
+async fn the_sync_makes_relaties_and_users_without_a_role_or_a_mail(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![
+        member(31, "Anna", Some("anna@example.test"), 1),
+        member(32, "Bram", None, 2),
+    ]);
+    let http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    let queue = queue::fake();
+    let mail = mail::fake();
+
+    sync(a).await?;
+
+    http.assert_sent(|request| {
+        let url = request.url();
+        url.contains("/v30/members?")
+            && url.contains("status_id=1")
+            && url.contains("status_id=2")
+            && !url.contains("status_id=3")
+    });
+    assert!(queue.pushed::<SendInvitation>().is_empty());
+    mail.assert_nothing_sent();
+    let anna = synced(a, 31).await?.expect("a user for Anna");
+    assert_eq!(anna.admitted_by, Admission::Congressus);
+    assert!(anna.issuer_subject_index.is_none());
+    let (person, role) = a.scope(async || Ok((anna.person().await?, anna.role().await?))).await?;
+    assert_eq!(person.name, "Anna Synthetisch");
+    assert_eq!(person.email, "anna@example.test");
+    assert!(role.is_none());
+    // A member without an address becomes a relatie only.
+    assert!(synced(a, 32).await?.is_none());
+    let relatie_anna = relatie(a, 31).await?.expect("Anna's relatie");
+    let relatie_bram = relatie(a, 32).await?.expect("Bram's relatie");
+    assert_eq!(relatie_anna.user_id, Some(anna.id));
+    assert_eq!(relatie_anna.kind, RelatieKind::Lid);
+    assert!(relatie_bram.user_id.is_none());
+    let (number, iban) = a
+        .scope(async || {
+            Ok((
+                relatie_anna.decrypt_member_number().await?,
+                relatie_anna.decrypt_iban().await?,
+            ))
+        })
+        .await?;
+    assert_eq!(number.as_deref(), Some("L31"));
+    assert_eq!(iban.as_deref(), Some("NL91ABNA0417164300"));
+
+    // A second run changes nothing and writes no audit record.
+    let before = a.scope(async || AuditRecord::query().count().await).await?;
+    sync(a).await?;
+    assert_eq!(a.scope(async || AuditRecord::query().count().await).await?, before);
+    assert_eq!(users(a).await?, 2);
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 6.8.1 and the check on #995: a Congressus `sub` is the API member id, so the link
+// is the member id, never the e-mail address.
+#[laravel::test]
+async fn a_synced_member_signs_in_through_the_issuer_by_the_member_id(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+
+    sign_in(&app, &idp, "31", "anna@example.test")
+        .await
+        .assert_redirect_to("/home");
+
+    let anna = synced(a, 31).await?.expect("Anna");
+    assert!(anna.issuer_subject_index.is_some());
+    assert_eq!(users(a).await?, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_subject_that_names_no_synced_member_is_not_invited(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let before = users(a).await?;
+
+    // Another member id, and the address of a synced member, link nothing.
+    let back = sign_in(&app, &idp, "99", "anna@example.test").await;
+    assert_reason(&app, &back, "not_invited").await;
+    let back = sign_in(&app, &idp, "not-a-number", "anna@example.test").await;
+    assert_reason(&app, &back, "not_invited").await;
+    assert_eq!(users(a).await?, before);
+
+    Ok(())
+}
+
+// NOTE: decision on #995 (owner, 2026-12-19): a member who leaves the chosen statuses loses access by
+// itself; the relatie and its bookings stay, marked inactive.
+#[laravel::test]
+async fn leaving_the_statuses_ends_access_and_keeps_the_relatie(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![
+        member(31, "Anna", Some("anna@example.test"), 1),
+        member(33, "Cas", Some("cas@example.test"), 1),
+    ]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let session = sign_in(&app, &idp, "31", "anna@example.test").await;
+    session.assert_redirect_to("/home");
+    app.get("/home").with_cookies_from(&session).await.assert_ok();
+
+    members.lock().expect("the members").retain(|member| member["id"] != 31);
+    sync(a).await?;
+
+    app.get("/home")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/sign-in");
+    let back = sign_in(&app, &idp, "31", "anna@example.test").await;
+    assert_reason(&app, &back, "no_access").await;
+    assert!(synced(a, 31).await?.expect("Anna stays a user").left_at.is_some());
+    assert!(relatie(a, 31).await?.expect("Anna's relatie stays").inactive);
+    assert!(!relatie(a, 33).await?.expect("Cas").inactive);
+    sign_in(&app, &idp, "33", "cas@example.test")
+        .await
+        .assert_redirect_to("/home");
+
+    // Back in the statuses, back in.
+    members
+        .lock()
+        .expect("the members")
+        .push(member(31, "Anna", Some("anna@example.test"), 1));
+    sync(a).await?;
+    assert!(synced(a, 31).await?.expect("Anna").left_at.is_none());
+    assert!(!relatie(a, 31).await?.expect("Anna's relatie").inactive);
+    sign_in(&app, &idp, "31", "anna@example.test")
+        .await
+        .assert_redirect_to("/home");
+
+    Ok(())
+}
+
+// NOTE: decision on #995 (owner, 2026-12-19): the switch is on by default; off, the sync keeps the
+// relaties but no member without a role signs in, and members signed in lose access.
+#[laravel::test]
+async fn the_switch_is_on_by_default_and_off_ends_member_sessions_but_not_roles(
+    app: Application,
+) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    let page = as_user(app.get("/settings/koppelingen/congressus"), a, &pen).await;
+    assert_eq!(
+        page.assert_inertia().prop("details").expect("details")["members"]["signIn"],
+        true
+    );
+    sync(a).await?;
+    let session = sign_in(&app, &idp, "31", "anna@example.test").await;
+    session.assert_redirect_to("/home");
+
+    let _queue = queue::fake();
+    as_user(app.put(MEMBERS).json(json!({ "sign_in": false })), a, &pen)
+        .await
+        .assert_redirect_to("/settings/koppelingen/congressus");
+
+    app.get("/home")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/sign-in");
+    let back = sign_in(&app, &idp, "31", "anna@example.test").await;
+    assert_reason(&app, &back, "no_access").await;
+    as_user(app.get("/home"), a, &pen).await.assert_ok();
+
+    // Off, a new member becomes a relatie only.
+    members
+        .lock()
+        .expect("the members")
+        .push(member(34, "Daan", Some("daan@example.test"), 1));
+    sync(a).await?;
+    assert!(relatie(a, 34).await?.is_some());
+    assert!(synced(a, 34).await?.is_none());
+
+    // A role holder admitted by the sync signs in while the switch is off.
+    let anna = synced(a, 31).await?.expect("Anna");
+    a.scope(async || give_role(&pen, anna.id, Grant::Bestuur).await.map(drop))
+        .await?;
+    sign_in(&app, &idp, "31", "anna@example.test")
+        .await
+        .assert_redirect_to("/home");
+
+    // On again, the member signs in.
+    as_user(app.put(MEMBERS).json(json!({ "sign_in": true })), a, &pen)
+        .await
+        .assert_redirect_to("/settings/koppelingen/congressus");
+    sync(a).await?;
+    assert!(synced(a, 34).await?.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn chosen_statuses_replace_the_default(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    let _queue = queue::fake();
+
+    as_user(
+        app.put(MEMBERS).json(json!({ "sign_in": true, "statuses": [2] })),
+        a,
+        &pen,
+    )
+    .await
+    .assert_redirect_to("/settings/koppelingen/congressus");
+    sync(a).await?;
+
+    http.assert_sent(|request| request.url().contains("/v30/members?") && request.url().contains("status_id=2"));
+    http.assert_not_sent(|request| request.url().contains("/v30/members?") && request.url().contains("status_id=1"));
+    // An empty list is no choice.
+    as_user(
+        app.put(MEMBERS).json(json!({ "sign_in": true, "statuses": [] })),
+        a,
+        &pen,
+    )
+    .await
+    .assert_invalid(&["statuses"]);
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 8.2.1: only the penningmeester changes the integration settings.
+#[laravel::test]
+async fn only_the_penningmeester_changes_the_member_settings(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(Vec::new());
+    let _http = fake(&idp, &members);
+    let cast = Cast::new(&app, "A").await?;
+    connected(&app, cast.id, &cast.pen).await;
+    let (b, other) = vereniging(&app, "B").await?;
+    let _queue = queue::fake();
+
+    for user in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
+        as_user(app.put(MEMBERS).json(json!({ "sign_in": false })), cast.id, user)
+            .await
+            .assert_forbidden();
+    }
+    // Another vereniging's penningmeester reaches only their own, which has no key.
+    as_user(app.put(MEMBERS).json(json!({ "sign_in": false })), b, &other)
+        .await
+        .assert_not_found();
+    let key = cast
+        .id
+        .scope(async || app::models::CongressusKey::of(cast.id).await)
+        .await?
+        .expect("A's key");
+    assert!(key.members_sign_in);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sync_keeps_to_its_own_vereniging(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, _) = vereniging(&app, "B").await?;
+    connected(&app, a, &pen).await;
+    let before = users(b).await?;
+
+    sync(a).await?;
+    sync(b).await?;
+
+    assert!(synced(a, 31).await?.is_some());
+    assert!(synced(b, 31).await?.is_none());
+    assert!(relatie(b, 31).await?.is_none());
+    assert_eq!(users(b).await?, before);
+
+    Ok(())
+}
+
+// NOTE: decision on #995 (owner, 2026-12-19): a role is given apart from the list, with one mail to
+// make a passkey; the role is the member's once a passkey accepts it.
+#[laravel::test]
+async fn giving_a_synced_member_a_role_mails_one_invitation(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let cast = Cast::new(&app, "A").await?;
+    connected(&app, cast.id, &cast.pen).await;
+    sync(cast.id).await?;
+    let anna = synced(cast.id, 31).await?.expect("Anna");
+    let queue = queue::fake();
+
+    as_user(
+        app.put(format!("/settings/users/{}/role", anna.id))
+            .json(json!({ "kind": "bestuur" })),
+        cast.id,
+        &cast.bestuurslid,
+    )
+    .await
+    .assert_forbidden();
+    as_user(
+        app.put(format!("/settings/users/{}/role", anna.id))
+            .json(json!({ "kind": "bestuur" })),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect_to("/settings/users");
+
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 1);
+    let (offer, role) = cast
+        .id
+        .scope(async || {
+            let offer = Invitation::query()
+                .filter(Invitation::user_id.eq(anna.id))
+                .first_or_fail()
+                .await?;
+            Ok((offer.kind, anna.role().await?))
+        })
+        .await?;
+    assert_eq!(offer, Some(RoleKind::Bestuur));
+    assert!(role.is_none());
+
+    Ok(())
+}
+
+// NOTE: decision on #995 (owner, 2026-12-19): a passkey is no way around the switch; a member the
+// list admitted signs in with a passkey only while the switch admits them.
+#[laravel::test]
+async fn a_passkey_does_not_pass_the_switch(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let anna = synced(a, 31).await?.expect("Anna");
+    let queue = queue::fake();
+    a.scope(async || Invitation::from_console(&anna, Offer::Member, "test").await.map(drop))
+        .await?;
+    let link = sent_link(&app, &queue, "anna@example.test").await;
+    let (enrolled, mut passkey) = crate::sign_in::enrolled(&app, &link).await;
+    enrolled.assert_redirect();
+    passkey.counter = 2;
+    crate::sign_in::signed_in(&app, "/sign-in/passkey", &passkey, UP | UV)
+        .await
+        .assert_authenticated();
+
+    as_user(app.put(MEMBERS).json(json!({ "sign_in": false })), a, &pen)
+        .await
+        .assert_redirect_to("/settings/koppelingen/congressus");
+
+    passkey.counter = 3;
+    crate::sign_in::signed_in(&app, "/sign-in/passkey", &passkey, UP | UV)
+        .await
+        .assert_status(422)
+        .assert_guest();
+
+    Ok(())
+}
+
+// NOTE: #995 and #973 (owner, 2026-12-19): one relatie per member; a declaratie of a member whose
+// relatie the sync made names that relatie.
+#[laravel::test]
+async fn a_member_s_first_declaratie_names_the_synced_relatie(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(32, "Bram", None, 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let synced = relatie(a, 32).await?.expect("Bram's relatie");
+    let before = a.scope(async || Relatie::query().count().await).await?;
+
+    let named = a
+        .scope(async || {
+            let mut bram = User::register(a, "Bram Synthetisch", "bram@example.test").await?;
+            bram.keep_congressus_member(32).await?;
+            Relatie::for_user(&pen, &bram).await
+        })
+        .await?;
+
+    assert_eq!(named, synced.id);
+    assert_eq!(a.scope(async || Relatie::query().count().await).await?, before);
+
+    Ok(())
+}

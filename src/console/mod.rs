@@ -16,8 +16,8 @@ use laravel::schedule::{self, Schedule};
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
-    CongressusRoleWatch, CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
-    TakeoverRequest, decision, dormancy, notice, ponto_consent, retention,
+    CongressusMemberSync, CongressusRoleWatch, CongressusSync, Declaratie, IssuerGrant, MollieTransaction,
+    PasskeyReset, PontoRead, TakeoverRequest, decision, dormancy, notice, ponto_consent, retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
@@ -94,6 +94,12 @@ fn schedule(schedule: &mut Schedule) {
         .call(CongressusSync::dispatch_due)
         .name("congressus-sync")
         .hourly()
+        .without_overlapping_for(1.hours());
+    // NOTE: decision on #995 (owner, 2026-12-19): the members sync daily and on the member webhooks.
+    schedule
+        .call(CongressusMemberSync::dispatch_all)
+        .name("congressus-member-sync")
+        .daily()
         .without_overlapping_for(1.hours());
     // NOTE: decision 5 on #56: the penningmeester hears the same day of a membership behind a
     // confirmed role that ended, also when no webhook came.

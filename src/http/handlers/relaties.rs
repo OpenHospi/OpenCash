@@ -137,6 +137,7 @@ pub async fn show(
                 "kind": relatie.kind,
                 "iban": relatie.decrypt_iban().await?,
                 "inactive": relatie.inactive,
+                "memberNumber": relatie.decrypt_member_number().await?,
                 "member": relatie.congressus_member.is_some() || relatie.user_id.is_some(),
             }),
             open,

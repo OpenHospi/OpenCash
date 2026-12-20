@@ -12,7 +12,4 @@ pub struct InvitationLimits {
     /// Per vereniging, per day.
     #[env("INVITATION_LIMIT_PER_VERENIGING", default = 100)]
     pub per_vereniging: u32,
-    /// Mails of invitations from the Congressus member list, per vereniging, per day.
-    #[env("INVITATION_LIMIT_FROM_CONGRESSUS", default = 1000)]
-    pub from_congressus: u32,
 }
