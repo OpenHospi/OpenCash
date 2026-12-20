@@ -44,7 +44,7 @@ Nuremberg (NBG1).
 | `opencash-ssr.service` | `node bootstrap/ssr/app.js` of the release, Ubuntu's `nodejs`: renders the first page of a visit for the app (`INERTIA_SSR=true`); without it the app renders on the client | 127.0.0.1:13714 |
 | `opencash-schedule.timer` | `opencash schedule:run` every minute | none |
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
-| clamd (`clamav-daemon`) | Ubuntu package, ClamAV 1.5.5: scans every upload the app keeps, before it is read, encrypted and stored (`docs/ARCHITECTURE.md` 4.10); `StreamMaxLength 40M`, the socket only for the group `opencash` (mode 660), both set by cloud-init's debconf answers | `/run/clamav/clamd.ctl` |
+| clamd (`clamav-daemon`) | Ubuntu package, ClamAV 1.5.5: scans every upload the app keeps, before it is read, encrypted and stored (`docs/ARCHITECTURE.md` 4.10); `StreamMaxLength 40M`, the socket only for the group `opencash` (mode 660), both set by cloud-init's debconf answers; with the signatures loaded it uses 1,014,161,408 bytes (about 0.95 GiB, `MemoryCurrent` on the production CAX21, 2026-12-20), and about twice that while it reloads them (`ConcurrentDatabaseReload`) | `/run/clamav/clamd.ctl` |
 | `clamav-freshclam.service` | `freshclam` as a daemon: fetches the signatures from the ClamAV mirrors 24 times a day and tells clamd to reload them | none |
 | `clamd-check.timer` | `opencash-clamd-check` every 15 minutes: fails when clamd does not answer a ping or no signature update landed in the last 48 hours | none |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
