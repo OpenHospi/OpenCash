@@ -100,11 +100,9 @@ export function DataTableFacetedFilter({ filter, facet, onPick }: Props) {
                                             <CheckIcon className="size-3.5 text-primary-foreground" />
                                         </span>
                                         <span>{option.label}</span>
-                                        {(facet.counts[option.value] ?? 0) > 0 && (
-                                            <span className="ml-auto font-mono text-xs text-muted-foreground tabular-nums">
-                                                {facet.counts[option.value]}
-                                            </span>
-                                        )}
+                                        <span className="ml-auto font-mono text-xs text-muted-foreground tabular-nums">
+                                            {facet.counts[option.value] ?? 0}
+                                        </span>
                                     </CommandItem>
                                 );
                             })}
