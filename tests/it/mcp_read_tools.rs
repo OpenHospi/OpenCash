@@ -322,6 +322,9 @@ async fn te_verwerken_lists_what_waits(app: Application) -> laravel::Result<()> 
         "mollieDays",
         "mollieSettlements",
         "mollieInvoices",
+        "mollieRefused",
+        "foreignLines",
+        "changedByBank",
     ] {
         assert_eq!(waiting[list], json!([]), "{list}");
     }
