@@ -149,7 +149,7 @@ pub async fn index(
                 "id": document.id,
                 "name": name,
                 "date": uploaded_on,
-                "preview": (document.pages > 0).then(|| document.page_address(1)),
+                "pages": (1..=document.pages).map(|page| document.page_address(page)).collect::<Vec<_>>(),
                 "file": document.file(),
                 "cents": document.cents,
                 "datedOn": document.dated_on,

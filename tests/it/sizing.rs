@@ -163,12 +163,7 @@ async fn stored_bytes(disk: &FakeDisk) -> laravel::Result<BTreeMap<String, (u64,
     let mut folders = BTreeMap::new();
     for path in paths {
         let size = disk.size(&path).await?;
-        // A PDF keeps its original besides the drawn pages; a photo keeps only its page.
-        let folder = match path.split('/').next() {
-            Some("documents") if path.ends_with("/original") => "documents, PDF originals".to_owned(),
-            Some("documents") => "documents, pages".to_owned(),
-            folder => folder.unwrap_or_default().to_owned(),
-        };
+        let folder = path.split('/').next().unwrap_or_default().to_owned();
         let (files, bytes) = folders.entry(folder).or_insert((0, 0));
         *files += 1;
         *bytes += size;

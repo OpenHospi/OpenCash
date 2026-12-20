@@ -23,12 +23,20 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
         .getByLabel('Bestanden')
         .setInputFiles({ name: 'factuur-zaalhuur.pdf', mimeType: 'application/pdf', buffer: invoice() });
     await page.getByRole('dialog').getByRole('button', { name: 'Uploaden' }).click();
-    await expect(page.getByText('factuur-zaalhuur.pdf')).toBeVisible();
-    await expect(page.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toBeVisible();
+    // The list shows no picture of the document; its name opens the pages OpenCash draws.
+    await expect(page.getByRole('button', { name: 'factuur-zaalhuur.pdf', exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'documenten');
+    await page.getByRole('button', { name: 'factuur-zaalhuur.pdf', exact: true }).click();
+    const view = page.getByRole('dialog', { name: 'factuur-zaalhuur.pdf' });
+    await expect(view.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'document-bekijken');
+    await page.keyboard.press('Escape');
+    await expect(view).toBeHidden();
 
-    await page.getByRole('button', { name: /factuur-zaalhuur\.pdf/ }).click();
+    await page.getByRole('button', { name: 'Acties voor factuur-zaalhuur.pdf' }).click();
     await page.getByRole('menuitem', { name: 'Boeken vanuit document' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toBeVisible();
