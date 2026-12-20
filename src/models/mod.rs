@@ -123,7 +123,7 @@ pub use declaratie::{
 };
 pub use document::{
     Current, Decoding, Document, DocumentError, DocumentId, FileKind, INVOICE_INDEX, MAX_KILOBYTES, MAX_READ_TIME,
-    MAX_SLOT_WAIT, ReadUpload, Typed,
+    MAX_SLOT_WAIT, ReadUpload, Typed, preview::MAX_KEPT_BYTES,
 };
 pub use fiscal_status::{
     BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,

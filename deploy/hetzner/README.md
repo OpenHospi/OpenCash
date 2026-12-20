@@ -200,25 +200,29 @@ vereniging-year takes:
 |---|---|---|
 | Database, `pg_total_relation_size` growth of every table | 9.3 MB | the app server's disk |
 | `pg_dump --format=custom`, as the nightly backup takes it | 2.6 MB | the server's disk (last night only) and 35 nights in the backup bucket |
-| Documents and kept bank files | 398 MB | Object Storage |
+| Documents and kept bank files | 398 MB (382.4 MB since the 400 KB ceiling of #1166) | the app server's disk |
 
 Of the database, `journal_lines` takes 2.5 MB, `bank_lines` 1.9 MB, `audit_records`
 1.6 MB and `journal_entries` 1.4 MB. Of the documents, the kept pages take 394 MB (the
-photos and the drawn PDF pages), the PDF originals 2.3 MB and the bank files 1.6 MB. Real
+photos and the drawn PDF pages; 378.5 MB with the 400 KB ceiling of #1166), the PDF originals 2.3 MB and the bank files 1.6 MB. Real
 supplier PDFs carry fonts and logos, so their originals weigh more than the synthetic ones.
 
 What fits, with 3 boekjaren per vereniging and with 8 (the 7 years of the bewaarplicht
 plus one, `docs/ARCHITECTURE.md` 4.11):
 
 - **The app server's 80 GB disk:** the 70% alert leaves 56 GB; with 6 GB kept for the
-  system, the releases and the logs, 50 GB holds the database plus last night's dump at
-  11.9 MB per vereniging-year: 4,200 vereniging-years, so about 1,400 verenigingen with
-  3 years and 525 with 8.
-- **1 TB of Object Storage:** 398 MB of documents plus 35 nightly dumps of 2.6 MB, 489 MB
-  per vereniging-year: 2,045 vereniging-years, so about 680 verenigingen with 3 years and
-  255 with 8.
+  system, the releases and the logs, 50 GB is left. Documents stay on this disk until
+  OpenCash has customers (owner, 2026-12-20; `docs/ARCHITECTURE.md` 4.10), so one
+  vereniging-year takes 382.4 MB of documents, 9.3 MB of database and 2.6 MB of last
+  night's dump, 394.3 MB: about 127 vereniging-years, some 42 verenigingen with 3 years
+  and 15 with 8. The database alone, at 11.9 MB, would fit 4,200 vereniging-years.
+- **1 TB of Object Storage** (#1167, when documents move there): 382.4 MB of documents
+  plus 35 nightly dumps of 2.6 MB, 473 MB per vereniging-year: about 2,110
+  vereniging-years, so about 700 verenigingen with 3 years and 260 with 8.
 
-The documents fill the bucket long before the database fills the disk.
+The documents fill the disk long before the database does. The storage overview of the
+admin dashboard (#1165) and the 70% alert show when to move them; the costs are in
+`docs/research/document-storage.md`.
 
 ## Deploying and going back
 
@@ -426,7 +430,6 @@ again after every change to Sentry's terms.
     | `OPENBAO_TOKEN` | already set by `opencash-bao-tokens` in step 10 |
     | `ADMIN_GOOGLE_CLIENT_ID`, `ADMIN_GOOGLE_CLIENT_SECRET` | the OAuth client `OpenCash Admin (production)` of the Google Cloud project `opencash-admin`, with the redirect URI `https://admin.opencash.nl/auth/google/callback` (#418); empty, admin sign-in is off |
     | `SENTRY_DSN`, `OTEL_*` | Sentry project `opencash-server`, as `.env.example` describes |
-    | `FILESYSTEM_DISK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` | the Object Storage bucket for documents |
 
     First boot already wrote the mail settings for the Google Workspace SMTP
     relay, which knows the server by its address, so there is no SMTP user or
@@ -603,7 +606,6 @@ Every file is on the app server unless the row names the OpenBao server.
 | The restore test's SSH key | first boot | `/etc/opencash/backup/restore-test.key` (600, root); its public half in the OpenBao server's user data |
 | Backup passphrase | first boot | `/etc/opencash/backup/passphrase` (600, root), two offline copies |
 | S3 credentials `opencash-backup` | step 13 | `backup.env` |
-| Object Storage credentials for documents | step 12 | `app.env` |
 | Sentry DSN | step 12 | `app.env` |
 | Deploy key, known hosts | steps 1 and 16 | GitHub environment `production` |
 | localhost CA key of PostgreSQL | first boot | `/etc/opencash/local-ca/ca.key` (600, root) |
