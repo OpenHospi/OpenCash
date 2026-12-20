@@ -4,7 +4,8 @@
 import { CheckIcon, XIcon } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
-import { type Account, AccountSearch } from '@/components/AccountSearch';
+import { AccountSearch } from '@/components/AccountSearch';
+import type { LedgerAccount } from '@/components/bank-line-dialog';
 import { AmountInput } from '@/components/AmountInput';
 import { type Budgets, BudgetNote } from '@/components/budget-note';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
@@ -27,7 +28,7 @@ export type Step = 'decide' | 'approve' | 'reject';
 
 /** What every review chooses from. */
 export interface Choices {
-    accounts: Account[];
+    accounts: LedgerAccount[];
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen | null;
     vereniging: string;

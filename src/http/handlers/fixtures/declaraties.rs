@@ -305,6 +305,10 @@ fn choices(variant: &Variant) -> laravel::Result<Value> {
     let lasten: Vec<Value> = accounts(4)?
         .into_iter()
         .filter(|account| account["kind"] == "lasten")
+        .map(|mut account| {
+            account["parked"] = json!(false);
+            account
+        })
         .collect();
     Ok(json!({
         "accounts": lasten,
