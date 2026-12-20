@@ -447,7 +447,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     Ok(json!({
         "vereniging": vereniging.name,
         "logo": VerenigingLogo::newest(vereniging.id).await?.map(|logo| format!("/settings/logo/{}", logo.id)),
-        "user": { "name": person.name, "email": person.email },
+        "user": { "id": user.id, "name": person.name, "email": person.email },
         "account": "/account/passkeys",
         "banner": banner,
         "readOnly": read_only,

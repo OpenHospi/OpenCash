@@ -1,0 +1,1 @@
+- "Probleem melden" in the user menu sends a report to the OpenCash team through Sentry, with a screenshot on which the page is masked except its own navigation, titles, column headers and buttons.

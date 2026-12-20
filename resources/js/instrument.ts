@@ -5,6 +5,16 @@ import * as Sentry from '@sentry/react';
 
 const dsn = import.meta.env.VITE_SENTRY_DSN;
 
+// The feedback form takes the page's own tokens, which its shadow root inherits from the document.
+const feedbackTheme = {
+    foreground: 'var(--popover-foreground)',
+    background: 'var(--popover)',
+    accentForeground: 'var(--primary-foreground)',
+    accentBackground: 'var(--primary)',
+    errorColor: 'var(--destructive)',
+    outline: '1px auto var(--ring)',
+};
+
 if (dsn && typeof window !== 'undefined') {
     Sentry.init({
         dsn,
@@ -17,8 +27,28 @@ if (dsn && typeof window !== 'undefined') {
             httpBodies: [],
             urlQueryParams: false,
         },
-        integrations: [Sentry.browserTracingIntegration()],
+        integrations: [
+            Sentry.browserTracingIntegration(),
+            // "Probleem melden" in the user menu opens the form (feedback.ts); no button of its own,
+            // no name or e-mail field.
+            Sentry.feedbackIntegration({
+                autoInject: false,
+                showBranding: false,
+                showName: false,
+                showEmail: false,
+                themeLight: feedbackTheme,
+                themeDark: feedbackTheme,
+            }),
+        ],
         tracesSampleRate: import.meta.env.DEV ? 1.0 : 0.1,
         tracePropagationTargets: [/^\//],
+    });
+    // A report names its page without the query, which can hold a search term.
+    Sentry.addEventProcessor((event) => {
+        const feedback = event.contexts?.feedback;
+        if (event.type === 'feedback' && feedback && typeof feedback.url === 'string') {
+            feedback.url = feedback.url.split('?')[0];
+        }
+        return event;
     });
 }

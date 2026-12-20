@@ -28,7 +28,9 @@ function Table({
 }
 
 function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
-    return <thead data-slot="table-header" className={cn('[&_tr]:border-b', className)} {...props} />;
+    return (
+        <thead data-slot="table-header" data-feedback-safe className={cn('[&_tr]:border-b', className)} {...props} />
+    );
 }
 
 function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
