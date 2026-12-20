@@ -10,8 +10,12 @@ import { screenshot } from './session';
 async function openDay(page: Page, day: RegExp) {
     await page.getByRole('button', { name: day }).click();
     const book = page.getByRole('button', { name: /Mollie .* boeken/ });
-    // A click on the button while the panel still slides open, clipped, sometimes opens no dialog.
-    await expect(book).toBeInViewport({ ratio: 1 });
+    // A click on the button while the panel still slides open, clipped, sometimes opens no dialog;
+    // the day sits below the bank lines, so the button is scrolled into view until it shows whole.
+    await expect(async () => {
+        await book.scrollIntoViewIfNeeded();
+        await expect(book).toBeInViewport({ ratio: 1, timeout: 500 });
+    }).toPass();
     await book.click();
 }
 
