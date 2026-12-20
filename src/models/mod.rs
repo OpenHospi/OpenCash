@@ -63,6 +63,7 @@ mod redaction;
 pub mod relatie;
 pub mod report;
 mod reserve;
+pub mod restore_canary;
 pub mod retention;
 pub mod rgs;
 mod role;

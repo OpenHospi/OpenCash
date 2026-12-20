@@ -171,6 +171,34 @@ pub async fn blind_index(vereniging: VerenigingId, field: &str, value: &[u8]) ->
     Ok(keys(vereniging).await?.current.index(field, value))
 }
 
+/// The Transit key of the restore test's canary document, which no vereniging uses; it is also the
+/// owner the canary's associated data names.
+pub const CANARY_KEY: &str = "restore-canary-document";
+
+#[derive(Deserialize)]
+struct NewDataKey {
+    plaintext: String,
+    ciphertext: String,
+}
+
+/// Seals the restore test's canary document as a vereniging's document is sealed, under a new data
+/// key of [`CANARY_KEY`], and returns it with the wrapped data key. The app never unwraps that key
+/// again; only the backup token does, in the restore test.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`] when OpenBao fails.
+// NOTE: OpenBao 2.7 Transit API: POST /transit/keys/:name, then /transit/datakey/plaintext/:name,
+// which answers the data key and its wrapped form once.
+pub async fn seal_canary(record: &str, plaintext: &[u8]) -> laravel::Result<(Vec<u8>, String)> {
+    transit(&format!("keys/{CANARY_KEY}"), json!({ "type": "aes256-gcm96" })).await?;
+    let response = transit(&format!("datakey/plaintext/{CANARY_KEY}"), json!({ "bits": 512 })).await?;
+    let key = data::<NewDataKey>(&response)?;
+    let sealed = DataKey::from_base64(&key.plaintext)?.seal(CANARY_KEY, record, plaintext)?;
+
+    Ok((sealed, key.ciphertext))
+}
+
 /// The Transit key whose HMAC indexes every e-mail address across the verenigingen.
 const SIGN_IN_KEY: &str = "sign-in-lookup";
 
@@ -244,8 +272,9 @@ pub async fn retiring_blind_index(
         .map(|retiring| retiring.index(field, value)))
 }
 
-fn associated_data(vereniging: VerenigingId, record: &str) -> Vec<u8> {
-    [&[AES_256_GCM_V1], format!("{vereniging}/{record}").as_bytes()].concat()
+/// Binds the format byte, the owner (a vereniging, or [`CANARY_KEY`]) and the record.
+fn associated_data(owner: impl std::fmt::Display, record: &str) -> Vec<u8> {
+    [&[AES_256_GCM_V1], format!("{owner}/{record}").as_bytes()].concat()
 }
 
 /// Asks Transit for a new 512-bit data key, wrapped by the vereniging's key.
@@ -270,11 +299,25 @@ impl Keys {
 }
 
 impl DataKey {
-    fn seal(&self, vereniging: VerenigingId, record: &str, plaintext: &[u8]) -> Result<Vec<u8>, KeyError> {
+    /// Reads a 512-bit data key as Transit answers it: the AES-256-GCM key, then the HMAC key.
+    fn from_base64(plaintext: &str) -> Result<Self, KeyError> {
+        let bytes = STANDARD.decode(plaintext).map_err(|_| KeyError::Malformed)?;
+        let (aead, index) = bytes.split_at_checked(32).ok_or(KeyError::Malformed)?;
+        if index.len() != 32 {
+            return Err(KeyError::Malformed);
+        }
+
+        Ok(Self {
+            aead: RandomizedNonceKey::new(&AES_256_GCM, aead).map_err(|_| KeyError::Malformed)?,
+            index: hmac::Key::new(hmac::HMAC_SHA256, index),
+        })
+    }
+
+    fn seal(&self, owner: impl std::fmt::Display, record: &str, plaintext: &[u8]) -> Result<Vec<u8>, KeyError> {
         let mut sealed = plaintext.to_vec();
         let nonce = self
             .aead
-            .seal_in_place_append_tag(Aad::from(associated_data(vereniging, record)), &mut sealed)
+            .seal_in_place_append_tag(Aad::from(associated_data(owner, record)), &mut sealed)
             .map_err(|_| KeyError::Seal)?;
 
         Ok([&[AES_256_GCM_V1], nonce.as_ref().as_slice(), &sealed].concat())
@@ -334,18 +377,7 @@ async fn unwrap(vereniging: VerenigingId, wrapped: &str) -> Result<DataKey, KeyE
         json!({ "ciphertext": wrapped }),
     )
     .await?;
-    let bytes = STANDARD
-        .decode(data::<Unwrapped>(&response)?.plaintext)
-        .map_err(|_| KeyError::Malformed)?;
-    let (aead, index) = bytes.split_at_checked(32).ok_or(KeyError::Malformed)?;
-    if index.len() != 32 {
-        return Err(KeyError::Malformed);
-    }
-
-    Ok(DataKey {
-        aead: RandomizedNonceKey::new(&AES_256_GCM, aead).map_err(|_| KeyError::Malformed)?,
-        index: hmac::Key::new(hmac::HMAC_SHA256, index),
-    })
+    DataKey::from_base64(&data::<Unwrapped>(&response)?.plaintext)
 }
 
 /// Destroys the Transit key of a vereniging. Without the key its wrapped data key, and so every

@@ -182,13 +182,23 @@ socket in a folder under `/var/tmp`, with production's `opencash*` roles.
 Only the OpenBao server can unseal a snapshot, so the test sends the
 decrypted snapshot, the canary's ciphertext and the backup token over SSH to
 `restore-test@10.0.0.3`, whose key runs only `opencash-bao-restore-test`.
-With them go the id and wrapped data key of the vereniging with the newest
-document, and the app's token, the one token whose policy reaches a
-vereniging key. That script restores the snapshot into a throwaway OpenBao on
-127.0.0.1:8210, unsealed by the server's static key, decrypts the canary
-with the backup token, unwraps the data key with the app's token and answers
-both. Of the files, only the newest document's object comes down. The test
-then checks that:
+With them goes the wrapped data key of the canary document. That script
+restores the snapshot into a throwaway OpenBao on 127.0.0.1:8210, unsealed by
+the server's static key, and with the backup token decrypts the canary and
+unwraps the canary document's data key, then answers both.
+
+The canary document is the one document the test opens. The test never
+decrypts a vereniging's document, and never reads the app's token or a
+vereniging's key (owner, 2026-12-20). OpenCash keeps the canary for itself in
+`restore-canary/` on the local disk, outside every vereniging. It is sealed as
+a vereniging's document is: AES-256-GCM under a data key of its own, wrapped
+by the Transit key `restore-canary-document`. The app makes that key and one
+data key (`transit/datakey/plaintext`) and never unwraps the data key again.
+Only the backup token may, and its policy reaches no vereniging key. The
+scheduler makes the canary within the hour when it is missing
+(`restore_canary::ensure`). It goes into every backup with the other files.
+Of the files, only the canary's two objects come down. The test then checks
+that:
 
 - the restored `migrations` are production's, or the start of them;
 - `journal_entries`, `journal_lines` and `audit_records` hold no more rows
@@ -199,12 +209,11 @@ then checks that:
 - the restored OpenBao decrypts `canary.txt` to its text, a fixed text the
   backup encrypted under the transit key `restore-canary` with the backup
   token, whose policy reaches no vereniging key;
-- the newest document's object matches its sha256 in `files.list`, and its file opens
-  with its vereniging's data key from the restored OpenBao
-  (`/usr/local/lib/opencash/open-document.mjs`, AES-256-GCM with the
-  vereniging, the document and the file as associated data). The plaintext
-  stays in memory and is never written or shown; the data key passes only
-  through pipes, as it does in the running app.
+- the canary document and its wrapped key are in `files.list` and match their
+  sha256, and the document opens with its data key from the restored OpenBao
+  (`/usr/local/lib/opencash/open-document.mjs`, AES-256-GCM with
+  `restore-canary-document/original` as associated data). A missing canary
+  fails the test. The data key passes only through pipes.
 
 Both servers stop their throwaway and remove its folder on every exit, also
 after a failed check. A failure mails `ALERT_TO` with the unit name only, and
@@ -739,19 +748,25 @@ password and outside `pg_hba.conf`. Once, as `admin`:
    `ADMIN_GOOGLE_HD=openhospi.nl`, the two group addresses and the OAuth client
    of step 12. The app refuses to start without `DB_ADMIN_URL` and `ADMIN_HOST`.
 
-### The files in the backup on a server from before it (#1203, #1259)
+### The files in the backup on a server from before it (#1203, #1259, #1268)
 
 A server whose backup predates #1203 backs up no documents. Once, as `admin`,
 with `r` a copy of `deploy/hetzner/root/` and `o` of
 `deploy/hetzner/openbao/root/` of the release, apply the lifecycle rule of
 step 13.3 first (`backup-lifecycle.json` now covers `opencash/` only; Hetzner
-takes a few minutes to apply it), then install the scripts and start a backup
-and the restore test by hand:
+takes a few minutes to apply it). Then, on the OpenBao server, install the
+policies with the canary document's paths and write them with a root token,
+which needs the recovery key (`docs/operations/openbao.md`, "A new root
+token"). Deploy the release, so the scheduler makes the canary within the hour.
+Then install the scripts and start a backup and the restore test by hand:
 
 ```sh
-# On the OpenBao server:
+# On the OpenBao server, the owner:
+sudo install -m 640 -o root -g openbao "$o"/etc/opencash/openbao/opencash-{app,backup}.hcl /etc/openbao/policies/
+sudo opencash-bao-root sh -c 'bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl &&
+  bao policy write opencash-backup /etc/openbao/policies/opencash-backup.hcl'
 sudo install -m 755 "$o/usr/local/sbin/opencash-bao-restore-test" /usr/local/sbin/
-# On the app server:
+# On the app server, once /var/lib/opencash/storage/app/private/restore-canary/ holds original and key:
 sudo install -m 755 "$r"/usr/local/sbin/opencash-{backup,backup-files,restore-test} /usr/local/sbin/
 sudo install -D -m 644 "$r/usr/local/lib/opencash/open-document.mjs" /usr/local/lib/opencash/open-document.mjs
 sudo install -m 644 "$r/etc/systemd/system/backup.service" /etc/systemd/system/
@@ -762,8 +777,7 @@ journalctl -u backup.service -u restore-test.service -n 20 --no-pager
 
 The backup's journal says how many files it sent and how many objects it
 removed. The restore test's ends with `every restored document has its file in
-the bucket` and, once a vereniging has a document, `document <id> opens with
-the restored key of vereniging <id>`.
+the bucket` and `the canary document opens with its restored key`.
 
 ## Restore
 
