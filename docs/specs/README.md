@@ -21,6 +21,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `congressus-kennisbank` | Congressus help articles `docs/ARCHITECTURE.md` cites (cache only) |
 | `entra-docs` | Microsoft identity platform ID token and optional claims references |
 | `eur-lex` | EU legal acts (Official Journal, Dutch) |
+| `eu-vocabularies` | Publications Office country authority table (the EU member states) |
 | `fido-ctap` | FIDO Client to Authenticator Protocol 2.2 (cache only) |
 | `ietf-drafts` | IETF Internet-Drafts (OAuth 2.1, OAuth Client ID Metadata Document) |
 | `iban-registry` | SWIFT IBAN Registry (supplied by the owner, cache only) |
