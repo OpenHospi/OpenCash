@@ -1,1 +1,0 @@
-- A Congressus invoice for a product without a VAT category, such as contributie, now reaches Te verwerken instead of being refused.

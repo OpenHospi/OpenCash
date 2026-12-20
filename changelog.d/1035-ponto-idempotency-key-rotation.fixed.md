@@ -1,1 +1,0 @@
-- A request to Ponto that the network sends twice is processed once, and a Ponto notification signed with a newly rotated key starts a read instead of being refused.

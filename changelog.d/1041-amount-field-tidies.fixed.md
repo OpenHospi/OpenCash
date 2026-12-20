@@ -1,1 +1,0 @@
-- An amount field tidies what you type or paste: it stops at two decimals, rounds a pasted amount to whole cents, reads Dutch 12.5 as 12,50 and writes every amount in the usual format when you leave the field.

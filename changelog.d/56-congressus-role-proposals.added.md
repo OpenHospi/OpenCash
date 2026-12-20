@@ -1,1 +1,0 @@
-- The penningmeester maps Congressus groups or folders to the bestuur or the kascommissie, with the function that proposes the penningmeester. OpenCash proposes the roles of the members, and a person confirms or dismisses each proposal; a membership never grants a role by itself.

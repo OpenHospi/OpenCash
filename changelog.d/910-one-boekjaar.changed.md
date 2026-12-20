@@ -1,1 +1,0 @@
-- You choose the boekjaar once, at the top right of the top bar, and every page shows it for the rest of the session. The 16 pages that each had a Boekjaar selector no longer do. When the boekjaar shown is not the current one, a line on every page says so and leads back, and a new booking proposes a date in the chosen boekjaar.
