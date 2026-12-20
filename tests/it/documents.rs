@@ -214,7 +214,7 @@ async fn with_role(pen: &User, name: &str, grant: Grant) -> laravel::Result<User
     Ok(holder)
 }
 
-async fn expense(a: VerenigingId, pen: &User) -> laravel::Result<JournalEntry> {
+pub(crate) async fn expense(a: VerenigingId, pen: &User) -> laravel::Result<JournalEntry> {
     let (bank, food) = a
         .scope(async || {
             let id = async |number: &str| -> laravel::Result<_> {

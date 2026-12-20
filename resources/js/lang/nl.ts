@@ -377,6 +377,8 @@ const nl = {
         documentLocked: 'Deze PDF heeft een wachtwoord. Upload hem zonder wachtwoord.',
         documentSlow: 'Deze PDF kost te veel tijd om te tonen. Sla hem opnieuw op als PDF.',
         documentBusy: 'Het is nu druk met uploaden, probeer het zo opnieuw.',
+        fileInfected: 'Dit bestand bevat bekende malware. OpenCash bewaart het niet.',
+        scanUnavailable: 'De virusscan is nu niet bereikbaar. Probeer het zo opnieuw.',
         documentLinked: 'Dit document is al gekoppeld.',
         redacted: 'Dit gegeven is al verwijderd of staat er niet.',
         counterpartyLength: 'Gebruik hoogstens 200 tekens.',

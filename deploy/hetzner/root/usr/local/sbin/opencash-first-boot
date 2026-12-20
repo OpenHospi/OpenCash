@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
 # Runs once, from cloud-init, after it unpacked deploy/hetzner/root/: installs
-# the GitHub CLI, sets up PostgreSQL, nginx, the backups and the firewall, and
+# the GitHub CLI, sets up PostgreSQL, nginx, ClamAV, the backups and the firewall, and
 # writes the app's environment with passwords and APP_KEY made here. OpenBao
 # runs on its own server, 10.0.0.3 on the private network
 # (deploy/hetzner/openbao/).
@@ -140,6 +140,14 @@ ln -sf /etc/nginx/sites-available/opencash /etc/nginx/sites-enabled/opencash
 nginx -t
 systemctl reload nginx
 
+# clamd scans the uploads over its local socket (ARCHITECTURE 4.10); cloud-init's debconf answers
+# wrote its configuration, and a missed answer stops the setup here.
+grep -qx 'LocalSocketGroup opencash' /etc/clamav/clamd.conf
+grep -qx 'LocalSocketMode 660' /etc/clamav/clamd.conf
+grep -qx 'StreamMaxLength 40M' /etc/clamav/clamd.conf
+systemctl daemon-reload
+systemctl enable --now clamav-freshclam.service clamav-daemon.socket clamav-daemon.service
+
 # The journal keeps at most a year (/etc/systemd/journald.conf.d/opencash.conf).
 systemctl restart systemd-journald
 
@@ -154,5 +162,5 @@ ufw --force enable
 systemctl enable opencash-ssr.service opencash-web.service opencash-queue.service \
   opencash-congressus.service
 systemctl enable --now opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer \
-  backup-new-key.timer restore-test.timer key-deletion.timer
+  backup-new-key.timer restore-test.timer key-deletion.timer clamd-check.timer
 systemctl restart ssh

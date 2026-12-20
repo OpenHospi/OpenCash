@@ -8,11 +8,13 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use laravel::validation::invalid;
 
 use super::document_pages::HEADERS;
 use crate::http::handlers::beginbalans;
 use crate::models::xaf_switch::{FileKind, Upload};
 use crate::models::{LedgerPolicy, User, XafSwitch};
+use crate::scan;
 
 // NOTE: laravel-rust 0.4 validation.md, "Files": XML has nothing in its contents that `mimes`
 // recognises, so the name is checked here and the reader refuses any file that is no XAF 4.0.
@@ -33,10 +35,20 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(files): Valid
         Some(file) => Some(file.bytes().await?),
         None => None,
     };
+    if let Some(bytes) = &closed
+        && let Err(scan) = scan::check(bytes).await
+    {
+        invalid!(closed => scan.message());
+    }
     let current = match &files.current {
         Some(file) => Some(file.bytes().await?),
         None => None,
     };
+    if let Some(bytes) = &current
+        && let Err(scan) = scan::check(bytes).await
+    {
+        invalid!(current => scan.message());
+    }
     XafSwitch::read_in(
         &user,
         Upload {

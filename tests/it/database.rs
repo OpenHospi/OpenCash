@@ -99,6 +99,7 @@ pub(crate) async fn with_own_database(
         .with_envs([
             ("DATABASE_URL", on(&name)),
             ("DB_MAX_CONNECTIONS", connections.to_string()),
+            ("CLAMD_SOCKET", app::testing::fake_clamd().to_owned()),
             // The throwaway OpenBao's root token deletes keys, as the deletion token does on the server.
             (
                 "OPENBAO_DELETION_TOKEN",

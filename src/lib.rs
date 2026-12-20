@@ -20,6 +20,7 @@ pub mod outbound;
 pub mod ponto;
 pub mod routes;
 pub mod rules;
+pub mod scan;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
 pub mod telemetry;

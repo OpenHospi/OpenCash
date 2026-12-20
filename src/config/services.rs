@@ -53,6 +53,14 @@ impl OpenBao {
     }
 }
 
+/// The local socket of the clamd daemon that scans uploads (ARCHITECTURE 4.10).
+#[derive(Clone, Section)]
+pub struct ClamdSocket {
+    /// The socket path; Ubuntu's `clamav-daemon` listens on this one.
+    #[env("CLAMD_SOCKET", default = "/run/clamav/clamd.ctl")]
+    pub path: String,
+}
+
 /// The VIES REST service of the European Commission that confirms a btw-id.
 #[derive(Clone, Section)]
 pub struct Vies {

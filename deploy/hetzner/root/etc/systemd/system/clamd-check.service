@@ -1,0 +1,6 @@
+[Unit]
+Description=Check that clamd answers and its signatures are fresh
+OnFailure=alert@%n.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/opencash-clamd-check

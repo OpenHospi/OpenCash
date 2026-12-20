@@ -372,6 +372,8 @@ const en: Messages = {
         documentLocked: 'This PDF has a password. Upload it without the password.',
         documentSlow: 'This PDF takes too long to show. Save it again as a PDF.',
         documentBusy: 'Uploads are busy right now, try again in a moment.',
+        fileInfected: 'This file contains known malware. OpenCash does not keep it.',
+        scanUnavailable: 'The virus scan is not available right now. Try again in a moment.',
         documentLinked: 'This document is linked already.',
         redacted: 'This item was removed already, or is not there.',
         counterpartyLength: 'Use at most 200 characters.',
