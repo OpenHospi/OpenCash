@@ -18,7 +18,7 @@ use crate::models::report;
 use crate::models::{
     Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,
     Categories, Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, RecurringBooking, RecurringBookingId, Redaction, Relatie, Subkostenplaats,
+    KostenplaatsId, LedgerPolicy, Purchase, RecurringBooking, RecurringBookingId, Redaction, Relatie, Subkostenplaats,
     SubkostenplaatsId, User, Vereniging, VerenigingId, relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
@@ -321,6 +321,10 @@ pub async fn create(
             let mut shown = document.shown().await?;
             shown["date"] = json!(document.dated_on);
             shown["cents"] = json!(document.cents);
+            shown["purchase"] = match document.invoice().await? {
+                Some(invoice) => json!(Purchase::of(user.vereniging_id, &invoice).await?),
+                None => Value::Null,
+            };
             shown
         }
         None => Value::Null,

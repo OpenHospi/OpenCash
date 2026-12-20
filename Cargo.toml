@@ -5,7 +5,7 @@
 [workspace]
 members = ["crates/*"]
 # Plain cargo commands cover the crates listed here; CI passes --workspace.
-default-members = [".", "crates/opencash-bank", "crates/opencash-money", "crates/opencash-pades", "crates/opencash-xaf", "crates/opencash-xml"]
+default-members = [".", "crates/opencash-bank", "crates/opencash-money", "crates/opencash-pades", "crates/opencash-ubl", "crates/opencash-xaf", "crates/opencash-xml"]
 
 [workspace.package]
 edition = "2024"
@@ -40,6 +40,7 @@ mimalloc = "0.1"
 opencash-bank = { version = "0.1.0", path = "crates/opencash-bank" }
 opencash-money = { version = "0.1.0", path = "crates/opencash-money", features = ["database"] }
 opencash-pades = { version = "0.1.0", path = "crates/opencash-pades" }
+opencash-ubl = { version = "0.1.0", path = "crates/opencash-ubl" }
 opencash-xaf = { version = "0.1.0", path = "crates/opencash-xaf" }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }

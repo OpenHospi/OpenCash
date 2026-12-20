@@ -100,7 +100,7 @@ pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
     CHOSEN_BOEKJAAR, ClosingReason, ClosingReasonId, Length, Reopening, ReopeningId, today,
 };
-pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
+pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine, Purchase};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
 pub use congressus_collection::{
@@ -119,8 +119,8 @@ pub use declaratie::{
     Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission, TE_BETALEN_DECLARATIES,
 };
 pub use document::{
-    Current, Decoding, Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, MAX_SLOT_WAIT, ReadUpload,
-    Typed,
+    Current, Decoding, Document, DocumentError, DocumentId, FileKind, INVOICE_INDEX, MAX_KILOBYTES, MAX_READ_TIME,
+    MAX_SLOT_WAIT, ReadUpload, Typed,
 };
 pub use fiscal_status::{
     BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,

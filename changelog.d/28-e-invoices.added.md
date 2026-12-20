@@ -1,0 +1,1 @@
+- Documenten takes a received e-invoice (UBL, SI-UBL 2.0 or Peppol BIS Billing 3.0): OpenCash checks its totals, keeps the XML file as the source document, adds the supplier as a relatie and proposes the purchase booking with the VAT per rate for the penningmeester to confirm. The same e-invoice is kept once.

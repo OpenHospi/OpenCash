@@ -98,7 +98,14 @@ interface Props {
      * The document still to link that the booking is made from, shown beside the form, with the date
      * and the amount in cents its uploader typed.
      */
-    document: (DocumentFile & { date: string | null; cents: number | null }) | null;
+    document:
+        | (DocumentFile & {
+              date: string | null;
+              cents: number | null;
+              /** The memoriaal OpenCash proposes for an e-invoice, and whether its VAT is shifted. */
+              purchase: { form: Draft; reverseCharge: boolean } | null;
+          })
+        | null;
     /** The recurring booking whose due booking the form books, dated on its due date. */
     recurring: { id: number; form: Draft } | null;
     /** The form of an entry to copy, as a memoriaal on the proposed date. */
@@ -140,7 +147,7 @@ export default function Create(props: Props) {
     const t = useMessages();
     const n = t.newBooking;
     const { concept, recurring } = props;
-    const start = concept?.form ?? recurring?.form ?? props.copy;
+    const start = concept?.form ?? recurring?.form ?? props.copy ?? props.document?.purchase?.form;
     const [kind, setKind] = useState<Kind>(start?.kind ?? 'uit');
     const [adding, setAdding] = useState<string | null>(null);
     const kinds = Object.keys(n.kinds) as Kind[];
@@ -223,6 +230,12 @@ export default function Create(props: Props) {
                                     <>
                                         <input type="hidden" name="document" value={props.document.id} />
                                         <FieldError>{messageOf(t, errors.document)}</FieldError>
+                                        {props.document.purchase?.reverseCharge && (
+                                            <Alert>
+                                                <InfoIcon />
+                                                <AlertDescription>{n.reverseCharge}</AlertDescription>
+                                            </Alert>
+                                        )}
                                     </>
                                 ) : (
                                     <DocumentField error={messageOf(t, errors.files)} />
