@@ -1,1 +1,0 @@
-- Mijn account opens on Profiel, where you change your name and your e-mail address. A new address asks a fresh sign-in, counts once you confirm the link sent to it, and the old address hears of the change. A member whose association syncs its members from Congressus sees both read-only and changes them in Congressus.

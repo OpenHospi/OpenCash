@@ -88,18 +88,19 @@ export function LineHeader({
     );
 }
 
-/** Where a field sits on a compact line, which keeps three to six columns. */
+/** Where a field sits on a compact line from sm up, which keeps three to six columns. */
 export type LineSpan = 'half' | 'halfStart' | 'halfEnd' | 'third' | 'thirdStart' | 'thirdMid' | 'thirdEndTop';
 
+// A phone stacks every field full width; from sm up a compact line takes two or three fields a row.
 const spans: Record<LineSpan, string> = {
-    half: '@xs:col-span-3',
-    halfStart: '@xs:col-span-3 @xs:col-start-1',
-    halfEnd: '@xs:col-span-3 @xs:col-start-4',
-    third: '@xs:col-span-2',
-    thirdStart: '@xs:col-span-2 @xs:col-start-1',
-    thirdMid: '@xs:col-span-2 @xs:col-start-3',
+    half: 'sm:@xs:col-span-3',
+    halfStart: 'sm:@xs:col-span-3 sm:@xs:col-start-1',
+    halfEnd: 'sm:@xs:col-span-3 sm:@xs:col-start-4',
+    third: 'sm:@xs:col-span-2',
+    thirdStart: 'sm:@xs:col-span-2 sm:@xs:col-start-1',
+    thirdMid: 'sm:@xs:col-span-2 sm:@xs:col-start-3',
     // The last field of the first row of fields, though it follows the subkostenplaats in a wide row.
-    thirdEndTop: '@xs:col-span-2 @xs:col-start-5 @xs:row-start-2',
+    thirdEndTop: 'sm:@xs:col-span-2 sm:@xs:col-start-5 sm:@xs:row-start-2',
 };
 
 /** One field of a line: a column of the row when the form is wide, a place on the compact line otherwise. */
@@ -135,8 +136,8 @@ export function NoSubCell() {
 }
 
 /**
- * One line: a row under the column headers when the form has the width, otherwise a compact block of
- * two or three fields a row under a header with "Regel 2" and the remove button.
+ * One line: a row under the column headers when the form has the width, otherwise a compact block under
+ * a header with "Regel 2" and the remove button, of two or three fields a row from sm up and one on a phone.
  */
 export function LineRow({
     id,
@@ -156,7 +157,7 @@ export function LineRow({
         <fieldset
             id={id}
             className={cn(
-                'grid scroll-mb-40 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 border-t pt-3 **:scroll-mb-40 first-of-type:border-t-0 first-of-type:pt-0 @xs:grid-cols-6 @3xl:items-start @3xl:gap-3 @3xl:border-t-0 @3xl:pt-0',
+                'grid scroll-mb-40 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 border-t pt-3 **:scroll-mb-40 first-of-type:border-t-0 first-of-type:pt-0 sm:@xs:grid-cols-6 @3xl:items-start @3xl:gap-3 @3xl:border-t-0 @3xl:pt-0',
                 columns,
             )}
         >
@@ -166,13 +167,13 @@ export function LineRow({
             </span>
             <span
                 aria-hidden
-                className="col-start-1 row-start-1 self-center text-sm font-medium text-muted-foreground tabular-nums @xs:col-span-5 @3xl:col-span-1 @3xl:col-start-auto @3xl:row-start-auto @3xl:h-9 @3xl:leading-9"
+                className="col-start-1 row-start-1 self-center text-sm font-medium text-muted-foreground tabular-nums sm:@xs:col-span-5 @3xl:col-span-1 @3xl:col-start-auto @3xl:row-start-auto @3xl:h-9 @3xl:leading-9"
             >
                 <span className="@3xl:hidden">{n.line(number)}</span>
                 <span className="hidden @3xl:inline">{number}</span>
             </span>
             {children}
-            <div className="col-start-2 row-start-1 flex min-h-8 justify-end @xs:col-start-6 @3xl:col-start-auto @3xl:row-start-auto">
+            <div className="col-start-2 row-start-1 flex min-h-8 justify-end sm:@xs:col-start-6 @3xl:col-start-auto @3xl:row-start-auto">
                 {onRemove && (
                     <Button
                         type="button"

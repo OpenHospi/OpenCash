@@ -10,6 +10,89 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+### Added
+
+- Mijn account has its own Herstelcodes, Weergave and Sessies pages: see how many recovery codes are left and make a new set after a fresh passkey sign-in, pick the language and theme, and see where you are signed in with ending every other session (#1091).
+- Mijn account opens on Profiel, where you change your name and your e-mail address. A new address asks a fresh sign-in, counts once you confirm the link sent to it, and the old address hears of the change. A member whose association syncs its members from Congressus sees both read-only and changes them in Congressus (#1091).
+- The settings section Vereniging is a real page: the bestuur changes the vereniging's name and its address for notices, every bestuurslid gets a mail about the change, and the KvK number shows read-only. Instellingen now opens on this section (#1091).
+- On a phone or tablet the public site's header shows a menu button instead of the squeezed tabs. It opens a side menu with the pages, the current one marked, the language switch and Inloggen; Escape or a link closes it. Desktop keeps the tabs (#1133).
+- The Handleiding at docs.opencash.nl now covers every part of OpenCash in Dutch and English: signing in and signing up, bank statements and Ponto, Te verwerken, relaties, declaraties, documents, the kas, vaste activa, payments to people, Mollie, Congressus, btw and vpb, the jaarafsluiting, export and leaving, and security and privacy (#1134).
+- OpenCash is an OAuth 2.1 authorization server for MCP clients: a client that identifies itself with a Client ID Metadata Document asks a signed-in user for consent and gets short-lived tokens for one vereniging, with PKCE S256, single-use 60-second codes, rotating refresh tokens that end after 14 days without use or 90 days in all, and RFC 7009 revocation. Nothing connects until the MCP-koppeling of the vereniging is on (#1136).
+- The penningmeester switches the MCP-koppeling on or off under Instellingen, Koppelingen; the bestuur gets a mail on each change, and off disconnects every client of the vereniging at once. Each user sees and revokes their own connected apps under Mijn account, and the penningmeester sees and revokes every connection of the vereniging. A role change, a revoked role, a passkey reset and signing out everywhere end the person's connections too (#1137).
+- The MCP server answers at `/mcp` as stateless Streamable HTTP of MCP 2026-07-28: a client with an access token of the vereniging reads its boekjaren and the user's own declaraties, only within the token's scopes and the user's role at the time of each call, on the official Rust SDK `rmcp`, with RFC 9728 resource metadata, a `401` or `403` challenge that names the scope, `Origin` and `Host` checks and limits per client address and per grant (#1138).
+- The MCP server reads the ledger: the chart of accounts, the boekingen of a boekjaar with search and pages, one boeking with its lines and the names and links of its documents, the relaties with what is open, the kostenplaatsen with their begroting, Te verwerken with its proposals, the balans, the staat van baten en lasten, the kostenplaatsen report and the btw overview, and the declaraties of every member for the roles that read them, each within the role the app gives the user (#1139).
+- An MCP client hands in a declaratie of the user with its receipt, keeps documents with or without a boeking and links a waiting document to a boeking, and books or skips the Congressus sale invoices of Te verwerken, each within the role the app gives the user. A file goes as base64 and is read and checked as an upload is, up to 10 MB (#1140).
+- An MCP client connected with the write scope saves concepts, posts and corrects boekingen, books bank lines of Te verwerken and decides possible duplicates, adds and changes relaties, adds subkostenplaatsen, and approves or rejects the declaraties of members, each within the role the app gives the user and never on the user's own declaratie. A boeking posted this way shows "via" and the client's name, its audit record names the connection, a retried call with the same key changes nothing again, and a booking past a begroting waits for a reason (#1140).
+- The sign-in screen and the choice between a passkey and your vereniging's sign-in link to account recovery ("Passkey kwijt?") (#1147).
+- Koppelingen has a card Recommand (Peppol) in a new group Facturen: a vereniging with a KvK number or btw-id links its own Recommand team, and OpenCash fetches the e-invoices it receives over Peppol every day, at once on a webhook or when the penningmeester chooses Nu ophalen, into Documenten and Te verwerken as an uploaded e-invoice. Each Peppol document is kept once (#1155).
+- The admin dashboard has a Storage page: per vereniging and boekjaar the number of documents and the encrypted bytes they take, with the median and a mark on a vereniging far above it (#1165).
+- A Prijzen page on the public site says that OpenCash is free, what it costs to run each month, and what Mollie, Ponto and Congressus cost at the provider, with each price's source and the date it was checked (#1169).
+- Aan de slag starts with "Overstappen van een ander pakket?" while the XAF switch is still possible, and the beginbalans offers the XAF first; the Handleiding has an Overstappen page with the export steps of Moneybird, e-Boekhouden.nl, SnelStart, Exact Online, eAccounting and Conscribo (#1177).
+- Read an XAF 3.2 file when you switch from a package that still exports only 3.2, such as e-Boekhouden.nl or SnelStart (#1180).
+- Carry over from the XAF every relatie with an open saldo on the switch date, with its open items, so Debiteuren and Crediteuren agree with the beginbalans from the first day (#1181).
+- Read an XAF year that the package before split over a first file and continuation files: choose all files of the year at once (#1182).
+- A vereniging that signed up without a KvK number can add it once under Instellingen, Vereniging: OpenCash looks it up, shows the registered name and place, and the number applies once the OpenCash team approves it (#1205).
+- The documentation site opens with a search field, frequently asked questions and topic tiles, shows when each page was last updated, and ends every page with a way to report a mistake by e-mail or improve the page on GitHub (#1226).
+- "Probleem melden" in the user menu sends a report to the OpenCash team through Sentry, with a screenshot on which the page is masked except its own navigation, titles, column headers and buttons (#1229).
+- Every page of opencash.nl has an English address (`?lang=en`) next to the Dutch one, with language alternates, a link preview with an OpenCash image per language, structured data for the stichting and for OpenCash at no cost, a sitemap of both languages and a web app manifest; the app and the admin dashboard ask search engines to stay out, and the site loads faster on a phone (#1255).
+- The admin review marks a signup as "Mogelijk dubbel" when it shares name and plaats, or the general e-mail address, with an administration or application and one of the two has no KvK number, and names the match (#1264).
+- Documenten takes a received e-invoice (UBL, SI-UBL 2.0 or Peppol BIS Billing 3.0): OpenCash checks its totals, keeps the XML file as the source document, adds the supplier as a relatie and proposes the purchase booking with the VAT per rate for the penningmeester to confirm. The same e-invoice is kept once (#28).
+
+### Changed
+
+- The Congressus page under Koppelingen shows the member statuses the last member sync read, so opening it no longer calls Congressus (#1054).
+- A new address for notices of the vereniging also tells the old address (#1091).
+- The public site at opencash.nl describes what OpenCash does now: declaraties, the sign-in through the vereniging's own issuer, the btw overview, Congressus, Mollie and Ponto are no longer marked as coming, Functies has a section for declaraties and one for koppelingen, Veiligheid names the key vault on its own server, hosting in Germany, the post-quantum key exchange and the encrypted backups, and the model DPIA no longer speaks of a pilot or of one server for the database and the key vault (#1129).
+- Saving or replacing the Congressus API key starts the member sync and the sale invoice sync at once, so the members and invoices show up without a click on "Nu ophalen" (#1151).
+- The language switch is a quiet ghost button with a globe, the current language in its own words and a chevron (#1156).
+- The home page and the Functies page of opencash.nl show the app itself in light and dark, on brand-colour panels with the OpenCash ring, and the phone menu offers signing in and signing up (#1156).
+- Every page of the Handleiding and the English manual whose screen you have to find shows a current screenshot of it, in the page's own language (#1158).
+- Signing up a new vereniging is closed until launch. The OpenCash team opens and closes it with the "Aanmelden open" switch on the admin dashboard; while it is closed, /aanmelden shows "Binnenkort" (#1159).
+- Artikel 15 of the verwerkersovereenkomst now also says that the team, after contacting the bestuur, may remove files that do not belong to the administration, so it matches artikel 5 of the gebruiksvoorwaarden (#1160).
+- Every kept photo of a receipt, and every drawn page of a PDF, is at most 400 KB: a grainy phone photo is encoded at a lower quality, or a little smaller, until it fits (#1166).
+- Artikel 5 of the gebruiksvoorwaarden now says OpenCash stores the documents of the administration and is no general file storage, and that the team contacts the bestuur before it removes anything else (#1168).
+- A payment through the Congressus profile in Mollie now always books on Debiteuren. Debiteuren leden is no longer offered for it, so no debiteuren account keeps a remainder after a member pays a contribution through Mollie (#1171).
+- An XAF file of an older version, such as 3.2, is refused with its version and the request to export XAF 4.0, instead of a line number (#1178).
+- A received e-invoice now proposes the btw that is shifted to the vereniging (verlegde btw in rubriek 2a, 4a or 4b, and an intracommunautaire verwerving in 4b) at the general tariff, with the same amount as voorbelasting, for the penningmeester to check. A prepaid or rounding amount is part of the proposal, so Crediteuren gets the amount due. The supplier becomes a relatie when the penningmeester books the invoice, no longer on upload, and an e-invoice without an XML declaration is accepted (#1192).
+- Instellingen, Vereniging, the mails and the admin notice now call the address "Algemeen e-mailadres van de vereniging", the same label and hint as at signup (#1201).
+- A camt.053 file is now at most 16 MB, enough for a year of daily statements of one account, and a ZIP file at most 32 MB unpacked. A file in a ZIP file over 16 MB is refused with a message that names the limit (#1202).
+- OpenCash now draws the pages of a PDF when you view them and stores only the PDF, which takes about 40% less storage. The Documenten list shows the file type instead of a small picture; click the name to see the pages (#1210).
+- The refusal to turn off Debiteuren while a Congressus profile is marked under Mollie now links to the Mollie settings (#1221).
+- The aspirant-penningmeester reads the list of every connected MCP client, without revoking. Revoking a connection and switching the MCP-koppeling off also work in a vereniging that reads only. The connection lists name the scopes neutrally (#1223).
+- Recommand: OpenCash registers its own signed webhook when you link and removes it when you unlink, and the page shows the Peppol ID of the team right away. You no longer copy an address and a key into Recommand (#1236).
+- The vereniging's app moves to its own address, app.opencash.nl; opencash.nl keeps the public site and admin.opencash.nl the admin dashboard. The app's session cookie stays on app.opencash.nl, and one passkey works on every OpenCash address (#1243).
+- Instellingen, Inloggen first asks how members sign in (passkeys only, Congressus, Microsoft 365, Google Workspace or another issuer) and shows only the steps of that choice, with the state at a glance; a new issuer is listed only after a test sign-in, which also links the penningmeester's own account (#1261).
+- Connecting Congressus after its API key admits the members at once instead of after the nightly sync, domains belong only to a non-Congressus issuer, and the pasted list of invitations stays available while no domain lets everyone in (#1261).
+- The lines of a booking take less room beside the document and on a phone: two or three fields a row, a subkostenplaats only under a kostenplaats that has them, and "Regel toevoegen" with the totals kept in view (#1274).
+- The ⋯ menu of a kostenplaats and a subkostenplaats names its actions for what they do (Deactiveren or Activeren, Markeren als commissie or Geen commissie meer) instead of showing Actief and Commissie as checkboxes (#1289).
+- The signup form names the notice address "Algemeen e-mailadres van de vereniging" instead of "Rol-adres voor meldingen", with an example and why it should not be one person's address.
+
+### Fixed
+
+- A member whose access ended can no longer sign in through account recovery, and removing the Congressus key ends the sessions of members the member list let in without a role (#1094).
+- When a read through Ponto stops on an answer OpenCash cannot read, Te verwerken, Bankrekeningen and the Ponto page say so, where they said that Ponto could not be reached (#1107).
+- A Congressus invoice a member pays through Mollie no longer leaves an open item on the member's relatie. Booking the invoice, or the next Mollie day, moves the paid part onto Debiteuren without a relatie, where the Mollie payment is booked (#1120).
+- A line read through Ponto in another currency than the euro no longer stops the read of its account. It waits in Te verwerken with its own amount and currency, and the penningmeester books it at the euro amount they enter (#1124).
+- A deploy now notices an edited migration: each release carries `migrations.sha256`, and `opencash-deploy` rebuilds the schema of a database without verenigingen, users, journal entries, documents or signups, and refuses the release when any of those holds a row (#1128).
+- The Aan de slag hint for the first bank statement asks for a camt.053 file only, the format the import reads (#1148).
+- Bijlage III of the verwerkersovereenkomst now says the key service runs on its own server, apart from the database, and no longer mentions a pilot (#1160).
+- Marking the Congressus profile under Mollie no longer moves the Mollie payments from before the marking off the members' relaties. Those payments were booked like any other Mollie payment (#1170).
+- The Handleiding's screenshot of a new booking books the receipt in two lines at 9% and 21% btw, as the receipt shows, and the documents beside a corrected entry and in the documents inbox match their amounts (#1185).
+- The nightly backup now includes the documents and kept bank files, and the monthly restore test checks that every restored document has its files and that one opens with its vereniging's restored key (#1203).
+- Ending your other sessions under Mijn account, Sessies asks you to sign in again first, with your passkey or through your vereniging, so a stolen session cannot sign you out everywhere else. After a change to your passkeys, **Andere sessies beëindigen** takes you to Sessies (#1215).
+- Debiteuren can no longer be turned off while a Congressus profile is marked under Mollie, and marking the profile turns Debiteuren back on, so a payment through Congressus always has its account (#1221).
+- Read in an XAF of the last closed year and one of the current year together when each is close to 32 MB, without a "too large" refusal for the form (#1247).
+- Propose on a manual booking the relatie of the last history line from the package before, until a booking in OpenCash names one (#1247).
+- The Congressus page under Koppelingen says when Congressus refuses the webhook for lack of a right, and the manual names the Webhooks right the OpenCash user group needs (#1262).
+- Linking Recommand refuses a team in which no company receives on the vereniging's KvK number or btw-id, so another organisation's invoices never enter the books (#1263).
+- On a phone every booking line shows its fields one under the other, so no category, kostenplaats or amount is cut off, and the kinds Geld uit, Geld in, Overboeking and Memoriaal sit in two rows (#1294).
+
+### Security
+
+- The camt.053 and XML Auditfile readers refuse a file that holds more elements than a real file of the largest size the reader takes (#1152).
+
 ## [0.1.5] - 2026-12-20
 
 ### Added
@@ -418,7 +501,8 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/OpenHospi/OpenCash/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/OpenHospi/OpenCash/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/OpenHospi/OpenCash/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/OpenHospi/OpenCash/compare/v0.1.2...v0.1.3

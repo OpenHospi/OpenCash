@@ -1,1 +1,0 @@
-- The aspirant-penningmeester reads the list of every connected MCP client, without revoking. Revoking a connection and switching the MCP-koppeling off also work in a vereniging that reads only. The connection lists name the scopes neutrally.

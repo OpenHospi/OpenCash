@@ -1,1 +1,0 @@
-- The vereniging's app moves to its own address, app.opencash.nl; opencash.nl keeps the public site and admin.opencash.nl the admin dashboard. The app's session cookie stays on app.opencash.nl, and one passkey works on every OpenCash address.

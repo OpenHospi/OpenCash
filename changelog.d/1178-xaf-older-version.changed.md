@@ -1,1 +1,0 @@
-- An XAF file of an older version, such as 3.2, is refused with its version and the request to export XAF 4.0, instead of a line number.

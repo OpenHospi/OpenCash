@@ -1,1 +1,0 @@
-- The refusal to turn off Debiteuren while a Congressus profile is marked under Mollie now links to the Mollie settings.
