@@ -478,6 +478,7 @@ fn address(page: &str) -> Option<&'static str> {
         "teVerwerken" => "/te-verwerken",
         "concepten" => "/boekingen/concepten",
         "terugkerend" => "/boekingen/terugkerend",
+        "kas" => "/boekingen/kas",
         "documenten" => "/documenten",
         "vasteActiva" => "/vaste-activa",
         "relaties" => "/relaties",
@@ -529,6 +530,7 @@ pub fn navigation(menu: &Menu, href: impl Fn(&str) -> Option<String>) -> Vec<Val
                     // Concepten are the own drafts of whoever books.
                     menu.concepten.and_then(|count| item("concepten", Some(count))),
                     menu.terugkerend.then(|| item("terugkerend", None)).flatten(),
+                    item("kas", None),
                 ],
             )
         }));

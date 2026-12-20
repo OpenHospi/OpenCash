@@ -13,8 +13,8 @@ use crate::http::handlers::jaarstukken::grondslagen;
 use crate::http::handlers::reports::account_name;
 use crate::models::Locale;
 use crate::models::{
-    Boekjaar, BoekjaarId, BoekjaarPolicy, Boekjaren, Checklist, JaarstukkenTerm, LedgerPolicy, Resultaatbestemming,
-    User, reserve_accounts,
+    Boekjaar, BoekjaarId, BoekjaarPolicy, Boekjaren, Checklist, JaarstukkenTerm, Kasopname, LedgerPolicy,
+    Resultaatbestemming, User, reserve_accounts,
 };
 
 /// Picks the boekjaar.
@@ -46,6 +46,7 @@ pub async fn show(
                 "state": boekjaar.state,
             }),
             checklist,
+            kassen => kassen(boekjaar, Locale::of(&request)).await?,
             open,
             term => JaarstukkenTerm::of(boekjaar).await?,
             grondslagen => grondslagen(user.vereniging_id, Locale::of(&request)).await?,
@@ -53,6 +54,20 @@ pub async fn show(
             canEdit => user.can(BoekjaarPolicy::manage, ()).await?,
         },
     ))
+}
+
+/// Each enabled kas with the date of its last count in the boekjaar, next to the tick of the
+/// kasopname (#1057).
+async fn kassen(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Vec<Value>> {
+    let counts = Kasopname::last_counts(boekjaar).await?;
+    let mut kassen = Vec::new();
+    for kas in Kasopname::kassen(boekjaar.vereniging_id).await? {
+        let (nl, en) = kas.names().await?;
+        let last = counts.iter().find(|(id, _)| *id == kas.id).map(|&(_, on)| on);
+        kassen.push(json!({ "name": if matches!(locale, Locale::En) { en } else { nl }, "lastCount": last }));
+    }
+
+    Ok(kassen)
 }
 
 /// The resultaatbestemming of the boekjaar: OpenCash's proposal per bestemmingsreserve with its
