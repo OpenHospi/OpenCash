@@ -15,9 +15,9 @@ With an IBAN, [To process](./to-process.md) recognises the relation by its bank 
 
 ## Find a relation
 
-Search at the top by name or member number, or by a full IBAN or e-mail address. Next to it, choose **All**, **Open** (something is open today), **Members** or **Non-members**, and sort by name or by open amount. Someone who is no longer a member and has nothing open shows only with **Show inactive**. The list shows 50 relations a page; the search stays when you go back or reload the page.
+Search at the top by name or member number, or by a full IBAN or e-mail address. With the filters next to it you choose one or more values of **Kind** (member, supplier, sponsor, other), **Open** (**Receivable** or **Payable**) and **Status**. Each value shows how many relations it gives you. **Status** starts on **Active**; choose **Inactive** too for those who are no longer a member. **Clear filters** resets everything. Click a column header to sort on that column, ascending or descending. The list shows 50 relations a page; the search, filters, sort and page stay when you go back, reload the page or share the link.
 
-![The Relations page with the Open filter](/screenshots/en/relaties.webp)
+![The Relations page with the Open filter on Receivable](/screenshots/en/relaties.webp)
 
 ## What is open
 

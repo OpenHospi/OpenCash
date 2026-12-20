@@ -15,9 +15,9 @@ Met een IBAN herkent [Te verwerken](./te-verwerken.md) de relatie aan haar bankr
 
 ## Een relatie zoeken
 
-Zoek bovenaan op naam of lidnummer, of op een volledig IBAN of e-mailadres. Daarnaast kies je **Alle**, **Openstaand** (er staat vandaag iets open), **Leden** of **Niet-leden**, en sorteer je op naam of op openstaand bedrag. Wie geen lid meer is en niets meer open heeft, verschijnt pas met **Inactieve tonen**. De lijst toont 50 relaties per pagina; de zoekopdracht blijft staan als je terugbladert of de pagina opnieuw laadt.
+Zoek bovenaan op naam of lidnummer, of op een volledig IBAN of e-mailadres. Met de filters ernaast kies je een of meer waarden van **Soort** (lid, leverancier, sponsor, overig), **Openstaand** (**Te ontvangen** of **Te betalen**) en **Status**. Elke waarde toont hoeveel relaties je ermee krijgt. **Status** staat eerst op **Actief**; kies ook **Inactief** voor wie geen lid meer is. **Wis filters** zet alles terug. Klik op een kolomkop om op die kolom te sorteren, oplopend of aflopend. De lijst toont 50 relaties per pagina; zoekopdracht, filters, sortering en pagina blijven staan als je terugbladert, de pagina opnieuw laadt of de link deelt.
 
-![De pagina Relaties met het filter Openstaand](/screenshots/nl/relaties.webp)
+![De pagina Relaties met het filter Openstaand op Te ontvangen](/screenshots/nl/relaties.webp)
 
 ## Wat openstaat
 

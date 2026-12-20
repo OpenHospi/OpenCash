@@ -36,7 +36,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'declaraties-indienen', path: '/_fixtures/declaraties?role=declaratieIndiener', sizes: ['phone'] },
     { name: 'declaraties-beoordelen', path: '/_fixtures/declaraties/beoordelen' },
     { name: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
-    { name: 'relaties', path: '/_fixtures/relaties?filter=openstaand' },
+    { name: 'relaties', path: '/_fixtures/relaties?openstaand[]=te-ontvangen' },
     { name: 'relatie', path: '/_fixtures/relaties/1?boekjaar=3' },
     { name: 'vaste-activa', path: '/_fixtures/vaste-activa' },
     { name: 'beginbalans', path: '/_fixtures/beginbalans?state=invoer' },

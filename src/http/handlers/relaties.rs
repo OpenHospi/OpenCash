@@ -7,13 +7,13 @@ use std::collections::HashMap;
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
-use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::http::table::{self, Facet, TableQuery};
 use crate::models::relatie::open_items;
 use crate::models::{
     Account, BankLine, BoekjaarId, Boekjaren, Document, DocumentId, LedgerPolicy, Locale, Open, Relatie, RelatieForm,
@@ -56,39 +56,45 @@ impl RelatieInput {
     }
 }
 
-const PER_PAGE: u64 = 50;
-
-/// Which relaties the list shows.
+/// The columns the relaties sort on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "kebab-case")]
-pub enum Filter {
-    #[default]
-    Alle,
-    /// Something open today.
-    Openstaand,
-    Leden,
-    NietLeden,
-}
-
-/// How the list is sorted.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
-#[serde(rename_all = "lowercase")]
 pub enum Sort {
     #[default]
     Naam,
-    /// The most open first.
-    Open,
+    Soort,
+    TeOntvangen,
+    TeBetalen,
 }
 
-/// What the list searches for, which relaties it shows and how it sorts them.
+/// What a relatie has open today.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum Openstaand {
+    TeOntvangen,
+    TeBetalen,
+}
+
+/// Whether a relatie is active.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum Status {
+    Actief,
+    Inactief,
+}
+
+/// The sort and the facets of the relaties: their kinds, what they have open and whether they are
+/// active, the active ones only unless the query names a status.
 #[laravel::query]
 pub struct ListQuery {
-    #[validate(max_length(200))]
-    pub zoek: Option<String>,
-    pub filter: Option<Filter>,
-    /// Shows the inactive relaties with nothing open too.
-    pub inactief: Option<bool>,
-    pub sorteer: Option<Sort>,
+    #[default]
+    pub sort: Sort,
+    #[default]
+    pub soort: Vec<RelatieKind>,
+    #[default]
+    pub openstaand: Vec<Openstaand>,
+    #[default]
+    pub status: Vec<Status>,
 }
 
 /// A relatie the list shows.
@@ -98,20 +104,31 @@ struct Row {
     owed: Open,
 }
 
-/// Lists the relaties with what each owes and is owed today, 50 a page, and the open items without a
-/// relatie on the last page of the whole list.
+/// The facet values of what is open.
+fn openstaand(owed: Open) -> Vec<Openstaand> {
+    let mut values = Vec::with_capacity(2);
+    if owed.receivable != 0 {
+        values.push(Openstaand::TeOntvangen);
+    }
+    if owed.payable != 0 {
+        values.push(Openstaand::TeBetalen);
+    }
+    values
+}
+
+/// Lists the relaties with what each owes and is owed today, a page at a time, with the count of
+/// each facet value, and the open items without a relatie on the last page of the whole list.
 // NOTE: the names and member numbers are encrypted per vereniging, so a search decrypts them, as the
 // search of Boekingen does (#124); an exact IBAN or e-mail address matches its blind index
 // (docs/ARCHITECTURE.md 4.1).
-pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<ListQuery>) -> laravel::Result<Page> {
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(list): Query<TableQuery>,
+    Query(facets): Query<ListQuery>,
+) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
-    let search = list.zoek.as_deref().map(str::trim).filter(|search| !search.is_empty());
-    let (filter, inactive, sort) = (
-        list.filter.unwrap_or_default(),
-        list.inactief.unwrap_or_default(),
-        list.sorteer.unwrap_or_default(),
-    );
+    let search = list.search();
     let iban = match search.and_then(typed_iban) {
         Some(iban) => Some(BankLine::index_of_counterparty(vereniging, iban.as_str()).await?),
         None => None,
@@ -130,24 +147,18 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
         None => Vec::new(),
     };
     let wanted = search.map(str::to_lowercase);
-    let mut open = open_items(vereniging, today()?).await?;
+    let sort = facets.sort;
+    let mut soort = Facet::new(facets.soort);
+    let mut open = Facet::new(facets.openstaand);
+    let mut status = Facet::or(facets.status, &[Status::Actief]);
+    let mut owed_by = open_items(vereniging, today()?).await?;
     let relaties = Relatie::query()
         .filter(Relatie::vereniging_id.eq(vereniging))
         .get()
         .await?;
     let mut rows = Vec::with_capacity(relaties.len());
     for relatie in relaties {
-        let owed = open.remove(&Some(relatie.id)).unwrap_or_default();
-        let shown = match filter {
-            Filter::Alle => true,
-            Filter::Openstaand => !owed.settled(),
-            Filter::Leden => relatie.kind == RelatieKind::Lid,
-            Filter::NietLeden => relatie.kind != RelatieKind::Lid,
-        };
-        // An inactive relatie that still owes or is owed stays in the list.
-        if !shown || (relatie.inactive && owed.settled() && !inactive) {
-            continue;
-        }
+        let owed = owed_by.remove(&Some(relatie.id)).unwrap_or_default();
         let name = relatie.decrypt_name().await?;
         if let Some(wanted) = &wanted {
             let found = name.to_lowercase().contains(wanted)
@@ -161,19 +172,39 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
                 continue;
             }
         }
-        rows.push(Row { relatie, name, owed });
+        let values = (
+            [relatie.kind],
+            openstaand(owed),
+            [if relatie.inactive {
+                Status::Inactief
+            } else {
+                Status::Actief
+            }],
+        );
+        let keeps = [soort.keeps(&values.0), open.keeps(&values.1), status.keeps(&values.2)];
+        if table::others(&keeps, 0) {
+            soort.count(&values.0);
+        }
+        if table::others(&keeps, 1) {
+            open.count(&values.1);
+        }
+        if table::others(&keeps, 2) {
+            status.count(&values.2);
+        }
+        if keeps.iter().all(|keeps| *keeps) {
+            rows.push(Row { relatie, name, owed });
+        }
     }
+    // Rows with the same amount or kind keep the order of their names.
     rows.sort_by_cached_key(|row| row.name.to_lowercase());
-    if sort == Sort::Open {
-        rows.sort_by_key(|row| std::cmp::Reverse(row.owed.receivable.abs().saturating_add(row.owed.payable.abs())));
+    match sort {
+        Sort::Naam => list.sort_by(&mut rows, |row| row.name.to_lowercase()),
+        Sort::Soort => list.sort_by(&mut rows, |row| row.relatie.kind as u8),
+        Sort::TeOntvangen => list.sort_by(&mut rows, |row| row.owed.receivable),
+        Sort::TeBetalen => list.sort_by(&mut rows, |row| row.owed.payable),
     }
-    let total = u64::try_from(rows.len())?;
-    let page = pagination::current_page();
-    let skip = usize::try_from(page.saturating_sub(1).saturating_mul(PER_PAGE))?;
-    let listed: Vec<_> = rows
+    let rows: Vec<_> = rows
         .into_iter()
-        .skip(skip)
-        .take(usize::try_from(PER_PAGE)?)
         .map(|row| {
             json!({
                 "id": row.relatie.id,
@@ -185,19 +216,28 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             })
         })
         .collect();
-    let page = Paginator::new(listed, total, PER_PAGE, page);
-    let last = page.current_page() >= page.last_page();
-    let overig = open.remove(&None).filter(|owed| {
-        last && search.is_none() && matches!(filter, Filter::Alle | Filter::Openstaand) && !owed.settled()
+    let total = rows.len();
+    let counts = serde_json::Map::from_iter([
+        ("soort".to_owned(), soort.json()),
+        ("openstaand".to_owned(), open.json()),
+        ("status".to_owned(), status.json()),
+    ]);
+    let (rows, state) = list.page(rows, sort, counts)?;
+    let last = u64::try_from(total)? <= list.page.saturating_mul(list.per_page);
+    let overig = owed_by.remove(&None).filter(|owed| {
+        last && search.is_none()
+            && !soort.picked()
+            && status.keeps(&[Status::Actief])
+            && open.keeps(&openstaand(*owed))
+            && !owed.settled()
     });
 
     Ok(inertia::render(
         "Relaties/Index",
         props! {
-            relaties => page.items(),
+            rows,
             overig,
-            page => json!({ "current": page.current_page(), "last": page.last_page(), "total": page.total() }),
-            query => json!({ "zoek": search, "filter": filter, "inactief": inactive, "sorteer": sort }),
+            table => state,
             canConfigure => user.can(LedgerPolicy::configure, ()).await?,
         },
     ))

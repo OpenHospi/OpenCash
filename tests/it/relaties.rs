@@ -243,8 +243,8 @@ async fn open_items_add_up_per_relatie_and_a_settlement_nets_them_out(app: Appli
         .assert_ok()
         .assert_inertia()
         .component("Relaties/Index")
-        .equals("relaties.0.name", "Drukkerij De Letter")
-        .equals("relaties.0.payable", 30_000)
+        .equals("rows.0.name", "Drukkerij De Letter")
+        .equals("rows.0.payable", 30_000)
         .equals("overig.receivable", 1_500);
     app.get(format!("/relaties/{sponsor}"))
         .acting_as(&pen)
@@ -417,7 +417,7 @@ async fn every_ledger_role_reads_the_relaties_and_only_the_penningmeester_change
         .with_session(session(b))
         .await
         .assert_inertia()
-        .equals("relaties", json!([]));
+        .equals("rows", json!([]));
     let relatie = a.scope(async || Relatie::of(&pen, id).await).await?;
     assert_eq!(
         a.scope(async || relatie.decrypt_name().await).await?,
@@ -699,7 +699,7 @@ async fn listed(app: &Application, user: &User, vereniging: VerenigingId, query:
     response.assert_ok();
     let page = response.assert_inertia();
     page.component("Relaties/Index");
-    page.prop("relaties")
+    page.prop("rows")
         .and_then(Value::as_array)
         .expect("the page lists relaties")
         .iter()
@@ -791,8 +791,10 @@ async fn the_relaties_are_found_by_name_member_number_iban_and_e_mail(app: Appli
     Ok(())
 }
 
+// NOTE: #1285 (owner, 2026-12-20): the facets Soort, Openstaand and Status, the active relaties by
+// default, each counted over the rows the search and the other facets keep.
 #[laravel::test]
-async fn the_relaties_filter_on_open_members_and_inactive_and_sort_by_open(app: Application) -> laravel::Result<()> {
+async fn the_relaties_filter_on_kind_open_and_status_and_count_each_facet(app: Application) -> laravel::Result<()> {
     let (a, pen, _) = many(&app).await?;
 
     assert_eq!(
@@ -800,7 +802,7 @@ async fn the_relaties_filter_on_open_members_and_inactive_and_sort_by_open(app: 
         ["Anna de Vries", "Drukkerij De Letter", "eva", "Sponsor Fietsenmaker"]
     );
     assert_eq!(
-        listed(&app, &pen, a, "?inactief=true").await,
+        listed(&app, &pen, a, "?status[]=actief&status[]=inactief").await,
         [
             "Anna de Vries",
             "Bram Oud",
@@ -809,28 +811,82 @@ async fn the_relaties_filter_on_open_members_and_inactive_and_sort_by_open(app: 
             "Sponsor Fietsenmaker"
         ]
     );
+    assert_eq!(listed(&app, &pen, a, "?status[]=inactief").await, ["Bram Oud"]);
     assert_eq!(
-        listed(&app, &pen, a, "?filter=openstaand").await,
+        listed(&app, &pen, a, "?openstaand[]=te-ontvangen").await,
         ["Sponsor Fietsenmaker"]
     );
-    assert_eq!(listed(&app, &pen, a, "?filter=leden").await, ["Anna de Vries", "eva"]);
+    assert!(listed(&app, &pen, a, "?openstaand[]=te-betalen").await.is_empty());
+    assert_eq!(listed(&app, &pen, a, "?soort[]=lid").await, ["Anna de Vries", "eva"]);
     assert_eq!(
-        listed(&app, &pen, a, "?filter=leden&inactief=true").await,
+        listed(&app, &pen, a, "?soort[]=lid&status[]=actief&status[]=inactief").await,
         ["Anna de Vries", "Bram Oud", "eva"]
     );
     assert_eq!(
-        listed(&app, &pen, a, "?filter=niet-leden").await,
+        listed(&app, &pen, a, "?soort[]=leverancier&soort[]=sponsor").await,
         ["Drukkerij De Letter", "Sponsor Fietsenmaker"]
     );
-    assert_eq!(listed(&app, &pen, a, "?sorteer=open").await[0], "Sponsor Fietsenmaker");
-    app.get("/relaties?filter=openstaand&zoek=Fiets")
+    app.get("/relaties?soort[]=lid")
         .acting_as(&pen)
         .with_session(session(a))
         .await
         .assert_inertia()
-        .equals("query.filter", "openstaand")
-        .equals("query.zoek", "Fiets")
-        .equals("relaties.0.receivable", 50_000);
+        .equals("table.facets.soort.picked", json!(["lid"]))
+        .equals(
+            "table.facets.soort.counts",
+            json!({ "lid": 2, "leverancier": 1, "sponsor": 1, "overig": 0 }),
+        )
+        .equals(
+            "table.facets.openstaand.counts",
+            json!({ "te-ontvangen": 0, "te-betalen": 0 }),
+        )
+        .equals("table.facets.status.picked", json!(["actief"]))
+        .equals("table.facets.status.counts", json!({ "actief": 2, "inactief": 1 }));
+    app.get("/relaties?openstaand[]=te-ontvangen&zoek=Fiets")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("table.query.zoek", "Fiets")
+        .equals("table.facets.openstaand.picked", json!(["te-ontvangen"]))
+        .equals("table.facets.soort.counts.sponsor", 1)
+        .equals("table.facets.soort.counts.lid", 0)
+        .equals("rows.0.receivable", 50_000);
+
+    Ok(())
+}
+
+// NOTE: #1285 (owner, 2026-12-20): a click on a column header sorts on it, up or down; rows with the
+// same amount keep the order of their names.
+#[laravel::test]
+async fn the_relaties_sort_on_each_column_both_ways(app: Application) -> laravel::Result<()> {
+    let (a, pen, _) = many(&app).await?;
+
+    assert_eq!(
+        listed(&app, &pen, a, "?dir=desc").await,
+        ["Sponsor Fietsenmaker", "eva", "Drukkerij De Letter", "Anna de Vries"]
+    );
+    assert_eq!(
+        listed(&app, &pen, a, "?sort=te-ontvangen&dir=desc").await,
+        ["Sponsor Fietsenmaker", "Anna de Vries", "Drukkerij De Letter", "eva"]
+    );
+    assert_eq!(
+        listed(&app, &pen, a, "?sort=te-ontvangen").await[3],
+        "Sponsor Fietsenmaker"
+    );
+    assert_eq!(
+        listed(&app, &pen, a, "?sort=soort").await,
+        ["Anna de Vries", "eva", "Drukkerij De Letter", "Sponsor Fietsenmaker"]
+    );
+    app.get("/relaties?sort=te-betalen&dir=desc")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals(
+            "table.query",
+            json!({ "zoek": null, "sort": "te-betalen", "dir": "desc" }),
+        );
 
     Ok(())
 }
@@ -844,19 +900,21 @@ async fn a_bad_query_shows_the_whole_list(app: Application) -> laravel::Result<(
 
     let long = "x".repeat(201);
     for query in [
-        "?filter=alles&sorteer=bedrag&inactief=misschien&page=abc".to_owned(),
-        "?page=0".to_owned(),
+        "?soort[]=klant&openstaand[]=alles&status[]=misschien&sort=bedrag&dir=omhoog&page=abc".to_owned(),
+        "?page=0&per_page=5000".to_owned(),
         format!("?zoek={long}"),
     ] {
         assert_eq!(listed(&app, &pen, a, &query).await, all, "{query}");
     }
-    app.get("/relaties?filter=alles")
+    app.get("/relaties?sort=bedrag&per_page=1")
         .acting_as(&pen)
         .with_session(session(a))
         .await
         .assert_inertia()
-        .equals("query.filter", "alle")
-        .equals("query.sorteer", "naam");
+        .equals("table.query.sort", "naam")
+        .equals("table.query.dir", "asc")
+        .equals("table.page.perPage", 50)
+        .equals("table.facets.soort.picked", json!([]));
 
     Ok(())
 }
@@ -889,8 +947,12 @@ async fn the_relaties_are_listed_fifty_a_page(app: Application) -> laravel::Resu
         .with_session(session(a))
         .await
         .assert_inertia()
-        .equals("page", json!({ "current": 2, "last": 2, "total": 55 }));
+        .equals(
+            "table.page",
+            json!({ "current": 2, "last": 2, "total": 55, "perPage": 50 }),
+        );
     assert!(listed(&app, &pen, a, "?page=3").await.is_empty());
+    assert_eq!(listed(&app, &pen, a, "?per_page=25&page=3").await.len(), 5);
 
     Ok(())
 }
@@ -905,7 +967,7 @@ async fn another_vereniging_never_finds_a_relatie(app: Application) -> laravel::
         "?zoek=Fiets",
         &format!("?zoek={}", iban(7)),
         "?zoek=l-1042",
-        "?inactief=true",
+        "?status[]=inactief",
     ] {
         assert!(listed(&app, &pen_b, b, query).await.is_empty(), "{query}");
     }

@@ -93,8 +93,9 @@ export const screens: Screen[] = [
     { slug: 'declaratie-afgewezen', path: '/_fixtures/declaraties/12' },
     { slug: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
     { slug: 'relaties', path: '/_fixtures/relaties' },
-    { slug: 'relaties-zoeken', path: '/_fixtures/relaties?zoek=de&filter=openstaand' },
-    { slug: 'relaties-leden-op-bedrag', path: '/_fixtures/relaties?filter=leden&inactief=true&sorteer=open' },
+    { slug: 'relaties-zoeken', path: '/_fixtures/relaties?zoek=de' },
+    { slug: 'relaties-leden-te-ontvangen', path: '/_fixtures/relaties?soort[]=lid&openstaand[]=te-ontvangen' },
+    { slug: 'relaties-op-te-ontvangen', path: '/_fixtures/relaties?sort=te-ontvangen&dir=desc' },
     { slug: 'relatie', path: '/_fixtures/relaties/1' },
     { slug: 'relatie-boekjaar', path: '/_fixtures/relaties/1?boekjaar=3' },
     ...['grootboek', 'saldibalans', 'balans', 'resultaat', 'kostenplaatsen', 'btw'].map((report) => ({

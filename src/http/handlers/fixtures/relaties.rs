@@ -9,7 +9,9 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::{Variant, shell, writes};
-use crate::http::handlers::relaties::{Filter, ListQuery, ShowQuery, Sort};
+use crate::http::handlers::relaties::{ListQuery, Openstaand, ShowQuery, Sort, Status};
+use crate::http::table::{self, Facet, TableQuery};
+use crate::models::RelatieKind;
 
 const FIRST: [&str; 12] = [
     "Anna", "Bram", "Daan", "Eva", "Fleur", "Jesse", "Lotte", "Milan", "Noor", "Ruben", "Sanne", "Thijs",
@@ -58,50 +60,75 @@ fn relaties() -> Vec<Value> {
     all
 }
 
-/// The list of relaties, searched, filtered, sorted and paged as the real list does.
-pub async fn index(Query(variant): Query<Variant>, Query(list): Query<ListQuery>) -> laravel::Result<Page> {
-    let search = list.zoek.as_deref().map(str::trim).filter(|search| !search.is_empty());
-    let wanted = search.map(str::to_lowercase);
-    let (filter, inactive, sort) = (
-        list.filter.unwrap_or_default(),
-        list.inactief.unwrap_or_default(),
-        list.sorteer.unwrap_or_default(),
-    );
-    let open = |relatie: &Value| relatie["receivable"].as_i64().unwrap_or(0) + relatie["payable"].as_i64().unwrap_or(0);
-    let mut shown: Vec<Value> = relaties()
-        .into_iter()
-        .filter(|relatie| {
-            let member = relatie["kind"] == "lid";
-            let kept = match filter {
-                Filter::Alle => true,
-                Filter::Openstaand => open(relatie) != 0,
-                Filter::Leden => member,
-                Filter::NietLeden => !member,
-            };
-            kept && (inactive || relatie["inactive"] == false || open(relatie) != 0)
-                && wanted.as_ref().is_none_or(|wanted| {
-                    relatie["name"]
-                        .as_str()
-                        .unwrap_or_default()
-                        .to_lowercase()
-                        .contains(wanted)
-                })
-        })
-        .collect();
-    if sort == Sort::Open {
-        shown.sort_by_key(|relatie| std::cmp::Reverse(open(relatie)));
+/// The list of relaties, searched, filtered, counted, sorted and paged as the real list does.
+pub async fn index(
+    Query(variant): Query<Variant>,
+    Query(list): Query<TableQuery>,
+    Query(facets): Query<ListQuery>,
+) -> laravel::Result<Page> {
+    let wanted = list.search().map(str::to_lowercase);
+    let sort = facets.sort;
+    let mut soort = Facet::new(facets.soort);
+    let mut open = Facet::new(facets.openstaand);
+    let mut status = Facet::or(facets.status, &[Status::Actief]);
+    let cents = |relatie: &Value, key: &str| relatie[key].as_i64().unwrap_or(0);
+    let mut rows = Vec::new();
+    for relatie in relaties() {
+        let name = relatie["name"].as_str().unwrap_or_default().to_lowercase();
+        if wanted.as_ref().is_some_and(|wanted| !name.contains(wanted)) {
+            continue;
+        }
+        let kind: RelatieKind = serde_json::from_value(relatie["kind"].clone())?;
+        let mut owed = Vec::new();
+        if cents(&relatie, "receivable") != 0 {
+            owed.push(Openstaand::TeOntvangen);
+        }
+        if cents(&relatie, "payable") != 0 {
+            owed.push(Openstaand::TeBetalen);
+        }
+        let active = [if relatie["inactive"] == true {
+            Status::Inactief
+        } else {
+            Status::Actief
+        }];
+        let keeps = [soort.keeps(&[kind]), open.keeps(&owed), status.keeps(&active)];
+        if table::others(&keeps, 0) {
+            soort.count(&[kind]);
+        }
+        if table::others(&keeps, 1) {
+            open.count(&owed);
+        }
+        if table::others(&keeps, 2) {
+            status.count(&active);
+        }
+        if keeps.iter().all(|keeps| *keeps) {
+            rows.push(relatie);
+        }
     }
-    let total = shown.len();
-    shown.truncate(50);
+    match sort {
+        Sort::Naam => list.sort_by(&mut rows, |relatie| {
+            relatie["name"].as_str().unwrap_or_default().to_lowercase()
+        }),
+        Sort::Soort => list.sort_by(&mut rows, |relatie| {
+            relatie["kind"].as_str().unwrap_or_default().to_owned()
+        }),
+        Sort::TeOntvangen => list.sort_by(&mut rows, |relatie| cents(relatie, "receivable")),
+        Sort::TeBetalen => list.sort_by(&mut rows, |relatie| cents(relatie, "payable")),
+    }
+    let counts = serde_json::Map::from_iter([
+        ("soort".to_owned(), soort.json()),
+        ("openstaand".to_owned(), open.json()),
+        ("status".to_owned(), status.json()),
+    ]);
+    let (rows, state) = list.page(rows, sort, counts)?;
 
     Ok(inertia::render(
         "Relaties/Index",
         props! {
             shell => shell(&variant),
-            relaties => shown,
+            rows,
             overig => Value::Null,
-            page => json!({ "current": 1, "last": total.div_ceil(50).max(1), "total": total }),
-            query => json!({ "zoek": search, "filter": filter, "inactief": inactive, "sorteer": sort }),
+            table => state,
             canConfigure => writes(&variant.role),
         },
     ))
