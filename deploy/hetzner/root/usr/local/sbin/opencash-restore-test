@@ -91,13 +91,12 @@ unbalanced="$(scratch opencash "SELECT count(*) FROM journal_entries e
 ((unbalanced == 0)) || fail "$unbalanced restored journal entries do not balance"
 
 # The files: one pass over the archive lists every document folder and keeps only the newest
-# document's first page (or its original), sealed as OpenCash wrote it.
-IFS='|' read -r vereniging document file wrapped < <(scratch opencash "SELECT d.vereniging_id, d.id,
-    CASE WHEN d.pages > 0 THEN '1' ELSE 'original' END, k.wrapped
+# document's one file, sealed as OpenCash wrote it.
+IFS='|' read -r vereniging document wrapped < <(scratch opencash "SELECT d.vereniging_id, d.id, k.wrapped
   FROM documents d JOIN data_keys k ON k.vereniging_id = d.vereniging_id
   WHERE k.retiring IS NULL ORDER BY d.uploaded_at DESC, d.id DESC LIMIT 1") || true
 install -d -m 700 "$work/files"
-export LIST="$work/files/list" WANT="private/documents/$vereniging/$document/$file" OUT="$work/files/sealed"
+export LIST="$work/files/list" WANT="private/documents/$vereniging/$document/original" OUT="$work/files/sealed"
 # GNU tar runs it for each member, with the member on stdin and its name in TAR_FILENAME.
 cat >"$work/files/member" <<'SH'
 printf '%s\n' "$TAR_FILENAME" >>"$LIST"
@@ -133,7 +132,7 @@ mapfile -t plain <<<"$answer"
 [[ ${plain[0]} == "${canary[0]}" ]] || fail "the canary decrypted to other text"
 if [[ -n ${vereniging:-} ]]; then
   [[ -s $OUT ]] || fail "the archive holds no $WANT"
-  printf '%s' "${plain[1]:-}" | node /usr/local/lib/opencash/open-document.mjs "$OUT" "$vereniging/documents/$document/$file" ||
+  printf '%s' "${plain[1]:-}" | node /usr/local/lib/opencash/open-document.mjs "$OUT" "$vereniging/documents/$document/original" ||
     fail "document $document does not open with the restored key of vereniging $vereniging"
   echo "opencash-restore-test: document $document opens with the restored key of vereniging $vereniging"
 fi

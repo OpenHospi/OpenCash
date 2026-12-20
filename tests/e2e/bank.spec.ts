@@ -165,7 +165,7 @@ test('a typed receipt gets its bank line proposed and is linked with one booking
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'nog-te-koppelen-voorstel');
 
-    await page.getByRole('button', { name: /factuur-drukwerk\.pdf/ }).click();
+    await page.getByRole('button', { name: 'Acties voor factuur-drukwerk.pdf' }).click();
     await page.getByRole('menuitem', { name: 'Koppelen aan bankregel' }).click();
     const link = page.getByRole('dialog');
     await link.getByRole('combobox', { name: 'Tegenrekening' }).fill('4010');

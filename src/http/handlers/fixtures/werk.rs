@@ -68,9 +68,9 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
             kostenplaatsen => KOSTENPLAATSEN.map(|(number, name)| json!({ "value": number, "label": format!("{number} {name}") })),
             filters => json!({ "status": null, "kostenplaats": null, "van": null, "tot": null, "bedrag": null, "zoek": null, "tegenpartij": null }),
             inbox => json!([
-                { "id": 4, "name": "bon-supermarkt.jpg", "date": "2026-10-04", "preview": receipt("supermarkt"), "file": receipt("supermarkt"),
+                { "id": 4, "name": "bon-supermarkt.jpg", "date": "2026-10-04", "pages": [receipt("supermarkt")], "file": receipt("supermarkt"),
                   "cents": 3495, "datedOn": "2026-10-04", "counterparty": "Supermarkt Fictief", "proposal": if penningmeester { json!(8) } else { Value::Null } },
-                { "id": 5, "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "preview": receipt("zaalverhuur"), "file": receipt("zaalverhuur"),
+                { "id": 5, "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "pages": [receipt("zaalverhuur")], "file": receipt("zaalverhuur"),
                   "cents": 60000, "datedOn": null, "counterparty": "Zaalverhuur Voorbeeld", "proposal": null },
             ]),
             archive => json!([

@@ -2,13 +2,24 @@
 // SPDX-License-Identifier: MIT
 
 import { type InertiaFormProps, Link } from '@inertiajs/react';
-import { FileTextIcon, LinkIcon, NotebookPenIcon, PencilIcon, SearchIcon, UploadIcon } from 'lucide-react';
+import {
+    FileCodeIcon,
+    FileIcon,
+    FileImageIcon,
+    FileTextIcon,
+    LinkIcon,
+    NotebookPenIcon,
+    PencilIcon,
+    SearchIcon,
+    UploadIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
 import { type BankChoices, type BankLine, BankLineDialog, useBankLineLabel } from '@/components/bank-line-dialog';
 import { FormDialog } from '@/components/form-dialog';
 import { useBoekjaar } from '@/components/boekjaar-menu';
+import { DocumentPreview } from '@/components/document-preview';
 import { Page } from '@/components/page';
 import { RowActions, type RowDialog } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -31,8 +43,8 @@ interface Unlinked {
     name: string;
     /** The day it was uploaded. */
     date: string;
-    /** The address of its first preview page, null for an e-invoice without a PDF, and of its file. */
-    preview: string | null;
+    /** The address of each page OpenCash draws of it, empty for an e-invoice without a PDF, and of its file. */
+    pages: string[];
     file: string;
     /** What the uploader typed: the amount in cents, the date and the counterparty. */
     cents: number | null;
@@ -127,22 +139,27 @@ export default function Index({ canBook, kostenplaatsen, filters, inbox, archive
                         <ItemGroup className="gap-3">
                             {inbox.map((document) => (
                                 <Item key={document.id} variant="outline" className="flex-wrap">
-                                    {document.preview ? (
-                                        <ItemMedia variant="image" className="size-16">
-                                            <img
-                                                src={document.preview}
-                                                alt={d.preview(document.name)}
-                                                loading="lazy"
-                                                className="bg-white object-cover object-top"
-                                            />
-                                        </ItemMedia>
-                                    ) : (
-                                        <ItemMedia variant="icon">
-                                            <FileTextIcon />
-                                        </ItemMedia>
-                                    )}
+                                    <ItemMedia variant="icon">
+                                        <FileKindIcon name={document.name} />
+                                    </ItemMedia>
                                     <ItemContent className="min-w-48">
-                                        <ItemTitle className="break-all">{document.name}</ItemTitle>
+                                        <ItemTitle className="break-all">
+                                            <Sheet>
+                                                <SheetTrigger className="text-left underline-offset-4 hover:underline">
+                                                    {document.name}
+                                                </SheetTrigger>
+                                                <SheetContent className="overflow-y-auto data-[side=right]:sm:max-w-xl">
+                                                    <SheetHeader>
+                                                        <SheetTitle className="pr-8 break-all">
+                                                            {document.name}
+                                                        </SheetTitle>
+                                                    </SheetHeader>
+                                                    <div className="px-4 pb-4">
+                                                        <DocumentPreview document={document} />
+                                                    </div>
+                                                </SheetContent>
+                                            </Sheet>
+                                        </ItemTitle>
                                         <ItemDescription>
                                             {[
                                                 document.counterparty,
@@ -363,6 +380,21 @@ export default function Index({ canBook, kostenplaatsen, filters, inbox, archive
             </Tabs>
         </Page>
     );
+}
+
+/** The icon of a file's type, by the extension of the name it was uploaded with. */
+function FileKindIcon({ name }: { name: string }) {
+    const extension = name.split('.').pop()?.toLowerCase();
+    if (extension === 'pdf') {
+        return <FileTextIcon />;
+    }
+    if (extension === 'xml') {
+        return <FileCodeIcon />;
+    }
+    if (['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'].includes(extension ?? '')) {
+        return <FileImageIcon />;
+    }
+    return <FileIcon />;
 }
 
 /** Sets until when a document is current, or that it still runs, which keeps it past its boekjaar. */
