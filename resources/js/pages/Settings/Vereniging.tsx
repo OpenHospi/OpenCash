@@ -3,6 +3,7 @@
 
 import { Link, usePage } from '@inertiajs/react';
 
+import { Hint } from '@/components/hint';
 import { type KvkLookedUp, KvkNumberRequest } from '@/components/kvk-number-request';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Button } from '@/components/ui/button';
@@ -18,7 +19,7 @@ interface Props {
     name: string;
     /** Null for a vereniging without a KvK registration. */
     kvk: string | null;
-    /** The address for notices; null when the signup gave none. */
+    /** The general e-mail address of the vereniging; null when the signup gave none. */
     notices: string | null;
     /** The bestuur changes the name and the address; nobody changes the KvK number here. */
     canEdit: boolean;
@@ -29,7 +30,7 @@ interface Props {
     kvkRejected: { number: string; reason: string } | null;
 }
 
-/** The vereniging's own details: the name and the address for notices, and its KvK number. */
+/** The vereniging's own details: the name, the general e-mail address and the KvK number. */
 export default function Vereniging({
     name,
     kvk,
@@ -70,7 +71,12 @@ export default function Vereniging({
                         <FieldError>{error('name')}</FieldError>
                     </Field>
                     <Field data-invalid={form.errors.notices ? true : undefined}>
-                        <FieldLabel htmlFor="vereniging-notices">{v.notices}</FieldLabel>
+                        <FieldLabel htmlFor="vereniging-notices">
+                            <span className="flex items-center gap-1">
+                                {t.signup.address}
+                                <Hint text={t.signup.addressHint} />
+                            </span>
+                        </FieldLabel>
                         <Input
                             id="vereniging-notices"
                             type="email"

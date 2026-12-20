@@ -337,6 +337,7 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
+        emailUnchanged: 'Vul een ander e-mailadres in dan je huidige.',
         relatie: 'Kies een relatie van de vereniging, alleen op een debiteuren- of crediteurenrekening.',
         agreementAccepted:
             'Bevestig dat je bevoegd bent en de verwerkersovereenkomst en de gebruiksvoorwaarden accepteert.',
@@ -1527,7 +1528,7 @@ const nl = {
         noticeAll: 'Bericht aan alle verenigingen',
         noticeTitle: (name: string) => `Bericht aan ${name}`,
         noticeAllTitle: 'Bericht aan alle verenigingen',
-        noticeLine: 'Het bestuur en het algemene adres krijgen het per e-mail.',
+        noticeLine: 'Het bestuur en het algemene e-mailadres van de vereniging krijgen het per e-mail.',
         noticeSubject: 'Onderwerp',
         noticeBody: 'Bericht',
         noticeSend: 'Versturen',
@@ -2036,7 +2037,6 @@ const nl = {
     vereniging: {
         name: 'Naam',
         kvk: 'KvK-nummer',
-        notices: 'Adres voor meldingen',
         noKvk: 'Geen KvK-nummer',
         kvkWhy: 'Klopt het KvK-nummer niet?',
         kvkContact: 'Neem contact op met het OpenCash-team.',
@@ -2546,7 +2546,16 @@ const nl = {
         leaveButton: 'Opzeggen',
     },
     myAccount: {
-        readOnlyWhy: 'Je naam en e-mailadres komen uit je uitnodiging.',
+        syncedWhy: 'Wijzig dit in Congressus.',
+        newEmail: 'Nieuw e-mailadres',
+        sendLink: 'Bevestigingslink sturen',
+        emailWaits: (email: string) => `We stuurden een link naar ${email}. Je adres verandert als je die opent.`,
+        emailConfirmTitle: 'Nieuw e-mailadres bevestigen',
+        emailConfirmLine: (email: string) => `Gebruik ${email} voortaan voor je account.`,
+        emailConfirm: 'Bevestigen',
+        emailConfirmedTitle: 'E-mailadres bevestigd',
+        emailConfirmedLine: 'Je account gebruikt nu je nieuwe e-mailadres.',
+        toOpenCash: 'Naar OpenCash',
         passkeysCaption: 'Passkeys',
         addPasskey: 'Passkey toevoegen',
         created: (date: string) => `Aangemaakt ${date}`,

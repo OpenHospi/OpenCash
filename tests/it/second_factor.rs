@@ -157,6 +157,7 @@ fn open_pages() -> BTreeSet<String> {
         "/account/apps",
         "/account/herstelcodes",
         "/account/passkeys",
+        "/account/profiel",
         "/account/sessies",
         "/account/weergave",
         "/declaraties",

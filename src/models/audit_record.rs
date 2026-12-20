@@ -188,7 +188,7 @@ pub enum AuditAction {
     /// A bestuurslid set the last day before the vereniging leaves OpenCash; the subject is the
     /// vereniging.
     LeaveDateSet,
-    /// A bestuurslid changed the name or the address for notices; the subject is the vereniging.
+    /// A bestuurslid changed the name or the general e-mail address; the subject is the vereniging.
     VerenigingDetailsChanged,
     /// A bestuurslid asked the OpenCash team for the vereniging's KvK number; the subject is the
     /// request.
@@ -206,6 +206,13 @@ pub enum AuditAction {
     PasskeyRemoved,
     /// A user got new recovery codes; the subject is the user.
     RecoveryCodesIssued,
+    /// A user changed their own name; the subject is the user.
+    NameChanged,
+    /// A user asked to change their e-mail address and was sent the confirmation link; the subject
+    /// is the user.
+    EmailChangeAsked,
+    /// A user confirmed a new e-mail address with the link; the subject is the user.
+    EmailChanged,
     /// A user made a new passkey with a recovery code and an e-mailed code; the subject is the user.
     RecoveryCodeUsed,
     /// A bestuurslid proposed to reset the passkeys of a penningmeester; the subject is the reset.

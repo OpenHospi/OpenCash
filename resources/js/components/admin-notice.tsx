@@ -14,7 +14,7 @@ import { useForm } from '@/lib/form';
 
 /**
  * Lets the stichting's bestuur write a notice to one vereniging or, without `vereniging`, to every
- * vereniging; the app mails it to their bestuur and general address, which the admin never sees.
+ * vereniging; the app mails it to their bestuur and general e-mail address, which the admin never sees.
  */
 export function AdminNotice({ base, vereniging }: { base: string; vereniging?: { id: number; name: string } }) {
     const t = useMessages();

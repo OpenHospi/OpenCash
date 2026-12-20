@@ -76,7 +76,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [findings-drive-redesign](findings-drive-redesign.md): A real scenario or test the design cannot handle is a design finding, never something to work around in a fixture or probe
 - [lean-comments-no-history](lean-comments-no-history.md): Comments are rare, short and describe only the code as it is; never history or the former design; a changed comment is rewritten whole
 - [memory-lives-in-repo](memory-lives-in-repo.md): Every learning is a tracked file in .claude/memory/ with an index line in MEMORY.md, never a per-user note
-- [mermaid-diagrams](mermaid-diagrams.md): Every diagram is a mermaid block, never ASCII art; render each fence before a pull request
+- [mermaid-diagrams](mermaid-diagrams.md): Every diagram is a mermaid block with an accTitle, never ASCII art; render each fence before a pull request
 - [never-delete-tags](never-delete-tags.md): A pushed release tag is never deleted or moved; a wrong tag is superseded by the next patch version
 - [new-design-no-legacy](new-design-no-legacy.md): In a redesign, build the new design in full and keep nothing of the old one; never relay a "kept for compatibility" choice to the owner as a question
 - [next-milestone-always](next-milestone-always.md): Keep a next milestone open, with a due date, after the active one so work that cannot finish in time has a home

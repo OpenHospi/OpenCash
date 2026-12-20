@@ -1,0 +1,36 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Restores the files of backup set <time> from the bucket into <folder>, which
+# must not exist yet: each object files.list names, checked against its sha256
+# and decrypted with the backup passphrase to the path it had under private/.
+# The files stay sealed under their vereniging's key. deploy/hetzner/README.md,
+# "Restore", says when to run it; scripts/checks/backup-files.sh runs it on a
+# stub bucket.
+set -euo pipefail
+umask 077
+fail() {
+  echo "opencash-restore-files: $*" >&2
+  exit 1
+}
+(($# == 2)) || fail "usage: opencash-restore-files <time> <folder>"
+[[ -n ${BACKUP_BUCKET:-} ]] || fail "load /etc/opencash/backup/backup.env first"
+stamp="$1" target="$2"
+passphrase="${BACKUP_PASSPHRASE:-/etc/opencash/backup/passphrase}"
+[[ ! -e $target ]] || fail "$target exists"
+work="$(mktemp -d)"
+trap 'rm -r -f "$work"' EXIT
+install -d -m 700 "$work/gnupg"
+aws s3 cp --quiet "s3://$BACKUP_BUCKET/opencash/$stamp/files.list" "$work/files.list"
+aws s3 cp --quiet "s3://$BACKUP_BUCKET/opencash/$stamp/SHA256SUMS" "$work/SHA256SUMS"
+(cd "$work" && grep ' files\.list$' SHA256SUMS | sha256sum -c --strict --quiet) ||
+  fail "files.list of $stamp does not match its SHA256SUMS"
+install -d -m 750 "$target"
+while IFS=$'\t' read -r path key sum; do
+  aws s3 cp --quiet "s3://$BACKUP_BUCKET/$key" "$work/object"
+  [[ $(sha256sum "$work/object" | cut -d ' ' -f 1) == "$sum" ]] || fail "$key does not match files.list"
+  install -d -m 750 "$target/$(dirname "${path#private/}")"
+  gpg --batch --quiet --no-options --homedir "$work/gnupg" --pinentry-mode loopback \
+    --passphrase-file "$passphrase" --decrypt --output "$target/${path#private/}" "$work/object"
+done <"$work/files.list"
+echo "opencash-restore-files: $(wc -l <"$work/files.list") files of $stamp restored into $target"

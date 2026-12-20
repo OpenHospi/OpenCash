@@ -11,7 +11,11 @@ import { expect, type Page } from '@playwright/test';
 export async function expectNoAxeViolations(page: Page) {
     // A popup that is still fading in has its text at part opacity, which is no contrast to judge.
     // A spinner never ends and a scroll-driven fade follows the scroll, so only animations on the
-    // clock that finish are waited for.
+    // clock that finish are waited for. A popup that opened this frame starts its transition on the
+    // next one, so two frames pass first.
+    await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
     await page.waitForFunction(() =>
         document
             .getAnimations()

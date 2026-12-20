@@ -1,16 +1,14 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
-# Backs up the database (pg_dump), the files of the local disk (the documents
-# and kept bank files, each already sealed under its vereniging's key), the
-# OpenBao storage (a raft snapshot, taken from the OpenBao server over the
-# private network, which holds no unseal key) and the restore test's canary,
-# the first three encrypted with AES-256 in OCB mode under the passphrase, to
-# Object Storage in Nuremberg, the only copy off
-# the server, whose lifecycle rule removes it after 35 days, and to this disk,
-# which keeps only the newest set. It never deletes from the bucket. It runs
-# every night and whenever opencash-backup-new-key sees a key the last
-# snapshot may not hold.
+# Backs up the database (pg_dump), the OpenBao storage (a raft snapshot, taken
+# from the OpenBao server over the private network, which holds no unseal key)
+# and the restore test's canary, the first two encrypted with AES-256 in OCB
+# mode under the passphrase, to Object Storage in Nuremberg, the only copy off
+# the server, whose lifecycle rule removes a set after 35 days, and to this
+# disk, which keeps only the newest set; opencash-backup-files sends the files
+# of the local disk. It runs every night and whenever
+# opencash-backup-new-key sees a key the last snapshot may not hold.
 set -euo pipefail
 umask 077
 [[ -n ${BACKUP_BUCKET:-} && -n ${BAO_ADDR:-} && -n ${BAO_TOKEN:-} ]] ||
@@ -42,13 +40,9 @@ encrypt() {
 }
 # The local socket as postgres: no network, so no TLS to need.
 runuser -u postgres -- pg_dump --format=custom opencash | encrypt "$work/opencash.dump.gpg"
-# The files after the dump, so every document the dump names is in the archive: a document's
-# files are written before its row commits. The previous set's archive goes first, so the disk
-# holds the files twice at most, never three times; the bucket still has it.
-find "$root" -mindepth 2 -maxdepth 2 -path "$root/20*/files.tar.gpg" -delete
-# GNU tar exits 1 when a file changes or goes while it reads it (a redaction rewrites a page,
-# the retention removes a document); the next night takes it whole.
-{ tar -c -C /var/lib/opencash/storage/app private || (($? == 1)); } | encrypt "$work/files.tar.gpg"
+# The files after the dump, so every document the dump names is on the disk: a document's file
+# is written before its row commits.
+/usr/local/sbin/opencash-backup-files list "$stamp" "$work/files.list"
 # A synthetic canary under the transit key restore-canary, which no vereniging uses, encrypted
 # before the snapshot; opencash-restore-test decrypts it from the restored OpenBao.
 canary="opencash restore canary $stamp"
@@ -62,14 +56,12 @@ openbao GET sys/storage/raft/snapshot -o "$work/openbao.snap"
 encrypt "$work/openbao.snap.gpg" <"$work/openbao.snap"
 rm -f "$work/openbao.snap"
 rm -r -f "$work/gnupg"
-(cd "$work" && sha256sum opencash.dump.gpg files.tar.gpg openbao.snap.gpg canary.txt >SHA256SUMS)
-# NOTE: Hetzner Docs, Object Storage overview: "Up to 5 GB per object in a single PUT", so the
-# archive goes up in parts (aws s3 cp); the restore test checks it against SHA256SUMS.
-aws s3 cp --quiet "$work/files.tar.gpg" "s3://$BACKUP_BUCKET/opencash/$stamp/files.tar.gpg"
-for file in opencash.dump.gpg openbao.snap.gpg canary.txt SHA256SUMS; do
+(cd "$work" && sha256sum opencash.dump.gpg files.list openbao.snap.gpg canary.txt >SHA256SUMS)
+for file in opencash.dump.gpg files.list openbao.snap.gpg canary.txt SHA256SUMS; do
   aws s3api put-object --bucket "$BACKUP_BUCKET" --key "opencash/$stamp/$file" \
     --body "$work/$file" --content-md5 "$(openssl md5 -binary "$work/$file" | base64)" >/dev/null
 done
+/usr/local/sbin/opencash-backup-files prune "$stamp"
 mv "$work/key-versions" "$state/key-versions"
 mv -T "$work" "$root/$stamp"
 # The bucket keeps 35 days; this disk keeps the newest set only, for a fast restore.

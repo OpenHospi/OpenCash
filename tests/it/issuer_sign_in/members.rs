@@ -190,6 +190,43 @@ async fn a_synced_member_signs_in_through_the_issuer_by_the_member_id(app: Appli
     Ok(())
 }
 
+// NOTE: decision on #1091 (2026-12-20): Congressus keeps a synced member's name and e-mail
+// address, so Profiel shows them read-only and refuses a change.
+#[laravel::test]
+async fn a_synced_member_changes_the_name_and_address_in_congressus(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let session = sign_in(&app, &idp, "31", "anna@example.test").await;
+
+    let page = app.get("/account/profiel").with_cookies_from(&session).await;
+    page.assert_inertia()
+        .component("Account/Profiel")
+        .equals("name", "Anna Synthetisch")
+        .equals("email", "anna@example.test")
+        .equals("synced", true)
+        .equals("confirm", Value::Null)
+        .equals("issuer", false);
+    app.put("/account/profiel")
+        .with_cookies_from(&page)
+        .json(json!({ "name": "Anna" }))
+        .await
+        .assert_status(403);
+    app.post("/account/e-mail")
+        .with_cookies_from(&page)
+        .json(json!({ "email": "anna@example.org" }))
+        .await
+        .assert_status(403);
+    let anna = synced(a, 31).await?.expect("Anna");
+    assert_eq!(a.scope(async || anna.person().await).await?.name, "Anna Synthetisch");
+    assert!(anna.pending_email.is_none());
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_subject_that_names_no_synced_member_is_not_invited(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();

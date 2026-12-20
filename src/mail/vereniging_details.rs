@@ -49,14 +49,14 @@ impl VerenigingDetailsMail {
 }
 
 /// The job that sends [`VerenigingDetailsMail`] to every current penningmeester and bestuurslid, each
-/// in their own language, and to the address for notices. It waits on the queue with ids only.
+/// in their own language, and to the general e-mail address. It waits on the queue with ids only.
 #[derive(Debug, Queueable)]
 pub struct VerenigingDetailsNotice {
     pub vereniging: VerenigingId,
     pub actor: UserId,
     /// Whether the name changed.
     pub name: bool,
-    /// Whether the address for notices changed.
+    /// Whether the general e-mail address changed.
     pub notices: bool,
     /// Whether a bestuurslid asked the team for the KvK number.
     pub kvk: bool,
