@@ -414,6 +414,8 @@ const en: Messages = {
             const [line, path] = place.split(/:(.*)/s);
             return `Debit and credit differ: line ${line}, ${path}.`;
         },
+        xafVersion: (version: string) =>
+            `This is an XAF ${version} file. Export it again as XAF 4.0 from your previous package.`,
         xafYear: (date: string) => `The financial year in this file must end the day before ${date}.`,
         xafNumberLong: (number: string) => `Account ${number} has more than 6 digits.`,
         xafNumberDigits: (number: string) => `Account ${number} is no number of digits only.`,
