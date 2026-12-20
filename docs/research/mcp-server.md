@@ -3,7 +3,7 @@
 
 # An MCP server for OpenCash: design
 
-Date: 2026-12-20. Owner request of the same day: OpenCash gets a Model Context Protocol (MCP) server that each vereniging switches on or off itself, signed in with OAuth 2 and never with an API key, through which Claude or another client can do nearly all of the bookkeeping. This page is the design and its evidence; `docs/ARCHITECTURE.md` 4.15 records the decisions, the parent issue is #1135. The product questions the sources do not settle are in section 9, each with a recommendation; none of them is decided here.
+Date: 2026-12-20. Owner request of the same day: OpenCash gets a Model Context Protocol (MCP) server that each vereniging switches on or off itself, signed in with OAuth 2 and never with an API key, through which Claude or another client can do nearly all of the bookkeeping. This page is the design and its evidence; `docs/ARCHITECTURE.md` 4.15 records the decisions, the parent issue is #1135. The product questions the sources do not settle are in section 9; the owner accepted every recommendation on 2026-12-20.
 
 ## 1. Sources
 
@@ -97,7 +97,7 @@ sequenceDiagram
 - **Sign-in.** The consent page needs a signed-in session in the vereniging. One account per vereniging (`docs/ARCHITECTURE.md` 4.4) means the grant belongs to the vereniging the session is in; the page names it, and the account switcher picks another. A session older than the recent-authentication window asks for a fresh passkey or issuer sign-in first (ASVS 5.0 7.5.3, re-authentication before a sensitive change).
 - **Consent.** ASVS 5.0 10.7.1 and 10.7.2: the client's `client_name`, the host of its `client_id`, the host of the redirect URI, the vereniging, the scopes in words, and how long the connection lasts. CIMD-03 section 10.12 scopes any remembered decision to the pair of client and resource; OpenCash remembers nothing and asks every time a new grant is made.
 - **Code.** 256 random bits, stored as SHA-256, single use, 60 seconds (ASVS 5.0 10.4.3 sets 1 minute for Level 3), bound to client, redirect URI, challenge, resource, scopes, user and vereniging. A second redemption revokes every token issued from it (ASVS 5.0 10.4.2).
-- **Tokens.** Opaque: 256 bits from the CSPRNG, base64url, stored only as SHA-256, looked up by hash. The access token lives 10 minutes (OAuth 2.1 section 7.1.3.5 "Issue short-lived bearer tokens"; `security-considerations.mdx` "Token Theft"). The refresh token rotates on every use, and a refresh token that was already rotated revokes the whole grant (OAuth 2.1 section 4.3.1; ASVS 5.0 10.4.5 allows rotation for Level 1 and 2). It has an idle and an absolute expiry (ASVS 5.0 10.4.8); the absolute one is owner question 5.
+- **Tokens.** Opaque: 256 bits from the CSPRNG, base64url, stored only as SHA-256, looked up by hash. The access token lives 10 minutes (OAuth 2.1 section 7.1.3.5 "Issue short-lived bearer tokens"; `security-considerations.mdx` "Token Theft"). The refresh token rotates on every use, and a refresh token that was already rotated revokes the whole grant (OAuth 2.1 section 4.3.1; ASVS 5.0 10.4.5 allows rotation for Level 1 and 2). It has an idle and an absolute expiry (ASVS 5.0 10.4.8); idle 14 days and absolute 90 days (decision 5).
 - **Why opaque and not JWT.** The resource server and the authorization server are the same application and database, so a lookup by hash costs one indexed query, revocation is immediate (ASVS 5.0 10.4.9) and the audience is a column, not a claim to parse (ASVS 5.0 10.3.1). OpenCash signs nothing today, and any signature it adds must be ML-DSA (`.claude/rules/post-quantum.md`); an opaque token needs no signature at all, so the post-quantum requirement is met by TLS alone (X25519MLKEM768, as for every other request). RFC 9068 JWT access tokens and RFC 7662 introspection would add parts nothing needs.
 - **Revocation.** RFC 7009 at `/oauth/revoke`; revoking a refresh token ends its grant.
 
@@ -130,12 +130,12 @@ Each tool is a thin adapter: it validates its arguments with the same input type
 | Area | Read tools (`boekhouding:lezen`) | Write tools (`boekhouding:schrijven`) |
 |---|---|---|
 | Rekeningschema | list accounts with RGS code, number, active | none (the setup is the penningmeester's in the app) |
-| Boekingen | list entries of a boekjaar with search and paging; one entry with lines and document metadata | save a concept; post a booking (owner question 1); post a correction of a posted entry, which is a new entry |
+| Boekingen | list entries of a boekjaar with search and paging; one entry with lines and document metadata | save a concept; post a booking (decision 1); post a correction of a posted entry, which is a new entry |
 | Te verwerken | list open bank lines, Congressus invoices and Mollie items with their proposals | book a line (with its proposal or a split), skip, mark as duplicate |
 | Relaties | list and search | create, change |
 | Kostenplaatsen | list with subkostenplaatsen and budgets | create a subkostenplaats |
 | Rapporten | balans, staat van baten en lasten, per kostenplaats, btw-overzicht, budget against actual | none |
-| Declaraties | own (`declaraties`), all for a role that reads them | submit own with receipt (`declaraties`); approve or reject (owner question 6) |
+| Declaraties | own (`declaraties`), all for a role that reads them | submit own with receipt (`declaraties`); approve or reject, penningmeester only, never one's own (decision 6) |
 | Documenten | metadata only, with a link that opens in the app | upload and link to an entry |
 | Boekjaren | list with status | none |
 
@@ -147,8 +147,8 @@ Each tool is a thin adapter: it validates its arguments with the same input type
 
 ## 7. The switch, roles and connected clients
 
-- **The switch "MCP-koppeling"** sits on Instellingen, Koppelingen as one more card in the catalogue (`docs/ARCHITECTURE.md` 5, #909). It is off by default. Turning it off revokes every grant, code and token of the vereniging in one transaction. While it is off, the consent page says so and grants nothing, and `/mcp` answers `401`. Who may switch it is owner question 3; the recommendation is the penningmeester, because `LedgerPolicy::configure` already gives the penningmeester alone the setup of the books and the integrations (the issuer link, Mollie, Ponto), and the change is mailed to the bestuur, as the hardware-key setting is (`docs/ARCHITECTURE.md` 4.4).
-- **Who may connect** is owner question 2. The token never exceeds the role either way.
+- **The switch "MCP-koppeling"** sits on Instellingen, Koppelingen as one more card in the catalogue (`docs/ARCHITECTURE.md` 5, #909). It is off by default. Turning it off revokes every grant, code and token of the vereniging in one transaction. While it is off, the consent page says so and grants nothing, and `/mcp` answers `401`. The penningmeester alone switches it (decision 3), because `LedgerPolicy::configure` already gives the penningmeester alone the setup of the books and the integrations (the issuer link, Mollie, Ponto), and the change is mailed to the bestuur, as the hardware-key setting is (`docs/ARCHITECTURE.md` 4.4).
+- **Who may connect:** every role, each within its own rights (decision 2); the switch is per vereniging only (decision 4), and the bestuur gets a mail only when the switch changes (decision 8).
 - **Lists.** Mijn account lists the user's own connected clients (client name and host, scopes, connected on, last used) with Intrekken (ASVS 5.0 10.4.9, 10.7.3). The penningmeester sees every connected client of the vereniging with the user's name and can revoke any.
 - **Grants end with access.** A role change, a revoked role, a passkey reset, "Overal uitloggen" and the end of an account end the user's grants in the same transaction, as they end sessions (`docs/ARCHITECTURE.md` 4.4, #414).
 
@@ -159,7 +159,7 @@ Each tool is a thin adapter: it validates its arguments with the same input type
 | Prompt injection through ledger text: a bank line, relatie name, receipt description or document that tells the model to book or reveal something | MCP-Tools "User Interaction Model" (human in the loop); MCP-BP | Text written by members, banks or counterparties only ever comes back in structured data fields, never in tool names, descriptions or instructions, and every tool description says that field contents are untrusted data. The token can do only what the user's role allows, every write is audited with the grant, posted entries never change, the irreversible and access-changing actions are not tools (section 6), and warnings need an explicit confirmation. The client must keep a person in the loop; the user documentation says so (#1142). OpenCash cannot stop a model from following text; it limits what following it can do. |
 | Confused deputy | `security-considerations.mdx` "Confused Deputy Problem"; MCP-BP | OpenCash is not a proxy to a third-party API and does not pass tokens on; it obtains consent per grant on its own page, and it never accepts a token issued for another resource (RFC 8707; ASVS 5.0 10.3.1). |
 | Token passthrough | MCP-Auth "Token Handling"; MCP-BP "Token Passthrough" | Only tokens OpenCash issued for `https://opencash.nl/mcp` are accepted; outbound calls (Mollie, Congressus, Ponto) use their own credentials. |
-| Token theft | `security-considerations.mdx` "Token Theft"; OAuth 2.1 section 7.1 | 10-minute access tokens, rotating refresh tokens with replay detection, stored only as hashes, never logged, revocable by the user, the penningmeester and the switch. Sender-constrained tokens (DPoP, RFC 9449) are not required, because MCP defines no DPoP and common clients do not send it; that is the ASVS Level 3 gap of owner question 7. |
+| Token theft | `security-considerations.mdx` "Token Theft"; OAuth 2.1 section 7.1 | 10-minute access tokens, rotating refresh tokens with replay detection, stored only as hashes, never logged, revocable by the user, the penningmeester and the switch. Sender-constrained tokens (DPoP, RFC 9449) are not required, because MCP defines no DPoP and common clients do not send it; that is the recorded ASVS Level 3 deviation of decision 7. |
 | Authorization code interception and injection | `security-considerations.mdx`; RFC 9700 | PKCE S256 required, 60-second single-use codes bound to the client and redirect URI. |
 | Mix-up | MCP-Auth "Authorization Response Validation"; RFC 9207 | `iss` in every authorization response, advertised in the metadata. |
 | Open redirect and phishing through a lookalike client | `security-considerations.mdx` "Open Redirection", "Localhost Redirect URI Risks"; CIMD-03 sections 10.6, 10.10 | Exact redirect matching; the client host and the redirect host on the consent page; a warning for loopback-only clients; a logo is not shown (CIMD-03 section 10.9 warns about it), so a client cannot borrow another's look. |
@@ -170,11 +170,13 @@ Each tool is a thin adapter: it validates its arguments with the same input type
 | Abuse and cost | ASVS 5.0 2.4.1 | Rate limits per grant and address; Client ID Metadata Document fetches cached and capped. |
 | Data in telemetry | `.claude/rules/reliability.md` | Section 5, with a test (#1138). |
 
-Data protection: a connected client is a recipient the user chooses, so the ledger data it reads leaves OpenCash under the vereniging's own responsibility, as with a screen share or an export. Whether the privacy statement and the verwerkersovereenkomst need a sentence on this is part of owner question 1's answer and is listed in #1135.
+Data protection: a connected client is a recipient the user chooses, so the ledger data it reads leaves OpenCash under the vereniging's own responsibility, as with a screen share or an export. Whether the privacy statement and the verwerkersovereenkomst need a sentence on this is checked in the user documentation issue (#1142).
 
-## 9. Questions for the owner
+## 9. Owner decisions (2026-12-20)
 
-| # | Question | Recommendation |
+The owner accepted each recommendation below as written on 2026-12-20 (#1135); the right column is now the decision.
+
+| # | Question | Decision |
 |---|---|---|
 | 1 | May an AI client post a booking directly, or only save it as a concept that a person posts in the app? | Post directly, within the user's booking right, with `via <client>` on the entry and in the audit log. The owner asked for clients that can do the bookkeeping; posted entries are corrected by a new entry anyway, and Te verwerken lines already carry proposals. |
 | 2 | Which roles may connect a client? | Every role, each limited to its own rights: members with `declaraties` only, read roles with `boekhouding:lezen` only, booking roles with both. Nothing new to explain, and the policies already draw the lines. |
