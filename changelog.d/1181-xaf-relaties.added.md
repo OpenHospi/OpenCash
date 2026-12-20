@@ -1,1 +1,0 @@
-- Carry over from the XAF every relatie with an open saldo on the switch date, with its open items, so Debiteuren and Crediteuren agree with the beginbalans from the first day.

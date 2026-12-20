@@ -1,1 +1,0 @@
-- Read an XAF year that the package before split over a first file and continuation files: choose all files of the year at once.

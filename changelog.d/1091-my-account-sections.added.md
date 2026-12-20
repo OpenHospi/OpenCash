@@ -1,1 +1,0 @@
-- Mijn account has its own Herstelcodes, Weergave and Sessies pages: see how many recovery codes are left and make a new set after a fresh passkey sign-in, pick the language and theme, and see where you are signed in with ending every other session.

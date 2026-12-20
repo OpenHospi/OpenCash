@@ -1,1 +1,0 @@
-- Aan de slag starts with "Overstappen van een ander pakket?" while the XAF switch is still possible, and the beginbalans offers the XAF first; the Handleiding has an Overstappen page with the export steps of Moneybird, e-Boekhouden.nl, SnelStart, Exact Online, eAccounting and Conscribo.
