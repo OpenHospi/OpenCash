@@ -2088,11 +2088,15 @@ const en: Messages = {
         stoppedTitles: {
             blocked: 'Ponto blocked your organisation',
             unreachable: 'Ponto cannot be reached',
+            unreadable: "OpenCash cannot read Ponto's answer",
+            foreign_currency: 'A line in another currency than the euro',
             refused: 'Ponto refuses the read',
         },
         stopped: {
             blocked: 'Contact Ponto. Until then OpenCash reads no new lines.',
             unreachable: 'OpenCash tries again later.',
+            unreadable: 'OpenCash tries again later.',
+            foreign_currency: 'OpenCash books in euro only, so it reads no new lines through Ponto.',
             refused: 'OpenCash tries again later.',
         },
         since: (date: string) => ` Last read on ${date}.`,

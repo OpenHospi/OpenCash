@@ -2076,11 +2076,15 @@ const nl = {
         stoppedTitles: {
             blocked: 'Ponto heeft jullie organisatie geblokkeerd',
             unreachable: 'Ponto is niet bereikbaar',
+            unreadable: 'OpenCash kan het antwoord van Ponto niet lezen',
+            foreign_currency: 'Een regel in een andere valuta dan de euro',
             refused: 'Ponto weigert het inlezen',
         },
         stopped: {
             blocked: 'Neem contact op met Ponto. Tot dan leest OpenCash geen nieuwe regels in.',
             unreachable: 'OpenCash probeert het later opnieuw.',
+            unreadable: 'OpenCash probeert het later opnieuw.',
+            foreign_currency: 'OpenCash boekt alleen in euro en leest daarom geen nieuwe regels in via Ponto.',
             refused: 'OpenCash probeert het later opnieuw.',
         },
         since: (date: string) => ` Laatst ingelezen op ${date}.`,

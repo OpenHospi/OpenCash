@@ -265,6 +265,11 @@ async fn every_read_records_how_it_ended_and_the_pages_say_why_reading_stopped(
     let stops = [
         (client::response().status(503), ReadOutcome::Unreachable, "unreachable"),
         (
+            client::response().json(json!({ "data": "no accounts" })),
+            ReadOutcome::Unreadable,
+            "unreadable",
+        ),
+        (
             client::response()
                 .status(403)
                 .json(json!({ "errors": [{ "code": "accountAccessForbidden" }] })),

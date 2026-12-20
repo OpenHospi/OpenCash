@@ -62,8 +62,12 @@ pub enum ReadOutcome {
     RefusedToken,
     /// Ponto blocked the organisation, often for an unpaid invoice.
     Blocked,
-    /// Ponto did not answer, or not in a form OpenCash reads.
+    /// Ponto did not answer.
     Unreachable,
+    /// Ponto answered in a form OpenCash does not read.
+    Unreadable,
+    /// Ponto gave a transaction in another currency than the euro.
+    ForeignCurrency,
     /// Ponto refused a call of the read.
     Refused,
 }
@@ -79,9 +83,9 @@ impl ReadOutcome {
             error if error.grant_refused() => Some(Self::RefusedToken),
             _ if before == Some(Self::Blocked) => Some(Self::Blocked),
             PontoError::Refused { status, .. } if *status < 500 => Some(Self::Refused),
-            PontoError::Refused { .. } | PontoError::Unreachable(_) | PontoError::Unreadable(_) => {
-                Some(Self::Unreachable)
-            }
+            PontoError::Refused { .. } | PontoError::Unreachable(_) | PontoError::Slow(_) => Some(Self::Unreachable),
+            PontoError::Unreadable(_) => Some(Self::Unreadable),
+            PontoError::ForeignCurrency => Some(Self::ForeignCurrency),
         }
     }
 }

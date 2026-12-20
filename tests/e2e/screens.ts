@@ -72,6 +72,7 @@ export const screens: Screen[] = [
     { slug: 'te-verwerken-bankwijziging', path: '/_fixtures/te-verwerken?state=bankwijziging' },
     { slug: 'te-verwerken-ponto-verlopen', path: '/_fixtures/te-verwerken?banner=ponto-verlopen' },
     { slug: 'te-verwerken-ponto-onbereikbaar', path: '/_fixtures/te-verwerken?banner=ponto-onbereikbaar' },
+    { slug: 'te-verwerken-ponto-valuta', path: '/_fixtures/te-verwerken?banner=ponto-valuta' },
     { slug: 'te-verwerken-mollie', path: '/_fixtures/te-verwerken/mollie' },
     { slug: 'te-verwerken-mollie-aspirant', path: '/_fixtures/te-verwerken/mollie?role=aspirant' },
     { slug: 'documenten', path: '/_fixtures/documenten' },

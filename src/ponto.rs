@@ -51,9 +51,12 @@ pub enum PontoError {
     /// This server has no Ponto Connect application.
     #[error("this server has no Ponto Connect application")]
     NotConfigured,
-    /// Ponto did not answer in time or could not be reached.
+    /// Ponto could not be reached.
     #[error("Ponto could not be reached")]
     Unreachable(#[source] client::Error),
+    /// Ponto's answer took longer than the time allowed.
+    #[error("Ponto's answer took longer than {0:?}")]
+    Slow(Duration),
     /// Ponto answered with an error status.
     #[error("Ponto refused the request with status {status}, code {code:?}, request {request_id:?}")]
     Refused {
@@ -65,6 +68,9 @@ pub enum PontoError {
     /// Ponto's answer is not the document the call expects; the field names it, never a value.
     #[error("Ponto's answer has no valid {0}")]
     Unreadable(&'static str),
+    /// Ponto gave a transaction in another currency than the euro, which OpenCash does not book.
+    #[error("Ponto gave a transaction in another currency than the euro")]
+    ForeignCurrency,
     /// A webhook call fails a check of its signature; the field names the check.
     #[error("the webhook call fails the check of its {0}")]
     Unsigned(&'static str),
@@ -75,7 +81,7 @@ impl From<Unanswered> for PontoError {
         match error {
             Unanswered::Unreachable(error) => Self::Unreachable(error),
             Unanswered::TooLarge(_) => Self::Unreadable("size"),
-            Unanswered::Slow(_) => Self::Unreadable("answer in time"),
+            Unanswered::Slow(within) => Self::Slow(within),
         }
     }
 }
