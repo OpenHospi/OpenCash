@@ -79,7 +79,7 @@ the section above (<https://docs.sentry.io/product/releases/associate-commits/>)
 
 ## Alerts
 
-Each project has one alert, both made by Sentry when the project was
+Each project has one e-mail alert, both made by Sentry when the project was
 created and limited to the production environment on 2026-12-20:
 
 | Workflow id | Project (issue stream detector) | Triggers | Action | Environment |
@@ -93,16 +93,38 @@ The project option `sentry:feedback_user_report_notifications` of
 `opencash-frontend` is on, so the team gets an e-mail for every report from
 "Probleem melden".
 
-## No GitHub issue from Sentry
+## GitHub issues from Sentry
 
-Sentry opens no GitHub issue by itself, for an error or for a report. The
-repository is public, and Sentry's "Create a GitHub issue" action writes a
-body that cannot be limited to a title and a link: the action builds it
-with `get_group_description`, which adds the event's stack trace and
-exception text for an error, and the person's message for a report
-(`src/sentry/rules/actions/integrations/create_ticket/utils.py` and
-`src/sentry/integrations/github/issues.py` in `getsentry/sentry`). Open an
-issue from a Sentry issue by hand, and copy only what may be public.
+Workflow 1637055, "Open a GitHub issue for a new production error", made
+on 2026-12-20 for both projects (issue stream detectors 2888050 and
+2888052):
+
+- Trigger: the first event of a new issue (`first_seen_event`), environment
+  `production`.
+- Filter: issue category error (`issue_category`, value 1), so a report
+  from "Probleem melden" never matches.
+- Action: the GitHub integration (393048) opens an issue in
+  `OpenHospi/OpenCash` with the label `sentry` (`.github/labels.yml`).
+
+Sentry writes the issue's title and body itself; no option shortens them.
+The body links the Sentry issue and holds the stack trace with the error's
+type (`get_group_description` in `getsentry/sentry`,
+`src/sentry/integrations/github/issues.py`). The repository is public, so
+neither client sends an error's text: the server sends the type, the
+status and the frames (`failure_event` in `src/app.rs`, tested in
+`tests/it/sentry.rs`), and the browser drops the exception value, the
+message and every breadcrumb (`withoutText` and `maxBreadcrumbs: 0` in
+`resources/js/instrument.ts`, tested in `resources/js/instrument.test.ts`).
+
+A report from "Probleem melden" never opens a GitHub issue by itself
+(owner, 2026-12-20): it holds the user's own text and maybe a screenshot.
+Reports come by e-mail and stay in Sentry; the team opens a GitHub issue
+from one by hand after reading it, with Sentry's "Create GitHub issue" on
+the report, and copies only what may be public.
+
+To check the action without an error, POST the action to
+`organizations/stichting-openhospi/test-fire-actions/`; it opens a "Test
+Issue" in the repository, which you close.
 
 ## Probleem melden
 
