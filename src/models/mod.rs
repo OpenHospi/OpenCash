@@ -125,8 +125,8 @@ pub use congressus_proposal::{
 };
 pub use congressus_webhook::{CongressusWebhook, WebhookError};
 pub use declaratie::{
-    Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratiePolicy, DeclaratieStatus, Payee,
-    Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission, TE_BETALEN_DECLARATIES,
+    Approval, Declaratie, DeclaratieBtw, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratiePolicy,
+    DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission, TE_BETALEN_DECLARATIES,
 };
 pub use document::{
     Current, Decoding, Document, DocumentError, DocumentId, FileKind, INVOICE_INDEX, MAX_KILOBYTES, MAX_READ_TIME,

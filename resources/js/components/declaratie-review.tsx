@@ -180,7 +180,7 @@ function Approve({
             ...data,
             kostenplaats: data.kostenplaats || null,
             subkostenplaats: data.subkostenplaats || null,
-            btw: data.btw === 'hoog' || data.btw === 'laag' ? data.btw : null,
+            btw: data.btw || null,
             btw_cents: data.btw === 'hoog' || data.btw === 'laag' ? data.btw_cents : null,
             reason: data.reason || null,
         }));
