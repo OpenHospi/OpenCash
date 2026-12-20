@@ -531,3 +531,20 @@ async fn the_chosen_boekjaar_holds_for_the_session_on_every_page(app: Applicatio
 
     Ok(())
 }
+
+// NOTE: #1229: a report from "Probleem melden" carries the user's id, the only detail of the user
+// Sentry receives, so the frame shares it.
+#[laravel::test]
+async fn the_frame_shares_the_users_id_for_a_problem_report(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    let response = home(&app, a, &pen).await;
+    assert_eq!(
+        response
+            .assert_inertia()
+            .prop("shell")
+            .map(|shell| &shell["user"]["id"]),
+        Some(&json!(pen.id))
+    );
+    Ok(())
+}

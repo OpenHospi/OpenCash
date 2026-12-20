@@ -198,7 +198,7 @@ export async function fullPage(page: Page, width: number, height: number) {
         );
         await document.fonts.ready;
     });
-    return page.screenshot({ fullPage: true });
+    return page.screenshot({ fullPage: true, animations: 'disabled' });
 }
 
 async function capture(page: Page, file: string, width: number, height: number) {

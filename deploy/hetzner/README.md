@@ -182,7 +182,7 @@ test then checks that:
 - the restored OpenBao decrypts `canary.txt` to its text, a fixed text the
   backup encrypted under the transit key `restore-canary` with the backup
   token, whose policy reaches no vereniging key;
-- the newest document's first page (or its original) from the archive opens
+- the newest document's file from the archive opens
   with its vereniging's data key from the restored OpenBao
   (`/usr/local/lib/opencash/open-document.mjs`, AES-256-GCM with the
   vereniging, the document and the file as associated data). The plaintext

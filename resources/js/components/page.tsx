@@ -41,12 +41,14 @@ interface Props {
     line?: ReactNode;
     /** The selects that pick what the page shows (a version, a tijdvak), in one row under the title. */
     filters?: ReactNode;
+    /** The title names a person, so a problem report masks it with the rest of the page. */
+    personal?: boolean;
     children: ReactNode;
 }
 
 // The top bar of shadcn/ui block sidebar-07 (trigger, separator, breadcrumb), then the page's
 // header with its actions and its content.
-export function Page({ title, crumbs = [], here = title, action, line, filters, children }: Props) {
+export function Page({ title, crumbs = [], here = title, action, line, filters, personal = false, children }: Props) {
     const t = useMessages();
     const { date } = useFormat();
     const { banner, readOnly, boekjaar } = usePage<{ shell: Shell }>().props.shell;
@@ -83,7 +85,7 @@ export function Page({ title, crumbs = [], here = title, action, line, filters, 
             <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
                 <SidebarTrigger className="-ml-1" />
                 <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-auto" />
-                <Breadcrumb className="min-w-0 flex-1">
+                <Breadcrumb className="min-w-0 flex-1" data-feedback-safe={!personal || undefined}>
                     <BreadcrumbList>
                         {crumbs.map((crumb) => (
                             <Fragment key={crumb.label}>
@@ -159,6 +161,7 @@ export function Page({ title, crumbs = [], here = title, action, line, filters, 
                 )}
                 <PageHeader
                     title={title}
+                    personal={personal}
                     line={line}
                     badge={
                         readOnly && (
@@ -184,12 +187,14 @@ export function PageHeader({
     badge,
     actions,
     level = 1,
+    personal = false,
 }: {
     title: string;
     line?: ReactNode;
     badge?: ReactNode;
     actions?: ReactNode;
     level?: 1 | 2;
+    personal?: boolean;
 }) {
     const Heading = level === 1 ? 'h1' : 'h2';
 
@@ -197,7 +202,10 @@ export function PageHeader({
         <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
-                    <Heading className={level === 1 ? 'text-2xl font-semibold tracking-tight' : 'text-lg font-medium'}>
+                    <Heading
+                        className={level === 1 ? 'text-2xl font-semibold tracking-tight' : 'text-lg font-medium'}
+                        data-feedback-safe={!personal || undefined}
+                    >
                         {title}
                     </Heading>
                     {badge}

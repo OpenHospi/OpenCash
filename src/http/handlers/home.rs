@@ -80,14 +80,16 @@ pub async fn show(
     ))
 }
 
-/// The card that asks a bestuurslid of a pending vereniging for its signed KvK extract, with what
-/// the last check found when it did not pass.
+/// The card that asks a bestuurslid for the signed KvK extract of the number the team reviews, with
+/// what the last check found when it did not pass.
 async fn kvk_extract(user: &User) -> laravel::Result<Option<Value>> {
     if !user.can(KvkExtractPolicy::upload, ()).await? {
         return Ok(None);
     }
     // A passed extract that does not name its uploader asks a named bestuurder to upload it.
+    // One that moves up was of a number asked for before, so the card asks afresh.
     let last = match KvkExtract::of(user.vereniging_id).await? {
+        Some(extract) if extract.moves_up() => Value::Null,
         Some(extract) if extract.outcome == Outcome::Passed => json!("not_bestuurder"),
         Some(extract) => serde_json::to_value(extract.outcome)?,
         None => Value::Null,
@@ -447,7 +449,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     Ok(json!({
         "vereniging": vereniging.name,
         "logo": VerenigingLogo::newest(vereniging.id).await?.map(|logo| format!("/settings/logo/{}", logo.id)),
-        "user": { "name": person.name, "email": person.email },
+        "user": { "id": user.id, "name": person.name, "email": person.email },
         "account": "/account/passkeys",
         "banner": banner,
         "readOnly": read_only,

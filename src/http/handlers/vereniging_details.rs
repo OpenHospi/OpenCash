@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 //! The settings section Vereniging: the name and the address for notices the bestuur changes, and
-//! the KvK number, which only the OpenCash team changes.
+//! the KvK number, which the bestuur asks for once and the OpenCash team approves.
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
+use serde_json::json;
 
-use crate::models::{RolePolicy, User, Vereniging, VerenigingPolicy};
+use crate::http::handlers::kvk_number_lookups::{LOOKED_UP, LookedUp};
+use crate::models::{KvkNumberRequest, KvkNumberRequestPolicy, RolePolicy, User, Vereniging, VerenigingPolicy};
 
 #[laravel::input]
 #[validate(authorize(VerenigingPolicy::update))]
@@ -21,9 +23,33 @@ pub struct Details {
 }
 
 /// Shows the vereniging's details to every role that sees its settings, editable by the bestuur.
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+pub async fn index(session: Session, Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
+    let can_ask = user.can(KvkNumberRequestPolicy::create, ()).await?;
+    let looked_up = can_ask
+        .then(|| session.get::<LookedUp>(LOOKED_UP))
+        .flatten()
+        .map(|looked_up| {
+            json!({
+                "number": looked_up.number,
+                "check": looked_up.answer.check,
+                "name": looked_up.answer.name,
+                "city": looked_up.answer.city,
+            })
+        });
+    let asked = match vereniging.kvk_number {
+        Some(_) => None,
+        None => KvkNumberRequest::open(user.vereniging_id)
+            .await?
+            .map(|request| json!({ "number": request.kvk_number })),
+    };
+    let rejected = match vereniging.kvk_number {
+        Some(_) => None,
+        None => KvkNumberRequest::last_rejected(user.vereniging_id)
+            .await?
+            .map(|request| json!({ "number": request.kvk_number, "reason": request.reason })),
+    };
 
     Ok(inertia::render(
         "Settings/Vereniging",
@@ -32,6 +58,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             kvk => vereniging.kvk_number.clone(),
             notices => vereniging.decrypt_role_address().await?,
             canEdit => user.can(VerenigingPolicy::update, ()).await?,
+            canAskKvk => can_ask,
+            kvkLookedUp => looked_up,
+            kvkAsked => asked,
+            kvkRejected => rejected,
         },
     ))
 }

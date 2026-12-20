@@ -112,13 +112,13 @@ async fn uploads(
             "file",
         ),
         (
-            signed_in(app.post("/beginbalans/xaf")).attach("closed", file("afgesloten.xaf")),
+            signed_in(app.post("/beginbalans/xaf")).attach("closed[]", file("afgesloten.xaf")),
             "closed",
         ),
         (
             signed_in(app.post("/beginbalans/xaf"))
                 .form([("switched_on", "2026-10-01")])
-                .attach("current", file("lopend.xaf")),
+                .attach("current[]", file("lopend.xaf")),
             "current",
         ),
     ]

@@ -13,6 +13,7 @@
 
 mod read;
 mod schema;
+mod split;
 mod v3_2;
 mod write;
 

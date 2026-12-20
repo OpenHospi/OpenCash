@@ -18,3 +18,15 @@ The treasurer-elect sees the details but changes nothing.
 ## The KvK number
 
 You do not change the KvK number yourself, because one KvK number holds one administration. Is the number wrong? Then contact the OpenCash team.
+
+## Add a KvK number
+
+If your association signed up without a KvK number, the treasurer and every board member add the number once:
+
+1. Under **Add the KvK number**, enter the 8-digit number and choose **Look up**.
+2. OpenCash looks the number up and shows the name and place it is registered under at the KVK, next to your association's name. If it is right, choose **Request**. Otherwise choose **Other number**.
+3. The OpenCash team approves or rejects the request. Until then the number shows as requested. The board and the address for notices get an e-mail at the request and at the decision.
+
+You cannot request a number the KVK does not know, or one another administration in OpenCash already has. If none of you has access to that administration any more, request a [takeover](https://opencash.nl/overname).
+
+If the team rejects the request, you see the reason under **Settings**, **Association** and you request another number. A [certified KvK extract](./signing-up.md#approved-sooner-with-a-kvk-extract) of the requested number moves the request to the front of the queue; upload it through the card on the overview.
