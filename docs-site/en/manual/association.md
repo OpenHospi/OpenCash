@@ -15,4 +15,4 @@ The treasurer-elect sees the details but changes nothing.
 
 ## The KvK number
 
-You do not change the KvK number yourself, because one KvK number holds one administration. Is the number wrong, or is your association now registered with the KvK? Then contact the OpenCash team.
+You do not change the KvK number yourself, because one KvK number holds one administration. Is the number wrong? Then contact the OpenCash team.

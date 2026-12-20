@@ -75,15 +75,17 @@ export default function Vereniging({ name, kvk, notices, canEdit }: Props) {
                             id="vereniging-kvk"
                             value={kvk ?? v.noKvk}
                             readOnly
-                            className="max-w-40 tabular-nums"
-                            aria-describedby="vereniging-kvk-why"
+                            className="max-w-56 tabular-nums"
+                            aria-describedby={kvk === null ? undefined : 'vereniging-kvk-why'}
                         />
-                        <FieldDescription id="vereniging-kvk-why">
-                            {v.kvkWhy}{' '}
-                            <Link href="/contact" className="underline underline-offset-4">
-                                {v.kvkContact}
-                            </Link>
-                        </FieldDescription>
+                        {kvk !== null && (
+                            <FieldDescription id="vereniging-kvk-why">
+                                {v.kvkWhy}{' '}
+                                <Link href="/contact" className="underline underline-offset-4">
+                                    {v.kvkContact}
+                                </Link>
+                            </FieldDescription>
+                        )}
                     </Field>
                     {canEdit && (
                         <div className="flex flex-wrap items-center gap-3">

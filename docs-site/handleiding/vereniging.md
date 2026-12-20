@@ -15,4 +15,4 @@ De aspirant-penningmeester ziet de gegevens maar wijzigt niets.
 
 ## Het KvK-nummer
 
-Het KvK-nummer wijzig je niet zelf, want bij één KvK-nummer hoort één administratie. Klopt het nummer niet, of heeft je vereniging nu wel een inschrijving bij de KvK? Neem dan contact op met het OpenCash-team.
+Het KvK-nummer wijzig je niet zelf, want bij één KvK-nummer hoort één administratie. Klopt het nummer niet? Neem dan contact op met het OpenCash-team.

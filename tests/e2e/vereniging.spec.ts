@@ -14,10 +14,12 @@ test('the penningmeester renames the vereniging; the KvK number stays read-only'
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'instellingen-vereniging');
 
-    await page.getByLabel('Adres voor meldingen').fill('geen adres');
+    // The browser holds back an address without an @; the handler's own refusal has its Rust test.
+    const notices = page.getByLabel('Adres voor meldingen');
+    await notices.fill('geen adres');
     await page.getByRole('button', { name: 'Opslaan' }).click();
-    await expect(page.getByText('Vul je e-mailadres in, zoals naam@voorbeeld.nl.')).toBeVisible();
-    await expectNoAxeViolations(page);
+    expect(await notices.evaluate((input: HTMLInputElement) => input.validity.typeMismatch)).toBe(true);
+    await expect(page.getByRole('status').filter({ hasText: 'Opgeslagen.' })).toHaveCount(0);
 
     await page.getByLabel('Naam').fill('Studievereniging Proef en Zo');
     await page.getByLabel('Adres voor meldingen').fill('bestuur@example.test');
