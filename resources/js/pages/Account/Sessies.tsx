@@ -6,10 +6,23 @@ import { MonitorSmartphoneIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AccountLayout } from '@/components/account-layout';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
-import { useFormat, useMessages } from '@/lang';
+import { useFormat, useMessages, validationMessage } from '@/lang';
+import { getPasskey, passkeysSupported, type RequestOptions } from '@/passkey';
 
 interface Session {
     /** The platform and the browser the session's last request reported; null when it named none. */
@@ -19,17 +32,43 @@ interface Session {
     current: boolean;
 }
 
-/** Where the user is signed in, this browser first marked, with ending every other session. */
-export default function Sessies({ sessions }: { sessions: Session[] }) {
-    const m = useMessages().myAccount;
-    const { dateTime } = useFormat();
-    const ended = usePage().flash.endedOthers === true;
-    const [busy, setBusy] = useState(false);
-    const others = sessions.some((session) => !session.current);
+interface Props {
+    sessions: Session[];
+    /** The challenge to sign in afresh with a passkey before ending the others; null without a passkey. */
+    confirm: RequestOptions | null;
+}
 
-    function endOthers() {
+/**
+ * Where the user is signed in, this browser first marked. Ending every other session asks a fresh
+ * sign-in first (ASVS 5.0 7.5.2).
+ */
+export default function Sessies({ sessions, confirm }: Props) {
+    const t = useMessages();
+    const m = t.myAccount;
+    const { dateTime } = useFormat();
+    const page = usePage<{ errors: Record<string, string> }>();
+    const { errors } = page.props;
+    const ended = page.flash.endedOthers === true;
+    const [busy, setBusy] = useState(false);
+    const [cancelled, setCancelled] = useState(false);
+    const others = sessions.some((session) => !session.current);
+    const supported = passkeysSupported();
+    const alert = cancelled ? m.cancelled : errors.credential ? validationMessage(t, errors.credential) : null;
+
+    async function endOthers(options: RequestOptions) {
         setBusy(true);
-        router.delete('/sessions/others', { preserveScroll: true, onFinish: () => setBusy(false) });
+        setCancelled(false);
+        try {
+            const confirmation = await getPasskey(options);
+            router.delete('/sessions/others', {
+                data: { confirmation },
+                preserveScroll: true,
+                onFinish: () => setBusy(false),
+            });
+        } catch {
+            setCancelled(true);
+            setBusy(false);
+        }
     }
 
     return (
@@ -53,10 +92,33 @@ export default function Sessies({ sessions }: { sessions: Session[] }) {
             <p role="status" className="empty:hidden">
                 {ended ? m.endedOthers : !others ? m.onlyHere : ''}
             </p>
-            {others && (
-                <Button variant="destructive" className="self-start" disabled={busy} onClick={endOthers}>
-                    {m.endOthers}
-                </Button>
+            <div role="alert" aria-live="assertive" className="empty:hidden">
+                {alert && (
+                    <Alert variant={errors.credential ? 'destructive' : 'default'}>
+                        <AlertDescription>{alert}</AlertDescription>
+                    </Alert>
+                )}
+            </div>
+            {others && confirm !== null && (
+                <AlertDialog>
+                    <AlertDialogTrigger
+                        render={<Button variant="destructive" className="self-start" disabled={busy || !supported} />}
+                    >
+                        {m.endOthers}
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>{m.endOthersTitle}</AlertDialogTitle>
+                            <AlertDialogDescription>{m.endOthersConfirm}</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                            <AlertDialogAction variant="destructive" onClick={() => void endOthers(confirm)}>
+                                {m.endOthers}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             )}
         </AccountLayout>
     );

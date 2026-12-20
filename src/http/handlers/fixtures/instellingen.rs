@@ -249,7 +249,14 @@ fn sessies(variant: &Variant) -> Page {
         sessions.push(session(Some("iPhone"), Some("Safari"), "2026-12-20T12:48:00Z", false));
         sessions.push(session(None, None, "2026-12-20T12:40:00Z", false));
     }
-    inertia::render("Account/Sessies", props! { shell => shell(variant), sessions })
+    inertia::render(
+        "Account/Sessies",
+        props! {
+            shell => shell(variant),
+            sessions,
+            confirm => json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } }),
+        },
+    )
 }
 
 /// The real Passkeys: a synced passkey, an unused one, a security key and one with a long name.

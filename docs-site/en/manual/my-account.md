@@ -17,4 +17,4 @@ Under **Sessions** you see where you are signed in: for each session the device 
 
 ![The sessions under My account](/screenshots/en/sessies.webp)
 
-Choose **End other sessions** when you do not recognise a session or lost a device. You stay signed in here; every other device must sign in again. To sign out here too, choose **Sign out everywhere** in the menu under your name.
+Choose **End other sessions** when you do not recognise a session or lost a device, and sign in again with your passkey first. You stay signed in here; every other device must sign in again. To sign out here too, choose **Sign out everywhere** in the menu under your name.

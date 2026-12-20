@@ -2,19 +2,27 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::auth::Authenticated;
+use laravel::container::Inject;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
+use webauthn_rs::prelude::Webauthn;
 
 use crate::http::handlers::account_passkeys::platform;
+use crate::http::handlers::other_sessions::Ceremony;
 use crate::http::middleware::IDLE;
-use crate::models::{User, UserSession};
+use crate::models::{Passkey, User, UserSession};
 
 /// Shows where the user is signed in: per session the browser and platform its last request
-/// reported, when that was, and which one is this; never the network address or a place.
+/// reported, when that was, and which one is this; never the network address or a place. With the
+/// sessions comes the challenge of the fresh passkey sign-in that ending the others asks.
 // NOTE: decision on #1091 (owner, 2026-12-20); ASVS 5.0 7.5.2: the user views the active sessions.
 // A place would need a geolocation processor, as the unknown-device notice says.
-pub async fn index(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Page> {
+pub async fn index(
+    webauthn: Inject<Webauthn>,
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+) -> laravel::Result<Page> {
     let here = session.id();
     let sessions: Vec<_> = UserSession::of(&user, IDLE)
         .await?
@@ -30,7 +38,20 @@ pub async fn index(Authenticated(user): Authenticated<User>, session: Session) -
         })
         .collect();
 
-    Ok(inertia::render("Account/Sessies", props! { sessions }))
+    let held: Vec<_> = Passkey::of(&user)
+        .await?
+        .into_iter()
+        .map(|(_, credential)| credential)
+        .collect();
+    let confirm = if held.is_empty() {
+        None
+    } else {
+        let (options, confirm) = Passkey::start_confirming(&webauthn, &held)?;
+        Ceremony::put(&session, confirm);
+        Some(options)
+    };
+
+    Ok(inertia::render("Account/Sessies", props! { sessions, confirm }))
 }
 
 /// Names the browser a `User-Agent` header reports, if it names a common one. Edge and Opera

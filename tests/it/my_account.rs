@@ -147,6 +147,43 @@ async fn the_account_pages_need_a_sign_in(app: Application) {
     app.post(CODES).json(json!({})).await.assert_status(401);
 }
 
+#[laravel::test(app = sessions_in_the_database)]
+async fn a_wrong_or_stale_sign_in_ends_no_session(app: Application) -> laravel::Result<()> {
+    let (_, here, _, mut passkey) = enrolled_with_codes(&app).await?;
+    passkey.counter = 2;
+    let phone = signed_in(&app, "/sign-in/passkey", &passkey, UP | UV).await;
+    phone.assert_authenticated();
+
+    // Without user verification, from another authenticator, or after the challenge's 10 minutes.
+    let page = app.get("/account/sessies").with_cookies_from(&here).await;
+    let confirm = page.assert_inertia().prop("confirm").cloned().expect("confirm");
+    passkey.counter += 1;
+    app.delete("/sessions/others")
+        .with_cookies_from(&page)
+        .json(json!({ "confirmation": passkey.get(&confirm, UP) }))
+        .await
+        .assert_invalid(&["credential"]);
+    let page = app.get("/account/sessies").with_cookies_from(&here).await;
+    let confirm = page.assert_inertia().prop("confirm").cloned().expect("confirm");
+    app.delete("/sessions/others")
+        .with_cookies_from(&page)
+        .json(json!({ "confirmation": Authenticator::new().get(&confirm, UP | UV) }))
+        .await
+        .assert_invalid(&["credential"]);
+    let page = app.get("/account/sessies").with_cookies_from(&here).await;
+    let confirm = page.assert_inertia().prop("confirm").cloned().expect("confirm");
+    app.travel(11.minutes());
+    passkey.counter += 1;
+    app.delete("/sessions/others")
+        .with_cookies_from(&page)
+        .json(json!({ "confirmation": passkey.get(&confirm, UP | UV) }))
+        .await
+        .assert_invalid(&["credential"]);
+    app.get("/home").with_cookies_from(&phone).await.assert_ok();
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_appearance_page_renders(app: Application) -> laravel::Result<()> {
     let (_, session, _, _) = enrolled_with_codes(&app).await?;
@@ -169,7 +206,7 @@ fn sessions_in_the_database() -> Application {
 const IPHONE: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
 // NOTE: decision on #1091 (2026-12-20); ASVS 5.0 7.5.2 and 7.4.3: the user sees where they are
-// signed in and ends every other session.
+// signed in and, after a fresh sign-in, ends every other session.
 #[laravel::test(app = sessions_in_the_database)]
 async fn a_user_sees_the_sessions_and_ends_the_others(app: Application) -> laravel::Result<()> {
     let (_, here, _, mut passkey) = enrolled_with_codes(&app).await?;
@@ -208,10 +245,26 @@ async fn a_user_sees_the_sessions_and_ends_the_others(app: Application) -> larav
     );
     assert!(!page.text().contains("127.0.0.1"), "no network address");
 
+    // NOTE: ASVS 5.0 7.5.2: ending them asks a fresh sign-in first.
+    let confirm = page.assert_inertia().prop("confirm").cloned().expect("confirm");
+    app.delete("/sessions/others")
+        .with_cookies_from(&page)
+        .from("/account/sessies")
+        .json(json!({}))
+        .await
+        .assert_invalid(&["credential"]);
+    app.get("/home").with_cookies_from(&phone).await.assert_ok();
+
+    let page = app.get("/account/sessies").with_cookies_from(&here).await;
+    let stale = confirm;
+    let confirm = page.assert_inertia().prop("confirm").cloned().expect("confirm");
+    assert_ne!(stale, confirm, "a challenge is used once");
+    passkey.counter += 1;
     let ended = app
         .delete("/sessions/others")
         .with_cookies_from(&page)
         .from("/account/sessies")
+        .json(json!({ "confirmation": passkey.get(&confirm, UP | UV) }))
         .await;
     ended.assert_redirect_to("/account/sessies");
     follow(&app, &ended)
