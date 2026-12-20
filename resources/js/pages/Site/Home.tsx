@@ -9,43 +9,82 @@ import {
     CheckIcon,
     CodeXmlIcon,
     EyeOffIcon,
+    FileTextIcon,
     FingerprintIcon,
     HeartIcon,
+    LandmarkIcon,
     LayersIcon,
     LockKeyholeIcon,
+    PlugIcon,
     ReceiptTextIcon,
     ServerIcon,
+    UsersIcon,
     XIcon,
 } from 'lucide-react';
-import { IconTile, Ring, Section, SiteLayout, Soon, repository, type Publisher } from '@/components/site';
+import {
+    IconTile,
+    Ring,
+    Section,
+    Shot,
+    ShotPanel,
+    SiteLayout,
+    SignUpSoon,
+    Soon,
+    repository,
+    type Publisher,
+} from '@/components/site';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useMessages } from '@/lang';
+import { screenshots } from '@/lib/site-screenshots';
 
 /** The home page of opencash.nl; the route sends a signed-in user to the app. */
 export default function Home({ publisher }: { publisher: Publisher }) {
     const t = useMessages().site;
+    const groups = t.featuresPage.groups;
     const features = [
-        { icon: BookOpenIcon, text: t.features.items.boekhouding },
-        { icon: LayersIcon, text: t.features.items.kostenplaatsen },
-        { icon: ReceiptTextIcon, text: t.features.items.declaraties },
-        { icon: ChartColumnIcon, text: t.features.items.rapporten },
-    ];
+        { icon: BookOpenIcon, text: t.features.items.boekhouding, shot: screenshots.boeken, alt: groups.boeken.image },
+        {
+            icon: LayersIcon,
+            text: t.features.items.kostenplaatsen,
+            shot: screenshots.begroting,
+            alt: groups.kostenplaatsen.image,
+        },
+        {
+            icon: ReceiptTextIcon,
+            text: t.features.items.declaraties,
+            shot: screenshots.declaraties,
+            alt: groups.declaraties.image,
+        },
+        {
+            icon: ChartColumnIcon,
+            text: t.features.items.rapporten,
+            shot: screenshots.rapport,
+            alt: groups.rapporten.image,
+        },
+    ] as const;
+    const tones = ['tint', 'cobalt', 'coral', 'tint'] as const;
+    const more = [
+        { key: 'bank', icon: LandmarkIcon },
+        { key: 'koppelingen', icon: PlugIcon },
+        { key: 'documenten', icon: FileTextIcon },
+        { key: 'rollen', icon: UsersIcon },
+    ] as const;
     const safeguards = [
         { icon: LockKeyholeIcon, text: t.privacy.items.encryption },
         { icon: ServerIcon, text: t.privacy.items.hosting },
         { icon: EyeOffIcon, text: t.privacy.items.access },
         { icon: FingerprintIcon, text: t.privacy.items.signIn },
     ];
-    const soon = <Soon />;
 
     return (
         <SiteLayout publisher={publisher}>
-            <section aria-labelledby="motto" className="relative overflow-hidden">
-                <Ring className="pointer-events-none absolute -top-40 -right-56 hidden size-[40rem] opacity-[0.06] lg:block" />
-                <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 lg:grid-cols-[1.15fr_1fr] lg:py-32">
-                    <div className="flex flex-col items-start gap-6">
+            <section
+                aria-labelledby="motto"
+                className="relative overflow-hidden bg-linear-to-b from-muted to-background"
+            >
+                <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pt-16 pb-20 lg:grid-cols-[1fr_1.15fr] lg:pt-24 lg:pb-28">
+                    <div className="site-rise flex flex-col items-start gap-6">
                         <h1
                             id="motto"
                             className="text-5xl font-extrabold tracking-[-0.035em] text-balance sm:text-6xl lg:text-7xl"
@@ -58,36 +97,70 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                                 {t.signIn}
                                 <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
                             </Link>
-                            <p className="inline-flex h-10 items-center gap-2 rounded-md border border-dashed border-input px-4 text-sm font-medium">
-                                {t.signUp}
-                                {soon}
-                            </p>
+                            <Link
+                                href="/functies"
+                                className={buttonVariants({ variant: 'outline', size: 'lg', className: 'px-4' })}
+                            >
+                                {t.features.more}
+                            </Link>
                         </div>
+                        <SignUpSoon />
+                        <ul className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm font-semibold">
+                            {[t.free.title, t.openSource.title, t.privacy.items.hosting[0]].map((fact) => (
+                                <li key={fact} className="flex items-center gap-2">
+                                    <CheckIcon className="size-4 text-primary" aria-hidden="true" />
+                                    {fact}
+                                </li>
+                            ))}
+                        </ul>
                     </div>
-                    <div className="flex justify-center lg:justify-end">
-                        <div className="flex size-64 items-center justify-center rounded-full bg-muted ring-1 ring-primary/15 sm:size-80 lg:size-[26rem]">
-                            <Ring className="size-2/3" />
-                        </div>
+                    <div className="site-rise relative [--site-delay:0.15s] lg:-mr-48">
+                        <Ring className="site-draw pointer-events-none absolute -top-24 -right-16 size-[34rem] opacity-20 sm:-top-32 lg:-top-40 lg:-left-28 lg:size-[44rem]" />
+                        <Shot shot={screenshots.overzicht} alt={t.shots.overzicht} className="relative" />
+                        <Shot
+                            shot={screenshots.declaratiesTelefoon}
+                            alt={t.shots.telefoon}
+                            className="absolute -bottom-16 -left-6 hidden w-36 rounded-2xl sm:block lg:-left-12 lg:w-40"
+                        />
                     </div>
                 </div>
             </section>
 
-            <Section id="features" title={t.features.title} className="bg-secondary">
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {features.map(({ icon, text: [title, body] }) => (
-                        <li key={title} className="flex">
-                            <Card className="w-full">
-                                <CardHeader className="gap-4">
-                                    <IconTile icon={icon} />
-                                    <CardTitle className="text-lg font-bold">
-                                        <h3>{title}</h3>
-                                    </CardTitle>
-                                    <CardDescription className="text-base">{body}</CardDescription>
-                                </CardHeader>
-                            </Card>
-                        </li>
+            <Section id="features" title={t.features.title}>
+                <div className="flex flex-col gap-16 lg:gap-20">
+                    {features.map(({ icon, text: [title, body], shot, alt }, index) => (
+                        <div key={title} className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+                            <div
+                                className={`site-reveal flex flex-col items-start gap-4 ${index % 2 ? 'lg:order-last' : ''}`}
+                            >
+                                <IconTile icon={icon} />
+                                <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h3>
+                                <p className="max-w-md text-lg text-muted-foreground">{body}</p>
+                            </div>
+                            <ShotPanel shot={shot} alt={alt} tone={tones[index]} flip={index % 2 === 1} />
+                        </div>
                     ))}
-                </ul>
+                </div>
+                <div className="site-reveal flex flex-col gap-5">
+                    <h3 className="text-xl font-bold">{t.features.also}</h3>
+                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        {more.map(({ key, icon: Icon }) => (
+                            <li key={key} className="flex">
+                                <Link
+                                    href={`/functies#${key}`}
+                                    className="group flex w-full items-center gap-3 rounded-xl border bg-card p-4 font-semibold outline-none transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                                >
+                                    <IconTile icon={Icon} />
+                                    <span className="flex-1">{groups[key].title}</span>
+                                    <ArrowRightIcon
+                                        className="size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
                 <Link
                     href="/functies"
                     className={buttonVariants({ variant: 'outline', size: 'lg', className: 'self-start px-4' })}
@@ -97,10 +170,10 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                 </Link>
             </Section>
 
-            <Section id="audience" title={t.audience.title}>
+            <Section id="audience" title={t.audience.title} className="bg-secondary">
                 <div className="grid gap-10 lg:grid-cols-2">
                     <p className="text-lg text-muted-foreground sm:text-xl">{t.audience.lead}</p>
-                    <Card>
+                    <Card className="site-reveal">
                         <CardContent className="grid gap-8 sm:grid-cols-2">
                             {[
                                 {
@@ -133,45 +206,54 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                 </div>
             </Section>
 
-            <Section id="privacy" title={t.privacy.title} className="bg-secondary">
-                <ul className="grid gap-4 sm:grid-cols-2">
-                    {safeguards.map(({ icon, text: [title, body] }) => (
-                        <Item key={title} variant="outline" className="items-start bg-card p-5" render={<li />}>
-                            <ItemMedia>
-                                <IconTile icon={icon} />
-                            </ItemMedia>
-                            <ItemContent className="gap-1.5">
-                                <ItemTitle className="line-clamp-none text-base font-bold">
-                                    <h3>{title}</h3>
-                                </ItemTitle>
-                                <ItemDescription className="line-clamp-none text-base">{body}</ItemDescription>
-                            </ItemContent>
-                        </Item>
-                    ))}
-                </ul>
-                <Link
-                    href="/veiligheid"
-                    className={buttonVariants({ variant: 'outline', size: 'lg', className: 'self-start px-4' })}
-                >
-                    {t.privacy.more}
-                    <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-                </Link>
-            </Section>
+            <section aria-labelledby="privacy" className="relative overflow-hidden bg-primary text-primary-foreground">
+                <Ring
+                    stroke="currentColor"
+                    className="pointer-events-none absolute -right-40 -bottom-56 size-[36rem] opacity-10"
+                />
+                <div className="relative mx-auto flex max-w-6xl flex-col gap-10 px-6 py-20 lg:py-24">
+                    <h2 id="privacy" className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
+                        {t.privacy.title}
+                    </h2>
+                    <ul className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+                        {safeguards.map(({ icon: Icon, text: [title, body] }) => (
+                            <li key={title} className="site-reveal flex flex-col gap-3">
+                                <span className="flex size-11 items-center justify-center rounded-lg bg-primary-foreground/10">
+                                    <Icon className="size-5" aria-hidden="true" />
+                                </span>
+                                <h3 className="text-lg font-bold">{title}</h3>
+                                <p className="text-primary-foreground/85">{body}</p>
+                            </li>
+                        ))}
+                    </ul>
+                    <Link
+                        href="/veiligheid"
+                        className={buttonVariants({ variant: 'secondary', size: 'lg', className: 'self-start px-4' })}
+                    >
+                        {t.privacy.more}
+                        <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+                    </Link>
+                </div>
+            </section>
 
             <section aria-label={`${t.free.title}, ${t.openSource.title}`}>
                 <div className="mx-auto grid max-w-6xl gap-6 px-6 py-20 md:grid-cols-2 lg:py-24">
-                    <Card className="bg-brand-accent text-on-brand-accent ring-0">
-                        <CardHeader className="gap-4">
+                    <Card className="site-reveal relative overflow-hidden bg-brand-accent text-on-brand-accent ring-0">
+                        <Ring
+                            stroke="currentColor"
+                            className="pointer-events-none absolute -right-16 -bottom-20 size-64 opacity-10"
+                        />
+                        <CardHeader className="relative gap-4">
                             <span className="flex size-11 items-center justify-center rounded-lg bg-on-brand-accent/10">
                                 <HeartIcon className="size-5" aria-hidden="true" />
                             </span>
                             <h2 className="text-3xl font-extrabold tracking-tight">{t.free.title}</h2>
                         </CardHeader>
-                        <CardContent className="gap-5 text-base">
+                        <CardContent className="relative gap-5 text-base">
                             <p>{t.free.body}</p>
                             <p className="flex items-center gap-2 font-semibold">
                                 {t.free.donate}
-                                {soon}
+                                <Soon />
                             </p>
                             <Link
                                 href="/over"
@@ -181,7 +263,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                             </Link>
                         </CardContent>
                     </Card>
-                    <Card>
+                    <Card className="site-reveal">
                         <CardHeader className="gap-4">
                             <IconTile icon={CodeXmlIcon} />
                             <h2 className="text-3xl font-extrabold tracking-tight">{t.openSource.title}</h2>

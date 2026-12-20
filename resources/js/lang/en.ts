@@ -47,9 +47,14 @@ const en: Messages = {
             kvk: 'KvK number',
             licence: 'Code under the MIT licence',
         },
+        shots: {
+            overzicht: 'The overview of an example association',
+            telefoon: "A member's own expense claims, on a phone",
+        },
         features: {
             title: 'What OpenCash does',
             more: 'All features',
+            also: 'And more',
             items: {
                 boekhouding: ['Double-entry bookkeeping', 'Entries in one general ledger, with the receipt attached.'],
                 kostenplaatsen: ['Cost centres', 'A cost centre per committee, with a budget per financial year.'],
@@ -141,7 +146,7 @@ const en: Messages = {
                         'A new treasurer with a second board member',
                         'The kascommissie reads along and changes nothing',
                     ],
-                    image: 'Users and roles with an invitation',
+                    image: 'The users and roles of an example association',
                 },
                 documenten: {
                     title: 'Documents',
@@ -157,7 +162,7 @@ const en: Messages = {
                         'A proposal from the last line of the same counterparty',
                         'Bank balance next to the ledger balance',
                     ],
-                    image: 'The Te verwerken page with two open lines',
+                    image: 'The Te verwerken page with Congressus invoices and the bank accounts',
                 },
                 koppelingen: {
                     title: 'Integrations',

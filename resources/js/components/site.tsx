@@ -22,20 +22,85 @@ export interface Publisher {
     email: string | null;
 }
 
-/** The open ring of assets/brand/README.md, drawn in the theme's tokens. */
-export function Ring({ className }: { className: string }) {
+/**
+ * The open ring of assets/brand/README.md, drawn in the theme's tokens; `stroke` swaps the cobalt for
+ * another token, such as `currentColor` on a cobalt surface.
+ */
+export function Ring({ className, stroke = 'var(--oc-primary)' }: { className: string; stroke?: string }) {
     return (
         <svg viewBox="0 0 48 48" aria-hidden="true" className={className}>
             <path
                 d="M35.5 14.4A15 15 0 1 0 35.5 33.6"
+                pathLength={1}
                 fill="none"
-                stroke="var(--oc-primary)"
+                stroke={stroke}
                 strokeWidth="8"
                 strokeLinecap="round"
             />
             <rect x="3" y="18" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
             <rect x="3" y="25.5" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
         </svg>
+    );
+}
+
+/** A screenshot of the app in one theme each; the page shows the one of its own theme. */
+export interface Screenshot {
+    light: string;
+    dark: string;
+    width: number;
+    height: number;
+}
+
+/** Frames a screenshot as a window of the app, with the image of the active theme. */
+export function Shot({ shot, alt, className = '' }: { shot: Screenshot; alt: string; className?: string }) {
+    const { light, dark, width, height } = shot;
+    return (
+        <figure
+            className={`overflow-hidden rounded-xl border bg-card shadow-2xl shadow-primary/15 ring-1 ring-foreground/5 ${className}`}
+        >
+            <div aria-hidden="true" className="flex gap-1.5 border-b bg-secondary px-3 py-2.5">
+                {[0, 1, 2].map((dot) => (
+                    <span key={dot} className="size-2.5 rounded-full bg-foreground/15" />
+                ))}
+            </div>
+            <img src={light} alt={alt} width={width} height={height} className="block h-auto w-full dark:hidden" />
+            <img src={dark} alt={alt} width={width} height={height} className="hidden h-auto w-full dark:block" />
+        </figure>
+    );
+}
+
+const panels = {
+    tint: 'bg-muted',
+    cobalt: 'bg-primary text-primary-foreground',
+    coral: 'bg-brand-accent text-on-brand-accent',
+};
+
+/**
+ * Sets a screenshot on a brand-colour panel with the ring behind it; the window runs off the
+ * panel's right and bottom edge, so the panel shows the top left of the screen. `flip` moves the ring
+ * to the other side, for a panel on the left of its text.
+ */
+export function ShotPanel({
+    shot,
+    alt,
+    tone,
+    flip = false,
+}: {
+    shot: Screenshot;
+    alt: string;
+    tone: keyof typeof panels;
+    flip?: boolean;
+}) {
+    return (
+        <div className={`site-reveal relative overflow-hidden rounded-3xl ${panels[tone]}`}>
+            <Ring
+                stroke={tone === 'tint' ? undefined : 'currentColor'}
+                className={`pointer-events-none absolute -bottom-24 size-72 opacity-15 ${flip ? '-left-20' : '-right-20'}`}
+            />
+            <div className="relative pt-8 pl-8 sm:pt-12 sm:pl-12">
+                <Shot shot={shot} alt={alt} className="w-[125%] max-w-none rounded-b-none" />
+            </div>
+        </div>
     );
 }
 
@@ -51,6 +116,19 @@ export function IconTile({ icon: Icon }: { icon: LucideIcon }) {
 export function Soon() {
     const t = useMessages();
     return <Badge variant="secondary">{t.site.soon}</Badge>;
+}
+
+/** Shows signing up a vereniging, which opens at go-live, marked as coming and linking nowhere. */
+export function SignUpSoon({ className = '' }: { className?: string }) {
+    const t = useMessages();
+    return (
+        <p
+            className={`inline-flex h-10 items-center gap-2 rounded-md border border-dashed border-input px-4 text-sm font-medium ${className}`}
+        >
+            {t.site.signUp}
+            <Soon />
+        </p>
+    );
 }
 
 export function Section({
@@ -79,8 +157,9 @@ export function Section({
 /** The heading of a page below the home page, with an optional lead line. */
 export function PageTitle({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
     return (
-        <div className="border-b bg-secondary">
-            <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-14 lg:py-20">
+        <div className="relative overflow-hidden border-b bg-linear-to-b from-muted to-secondary">
+            <Ring className="site-draw pointer-events-none absolute top-1/2 -right-24 hidden size-[30rem] -translate-y-1/2 opacity-15 md:block" />
+            <div className="site-rise relative mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-14 lg:py-20">
                 <h1 className="w-full text-4xl font-extrabold tracking-[-0.035em] text-balance hyphens-auto sm:text-5xl">
                     {title}
                 </h1>
@@ -226,8 +305,9 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                                     onNavigate={() => setOpen(false)}
                                 />
                             </nav>
-                            <SheetFooter className="flex-row items-start justify-between">
+                            <SheetFooter>
                                 <LanguageSwitch quiet />
+                                <SignUpSoon className="justify-center" />
                                 <Link href="/sign-in" className={buttonVariants()} onClick={() => setOpen(false)}>
                                     {t.site.signIn}
                                 </Link>

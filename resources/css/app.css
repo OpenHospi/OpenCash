@@ -251,3 +251,46 @@
         }
     }
 }
+
+/*
+ * The public site's motion, only for whoever did not ask for less: the hero rises in once and the
+ * ring draws itself, and further down blocks slide (never fade, so contrast holds) into place as
+ * they scroll into view.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes site-rise {
+        from {
+            opacity: 0;
+            translate: 0 1.5rem;
+        }
+    }
+
+    @keyframes site-draw {
+        from {
+            stroke-dashoffset: 1;
+        }
+    }
+
+    .site-rise {
+        animation: site-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--site-delay, 0s) both;
+    }
+
+    .site-draw path {
+        stroke-dasharray: 1;
+        animation: site-draw 1.4s cubic-bezier(0.5, 0, 0.2, 1) 0.2s both;
+    }
+
+    @supports (animation-timeline: view()) {
+        @keyframes site-slide {
+            from {
+                translate: 0 2.5rem;
+            }
+        }
+
+        .site-reveal {
+            animation: site-slide linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 80%;
+        }
+    }
+}

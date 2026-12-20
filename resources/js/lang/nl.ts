@@ -47,9 +47,14 @@ const nl = {
             kvk: 'KvK-nummer',
             licence: 'Code onder de MIT-licentie',
         },
+        shots: {
+            overzicht: 'Het overzicht van een voorbeeldvereniging',
+            telefoon: 'De eigen declaraties van een lid, op een telefoon',
+        },
         features: {
             title: 'Wat OpenCash doet',
             more: 'Alle functies',
+            also: 'En verder',
             items: {
                 boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
                 kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
@@ -144,7 +149,7 @@ const nl = {
                         'Een nieuwe penningmeester met een tweede bestuurslid',
                         'De kascommissie leest mee en wijzigt niets',
                     ],
-                    image: 'Gebruikers en rollen met een uitnodiging',
+                    image: 'De gebruikers en rollen van een voorbeeldvereniging',
                 },
                 documenten: {
                     title: 'Documenten',
@@ -160,7 +165,7 @@ const nl = {
                         'Een voorstel op basis van de vorige regel van dezelfde tegenpartij',
                         'Saldo bank naast saldo grootboek',
                     ],
-                    image: 'De pagina Te verwerken met twee open regels',
+                    image: 'De pagina Te verwerken met Congressus-facturen en de bankrekeningen',
                 },
                 koppelingen: {
                     title: 'Koppelingen',

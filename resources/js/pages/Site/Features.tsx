@@ -15,53 +15,43 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
-// Screenshots the browser journeys took of a synthetic vereniging in light mode, most of them shared
-// with the manual (docs.opencash.nl).
-import begroting from '../../../../docs-site/public/screenshots/begroting.png';
-import begrotingRapport from '../../../../docs-site/public/screenshots/begroting-rapport.png';
-import declaratie from '../../../images/site/declaratie-beoordelen.png';
-import documenten from '../../../../docs-site/public/screenshots/documenten.png';
-import gebruikers from '../../../../docs-site/public/screenshots/gebruikers-en-rollen-uitgenodigd.png';
-import koppelingen from '../../../images/site/koppelingen.png';
-import nieuweBoeking from '../../../../docs-site/public/screenshots/nieuwe-boeking-btw.png';
-import teVerwerken from '../../../../docs-site/public/screenshots/te-verwerken.png';
-import { IconTile, PageTitle, SiteLayout, Soon, type Publisher } from '@/components/site';
+import { IconTile, PageTitle, ShotPanel, SiteLayout, Soon, type Publisher, type Screenshot } from '@/components/site';
 import { useMessages } from '@/lang';
+import { screenshots } from '@/lib/site-screenshots';
 
 /** Shows what OpenCash does now, each part with a screenshot, and what is planned. */
 export default function Features({ publisher }: { publisher: Publisher }) {
     const t = useMessages().site;
     const page = t.featuresPage;
-    const groups: { key: keyof typeof page.groups; icon: LucideIcon; image: string; width: number; height: number }[] =
-        [
-            { key: 'boeken', icon: BookOpenIcon, image: nieuweBoeking, width: 1440, height: 1044 },
-            { key: 'kostenplaatsen', icon: LayersIcon, image: begroting, width: 1440, height: 900 },
-            { key: 'declaraties', icon: ReceiptTextIcon, image: declaratie, width: 1440, height: 900 },
-            { key: 'rapporten', icon: ChartColumnIcon, image: begrotingRapport, width: 1440, height: 900 },
-            { key: 'rollen', icon: UsersIcon, image: gebruikers, width: 1440, height: 900 },
-            { key: 'documenten', icon: FileTextIcon, image: documenten, width: 1440, height: 900 },
-            { key: 'bank', icon: LandmarkIcon, image: teVerwerken, width: 1280, height: 720 },
-            { key: 'koppelingen', icon: PlugIcon, image: koppelingen, width: 1280, height: 725 },
-        ];
+    const groups: { key: keyof typeof page.groups; icon: LucideIcon; shot: Screenshot }[] = [
+        { key: 'boeken', icon: BookOpenIcon, shot: screenshots.boeken },
+        { key: 'kostenplaatsen', icon: LayersIcon, shot: screenshots.begroting },
+        { key: 'declaraties', icon: ReceiptTextIcon, shot: screenshots.declaraties },
+        { key: 'rapporten', icon: ChartColumnIcon, shot: screenshots.rapport },
+        { key: 'rollen', icon: UsersIcon, shot: screenshots.gebruikers },
+        { key: 'documenten', icon: FileTextIcon, shot: screenshots.documenten },
+        { key: 'bank', icon: LandmarkIcon, shot: screenshots.teVerwerken },
+        { key: 'koppelingen', icon: PlugIcon, shot: screenshots.koppelingen },
+    ];
+    const tones = ['tint', 'cobalt', 'tint', 'coral'] as const;
 
     return (
         <SiteLayout publisher={publisher}>
             <PageTitle title={t.pages.features} lead={page.lead} />
             <div className="mx-auto flex max-w-6xl flex-col gap-20 px-6 py-16 lg:gap-28 lg:py-24">
-                {groups.map(({ key, icon, image, width, height }) => {
+                {groups.map(({ key, icon, shot }, index) => {
                     const group = page.groups[key];
                     return (
                         <section
                             key={key}
                             aria-labelledby={key}
-                            className="grid items-center gap-8 lg:grid-cols-[2fr_3fr] lg:gap-14"
+                            className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16"
                         >
-                            <div className="flex flex-col items-start gap-4">
+                            <div
+                                className={`site-reveal flex flex-col items-start gap-4 ${index % 2 ? 'lg:order-last' : ''}`}
+                            >
                                 <IconTile icon={icon} />
-                                <h2
-                                    id={key}
-                                    className="flex flex-wrap items-center gap-3 text-3xl font-extrabold tracking-tight"
-                                >
+                                <h2 id={key} className="scroll-mt-24 text-3xl font-extrabold tracking-tight">
                                     {group.title}
                                 </h2>
                                 <p className="text-lg text-muted-foreground">{group.body}</p>
@@ -77,13 +67,11 @@ export default function Features({ publisher }: { publisher: Publisher }) {
                                     ))}
                                 </ul>
                             </div>
-                            <img
-                                src={image}
+                            <ShotPanel
+                                shot={shot}
                                 alt={group.image}
-                                width={width}
-                                height={height}
-                                loading="lazy"
-                                className="h-auto w-full rounded-xl border shadow-sm"
+                                tone={tones[index % tones.length]}
+                                flip={index % 2 === 1}
                             />
                         </section>
                     );
