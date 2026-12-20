@@ -110,28 +110,17 @@ async fn replacing_the_key_keeps_one_row_and_audits_again(app: Application) -> l
 async fn saving_or_replacing_the_key_starts_both_syncs_at_once(app: Application) -> laravel::Result<()> {
     let _http = congressus(categories());
     let (a, pen) = vereniging(&app, "A").await?;
+
+    for key in [KEY, "SyntheticCongressusKey02"] {
+        let queue = queue::fake();
+        save(&app, a, &pen, key).await.assert_redirect_to(SETTINGS);
+        queue.assert_pushed_times::<CongressusSync>(1);
+        queue.assert_pushed_times::<CongressusMemberSync>(1);
+        queue.assert_pushed_where::<CongressusSync>(|job| job.vereniging == a && job.delay() == 0.seconds());
+        queue.assert_pushed_where::<CongressusMemberSync>(|job| job.vereniging == a && job.delay() == 0.seconds());
+    }
+
     let queue = queue::fake();
-
-    save(&app, a, &pen, KEY).await.assert_redirect_to(SETTINGS);
-    save(&app, a, &pen, "SyntheticCongressusKey02")
-        .await
-        .assert_redirect_to(SETTINGS);
-
-    queue.assert_pushed_times::<CongressusSync>(2);
-    queue.assert_pushed_times::<CongressusMemberSync>(2);
-    assert!(
-        queue
-            .pushed::<CongressusSync>()
-            .iter()
-            .all(|job| job.vereniging == a && job.delay() == 0.seconds())
-    );
-    assert!(
-        queue
-            .pushed::<CongressusMemberSync>()
-            .iter()
-            .all(|job| job.vereniging == a && job.delay() == 0.seconds())
-    );
-
     as_user(app.post(SYNC), a, &pen).await.assert_redirect_to(SETTINGS);
     queue.assert_pushed_where::<CongressusMemberSync>(|job| job.vereniging == a && job.delay() == 2.minutes());
 
