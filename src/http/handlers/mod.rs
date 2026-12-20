@@ -85,6 +85,8 @@ pub mod kostenplaats_accounts;
 pub mod kostenplaatsen;
 pub mod kostenplaatsgroepen;
 pub mod kvk_extracts;
+pub mod kvk_number_lookups;
+pub mod kvk_number_requests;
 pub mod language;
 pub mod leaving;
 pub mod mcp;

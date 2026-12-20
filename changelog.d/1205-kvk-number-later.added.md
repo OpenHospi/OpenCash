@@ -1,0 +1,1 @@
+- A vereniging that signed up without a KvK number can add it once under Instellingen, Vereniging: OpenCash looks it up, shows the registered name and place, and the number applies once the OpenCash team approves it.

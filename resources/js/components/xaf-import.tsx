@@ -99,25 +99,32 @@ export function XafUpload() {
     const t = useMessages();
     const x = t.beginbalans.xaf;
     const [open, setOpen] = useState(false);
-    const form = useForm<{ closed: File | null; current: File | null; switched_on: string }>({
-        closed: null,
-        current: null,
+    const form = useForm<{ closed: File[]; current: File[]; switched_on: string }>({
+        closed: [],
+        current: [],
         switched_on: '',
     });
     const errors: Partial<Record<string, string>> = form.errors;
-    const file = (field: 'closed' | 'current', label: string) => (
-        <Field data-invalid={form.errors[field] ? true : undefined}>
-            <FieldLabel htmlFor={`xaf-${field}`}>{label}</FieldLabel>
-            <Input
-                id={`xaf-${field}`}
-                type="file"
-                accept=".xaf,.xml,application/xml,text/xml"
-                aria-invalid={form.errors[field] ? true : undefined}
-                onChange={(event) => form.setData(field, event.currentTarget.files?.[0] ?? null)}
-            />
-            <FieldError>{form.errors[field] && validationMessage(t, form.errors[field])}</FieldError>
-        </Field>
-    );
+    // A year split over continuation files is several files; the error of any of them shows.
+    const errorOf = (field: 'closed' | 'current') =>
+        Object.entries(errors).find(([key]) => key === field || key.startsWith(`${field}.`))?.[1];
+    const file = (field: 'closed' | 'current', label: string) => {
+        const error = errorOf(field);
+        return (
+            <Field data-invalid={error ? true : undefined}>
+                <FieldLabel htmlFor={`xaf-${field}`}>{label}</FieldLabel>
+                <Input
+                    id={`xaf-${field}`}
+                    type="file"
+                    multiple
+                    accept=".xaf,.xml,application/xml,text/xml"
+                    aria-invalid={error ? true : undefined}
+                    onChange={(event) => form.setData(field, Array.from(event.currentTarget.files ?? []))}
+                />
+                <FieldError>{error && validationMessage(t, error)}</FieldError>
+            </Field>
+        );
+    };
 
     return (
         <FormDialog
@@ -143,7 +150,7 @@ export function XafUpload() {
                 <Input
                     id="xaf-switched-on"
                     type="date"
-                    required={form.data.current !== null}
+                    required={form.data.current.length > 0}
                     aria-invalid={form.errors.switched_on ? true : undefined}
                     value={form.data.switched_on}
                     onChange={(event) => form.setData('switched_on', event.currentTarget.value)}

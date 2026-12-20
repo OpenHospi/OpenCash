@@ -648,6 +648,7 @@ async fn every_table_is_a_framework_table_or_forces_row_level_security(_app: App
             // The review's questions with their answers, the waiting logos and the admin user's
             // metadata views, which read through the owner's policies (ARCHITECTURE 4.1 and 4.3).
             "admin_document_storage",
+            "admin_kvk_number_requests",
             "admin_logos",
             "admin_questions",
             "admin_takeover_requests",
@@ -718,13 +719,14 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
     // NOTE: docs/ARCHITECTURE.md 4.1 and 4.13: the metadata view, the admin audit log with the
     // reasons and the team's notices beside it, the review's questions with their answers (#556),
     // the logos that wait for a decision (#992), the platform's signup switch (#1159), the storage
-    // per vereniging and boekjaar (#1165), nothing else.
+    // per vereniging and boekjaar (#1165), the KvK numbers asked for later (#1205), nothing else.
     assert_eq!(
         granted,
         [
             "admin_audit_reasons",
             "admin_audit_records",
             "admin_document_storage",
+            "admin_kvk_number_requests",
             "admin_logos",
             "admin_notices",
             "admin_questions",
