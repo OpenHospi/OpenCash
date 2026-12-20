@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The integrations with Congressus, Mollie and Ponto.
+//! The integrations with Congressus, Mollie and Ponto, and the MCP-koppeling.
 
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    congressus_keys, congressus_members, congressus_syncs, integrations, mollie_authorizations, mollie_automatics,
-    mollie_congressus_profiles, mollie_connections, mollie_openings, mollie_starts, mollie_webhook_subscriptions,
-    ponto_authorizations, ponto_connections, ponto_reads, ponto_reauthorizations, ponto_starts,
+    congressus_keys, congressus_members, congressus_syncs, integrations, mcp_switches, mollie_authorizations,
+    mollie_automatics, mollie_congressus_profiles, mollie_connections, mollie_openings, mollie_starts,
+    mollie_webhook_subscriptions, ponto_authorizations, ponto_connections, ponto_reads, ponto_reauthorizations,
+    ponto_starts,
 };
 
 /// Registers the routes of this area.
@@ -19,6 +20,7 @@ pub fn routes(route: &mut Router) {
     route.delete("/integrations/congressus", congressus_keys::destroy);
     route.post("/integrations/congressus/sync", congressus_syncs::store);
     route.put("/integrations/congressus/members", congressus_members::update);
+    route.put("/integrations/mcp", mcp_switches::update);
     route.post("/integrations/mollie", mollie_connections::store);
     route.delete("/integrations/mollie", mollie_connections::destroy);
     route.get("/integrations/mollie/callback", mollie_authorizations::show);

@@ -151,6 +151,7 @@ fn open_pages() -> BTreeSet<String> {
         "/sitemap.xml",
         "/veiligheid",
         // The member's own pages.
+        "/account/apps",
         "/account/herstelcodes",
         "/account/passkeys",
         "/account/sessies",

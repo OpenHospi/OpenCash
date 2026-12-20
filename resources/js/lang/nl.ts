@@ -1971,6 +1971,7 @@ const nl = {
                 herstelcodes: 'Herstelcodes',
                 weergave: 'Weergave',
                 sessies: 'Sessies',
+                apps: 'Gekoppelde apps',
             },
         },
         sectionsLabel: 'Onderdelen',
@@ -2227,12 +2228,13 @@ const nl = {
         since: (date: string) => ` Laatst ingelezen op ${date}.`,
     },
     koppelingen: {
-        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },
-        kinds: { betalingen: 'Betalingen', bank: 'Bank', leden: 'Leden' },
+        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus', mcp: 'MCP-koppeling' },
+        kinds: { betalingen: 'Betalingen', bank: 'Bank', leden: 'Leden', assistenten: 'AI-assistenten' },
         lines: {
             mollie: 'Betalingen en uitbetalingen van jullie Mollie-account.',
             ponto: 'Bankmutaties rechtstreeks van de bank.',
             congressus: 'Verkoopfacturen en betalingen uit Congressus.',
+            mcp: 'Laat Claude of een andere AI-assistent werken binnen de rechten van de gebruiker.',
         },
         unavailable: 'Niet ingesteld op deze server.',
         attention: 'Actie nodig',
@@ -2348,7 +2350,20 @@ const nl = {
             disconnectConfirm:
                 'OpenCash beëindigt de koppeling bij Ponto, zodat Ponto er niets meer voor rekent, en leest daarna geen mutaties meer. Wat al ingelezen is, blijft staan.',
         },
+        mcp: {
+            switch: 'MCP-koppeling',
+            switchHint:
+                'Met de MCP-koppeling kan elke gebruiker Claude of een andere AI-assistent koppelen, binnen de eigen rechten. Uitzetten ontkoppelt elke assistent meteen. Het bestuur krijgt bij elke wijziging een mail.',
+            offTitle: 'MCP-koppeling uitzetten?',
+            offLine: 'Elke gekoppelde AI-assistent wordt meteen ontkoppeld.',
+            off: 'Uitzetten',
+            on: 'Aan',
+            isOff: 'Uit',
+            connections: 'Gekoppelde apps',
+            none: 'Nog geen gekoppelde apps.',
+        },
         outcomes: {
+            mcp: {} as Record<string, string>,
             mollie: {
                 connected: 'Mollie is gekoppeld.',
                 denied: 'De koppeling is bij Mollie geweigerd.',
@@ -2424,6 +2439,17 @@ const nl = {
         handoverWhy: 'Voor wie je rol overneemt; jij logt daarna niet meer in.',
         handoverButton: 'Overdragen',
         endOthersLine: 'Je passkeys zijn gewijzigd. Log ook uit op je andere apparaten.',
+        apps: {
+            caption: 'Gekoppelde apps',
+            none: 'Je hebt geen apps gekoppeld.',
+            hint: (address: string) => `Een app zoals Claude koppel je vanuit de app zelf, met het adres ${address}.`,
+            by: (user: string) => `Voor ${user}`,
+            connected: (date: string) => `Gekoppeld ${date}`,
+            used: (moment: string) => `Laatst gebruikt ${moment}`,
+            revoke: 'Intrekken',
+            revokeTitle: 'Koppeling intrekken?',
+            revokeLine: (client: string) => `${client} kan daarna niets meer in OpenCash.`,
+        },
     },
     amount: {
         invalid: 'Vul een bedrag in euro in, zoals 12,50 of 1.250,00.',
