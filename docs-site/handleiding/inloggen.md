@@ -27,7 +27,7 @@ Heb je met hetzelfde e-mailadres een account bij meer verenigingen, dan wissel j
 
 Ben je al je passkeys kwijt, herstel je account dan met een van je herstelcodes.
 
-1. Ga naar [opencash.nl/recovery](https://opencash.nl/recovery).
+1. Kies **Passkey kwijt?** onder het inlogscherm van [opencash.nl/sign-in](https://opencash.nl/sign-in).
 2. Vul je **E-mailadres** en een **Herstelcode** in en kies **Verder**.
 3. Vul de **Code uit de e-mail** in. Die code is 10 minuten geldig.
 4. Maak een nieuwe passkey aan.

@@ -21,6 +21,12 @@
 #   ponto-connect          the Ponto Connect v2 services, API reference,
 #                          webhook and security pages of the Isabel API Hub,
 #                          and Ponto's terms v5.0 and Connect integration page
+#   peppol-network         the OpenPeppol agreement, regulations and Dutch
+#                          authority requirements, and the peppol.nl and NPa
+#                          pages on joining Peppol
+#   peppol-providers       the API, terms and pricing pages of the Peppol
+#                          service providers docs/research/peppol-providers.md
+#                          compares
 #
 # Every file is pinned below by URL and sha256, and each tree by the digest
 # its row of docs/VERSIONS.md records. These sites put a fresh nonce or
@@ -56,7 +62,7 @@ cd "$root"
 # shellcheck disable=SC1091 # shellcheck is not run with -x; the library is checked on its own
 . "$root/scripts/vendor/lib/corpus.sh"
 
-trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources ponto-connect)
+trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources ponto-connect peppol-network peppol-providers)
 
 # The docs/VERSIONS.md row that pins tree $1.
 row_of() {
@@ -68,6 +74,8 @@ row_of() {
     case-law) echo "Case law documents" ;;
     signature-sources) echo "Signature sources" ;;
     ponto-connect) echo "Ponto Connect documentation" ;;
+    peppol-network) echo "Peppol network sources" ;;
+    peppol-providers) echo "Peppol service provider documentation" ;;
     *) die "no tree $1" ;;
   esac
 }
@@ -135,6 +143,29 @@ ponto-connect isabel/Api-BObjXPDH.js 41f7517c6b305da1d69ca6532612035a8b7582a8c74
 ponto-connect isabel/Security-D_kZko2I.js ad9d5d81291f1d660995a505a8362daa7caba093904d8040aa54babd2814a9d9 https://documentation.isabel.eu/assets/Security-D_kZko2I.js
 ponto-connect myponto/v5.0-VoYkJZie.js 2f89a9e44a147a234d9d2338c924c8691be62d22e418390ebb76f6d9711afa2b https://documentation.myponto.com/assets/v5.0-VoYkJZie.js
 ponto-connect myponto/ConnectIntegrations-DDNiipaZ.js 16173df08a720592ebae9bc743bf7f1f871892b0d83d69efd29e565a2d7145c8 https://documentation.myponto.com/assets/ConnectIntegrations-DDNiipaZ.js
+peppol-network openpeppol/nl-pasr.pdf 171be1ea7533754ae6f7827a4e961678317e84295d1b35f277a17c3210972d4b https://openpeppol.atlassian.net/wiki/rest/api/content/2889318401/child/attachment/att4056416259/download
+peppol-network openpeppol/service-provider-agreement-4.0.2.pdf ebfa9e7269899d69426d77fbce3876f68ce92f9f92b6843f1d70509c4ea8af2e https://openpeppol.atlassian.net/wiki/rest/api/content/2889089036/child/attachment/att4362731521/download
+peppol-network openpeppol/internal-regulations-part-ii-5.0.0.pdf e3d5c4784fab040b20e6fe6c8bdaedf45d713b0b6d8c292b318b6481a0f8a31b https://openpeppol.atlassian.net/wiki/rest/api/content/3963191334/child/attachment/att5764382735/download
+peppol-network peppol-nl/aansluiten-op-peppol-als-softwareleverancier.html e9785c937d3f196f6fe3e7fb7b274d9cbb9a33772ecb1c4138639841dd191429 https://www.peppol.nl/nl/aansluiten-op-peppol-als-softwareleverancier main
+peppol-network peppol-nl/aansluiten-op-peppol-een-serviceprovider.html 3b08787fbe149b0f97c96b389353d070b65e8133f57900d026aaf289c270a149 https://www.peppol.nl/nl/aansluiten-op-peppol-een-serviceprovider main
+peppol-network peppol-nl/kabinet-kiest-voor-verplichte-e-facturatie-tussen-bedrijven-vanaf-2030.html a52b31e8717896fa82ddccfce9da4b41f1d0d8023cf91c8e7425b8e7195b26d4 https://www.peppol.nl/nl/nieuws/kabinet-kiest-voor-verplichte-e-facturatie-tussen-bedrijven-vanaf-2030 main
+peppol-network npa/aanmelden-als-serviceprovider.html 8d3cb22be56960617fbf9d3d9333b69d5b508c26332aac954d45f8b4ecdb28bf https://www.peppolautoriteit.nl/aanmelden-als-serviceprovider main
+peppol-providers recommand/docs-oauth.html 2fe178d34427a50346002fa251fbc33d9be42323045aaa9097a6aac9c53779d4 https://docs.recommand.eu/docs/oauth main
+peppol-providers recommand/docs-receiving-documents.html bba902ed95f0980b3459b6ae1344867b6ec7af81e998b87366ae891e5808b6e2 https://docs.recommand.eu/docs/receiving-documents main
+peppol-providers recommand/docs-working-with-webhooks.html 4d84f5a66d67328f9ec810980c363446cd4ef9691b2f87b53beb79ef8fd3eb76 https://docs.recommand.eu/docs/working-with-webhooks main
+peppol-providers recommand/countries-netherlands.html 5654ec00b4481aa59ae1a348e60143eea70fa4fb5c831571bd3360eb70c6b53a https://recommand.eu/en/countries/netherlands main
+peppol-providers recommand/legal-dpa.html 6d0a45a3ac0a2b3036936bc0181572b2803bcdcb14c85a80c728fd3754ffe6f9 https://recommand.eu/en/legal/dpa main
+peppol-providers recommand/legal-subprocessors.html 18be130f216474912e67698142e66a042afc7c66b0e9e158c2770c7e214369df https://recommand.eu/en/legal/subprocessors main
+peppol-providers recommand/security.html 92b2b986b0a9235c28026274503ef02597af47e6644e39201578d24e7281dbb1 https://recommand.eu/en/security main
+peppol-providers recommand/pricing.html c6c5c2bff80c074c5392abdd0ca0a984208ef930b0d24dc80f72027fac171f0c https://recommand.eu/en/pricing main
+peppol-providers billit/docs-oauth-faq.html c5d2dc6726dacb6478a6dae9190323d8456697b1bc4ce883cb809a99e675f2fb https://docs.billit.be/docs/oauth-faq main
+peppol-providers billit/reference-peppol-getinbox.html af3cc8dfa7b01473b7283b3babae5bba48fdd02ca4db9f3c3696e242c6eb2ecd https://docs.billit.be/reference/peppol_getinbox-1
+peppol-providers billit/prijzen-nl.html d7312921fbf295379f18f7ad5544fd90cb9456db6031c6fca2731c37c6f20788 https://www.billit.eu/nl-nl/prijzen/
+peppol-providers billit/sub-processors-billit-nv.html 94d76cee971d66e8b2c2ab7a12fdc0f71772f574c3fe9c8a88a87b7d40da441d https://www.billit.eu/en-int/legal-info/sub-processors/sub-processors-billit-nv/
+peppol-providers b2brouter/docs-introduction.html f84011957cd9dcd64f8380ebf6897013ac95e69b657b1e208e1781f5cdcbd20b https://docs.b2brouter.net/en/developers/start-using-our-api/introduction main
+peppol-providers b2brouter/prijzen.html b665f25f45c3d073c93f5378c92f220ee328345713817db8310ab0c29c3fd1c2 https://www.b2brouter.net/be/nl/prijzen/ main
+peppol-providers econnect/prijzen.html 88a7330b5aed3b0806d9b04e87e01ea9112a321bbb78f7f6bc1b767c0ea3b680 https://econnect.eu/nl/prijzen main
+peppol-providers econnect/docs-getting-started.html e4505f402bea1b586577331f8a831614f88ff0a362c5e0108155f8a2e7a27427 https://econnect.eu/en/docs/developers/getting-started
 FILES
 }
 
@@ -344,6 +375,45 @@ ABOUT
 - Licence: the API Hub states only "Copyright | Isabel nv/sa", and Ponto's
   terms keep every intellectual property right with Isabel; no reuse is
   granted, so it is cache only.
+ABOUT
+      ;;
+    peppol-network)
+      cat << 'ABOUT'
+# Provenance: Peppol network sources (cache only)
+
+- Sources: from the OpenPeppol Confluence, the Peppol Authority Specific
+  Requirements of the Netherlands (the "Peppol Authority Specific
+  Requirements" page), the Peppol Service Provider Agreement v4.0.2
+  (approved 28 May 2025, the "Peppol Agreements" page) and Internal
+  Regulations Part II, Use of the Peppol Network, v5.0.0 (approved
+  7 October 2026, the "Internal Regulations" page); from peppol.nl the pages
+  "Aansluiten op Peppol als softwareleverancier", "Aansluiten op Peppol via
+  een serviceprovider" (the NPa list of service providers) and the news item
+  "Kabinet kiest voor verplichte e-facturatie tussen bedrijven vanaf 2030";
+  from peppolautoriteit.nl "Aanmelden als serviceprovider"
+- What it is read for: receiving e-invoices over Peppol through the
+  vereniging's own service provider (#1155, `docs/ARCHITECTURE.md` 5.3,
+  `docs/research/peppol-providers.md`)
+- Licence: the OpenPeppol documents state no licence for reuse, and the
+  peppol.nl and NPa pages were not read for one, so it is cache only.
+ABOUT
+      ;;
+    peppol-providers)
+      cat << 'ABOUT'
+# Provenance: Peppol service provider documentation (cache only)
+
+- Sources: Recommand (BRBX BV): the OAuth, receiving-documents and webhook
+  guides of <https://docs.recommand.eu/>, the Netherlands page, the data
+  processing agreement, the subprocessor list, the security page and the
+  pricing page of <https://recommand.eu/>; Billit NV: the OAuth FAQ and the
+  Peppol inbox reference of <https://docs.billit.be/>, the Dutch prices and
+  the subprocessor list of <https://www.billit.eu/>; B2Brouter: the API
+  introduction and the prices; eConnect: the prices and the developer
+  getting-started page
+- What it is read for: the choice of the providers OpenCash supports first
+  (`docs/research/peppol-providers.md`, #1155)
+- Licence: none of these sites grants reuse of its text, so it is cache
+  only.
 ABOUT
       ;;
   esac

@@ -79,7 +79,9 @@ pub(crate) fn page(invoices: Vec<Value>, next: Option<u32>) -> Value {
     })
 }
 
+/// Saves the API key; the syncs the save queues are faked, so a test starts before the first sync.
 pub(crate) async fn with_key(app: &Application, vereniging: VerenigingId, pen: &app::models::User) {
+    let _queue = queue::fake();
     as_user(
         app.post("/integrations/congressus")
             .json(json!({ "key": "SyntheticCongressusKey01" })),
