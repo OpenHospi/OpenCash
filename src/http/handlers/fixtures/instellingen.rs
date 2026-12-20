@@ -44,6 +44,7 @@ pub async fn vereniging(
         "koppelingen" => koppelingen(&variant),
         "ponto" => ponto(&variant),
         "congressus" => congressus(&variant),
+        "recommand" => recommand(&variant),
         "mcp" => mcp(&variant),
         "export" => export(&variant),
         _ => return Err(laravel::abort(404)),
@@ -458,6 +459,7 @@ fn koppelingen(variant: &Variant) -> Page {
                 card("mollie", "betalingen", "redirect", "connected"),
                 card("ponto", "bank", "redirect", "attention"),
                 card("congressus", "leden", "apiKey", "notConnected"),
+                card("recommand", "facturen", "redirect", "connected"),
                 card("mcp", "assistenten", "switch", "connected"),
             ]),
             canEdit => writes(&variant.role),
@@ -506,6 +508,46 @@ fn ponto(variant: &Variant) -> Page {
         props! {
             shell => shell(variant),
             integration => integration("ponto", "redirect", status),
+            details,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Recommand page with one e-invoice the reader refused; `?state=ophalen` while a fetch
+/// runs, `?state=opnieuw` after Recommand refused the grant, `?state=onbereikbaar` after a fetch
+/// Recommand did not answer, `?state=geen-kvk` for a vereniging without a KvK number or btw-id and
+/// `?state=leeg` shows Recommand not linked.
+fn recommand(variant: &Variant) -> Page {
+    let state = variant.state.as_str();
+    let linked = !matches!(state, "leeg" | "geen-kvk");
+    let details = linked.then(|| json!({
+        "team": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "peppolId": "0106:12345678",
+        "fetchedAt": "2026-12-02T05:30:00Z",
+        "outcome": match state { "opnieuw" => "refused_token", "onbereikbaar" => "unreachable", _ => "fetched" },
+        "fetching": state == "ophalen", "relink": state == "opnieuw",
+        "refused": [{ "id": 1, "sender": "0106:87654321", "reason": "invoiceUnbalanced|TaxInclusiveAmount (BT-112)", "fetchedAt": "2026-12-02T05:30:00Z" }],
+        "webhook": writes(&variant.role).then(|| json!({
+            "url": "https://opencash.example.test/api/webhooks/recommand/1",
+            "secret": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        })),
+    }));
+    let mut integration = integration(
+        "recommand",
+        "redirect",
+        match (linked, state) {
+            (false, _) => "notConnected",
+            (true, "opnieuw") => "attention",
+            (true, _) => "connected",
+        },
+    );
+    integration["eligible"] = json!(state != "geen-kvk");
+
+    inertia::render(
+        "Settings/Koppelingen/Recommand",
+        props! {
+            shell => shell(variant),
+            integration,
             details,
             canEdit => writes(&variant.role),
         },
@@ -612,6 +654,7 @@ fn apps(variant: &Variant) -> Page {
 fn integration(slug: &str, connect: &str, status: &str) -> Value {
     json!({
         "slug": slug, "connect": connect, "action": format!("/integrations/{slug}"), "status": status, "available": true,
+        "eligible": true,
     })
 }
 

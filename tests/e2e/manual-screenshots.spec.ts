@@ -51,6 +51,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'inloggen-instellen', path: '/_fixtures/instellingen/inloggen' },
     { name: 'mollie', path: '/_fixtures/instellingen/mollie?state=geboekt' },
     { name: 'ponto', path: '/_fixtures/instellingen/ponto' },
+    { name: 'recommand', path: '/_fixtures/instellingen/recommand' },
     { name: 'congressus', path: '/_fixtures/instellingen/congressus' },
     { name: 'export', path: '/_fixtures/instellingen/export' },
     { name: 'passkeys', path: '/_fixtures/account/passkeys', sizes: ['desktop', 'phone'] },

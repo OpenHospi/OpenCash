@@ -13,6 +13,7 @@ pub enum Integration {
     Mollie,
     Ponto,
     Congressus,
+    Recommand,
     Mcp,
 }
 
@@ -23,6 +24,7 @@ pub enum Kind {
     Betalingen,
     Bank,
     Leden,
+    Facturen,
     Assistenten,
 }
 
@@ -38,7 +40,7 @@ pub enum Connect {
 
 impl Integration {
     /// Every integration, in the order of the catalogue.
-    pub const ALL: [Self; 4] = [Self::Mollie, Self::Ponto, Self::Congressus, Self::Mcp];
+    pub const ALL: [Self; 5] = [Self::Mollie, Self::Ponto, Self::Congressus, Self::Recommand, Self::Mcp];
 
     /// Returns the lowercase name, as in the address of its page.
     #[must_use]
@@ -47,6 +49,7 @@ impl Integration {
             Self::Mollie => "mollie",
             Self::Ponto => "ponto",
             Self::Congressus => "congressus",
+            Self::Recommand => "recommand",
             Self::Mcp => "mcp",
         }
     }
@@ -58,6 +61,7 @@ impl Integration {
             Self::Mollie => Kind::Betalingen,
             Self::Ponto => Kind::Bank,
             Self::Congressus => Kind::Leden,
+            Self::Recommand => Kind::Facturen,
             Self::Mcp => Kind::Assistenten,
         }
     }
@@ -66,7 +70,7 @@ impl Integration {
     #[must_use]
     pub const fn connect(self) -> Connect {
         match self {
-            Self::Mollie | Self::Ponto => Connect::Redirect,
+            Self::Mollie | Self::Ponto | Self::Recommand => Connect::Redirect,
             Self::Congressus => Connect::ApiKey,
             Self::Mcp => Connect::Switch,
         }
@@ -79,6 +83,7 @@ impl Integration {
             Self::Mollie => "Settings/Koppelingen/Mollie",
             Self::Ponto => "Settings/Koppelingen/Ponto",
             Self::Congressus => "Settings/Koppelingen/Congressus",
+            Self::Recommand => "Settings/Koppelingen/Recommand",
             Self::Mcp => "Settings/Koppelingen/Mcp",
         }
     }

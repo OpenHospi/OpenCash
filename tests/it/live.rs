@@ -22,6 +22,8 @@ pub struct Keys {
     pub congressus_test_issuer: Option<String>,
     pub congressus_test_member_username: Option<String>,
     pub congressus_test_member_password: Option<String>,
+    /// The JWT API key of a Recommand playground team.
+    pub recommand_test_jwt: Option<String>,
     /// The Ponto Connect sandbox application, as `PONTO_*` in `.env.example` names it.
     pub ponto: Vec<(&'static str, String)>,
     /// The checkout the relative Ponto certificate paths start from.
@@ -57,6 +59,7 @@ static KEYS: LazyLock<Keys> = LazyLock::new(|| {
                 congressus_test_issuer: env.get("CONGRESSUS_TEST_ISSUER"),
                 congressus_test_member_username: env.get("CONGRESSUS_TEST_MEMBER_USERNAME"),
                 congressus_test_member_password: env.get("CONGRESSUS_TEST_MEMBER_PASSWORD"),
+                recommand_test_jwt: env.get("RECOMMAND_TEST_JWT"),
                 ponto: PONTO
                     .into_iter()
                     .filter_map(|name| env.get(name).map(|value| (name, value)))

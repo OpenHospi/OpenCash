@@ -17,7 +17,7 @@ use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
     CongressusMemberSync, CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
-    TakeoverRequest, decision, dormancy, notice, ponto_consent, retention,
+    RecommandFetch, TakeoverRequest, decision, dormancy, notice, ponto_consent, retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
@@ -121,5 +121,12 @@ fn schedule(schedule: &mut Schedule) {
                 3 | 9 | 15 | 21
             ))
         })
+        .without_overlapping_for(1.hours());
+    // NOTE: decision of 2026-12-20 on #1155: a webhook starts the fetch at once, and a daily fetch of
+    // the inbox catches every call that never came.
+    schedule
+        .call(RecommandFetch::dispatch_all)
+        .name("recommand-fetch")
+        .daily_at("05:30")
         .without_overlapping_for(1.hours());
 }
