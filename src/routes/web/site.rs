@@ -18,6 +18,7 @@ pub fn routes(route: &mut Router) {
         .without_middleware::<scope_to_vereniging>()
         .without_middleware::<inertia::Adapter<HandleInertiaRequests>>();
     route.get("/functies", site::features);
+    route.get("/prijzen", site::pricing);
     route.get("/veiligheid", site::security);
     route.get("/over", site::about);
     route.get("/contact", site::contact);
