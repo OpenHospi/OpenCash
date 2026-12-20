@@ -210,8 +210,16 @@ function Approve({
                     >
                         {(['aankoop', 'eigen_kosten'] as const).map((kind) => (
                             <Field key={kind} orientation="horizontal">
-                                <RadioGroupItem value={kind} id={`approve-kind-${id}-${kind}`} />
-                                <FieldLabel htmlFor={`approve-kind-${id}-${kind}`} className="font-normal">
+                                <RadioGroupItem
+                                    value={kind}
+                                    id={`approve-kind-${id}-${kind}`}
+                                    aria-invalid={error('kind') ? true : undefined}
+                                />
+                                {/* Only the group's own label turns red on a refusal, never an option. */}
+                                <FieldLabel
+                                    htmlFor={`approve-kind-${id}-${kind}`}
+                                    className="font-normal text-foreground!"
+                                >
                                     {d.kinds[kind]}
                                 </FieldLabel>
                             </Field>
