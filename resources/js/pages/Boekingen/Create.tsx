@@ -211,9 +211,13 @@ export default function Create(props: Props) {
     const tabs = (
         <Tabs value={kind} onValueChange={(value: Kind) => setKind(value)} className="gap-6">
             <div className="flex min-w-0 items-center gap-2 sm:self-start">
-                <TabsList aria-label={n.kindLabel} className="max-w-full justify-start overflow-x-auto scroll-fade-x">
+                {/* A phone gets the four kinds in two rows, so no label is cut off. */}
+                <TabsList
+                    aria-label={n.kindLabel}
+                    className="grid flex-1 grid-cols-2 group-data-horizontal/tabs:h-auto sm:inline-flex sm:max-w-full sm:flex-none sm:justify-start sm:overflow-x-auto sm:scroll-fade-x sm:group-data-horizontal/tabs:h-9"
+                >
                     {kinds.map((option) => (
-                        <TabsTrigger key={option} value={option}>
+                        <TabsTrigger key={option} value={option} className="h-8 sm:h-[calc(100%-1px)]">
                             {n.kinds[option]}
                         </TabsTrigger>
                     ))}
