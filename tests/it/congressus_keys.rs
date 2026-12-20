@@ -6,9 +6,13 @@
 //! verenigingen that may not, and the removal.
 
 use app::config::services::OpenBao;
-use app::models::{AuditAction, AuditRecord, CongressusKey, Vereniging, VerenigingId, VerenigingStatus};
+use app::models::{
+    AuditAction, AuditRecord, CongressusKey, CongressusMemberSync, CongressusSync, Vereniging, VerenigingId,
+    VerenigingStatus,
+};
 use laravel::http::client::{self, Request};
 use laravel::model::update;
+use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -20,6 +24,7 @@ const KEY: &str = "SyntheticCongressusKey01";
 const SETTINGS: &str = "/settings/koppelingen/congressus";
 const CONGRESSUS: &str = "/integrations/congressus";
 const CHECK: &str = "https://api.congressus.nl/v30/vat-categories";
+const SYNC: &str = "/integrations/congressus/sync";
 
 /// Fakes Congressus with `answer` to the key check; the key service runs for real.
 fn congressus(answer: impl Into<client::FakeHandler>) -> client::HttpFake {
@@ -95,6 +100,65 @@ async fn replacing_the_key_keeps_one_row_and_audits_again(app: Application) -> l
     assert_eq!(second.id, first.id);
     assert_ne!(second.key, first.key);
     assert_eq!(actions(a, AuditAction::CongressusKeySaved).await?, 2);
+
+    Ok(())
+}
+
+// NOTE: decision on #1151 (owner, 2026-12-20): a saved or replaced key starts both syncs at once;
+// "Nu ophalen" keeps the member sync's two-minute debounce.
+#[laravel::test]
+async fn saving_or_replacing_the_key_starts_both_syncs_at_once(app: Application) -> laravel::Result<()> {
+    let _http = congressus(categories());
+    let (a, pen) = vereniging(&app, "A").await?;
+    let queue = queue::fake();
+
+    save(&app, a, &pen, KEY).await.assert_redirect_to(SETTINGS);
+    save(&app, a, &pen, "SyntheticCongressusKey02")
+        .await
+        .assert_redirect_to(SETTINGS);
+
+    queue.assert_pushed_times::<CongressusSync>(2);
+    queue.assert_pushed_times::<CongressusMemberSync>(2);
+    assert!(
+        queue
+            .pushed::<CongressusSync>()
+            .iter()
+            .all(|job| job.vereniging == a && job.delay() == 0.seconds())
+    );
+    assert!(
+        queue
+            .pushed::<CongressusMemberSync>()
+            .iter()
+            .all(|job| job.vereniging == a && job.delay() == 0.seconds())
+    );
+
+    as_user(app.post(SYNC), a, &pen).await.assert_redirect_to(SETTINGS);
+    queue.assert_pushed_where::<CongressusMemberSync>(|job| job.vereniging == a && job.delay() == 2.minutes());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_refused_or_forbidden_save_starts_no_sync(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let queue = queue::fake();
+    {
+        let _http = congressus(
+            client::response()
+                .status(401)
+                .json(json!({ "message": "Unauthorized" })),
+        );
+        save(&app, cast.id, &cast.pen, KEY)
+            .await
+            .assert_invalid_messages(&[("key", "congressusRefused")]);
+    }
+    let _http = congressus(categories());
+    for actor in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
+        save(&app, cast.id, actor, KEY).await.assert_forbidden();
+    }
+
+    queue.assert_not_pushed::<CongressusSync>();
+    queue.assert_not_pushed::<CongressusMemberSync>();
 
     Ok(())
 }

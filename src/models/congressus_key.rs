@@ -11,8 +11,8 @@ use crate::congressus::Congressus;
 use crate::congressus::members::Status;
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, CongressusMemberSync, CongressusWebhook, IntegrationPolicy, RefusedInvoice, SyncOutcome,
-    User, UserId, VerenigingId,
+    AuditAction, AuditRecord, CongressusMemberSync, CongressusSync, CongressusWebhook, IntegrationPolicy,
+    RefusedInvoice, SyncOutcome, User, UserId, VerenigingId,
 };
 
 /// The Congressus API key a vereniging gave OpenCash (`docs/ARCHITECTURE.md` 4.4). A vereniging has
@@ -71,14 +71,14 @@ impl CongressusKey {
     }
 
     /// Checks `key` against Congressus and stores it for `actor`'s vereniging, or replaces the
-    /// earlier one, with an audit record.
+    /// earlier one, with an audit record, and queues the invoice and member syncs.
     ///
     /// # Errors
     ///
     /// Returns a `403` unless `actor` may connect integrations, a
     /// [`crate::congressus::CongressusError`] when the key
     /// does not work or Congressus does not answer (nothing is stored then), a
-    /// [`crate::encryption::KeyError`] and the database's error.
+    /// [`crate::encryption::KeyError`], and the database's and the queue's error.
     pub async fn save(actor: &User, key: String, source: &str) -> laravel::Result<Self> {
         actor.authorize(IntegrationPolicy::connect, ()).await?;
         let congressus = Congressus::new(actor.vereniging_id, key);
@@ -121,6 +121,13 @@ impl CongressusKey {
             }
         };
         AuditRecord::write(Some(actor.id), AuditAction::CongressusKeySaved, saved.id, Some(source)).await?;
+        // NOTE: decision on #1151 (owner, 2026-12-20): a saved key syncs at once; the zero delay
+        // replaces the member sync's debounce for this dispatch only.
+        CongressusMemberSync { vereniging }
+            .dispatch()
+            .delay(0.seconds())
+            .await?;
+        CongressusSync { vereniging }.dispatch().await?;
 
         Ok(saved)
     }
