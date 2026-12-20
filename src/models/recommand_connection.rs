@@ -344,7 +344,7 @@ pub fn client_id() -> laravel::Result<String> {
 
 /// Draws a webhook secret of 32 random bytes, as 64 hex characters.
 // NOTE: Recommand docs, "Working with webhooks", "Webhook Fields": `secret` signs deliveries with
-// HMAC SHA-256; 256 bits match the key size of HMAC-SHA256 (RFC 2104 section 3).
+// HMAC SHA-256, so the secret has the 256 bits of a SHA-256 output.
 fn webhook_secret() -> Result<String, RecommandConnectionError> {
     let mut bytes = [0u8; 32];
     SystemRandom::new()
