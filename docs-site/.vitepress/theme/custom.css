@@ -62,3 +62,40 @@
     border: 1px solid var(--vp-c-divider);
     border-radius: 8px;
 }
+
+/*
+ * A mermaid diagram, drawn at build time: its CSS variables take the brand tokens, so one SVG
+ * follows light and dark. Notes get a coral fill with text-colour text, never coral text.
+ */
+.vp-doc .diagram {
+    margin: 16px 0;
+    overflow-x: auto;
+    --tint: color-mix(in oklab, var(--oc-primary) 12%, var(--oc-surface));
+    --mermaid-background: var(--oc-surface);
+    --mermaid-mainBkg: var(--tint);
+    --mermaid-primaryBorderColor: var(--oc-primary);
+    --mermaid-primaryTextColor: var(--oc-text);
+    --mermaid-nodeTextColor: var(--oc-text);
+    --mermaid-stateLabelColor: var(--oc-text);
+    --mermaid-lineColor: color-mix(in oklab, var(--oc-text) 70%, var(--oc-surface));
+    --mermaid-clusterBkg: var(--oc-ground);
+    --mermaid-clusterBorder: color-mix(in oklab, var(--oc-text) 25%, var(--oc-surface));
+    --mermaid-titleColor: var(--oc-text);
+    --mermaid-altBackground: var(--oc-ground);
+    --mermaid-compositeTitleBackground: var(--tint);
+    --mermaid-compositeTitleColor: var(--oc-text);
+    --mermaid-flowchartEdgeLabelColor: var(--oc-text);
+    --mermaid-stateEdgeLabelColor: var(--oc-text);
+    --mermaid-transitionLabelColor: var(--oc-text);
+    --mermaid-actorLineColor: color-mix(in oklab, var(--oc-text) 35%, var(--oc-surface));
+    --mermaid-noteBkgColor: color-mix(in oklab, var(--oc-accent) 22%, var(--oc-surface));
+    --mermaid-noteBorderColor: var(--oc-accent);
+    --mermaid-noteTextColor: var(--oc-text);
+    --mermaid-sequenceNumberColor: var(--oc-surface);
+    --mermaid-dropShadow: none;
+}
+
+.vp-doc .diagram svg {
+    display: block;
+    margin: 0 auto;
+}
