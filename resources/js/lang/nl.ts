@@ -104,7 +104,7 @@ const nl = {
                         'Btw per regel, met het tarief van de boekingsdatum',
                         'Concepten bewaren en later boeken',
                         'Corrigeren met een tegenboeking: een geboekte boeking verandert nooit',
-                        'Overstappen uit een ander pakket met een XAF 4.0-bestand',
+                        'Overstappen uit een ander pakket met een XAF-bestand (4.0 of 3.2)',
                     ],
                     image: 'Een nieuwe boeking Geld uit met de bon ernaast',
                 },
@@ -426,14 +426,14 @@ const nl = {
         xafSize: 'Een XAF-bestand is hoogstens 32 MB.',
         xafInvalid: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
-            return `Dit is geen geldig XAF 4.0-bestand: regel ${line}, ${path || 'het bestand'}.`;
+            return `Dit is geen geldig XAF-bestand: regel ${line}, ${path || 'het bestand'}.`;
         },
         xafUnbalanced: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
             return `Debet en credit zijn niet gelijk: regel ${line}, ${path}.`;
         },
         xafVersion: (version: string) =>
-            `Dit is een XAF ${version}-bestand. Exporteer het opnieuw als XAF 4.0 uit je vorige pakket.`,
+            `Dit is een XAF ${version}-bestand. Exporteer het opnieuw als XAF 4.0 of 3.2 uit je vorige pakket.`,
         xafYear: (date: string) => `Het boekjaar in dit bestand moet eindigen op de dag vóór ${date}.`,
         xafNumberLong: (number: string) => `Rekening ${number} heeft meer dan 6 cijfers.`,
         xafNumberDigits: (number: string) => `Rekening ${number} is geen nummer van alleen cijfers.`,

@@ -101,7 +101,7 @@ const en: Messages = {
                         'Btw per line, at the rate of the booking date',
                         'Save drafts and book them later',
                         'Correct with a reversing entry: a posted entry never changes',
-                        'Switch from another package with an XAF 4.0 file',
+                        'Switch from another package with an XAF file (4.0 or 3.2)',
                     ],
                     image: 'A new Money out entry with its receipt beside it',
                 },
@@ -418,14 +418,14 @@ const en: Messages = {
         xafSize: 'An XAF file is at most 32 MB.',
         xafInvalid: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
-            return `This is no valid XAF 4.0 file: line ${line}, ${path || 'the file'}.`;
+            return `This is no valid XAF file: line ${line}, ${path || 'the file'}.`;
         },
         xafUnbalanced: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
             return `Debit and credit differ: line ${line}, ${path}.`;
         },
         xafVersion: (version: string) =>
-            `This is an XAF ${version} file. Export it again as XAF 4.0 from your previous package.`,
+            `This is an XAF ${version} file. Export it again as XAF 4.0 or 3.2 from your previous package.`,
         xafYear: (date: string) => `The financial year in this file must end the day before ${date}.`,
         xafNumberLong: (number: string) => `Account ${number} has more than 6 digits.`,
         xafNumberDigits: (number: string) => `Account ${number} is no number of digits only.`,
