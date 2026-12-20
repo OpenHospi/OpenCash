@@ -1,0 +1,1 @@
+- A new address for notices of the vereniging also tells the old address.

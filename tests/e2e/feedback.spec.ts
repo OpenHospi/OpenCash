@@ -6,10 +6,12 @@ import { devices, expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
 
-// Every fixture screen in the app's frame; the signup, the MCP consent, the takeover and the admin
-// dashboard stand outside it and have no user menu.
+// Every fixture screen in the app's frame; the signup, the MCP consent, the takeover, the e-mail
+// confirmation link and the admin dashboard stand outside it and have no user menu.
 const appScreens = screens.filter(
-    ({ path }) => path.startsWith('/_fixtures/') && !/^\/_fixtures\/(aanmelden|koppelen|overnemen|beheer)/.test(path),
+    ({ path }) =>
+        path.startsWith('/_fixtures/') &&
+        !/^\/_fixtures\/(aanmelden|koppelen|overnemen|beheer|account\/e-mail)/.test(path),
 );
 
 // The synthetic people and counterparties of the fixtures, and the shapes of an amount, an IBAN and

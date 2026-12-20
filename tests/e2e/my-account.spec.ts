@@ -6,6 +6,25 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { screenshot, signInAsPenningmeester } from './session';
 
+test('a penningmeester changes the name and asks a new e-mail address', async ({ page }, testInfo) => {
+    await signInAsPenningmeester(page, testInfo);
+    await page.goto('/account/profiel');
+    await expect(page.getByRole('heading', { level: 2, name: 'Profiel' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'account-profiel');
+
+    const name = page.getByLabel('Naam');
+    await name.fill('Sam Synthetisch');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Opgeslagen.' })).toBeVisible();
+    await expect(name).toHaveValue('Sam Synthetisch');
+
+    await page.getByLabel('Nieuw e-mailadres').fill('nieuw@example.test');
+    await page.getByRole('button', { name: 'Bevestigingslink sturen' }).click();
+    await expect(page.getByText('We stuurden een link naar nieuw@example.test.', { exact: false })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
 test('a penningmeester makes new recovery codes after a fresh sign-in', async ({ page }, testInfo) => {
     await signInAsPenningmeester(page, testInfo);
     await page.goto('/account/herstelcodes');

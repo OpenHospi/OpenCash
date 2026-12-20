@@ -44,6 +44,7 @@ pub enum MailKind {
     Invitation,
     SignupCode,
     RecoveryCode,
+    EmailConfirmation,
     UnknownDevice,
     FailedSecondFactor,
     PasskeyChanged,
@@ -79,6 +80,7 @@ impl MailKind {
             Self::Invitation
             | Self::SignupCode
             | Self::RecoveryCode
+            | Self::EmailConfirmation
             | Self::UnknownDevice
             | Self::FailedSecondFactor
             | Self::PasskeyChanged

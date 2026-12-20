@@ -9,7 +9,7 @@ Choose **Settings**, **Association**. You see the name of the association, the g
 
 ## Change the name and the general e-mail address
 
-The treasurer and every board member change the name and the **General e-mail address of the association**. Edit them and choose **Save**. Every board member gets an e-mail saying who changed what; the general e-mail address gets it too.
+The treasurer and every board member change the name and the **General e-mail address of the association**. Edit them and choose **Save**. Every board member gets an e-mail saying who changed what; the general e-mail address gets it too, and after a new address the old one as well.
 
 The general e-mail address gets every notice from OpenCash to the board, such as an end date or a message from the OpenCash team. Choose an address that stays with a new board, such as your association's `board@`.
 
