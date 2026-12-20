@@ -14,7 +14,7 @@ OpenCash leest een XAF-bestand alleen in zolang je eerste boekjaar nog geen enke
 - Het **XAF van het laatst afgesloten boekjaar**, voor de beginbalans en de cijfers van vorig jaar.
 - Stap je midden in het boekjaar over, ook het **XAF van dit boekjaar**, tot de dag voor je eerste dag in OpenCash.
 
-Kies bij het exporteren altijd **versie 4.0**. Vanaf 1 januari 2027 accepteert de Belastingdienst alleen XAF 4.0, en OpenCash leest alleen die versie. Biedt je pakket alleen 3.2 of ouder, dan zegt OpenCash dat bij het inlezen.
+Kies bij het exporteren **versie 4.0** als je pakket die heeft, anders **versie 3.2**. OpenCash leest beide. Een bestand van een oudere versie, zoals 3.1 of 2.0, leest OpenCash niet; dat zegt OpenCash bij het inlezen.
 
 ## Het XAF-bestand maken
 

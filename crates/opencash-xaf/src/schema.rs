@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The XSD of XAF 4.0, read from the vendored file, and the validation of a document against it.
+//! The XSD of XAF 4.0, read from the vendored file, the structure of XAF 3.2, and the validation
+//! of a document against either.
 //!
 //! The reader takes the constructs that XSD uses and refuses any other, so a schema it cannot
 //! enforce never loads: global and local elements with `minOccurs` and `maxOccurs`, a
@@ -19,6 +20,10 @@ use thiserror::Error;
 use crate::error::{ErrorKind, XafError};
 use crate::tree::{self, El, Tree, XafElement};
 
+mod v3_2;
+
+pub use v3_2::NAMESPACE_3_2;
+
 /// The XSD of the ODB package XML Auditfile Financieel 4.0.3, vendored under `docs/specs/`.
 pub const XSD: &str = include_str!(
     "../../../docs/specs/belastingdienst/odb/XMLAuditfile-Financieel-XAF-v-4.0.3/XmlAuditfileFinancieel4.0.xsd"
@@ -32,8 +37,9 @@ const XS: &str = "http://www.w3.org/2001/XMLSchema";
 #[error("the XSD holds {0}, which the reader does not enforce")]
 pub struct SchemaError(String);
 
-/// The XSD, read once.
+/// The structure of one XAF version, built once.
 pub struct Schema {
+    namespace: &'static str,
     root: Element,
 }
 
@@ -83,6 +89,38 @@ impl Schema {
         SCHEMA.get_or_init(|| Self::read(XSD)).as_ref().map_err(Clone::clone)
     }
 
+    /// Returns the structure of XAF 3.2, which its functional specification states.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when a pattern of the structure does not compile.
+    pub fn xaf_3_2() -> Result<&'static Self, SchemaError> {
+        static SCHEMA: OnceLock<Result<Schema, SchemaError>> = OnceLock::new();
+        SCHEMA
+            .get_or_init(|| {
+                Ok(Self {
+                    namespace: NAMESPACE_3_2,
+                    root: v3_2::auditfile()?,
+                })
+            })
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    /// Returns the structure the root of `tree` names by its namespace: XAF 3.2, or else XAF 4.0,
+    /// which refuses any other root.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when that structure does not build.
+    pub fn of(tree: &Tree) -> Result<&'static Self, SchemaError> {
+        if tree.root().and_then(|root| root.namespace()) == Some(NAMESPACE_3_2) {
+            Self::xaf_3_2()
+        } else {
+            Self::xaf()
+        }
+    }
+
     fn read(xsd: &str) -> Result<Self, SchemaError> {
         let unsupported = |what: &str| SchemaError(what.to_owned());
         let tree = tree::parse(xsd.as_bytes()).map_err(|error| SchemaError(error.to_string()))?;
@@ -109,6 +147,7 @@ impl Schema {
         }
 
         Ok(Self {
+            namespace: NAMESPACE,
             root: element(root, &types)?,
         })
     }
@@ -123,15 +162,15 @@ impl Schema {
             location: crate::Location::default(),
             kind: ErrorKind::NotXaf,
         })?;
-        if root.name() != self.root.name || root.namespace() != Some(NAMESPACE) {
+        if root.name() != self.root.name || root.namespace() != Some(self.namespace) {
             let older = root
                 .namespace()
-                .filter(|_| root.name() == self.root.name)
+                .filter(|_| root.name() == self.root.name && self.namespace == NAMESPACE)
                 .and_then(older_version);
             return Err(root.error(older.map_or(ErrorKind::NotXaf, ErrorKind::OlderVersion)));
         }
 
-        self.root.validate(root)
+        self.root.validate(root, self.namespace)
     }
 }
 
@@ -148,8 +187,8 @@ fn older_version(namespace: &str) -> Option<String> {
 }
 
 impl Element {
-    fn validate(&self, el: El<'_>) -> Result<(), XafError> {
-        if el.namespace() != Some(NAMESPACE) {
+    fn validate(&self, el: El<'_>, namespace: &str) -> Result<(), XafError> {
+        if el.namespace() != Some(namespace) {
             return Err(el.error(ErrorKind::Namespace));
         }
         if let Some((name, _)) = el.attributes().next() {
@@ -176,7 +215,7 @@ impl Element {
                     while count < particle.max
                         && let Some(child) = children.next_if(|child| child.name() == particle.name)
                     {
-                        particle.validate(child)?;
+                        particle.validate(child, namespace)?;
                         count = count.saturating_add(1);
                     }
                     if count < particle.min {
