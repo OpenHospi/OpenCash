@@ -10,11 +10,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::encryption;
 use crate::models::{
-    Admission, AuditAction, AuditRecord, BankLine, Invitation, InvitationId, Notice, Passkey, PasskeyChange,
-    SignInDomain, User, UserId, VerenigingId,
+    Admission, AuditAction, AuditRecord, BankLine, CongressusKey, CongressusMemberSync, Invitation, InvitationId,
+    Notice, Passkey, PasskeyChange, SignInDomain, User, UserId, VerenigingId,
 };
 use crate::oidc::{Discovery, IdToken, SigningAlg, UserInfo};
 use opencash_bank::Iban;
+
+/// The issuer address of every Microsoft Entra ID tenant, followed by its tenant.
+pub const MICROSOFT: &str = "https://login.microsoftonline.com/";
+/// Google's issuer, for every Google Workspace.
+pub const GOOGLE: &str = "https://accounts.google.com";
 
 /// What kind of issuer a vereniging signs in with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -51,6 +56,13 @@ pub struct Issuer {
     /// Whether the last sign-in through the issuer gave a refresh token; none before the first.
     #[default]
     pub refresh_tokens: Option<bool>,
+    /// The first sign-in or link through the issuer since it was connected; until then it is not
+    /// listed and no domain routes to it.
+    #[default]
+    pub confirmed_at: Option<Timestamp>,
+    /// Whether the last sign-in through the issuer vouched for the address; none before the first.
+    #[default]
+    pub vouches_email: Option<bool>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -134,6 +146,8 @@ impl Issuer {
                     sends_iss: discovery.sends_iss,
                     offline_access: discovery.offline_access,
                     refresh_tokens: None,
+                    confirmed_at: None,
+                    vouches_email: None,
                     client_id,
                     client_secret,
                 })
@@ -166,6 +180,13 @@ impl Issuer {
             }
         };
         AuditRecord::write(Some(actor.id), AuditAction::IssuerConnected, issuer.id, None).await?;
+        // A key saved before the issuer synced without admitting anyone; the members get in now.
+        if kind == IssuerKind::Congressus && CongressusKey::of(vereniging).await?.is_some() {
+            CongressusMemberSync { vereniging }
+                .dispatch()
+                .delay(0.seconds())
+                .await?;
+        }
 
         Ok(issuer)
     }
@@ -182,6 +203,37 @@ impl Issuer {
         issuer.delete().await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::IssuerDisconnected, id, None).await
+    }
+
+    /// Returns the provider the issuer is, for the settings: Congressus, Microsoft Entra ID or Google
+    /// by their fixed issuer hosts, otherwise a generic issuer.
+    pub fn provider(&self) -> &'static str {
+        match self.kind {
+            IssuerKind::Congressus => "congressus",
+            IssuerKind::Generic if self.issuer.starts_with(MICROSOFT) => "microsoft",
+            IssuerKind::Generic if self.issuer == GOOGLE => "google",
+            IssuerKind::Generic => "generic",
+        }
+    }
+
+    /// Records a sign-in or link that worked through the issuer, which lists it and lets its domains
+    /// route, and whether its ID token vouched for the address.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn confirm(&mut self, token: &IdToken) -> laravel::Result<()> {
+        let vouches = token.email_verified || token.email_domain_verified || token.hosted_domain.is_some();
+        if self.confirmed_at.is_some() && self.vouches_email == Some(vouches) {
+            return Ok(());
+        }
+        let confirmed_at = self.confirmed_at.or_else(|| Some(laravel::now().timestamp()));
+        update!(self {
+            confirmed_at,
+            vouches_email: Some(vouches),
+        })
+        .await
+        .map(drop)
     }
 
     /// Returns the client secret.
@@ -214,7 +266,8 @@ impl Issuer {
     ///
     /// Returns the database's error.
     pub async fn saw_refresh_token(&mut self, given: bool) -> laravel::Result<()> {
-        if self.refresh_tokens == Some(given) {
+        // A generic issuer without `offline_access` (Google) is never asked for one.
+        if self.refresh_tokens == Some(given) || (self.kind == IssuerKind::Generic && !self.offline_access) {
             return Ok(());
         }
         update!(self {

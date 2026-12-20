@@ -11,7 +11,8 @@ use laravel::validation::Validate;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use webauthn_rs::prelude::{
-    PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, Webauthn,
+    PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
+    RequestChallengeResponse, Webauthn,
 };
 
 use crate::http::handlers::passkey_sign_in::answer;
@@ -102,6 +103,39 @@ pub(crate) fn platform(agent: &str) -> Option<&'static str> {
 #[derive(Deserialize)]
 struct Removal {
     confirmation: PublicKeyCredential,
+}
+
+/// Starts the fresh sign-in another page asks before it links the issuer's account, and returns its
+/// challenge; none for a user without a passkey.
+///
+/// # Errors
+///
+/// Returns the database's error and a [`PasskeyError`] when a challenge cannot be made.
+pub(crate) async fn start_confirmation(
+    webauthn: &Webauthn,
+    user: &User,
+    session: &Session,
+) -> laravel::Result<Option<RequestChallengeResponse>> {
+    let held: Vec<_> = Passkey::of(user)
+        .await?
+        .into_iter()
+        .map(|(_, credential)| credential)
+        .collect();
+    if held.is_empty() {
+        return Ok(None);
+    }
+    let (options, confirm) = Passkey::start_confirming(webauthn, &held)?;
+    let (_, add) = Passkey::start_adding(webauthn, user, &held).await?;
+    session.put(
+        CEREMONY,
+        Ceremony {
+            confirm: Some(confirm),
+            add,
+            issued: laravel::now().timestamp(),
+        },
+    );
+
+    Ok(Some(options))
 }
 
 /// Shows the user's passkeys, with the challenges to sign in afresh and to create one more. A user

@@ -28,7 +28,7 @@ pub async fn store(
     } else {
         session.forget(account_handovers::ASKED);
     }
-    issuer_sign_in::reauthenticate(&user, &session, &inertia)
+    issuer_sign_in::reauthenticate(&user, false, &session, &inertia)
         .await?
         .or_abort(404)
 }

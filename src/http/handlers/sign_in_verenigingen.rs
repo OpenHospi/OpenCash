@@ -36,7 +36,7 @@ pub async fn store(session: Session, inertia: Inertia, Valid(pick): Valid<Pick>)
     if ListedVereniging::find(pick.vereniging).await?.is_none() {
         invalid!(vereniging => "unknownVereniging");
     }
-    let Some(leave) = issuer_sign_in::leave(pick.vereniging, &session, &inertia).await? else {
+    let Some(leave) = issuer_sign_in::leave(pick.vereniging, false, &session, &inertia).await? else {
         invalid!(vereniging => "unknownVereniging");
     };
 
