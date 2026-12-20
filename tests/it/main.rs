@@ -82,6 +82,7 @@ mod mollie_reconciliation;
 mod mollie_settlement;
 mod mollie_start;
 mod mollie_webhooks;
+mod my_account;
 mod outbound;
 mod overview;
 mod passkey_resets;
