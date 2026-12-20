@@ -1,0 +1,1 @@
+- Recommand: OpenCash registers its own signed webhook when you link and removes it when you unlink, and the page shows the Peppol ID of the team right away. You no longer copy an address and a key into Recommand.

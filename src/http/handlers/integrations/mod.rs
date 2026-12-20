@@ -86,7 +86,7 @@ pub async fn show(
         Integration::Mollie => mollie::details(&user, can_edit, &request_id.to_string(), &request).await?,
         Integration::Ponto => ponto::details(&user).await?,
         Integration::Congressus => congressus::details(user.vereniging_id).await?,
-        Integration::Recommand => recommand::details(&user, can_edit).await?,
+        Integration::Recommand => recommand::details(&user).await?,
         Integration::Mcp => mcp::details(&user).await?,
     };
 

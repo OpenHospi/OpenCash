@@ -2375,7 +2375,7 @@ const en: Messages = {
             roleAddress:
                 "Create the Recommand account on the association's general or board address, so a change of board leaves the link as it is.",
             peppolId: (id: string) => `Receives on ${id}`,
-            noPeppolId: 'No document received yet.',
+            noPeppolId: 'No company in the team receives over Peppol yet.',
             fetchedAt: (at: string) => `Last fetched ${at}`,
             fetchingNow: 'Fetching…',
             fetch: 'Fetch now',
@@ -2389,11 +2389,6 @@ const en: Messages = {
             } as Record<string, string>,
             refused: 'Not read',
             unknownSender: 'Unknown sender',
-            webhook: 'Webhook',
-            webhookWhy:
-                'In Recommand, under Webhooks, make a webhook with this address and this secret, and OpenCash fetches a new invoice at once. Without a webhook OpenCash fetches every day.',
-            webhookUrl: 'Address',
-            webhookSecret: 'Secret',
             disconnectConfirm:
                 'OpenCash revokes its access to the team at Recommand and fetches no more invoices. What was read stays.',
         },

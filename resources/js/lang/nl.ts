@@ -2367,7 +2367,7 @@ const nl = {
             roleAddress:
                 'Maak het Recommand-account aan op het algemene of bestuursadres van de vereniging, zodat een bestuurswissel de koppeling niet raakt.',
             peppolId: (id: string) => `Ontvangt op ${id}`,
-            noPeppolId: 'Nog geen document ontvangen.',
+            noPeppolId: 'Nog geen bedrijf in het team dat via Peppol ontvangt.',
             fetchedAt: (at: string) => `Laatst opgehaald ${at}`,
             fetchingNow: 'Bezig met ophalen…',
             fetch: 'Nu ophalen',
@@ -2381,11 +2381,6 @@ const nl = {
             } as Record<string, string>,
             refused: 'Niet ingelezen',
             unknownSender: 'Onbekende afzender',
-            webhook: 'Webhook',
-            webhookWhy:
-                'Maak in Recommand bij Webhooks een webhook met dit adres en deze sleutel, dan haalt OpenCash een nieuwe factuur direct op. Zonder webhook haalt OpenCash elke dag op.',
-            webhookUrl: 'Adres',
-            webhookSecret: 'Sleutel',
             disconnectConfirm:
                 'OpenCash trekt zijn toegang tot het team bij Recommand in en haalt daarna geen facturen meer op. Wat al ingelezen is, blijft staan.',
         },
