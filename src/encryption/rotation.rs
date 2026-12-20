@@ -56,6 +56,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("ponto_accounts", "iban"),
     ("mollie_transactions", "description"),
     ("congressus_keys", "key"),
+    ("congressus_keys", "member_status_list"),
     ("congressus_webhooks", "signing_secret"),
     ("congressus_invoices", "details"),
     ("issuer_grants", "refresh_token"),

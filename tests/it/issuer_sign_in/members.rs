@@ -654,3 +654,42 @@ async fn the_member_sync_is_queued_in_the_night_slot(app: Application) -> larave
 
     Ok(())
 }
+
+// NOTE: #1054: a page view never calls Congressus; the page shows the statuses the last sync read.
+#[laravel::test]
+async fn the_page_shows_the_statuses_the_sync_read_without_calling_congressus(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let http = fake(&idp, &listed(Vec::new()));
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    let congressus = || {
+        http.recorded()
+            .iter()
+            .filter(|(request, _)| request.url().contains("api.congressus.nl"))
+            .count()
+    };
+    let before = congressus();
+    let page = as_user(app.get("/settings/koppelingen/congressus"), a, &pen).await;
+    let details = page.assert_inertia().prop("details").cloned().expect("the key");
+    assert!(
+        details["members"]["statuses"].is_null(),
+        "nothing before the first sync"
+    );
+    assert_eq!(congressus(), before, "the page made no request");
+
+    sync(a).await?;
+    let read = congressus();
+    let page = as_user(app.get("/settings/koppelingen/congressus"), a, &pen).await;
+    let details = page.assert_inertia().prop("details").cloned().expect("the key");
+
+    assert_eq!(congressus(), read, "the page made no request");
+    let names: Vec<&str> = details["members"]["statuses"]
+        .as_array()
+        .expect("the statuses")
+        .iter()
+        .filter_map(|status| status["name"].as_str())
+        .collect();
+    assert_eq!(names, ["Lid", "Reünist", "Oud-lid"]);
+
+    Ok(())
+}

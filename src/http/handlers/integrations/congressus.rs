@@ -14,10 +14,7 @@ pub(super) async fn details(vereniging: VerenigingId) -> laravel::Result<Value> 
     let Some(key) = CongressusKey::of(vereniging).await? else {
         return Ok(Value::Null);
     };
-    let (statuses, statuses_error) = match key.api().await?.member_statuses().await {
-        Ok(listed) => (Some(listed.items), None),
-        Err(error) => (None, Some(error.key())),
-    };
+    let statuses = key.statuses().await?;
     let issuer = Issuer::of(vereniging)
         .await?
         .is_some_and(|issuer| issuer.kind == IssuerKind::Congressus);
@@ -34,7 +31,6 @@ pub(super) async fn details(vereniging: VerenigingId) -> laravel::Result<Value> 
             .await?,
         "members": {
             "statuses": statuses,
-            "statusesError": statuses_error,
             "chosen": key.member_statuses,
             "signIn": key.members_sign_in,
             "issuer": issuer,

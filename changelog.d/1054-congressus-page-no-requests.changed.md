@@ -1,0 +1,1 @@
+- The Congressus page under Koppelingen shows the member statuses the last member sync read, so opening it no longer calls Congressus.
