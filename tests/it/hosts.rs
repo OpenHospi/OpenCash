@@ -84,6 +84,25 @@ async fn each_host_answers_its_own_routes_and_no_other(app: Application) -> lara
 }
 
 #[laravel::test]
+async fn every_host_lets_the_browser_report_to_sentry_in_the_eu(app: Application) -> laravel::Result<()> {
+    let enforced = [HOSTS[0], HOSTS[1], HOSTS[2], ("APP_DEBUG", "false")];
+    with_own_database(&app, "hosts_csp", 4, &enforced, async |app| {
+        for page in [format!("{SITE}/"), format!("{APP}/sign-in"), format!("{ADMIN}/sign-in")] {
+            let response = app.get(&page).await;
+            let policy = response.header("content-security-policy").expect("a policy");
+            let connect = policy
+                .split(';')
+                .map(str::trim)
+                .find(|directive| directive.starts_with("connect-src"))
+                .expect("a connect-src");
+            assert_eq!(connect, "connect-src 'self' https://*.ingest.de.sentry.io", "{page}");
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
 async fn a_page_links_to_the_other_host_by_its_url_and_to_its_own_by_path(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "hosts_links", 4, &HOSTS, async |app| {
         app.get(format!("{SITE}/functies"))
