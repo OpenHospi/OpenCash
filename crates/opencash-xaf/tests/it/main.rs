@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! Tests of the XAF 4.0 schema check, the writer and the reader.
+//! Tests of the XAF 4.0 and 3.2 structure checks, the writer and the reader.
 
 #![allow(
     clippy::expect_used,
@@ -13,6 +13,7 @@
 
 mod read;
 mod schema;
+mod v3_2;
 mod write;
 
 use std::sync::LazyLock;

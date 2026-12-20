@@ -192,6 +192,14 @@ impl NewEntry {
         }
     }
 
+    /// The accounts of the lines that name no relatie.
+    pub fn unnamed_accounts(&self) -> impl Iterator<Item = AccountId> {
+        self.lines
+            .iter()
+            .filter(|line| line.relatie.is_none())
+            .map(|line| line.account)
+    }
+
     /// Names `relatie` on the lines of `account` that name none, for a source that knows whose
     /// open item it books; posting refuses it when `account` holds no open items.
     #[must_use]

@@ -103,7 +103,7 @@ interface Props {
               date: string | null;
               cents: number | null;
               /** The memoriaal OpenCash proposes for an e-invoice, and whether its VAT is shifted. */
-              purchase?: { form: Draft; reverseCharge: boolean };
+              purchase?: { form: Draft; reverseCharge: 'proposed' | 'open' | null };
           })
         | null;
     /** The recurring booking whose due booking the form books, dated on its due date. */
@@ -233,7 +233,11 @@ export default function Create(props: Props) {
                                         {props.document.purchase?.reverseCharge && (
                                             <Alert>
                                                 <InfoIcon />
-                                                <AlertDescription>{n.reverseCharge}</AlertDescription>
+                                                <AlertDescription>
+                                                    {props.document.purchase.reverseCharge === 'proposed'
+                                                        ? n.reverseChargeProposed
+                                                        : n.reverseCharge}
+                                                </AlertDescription>
                                             </Alert>
                                         )}
                                     </>

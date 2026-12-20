@@ -147,6 +147,7 @@ fn open_pages() -> BTreeSet<String> {
         "/contact",
         "/functies",
         "/over",
+        "/prijzen",
         "/robots.txt",
         "/sitemap.xml",
         "/veiligheid",
