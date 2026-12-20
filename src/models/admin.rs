@@ -105,6 +105,12 @@ pub enum AdminAction {
     LogoApproved,
     /// The team rejected the logo the record names, with a reason; the bestuur hears it by mail.
     LogoRejected,
+    /// The team opened the signup of new verenigingen; the database opens it in the same
+    /// transaction.
+    SignupsOpened,
+    /// The team closed the signup of new verenigingen; the database closes it in the same
+    /// transaction.
+    SignupsClosed,
 }
 
 /// The fixed reason of a rejected signup (`docs/ARCHITECTURE.md` 4.3).

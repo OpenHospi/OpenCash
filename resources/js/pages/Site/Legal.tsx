@@ -10,6 +10,7 @@ import { type Locale, useMessages } from '@/lang';
 
 interface Props {
     publisher: Publisher;
+    signupsOpen: boolean;
     /** A legal text of the repository, read by the server from its own file. */
     text: { markdown: string; lang: Locale; folder: string };
 }

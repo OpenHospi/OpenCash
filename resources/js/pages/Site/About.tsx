@@ -10,7 +10,7 @@ import { useMessages } from '@/lang';
 const outbound = 'inline-flex items-center gap-1.5 self-start font-semibold text-primary underline underline-offset-4';
 
 /** Tells who makes OpenCash, how it is paid for and how decisions are made. */
-export default function About({ publisher }: { publisher: Publisher }) {
+export default function About({ publisher }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const page = t.aboutPage;
     const blocks = [

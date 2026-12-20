@@ -29,7 +29,7 @@ import { IconTile, PageTitle, SiteLayout, Soon, type Publisher } from '@/compone
 import { useMessages } from '@/lang';
 
 /** Shows what OpenCash does now, each part with a screenshot, and what is planned. */
-export default function Features({ publisher }: { publisher: Publisher }) {
+export default function Features({ publisher }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const page = t.featuresPage;
     const groups: { key: keyof typeof page.groups; icon: LucideIcon; image: string; width: number; height: number }[] =
