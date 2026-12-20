@@ -1101,43 +1101,230 @@ async fn a_file_the_reader_refuses_is_refused_with_the_element_that_failed(app: 
     .await
 }
 
-/// A synthetic XAF 3.2 file with the header and general ledger the 3.2 specification describes,
-/// as e-Boekhouden.nl and SnelStart name the version they export.
+/// The closed boekjaar of [`file`] as an XAF 3.2 file in the shape e-Boekhouden.nl and SnelStart
+/// export: RGS codes in the taxonomy, the reserve a mixed account, and the beginbalans as a
+/// journal of period 0.
 const XAF_3_2: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <auditfile xmlns="http://www.auditfiles.nl/XAF/3.2">
 	<header>
-		<fiscalYear>2026</fiscalYear>
+		<fiscalYear>2025-2026</fiscalYear>
 		<startDate>2025-09-01</startDate>
 		<endDate>2026-08-31</endDate>
 		<curCode>EUR</curCode>
-		<dateCreated>2026-12-20</dateCreated>
+		<dateCreated>2026-09-10</dateCreated>
 		<softwareDesc>Pakket</softwareDesc>
 		<softwareVersion>1</softwareVersion>
 	</header>
 	<company>
-		<companyIdent>1</companyIdent>
-		<companyName>Vereniging A</companyName>
+		<companyName>Studievereniging Voorbeeld</companyName>
 		<taxRegistrationCountry>NL</taxRegistrationCountry>
+		<taxRegIdent></taxRegIdent>
 		<generalLedger>
 			<ledgerAccount>
 				<accID>1000</accID>
 				<accDesc>Kas</accDesc>
 				<accTp>B</accTp>
+				<taxonomy>
+					<taxoRef>http://www.nltaxonomie.nl/rgs/nt11/rgs/20160919.a/dictionary/rekeningen</taxoRef>
+					<entryPoint>
+						<entryPointRef>rgs</entryPointRef>
+						<conceptRef>BLimKasKas</conceptRef>
+					</entryPoint>
+				</taxonomy>
+			</ledgerAccount>
+			<ledgerAccount>
+				<accID>1100</accID>
+				<accDesc>Bank</accDesc>
+				<accTp>B</accTp>
+				<taxonomy>
+					<taxoRef>http://www.nltaxonomie.nl/rgs/nt11/rgs/20160919.a/dictionary/rekeningen</taxoRef>
+					<entryPoint>
+						<entryPointRef>rgs</entryPointRef>
+						<conceptRef>BLimBanRba</conceptRef>
+					</entryPoint>
+				</taxonomy>
+			</ledgerAccount>
+			<ledgerAccount>
+				<accID>0500</accID>
+				<accDesc>Algemene reserve</accDesc>
+				<accTp>M</accTp>
+				<taxonomy>
+					<taxoRef>http://www.nltaxonomie.nl/rgs/nt11/rgs/20160919.a/dictionary/rekeningen</taxoRef>
+					<entryPoint>
+						<entryPointRef>rgs</entryPointRef>
+						<conceptRef>BEivOvrAlr</conceptRef>
+					</entryPoint>
+				</taxonomy>
+			</ledgerAccount>
+			<ledgerAccount>
+				<accID>1400</accID>
+				<accDesc>Crediteuren</accDesc>
+				<accTp>B</accTp>
+				<taxonomy>
+					<taxoRef>http://www.nltaxonomie.nl/rgs/nt11/rgs/20160919.a/dictionary/rekeningen</taxoRef>
+					<entryPoint>
+						<entryPointRef>rgs</entryPointRef>
+						<conceptRef>BSchCreHac</conceptRef>
+					</entryPoint>
+				</taxonomy>
+			</ledgerAccount>
+			<ledgerAccount>
+				<accID>8000</accID>
+				<accDesc>Contributie</accDesc>
+				<accTp>P</accTp>
+				<taxonomy>
+					<taxoRef>http://www.nltaxonomie.nl/rgs/nt11/rgs/20160919.a/dictionary/rekeningen</taxoRef>
+					<entryPoint>
+						<entryPointRef>rgs</entryPointRef>
+						<conceptRef>WOvbSgbBvlBvl</conceptRef>
+					</entryPoint>
+				</taxonomy>
+			</ledgerAccount>
+			<ledgerAccount>
+				<accID>4210</accID>
+				<accDesc>Kosten Acie</accDesc>
+				<accTp>P</accTp>
+				<taxonomy>
+					<taxoRef>http://www.nltaxonomie.nl/rgs/nt11/rgs/20160919.a/dictionary/rekeningen</taxoRef>
+					<entryPoint>
+						<entryPointRef>rgs</entryPointRef>
+						<conceptRef>WBedAlkOal</conceptRef>
+					</entryPoint>
+				</taxonomy>
+			</ledgerAccount>
+			<ledgerAccount>
+				<accID>4999</accID>
+				<accDesc>Diverse kosten</accDesc>
+				<accTp>P</accTp>
 			</ledgerAccount>
 		</generalLedger>
+		<transactions>
+			<linesCount>9</linesCount>
+			<totalDebit>1650.00</totalDebit>
+			<totalCredit>1650.00</totalCredit>
+			<journal>
+				<jrnID>BEG</jrnID>
+				<desc>Beginbalans</desc>
+				<jrnTp>O</jrnTp>
+				<transaction>
+					<nr>0</nr>
+					<desc>Beginbalans</desc>
+					<periodNumber>0</periodNumber>
+					<trDt>2025-09-01</trDt>
+					<trLine><nr>1</nr><accID>1000</accID><docRef>Beginbalans</docRef><effDate>2025-09-01</effDate><amnt>100.00</amnt><amntTp>D</amntTp></trLine>
+						<trLine><nr>2</nr><accID>1100</accID><docRef>Beginbalans</docRef><effDate>2025-09-01</effDate><amnt>900.00</amnt><amntTp>D</amntTp></trLine>
+						<trLine><nr>3</nr><accID>0500</accID><docRef>Beginbalans</docRef><effDate>2025-09-01</effDate><amnt>1000.00</amnt><amntTp>C</amntTp></trLine>
+				</transaction>
+			</journal>
+			<journal>
+				<jrnID>MEM</jrnID>
+				<desc>Memoriaal</desc>
+				<jrnTp>M</jrnTp>
+				<transaction>
+					<nr>1</nr>
+					<desc>Contributie</desc>
+					<periodNumber>7</periodNumber>
+					<trDt>2026-03-01</trDt>
+					<trLine><nr>1</nr><accID>1100</accID><docRef>Contributie</docRef><effDate>2026-03-01</effDate><amnt>500.00</amnt><amntTp>D</amntTp></trLine>
+						<trLine><nr>2</nr><accID>8000</accID><docRef>Contributie</docRef><effDate>2026-03-01</effDate><amnt>500.00</amnt><amntTp>C</amntTp></trLine>
+				</transaction>
+				<transaction>
+					<nr>2</nr>
+					<desc>Acie</desc>
+					<periodNumber>7</periodNumber>
+					<trDt>2026-03-01</trDt>
+					<trLine><nr>1</nr><accID>4210</accID><docRef>Acie</docRef><effDate>2026-03-01</effDate><amnt>120.00</amnt><amntTp>D</amntTp></trLine>
+						<trLine><nr>2</nr><accID>1100</accID><docRef>Acie</docRef><effDate>2026-03-01</effDate><amnt>120.00</amnt><amntTp>C</amntTp></trLine>
+				</transaction>
+				<transaction>
+					<nr>3</nr>
+					<desc>Diversen</desc>
+					<periodNumber>7</periodNumber>
+					<trDt>2026-03-01</trDt>
+					<trLine><nr>1</nr><accID>4999</accID><docRef>Diversen</docRef><effDate>2026-03-01</effDate><amnt>30.00</amnt><amntTp>D</amntTp></trLine>
+						<trLine><nr>2</nr><accID>1400</accID><docRef>Diversen</docRef><effDate>2026-03-01</effDate><amnt>30.00</amnt><amntTp>C</amntTp></trLine>
+				</transaction>
+			</journal>
+		</transactions>
 	</company>
 </auditfile>
 "#;
 
-// NOTE: #1178: e-Boekhouden.nl and SnelStart name XAF 3.2 on their help pages
+// NOTE: #1180: e-Boekhouden.nl and SnelStart offer only XAF 3.2 (docs/research/switching-packages.md),
+// so a 3.2 file reads in as a 4.0 file of the same year does.
+#[laravel::test]
+async fn a_3_2_file_reads_in_as_its_4_0_counterpart(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    upload(&app, a, &pen, XAF_3_2.as_bytes().to_vec())
+        .await
+        .assert_redirect_to("/beginbalans");
+    app.get("/beginbalans")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Beginbalans/Show")
+        .equals("xaf.files.0.fiscalYear", "2025-2026")
+        .equals("xaf.files.0.kind", "afgesloten")
+        .equals("xaf.switchedOn", "2026-09-01")
+        .equals("xaf.result", 35_000)
+        .has_count("xaf.rows", 7)
+        .equals("xaf.rows.2.opening", 128_000)
+        .equals("xaf.rows.4.rgsCode", "WBedAlkOal")
+        .equals("xaf.rows.5.rgsCode", Value::Null);
+
+    a.scope(async || {
+        let switch = XafSwitch::query().first_or_fail().await?;
+        let mut numbers = Vec::new();
+        for mapping in switch.mappings().await? {
+            numbers.push((
+                mapping.acc_id,
+                match mapping.account {
+                    Some(id) => Some(number_of(id).await?),
+                    None => None,
+                },
+            ));
+        }
+        assert_eq!(
+            numbers,
+            [
+                ("0500".to_owned(), Some("0500".to_owned())),
+                ("1000".to_owned(), Some("1000".to_owned())),
+                ("1100".to_owned(), Some("1100".to_owned())),
+                ("1400".to_owned(), Some("1400".to_owned())),
+                ("4210".to_owned(), Some("4090".to_owned())),
+                ("4999".to_owned(), None),
+                ("8000".to_owned(), Some("8000".to_owned())),
+            ]
+        );
+        Ok(())
+    })
+    .await
+}
+
+/// A synthetic XAF 3.1 file, as SnelStart offers next to 3.2.
+const XAF_3_1: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<auditfile xmlns="http://www.auditfiles.nl/XAF/3.1">
+	<header>
+		<fiscalYear>2026</fiscalYear>
+		<startDate>2025-09-01</startDate>
+		<endDate>2026-08-31</endDate>
+		<curCode>EUR</curCode>
+	</header>
+</auditfile>
+"#;
+
+// NOTE: #1178: SnelStart also offers XAF 3.1 and e-Boekhouden.nl 2.0
 // (docs/research/switching-packages.md), so the refusal says which version came and which to send.
 #[laravel::test]
 async fn an_older_xaf_is_refused_with_its_version(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
 
-    upload(&app, a, &pen, XAF_3_2.as_bytes().to_vec())
+    upload(&app, a, &pen, XAF_3_1.as_bytes().to_vec())
         .await
-        .assert_invalid_messages(&[("closed", "xafVersion|3.2")]);
+        .assert_invalid_messages(&[("closed", "xafVersion|3.1")]);
 
     a.scope(async || {
         assert_eq!(XafSwitch::query().count().await?, 0);

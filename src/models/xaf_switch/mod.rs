@@ -204,7 +204,9 @@ impl XafSwitch {
     pub async fn read_in(actor: &User, upload: Upload<'_>) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
-        let boekjaar = startable(vereniging).await?;
+        let Some(boekjaar) = startable(vereniging).await? else {
+            invalid!(files => "xafStarted");
+        };
         if upload.closed.is_none() && upload.current.is_none() {
             invalid!(files => "xafNoFile");
         }
@@ -408,7 +410,11 @@ impl XafLine {
 
 /// Finds the first boekjaar of `vereniging` when a switch may still start it: open, and without
 /// an entry.
-async fn startable(vereniging: VerenigingId) -> laravel::Result<Boekjaar> {
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn startable(vereniging: VerenigingId) -> laravel::Result<Option<Boekjaar>> {
     let boekjaar = first_boekjaar(vereniging).await?;
     let id = boekjaar.id;
     let booked = db::query!(
@@ -416,11 +422,8 @@ async fn startable(vereniging: VerenigingId) -> laravel::Result<Boekjaar> {
     )
     .scalar::<bool>()
     .await?;
-    if boekjaar.state != BoekjaarState::Open || booked != Some(false) {
-        invalid!(files => "xafStarted");
-    }
 
-    Ok(boekjaar)
+    Ok((boekjaar.state == BoekjaarState::Open && booked == Some(false)).then_some(boekjaar))
 }
 
 /// Reads one file, a refusal on its own field.

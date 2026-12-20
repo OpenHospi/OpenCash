@@ -13,6 +13,7 @@ pub enum Integration {
     Mollie,
     Ponto,
     Congressus,
+    Mcp,
 }
 
 /// The group a card stands in on the catalogue.
@@ -22,20 +23,22 @@ pub enum Kind {
     Betalingen,
     Bank,
     Leden,
+    Assistenten,
 }
 
-/// How the Koppelen button connects: a redirect to the provider's consent, or a dialog that takes
-/// an API key.
+/// How the Koppelen button connects: a redirect to the provider's consent, a dialog that takes
+/// an API key, or the switch on its page that lets clients connect to OpenCash.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Connect {
     Redirect,
     ApiKey,
+    Switch,
 }
 
 impl Integration {
     /// Every integration, in the order of the catalogue.
-    pub const ALL: [Self; 3] = [Self::Mollie, Self::Ponto, Self::Congressus];
+    pub const ALL: [Self; 4] = [Self::Mollie, Self::Ponto, Self::Congressus, Self::Mcp];
 
     /// Returns the lowercase name, as in the address of its page.
     #[must_use]
@@ -44,6 +47,7 @@ impl Integration {
             Self::Mollie => "mollie",
             Self::Ponto => "ponto",
             Self::Congressus => "congressus",
+            Self::Mcp => "mcp",
         }
     }
 
@@ -54,6 +58,7 @@ impl Integration {
             Self::Mollie => Kind::Betalingen,
             Self::Ponto => Kind::Bank,
             Self::Congressus => Kind::Leden,
+            Self::Mcp => Kind::Assistenten,
         }
     }
 
@@ -63,6 +68,7 @@ impl Integration {
         match self {
             Self::Mollie | Self::Ponto => Connect::Redirect,
             Self::Congressus => Connect::ApiKey,
+            Self::Mcp => Connect::Switch,
         }
     }
 
@@ -73,6 +79,7 @@ impl Integration {
             Self::Mollie => "Settings/Koppelingen/Mollie",
             Self::Ponto => "Settings/Koppelingen/Ponto",
             Self::Congressus => "Settings/Koppelingen/Congressus",
+            Self::Mcp => "Settings/Koppelingen/Mcp",
         }
     }
 }

@@ -13,6 +13,7 @@ mod invitation;
 mod known_device;
 mod kvk_extract;
 mod leaving;
+mod mcp;
 mod notice;
 mod passkey;
 mod ponto_consent;
@@ -20,6 +21,7 @@ mod retention;
 mod second_factor;
 mod signup;
 mod takeover;
+mod vereniging_details;
 
 pub use agreement::{AgreementMail, AgreementMailing};
 pub use boekjaar::{Reopened, ReopenedMail, ReopenedNotice};
@@ -30,6 +32,7 @@ pub use invitation::{InvitationMail, SendInvitation};
 pub use known_device::{UnknownDeviceMail, UnknownDeviceNotice};
 pub use kvk_extract::{TeamKvkExtractMail, TeamKvkExtractNotice};
 pub use leaving::{DeletionConfirmedMail, LeavingMail, LeavingNotice};
+pub use mcp::{McpSwitchNotice, McpSwitchedMail};
 pub use notice::{NoticeMail, NoticeMailingJob};
 pub use passkey::{HardwareKeyMail, HardwareKeyNotice, PasskeyChangedMail, PasskeyNotice, RecoveryCodeMail};
 pub use ponto_consent::{PontoConsentMail, PontoConsentNotice};
@@ -39,6 +42,7 @@ pub use signup::{SignupCodeMail, TeamSignupMail, TeamSignupNotice};
 pub use takeover::{
     TakeoverMailing, TakeoverObjectedMail, TakeoverRequestedMail, TeamTakeoverMail, TeamTakeoverNotice,
 };
+pub use vereniging_details::{VerenigingDetailsMail, VerenigingDetailsNotice};
 
 use std::net::Ipv4Addr;
 use std::time::Duration;

@@ -188,6 +188,8 @@ pub enum AuditAction {
     /// A bestuurslid set the last day before the vereniging leaves OpenCash; the subject is the
     /// vereniging.
     LeaveDateSet,
+    /// A bestuurslid changed the name or the address for notices; the subject is the vereniging.
+    VerenigingDetailsChanged,
     /// A bestuurslid withdrew the end date; the subject is the vereniging.
     LeaveDateWithdrawn,
     /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
@@ -431,6 +433,11 @@ pub enum AuditAction {
     McpGrantRevoked,
     /// The client revoked an access token; the subject is the token.
     McpAccessTokenRevoked,
+    /// The penningmeester switched the MCP-koppeling on; the subject is the vereniging.
+    McpSwitchedOn,
+    /// The penningmeester switched the MCP-koppeling off, which ended every grant; the subject is
+    /// the vereniging.
+    McpSwitchedOff,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

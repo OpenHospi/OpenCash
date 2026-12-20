@@ -21,9 +21,7 @@ use laravel::validation::invalid;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::encryption;
-use crate::models::{
-    AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, Relatie, User, UserId, VerenigingId,
-};
+use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
 use crate::scan::{self, ScanError};
 use opencash_money::Cents;
 
@@ -191,6 +189,8 @@ pub struct Document {
     /// Whether the document is current with no end yet ("nog lopend").
     #[default]
     pub current_open: bool,
+    /// The bytes its file and preview pages take in the file storage, encrypted.
+    pub stored_bytes: i64,
     /// The seller and number of an e-invoice, encrypted as record `documents/<id>/invoice_key`.
     pub invoice_key: Option<Vec<u8>>,
     /// The blind index of `invoice_key`, unique per vereniging.
@@ -347,17 +347,19 @@ impl Document {
     // NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": the type comes from the
     // contents, and the kept file is written again by OpenCash, so nothing of the upload runs.
     async fn decode(upload: Upload) -> Result<ReadUpload, DocumentError> {
+        let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
+        let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
         let read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable> = match upload.kind.as_deref() {
             Some("application/pdf") => preview::pdf,
             Some("image/jpeg" | "image/png" | "image/webp") => |bytes, _| preview::photo(&bytes),
             Some("image/heif") => |bytes, _| preview::heic(&bytes),
             // NOTE: laravel-rust 0.4 validation.md, "Files": the bytes name XML by its declaration,
-            // and only a UBL invoice or credit note of EN 16931 reads as one.
+            // which XML 1.0 section 2.8 makes optional, so text that opens with a UBL root is XML
+            // too; only a UBL invoice or credit note of EN 16931 reads as one.
             Some("text/xml") => preview::einvoice,
+            None if opencash_ubl::opens_as_ubl(&bytes) => preview::einvoice,
             _ => return Err(DocumentError::Kind),
         };
-        let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
-        let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
         scan::check(&bytes).await?;
         let decoding = laravel::resolve::<Decoding>()
             .await
@@ -384,8 +386,7 @@ impl Document {
     }
 
     /// Keeps uploads as documents of `actor`'s vereniging, linked to `entry` when given. Every
-    /// file is read before the first is kept, so a slow file holds no lock the others took. The
-    /// seller of an e-invoice becomes a relatie when the penningmeester uploads it.
+    /// file is read before the first is kept, so a slow file holds no lock the others took.
     ///
     /// # Errors
     ///
@@ -407,15 +408,8 @@ impl Document {
             reads.push(Self::read(file).await?);
         }
         let mut documents = Vec::with_capacity(reads.len());
-        let adds_relaties = actor.can(LedgerPolicy::configure, ()).await?;
         for read in &reads {
             documents.push(Self::keep(actor, read, entry).await?);
-            // Only the penningmeester adds a relatie; for anyone else the booking finds it later.
-            if let Some(invoice) = read.kept.invoice.as_deref()
-                && adds_relaties
-            {
-                Relatie::for_seller(actor, &invoice.seller).await?;
-            }
         }
 
         Ok(documents)
@@ -445,6 +439,21 @@ impl Document {
             Some(invoice) => Some(Received::of(vereniging, id, invoice).await?),
             None => None,
         };
+        let files = kept
+            .original
+            .iter()
+            .map(|original| ("original".to_owned(), original))
+            .chain(
+                kept.pages
+                    .iter()
+                    .enumerate()
+                    .map(|(index, page)| ((index + 1).to_string(), page)),
+            );
+        let mut sealed = Vec::with_capacity(kept.pages.len() + 1);
+        for (file, plaintext) in files {
+            let bytes = encryption::encrypt(vereniging, &encryption::record("documents", id, &file), plaintext).await?;
+            sealed.push((file, bytes));
+        }
         let created = create!(Self {
             id,
             vereniging_id: vereniging,
@@ -458,6 +467,7 @@ impl Document {
             counterparty: invoice.as_ref().map(|invoice| invoice.counterparty.clone()),
             invoice_key: invoice.as_ref().map(|invoice| invoice.key.clone()),
             invoice_key_index: invoice.map(|invoice| invoice.index),
+            stored_bytes: i64::try_from(sealed.iter().map(|(_, bytes)| bytes.len()).sum::<usize>())?,
         })
         .await;
         let document = match created {
@@ -474,11 +484,8 @@ impl Document {
                 Ok(())
             })?;
         }
-        if let Some(original) = &kept.original {
-            document.put("original", original).await?;
-        }
-        for (index, page) in kept.pages.iter().enumerate() {
-            document.put(&(index + 1).to_string(), page).await?;
+        for (file, bytes) in sealed {
+            storage::put(&document.path(&file), bytes).await?;
         }
         AuditRecord::write(Some(actor.id), AuditAction::DocumentUploaded, id.into(), None).await?;
         if entry.is_some() {
@@ -769,7 +776,8 @@ impl Document {
     }
 
     /// Empties page `number` of the PDF as it came and replaces its preview, when it has one, with a
-    /// white page of its size; a photo's one page is its whole file.
+    /// white page of its size, and records the size the files now take; a photo's one page is its
+    /// whole file.
     ///
     /// # Errors
     ///
@@ -794,10 +802,24 @@ impl Document {
             }
         }
 
-        match blank {
-            Some(blank) => self.put(&page, &blank).await,
-            None => Ok(()),
+        if let Some(blank) = blank {
+            self.put(&page, &blank).await?;
         }
+        let mut stored_bytes = 0;
+        for file in std::iter::once("original".to_owned()).chain((1..=self.pages).map(|page| page.to_string())) {
+            stored_bytes += match storage::size(&self.path(&file)).await {
+                Err(error) if error.is::<NotFound>() => 0,
+                size => size?,
+            };
+        }
+        let (vereniging, id, stored_bytes) = (self.vereniging_id, self.id, i64::try_from(stored_bytes)?);
+        db::query!(
+            "UPDATE documents SET stored_bytes = {stored_bytes} WHERE vereniging_id = {vereniging} AND id = {id}"
+        )
+        .update()
+        .await?;
+
+        Ok(())
     }
 
     /// Moves the stored file and preview pages to the vereniging's current data key, during a data

@@ -5,8 +5,9 @@
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 
-const PAGES: [(&str, &str, &str); 13] = [
+const PAGES: [(&str, &str, &str); 14] = [
     ("/functies", "Site/Features", "Functies"),
+    ("/prijzen", "Site/Pricing", "Prijzen"),
     ("/veiligheid", "Site/Security", "Veiligheid en privacy"),
     ("/over", "Site/About", "Over OpenCash"),
     ("/contact", "Site/Contact", "Contact"),
@@ -232,4 +233,23 @@ async fn security_txt_follows_rfc_9116(app: Application) {
     let now = laravel::now().timestamp();
     assert!(expires > now);
     assert!(expires < now + laravel::time::SignedDuration::from_hours(365 * 24));
+}
+
+#[laravel::test]
+async fn the_pricing_page_shows_the_running_costs_with_btw_and_a_total_that_adds_up(app: Application) {
+    // NOTE: 21% btw per line, half up: 1099 -> 1330, 649 -> 785; the domain's 699 a year is 846
+    // with btw, 70.5 a month, half up 71. The total is the sum of the lines: 2971.
+    app.get("/prijzen")
+        .await
+        .assert_inertia()
+        .component("Site/Pricing")
+        .equals("prices.checked", "2026-12-20")
+        .equals("prices.hetzner_app", 1099)
+        .equals("prices.app", 1330)
+        .equals("prices.vault", 785)
+        .equals("prices.storage", 785)
+        .equals("prices.domain_year_incl", 846)
+        .equals("prices.domain_month", 71)
+        .equals("prices.total", 1330 + 785 + 785 + 71)
+        .equals("prices.congressus_plus", 4400);
 }

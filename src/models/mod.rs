@@ -70,6 +70,7 @@ mod takeover;
 mod user;
 mod user_session;
 mod vereniging;
+pub mod vereniging_details;
 pub mod vereniging_logo;
 pub mod xaf_switch;
 mod year_end;
@@ -78,8 +79,8 @@ pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use address_list::{AddressList, ListError};
 pub use admin::{
-    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminLogo, AdminNotice, AdminQuestion, AdminRole,
-    AdminTakeoverRequest, AdminVereniging, RejectionReason,
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminLogo, AdminNotice,
+    AdminQuestion, AdminRole, AdminTakeoverRequest, AdminVereniging, RejectionReason,
 };
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
@@ -141,8 +142,8 @@ pub use kvk_extract::{KvkExtract, KvkExtractPolicy};
 pub use leaving::{ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
 pub use locale::Locale;
 pub use mcp_grant::{
-    Issued, McpGrant, McpGrantId, McpToken, OAuthAnswer, OAuthError, RandomError, Redemption, Refresh, TokenKind,
-    switched_on,
+    Issued, McpConnection, McpGrant, McpGrantId, McpGrantPolicy, McpToken, OAuthAnswer, OAuthError, RandomError,
+    Redemption, Refresh, TokenKind, switch_mcp, switched_on,
 };
 pub use mollie_automatic::MollieAutomatic;
 pub use mollie_connection::{
@@ -194,6 +195,7 @@ pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,
 };
+pub use vereniging_details::VerenigingPolicy;
 pub use vereniging_logo::{LogoDecision, LogoError, LogoPolicy, VerenigingLogo};
 pub use xaf_switch::{
     XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,

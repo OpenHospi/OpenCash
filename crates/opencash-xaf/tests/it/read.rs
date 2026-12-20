@@ -372,3 +372,13 @@ fn refuses_a_second_btw_code_on_one_line() {
 
     refused_at(&xml, ErrorKind::SecondVatCode, "trLine[2]/vat[2]/vatID");
 }
+
+#[test]
+fn refuses_a_journal_id_twice() {
+    // NOTE: XMLAuditfileFinancieel_4.0_FunHie, journal/jrnID: "Unieke dagboekcode".
+    let xml = ODB_TEST.replace("\r\n", "\n");
+    let journal = &xml[xml.find("<journal>").unwrap()..xml.find("</journal>").unwrap() + "</journal>".len()];
+    let xml = edit(&xml, journal, &format!("{journal}\n{journal}"));
+
+    refused_at(&xml, ErrorKind::Duplicate, "journal[2]/jrnID");
+}

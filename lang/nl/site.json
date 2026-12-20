@@ -7,6 +7,10 @@
         "title": "Functies",
         "description": "Wat OpenCash doet: boeken, declaraties, de bank, kostenplaatsen en begroting, rapporten, rollen, documenten en koppelingen. En wat er nog komt."
     },
+    "prijzen": {
+        "title": "Prijzen",
+        "description": "OpenCash is gratis, voor altijd. Wat koppelingen als Mollie, Ponto en Congressus kosten, betaal je aan de aanbieder zelf."
+    },
     "veiligheid": {
         "title": "Veiligheid en privacy",
         "description": "Een eigen sleutel per vereniging, geen toegang voor het OpenCash-team, hosting in de EU en inloggen zonder wachtwoord."

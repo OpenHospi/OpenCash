@@ -12,9 +12,9 @@ use opencash_money::{Amount, Balance, Cents, Side, Signed};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId, DocumentId, Kostenplaats,
-    KostenplaatsId, NewEntry, NewLine, PostingError, RecurringBookingId, Relatie, RelatieId, Subkostenplaats,
-    SubkostenplaatsId, Vereniging, VerenigingId, relatie,
+    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId, Document, DocumentId,
+    Kostenplaats, KostenplaatsId, LedgerPolicy, NewEntry, NewLine, PostingError, RecurringBookingId, Relatie,
+    RelatieId, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, relatie,
 };
 use crate::rules::{BtwForm, BtwTarief, BtwTariefKind};
 
@@ -201,42 +201,104 @@ impl Draft {
     }
 }
 
-/// The booking OpenCash proposes for a received e-invoice, and whether its VAT is shifted to the
-/// vereniging, which the proposal leaves to the penningmeester.
+/// The booking OpenCash proposes for a received e-invoice, and how it treats btw that the invoice
+/// shifts to the vereniging.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Purchase {
     pub form: Draft,
-    pub reverse_charge: bool,
+    pub reverse_charge: Option<ReverseCharge>,
+}
+
+/// What the proposal does with btw shifted to the vereniging (category AE or K).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReverseCharge {
+    /// The proposal books it at the general tariff, for the penningmeester to check.
+    Proposed,
+    /// The proposal leaves its rubriek and btw to the penningmeester.
+    Open,
+}
+
+/// The prefixes of the btw identification numbers of the member states of the European Union.
+// NOTE: Richtlijn 2006/112/EG art. 215: the ISO 3166 alpha-2 code of the member state, or EL for
+// Greece; the member states are those of the Publications Office country table in
+// docs/specs/eu-vocabularies/, which a test in booking/tests.rs compares this list with.
+const EU_PREFIXES: [&str; 28] = [
+    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU",
+    "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
+];
+
+/// The rubriek of the aangifte the vereniging states btw shifted to it in, by the category of the
+/// breakdown and the btw identification number of the seller (BT-31), or `None` when the invoice
+/// does not tell.
+// NOTE: Wet OB 1968 art. 1 onder b, art. 12 lid 2 to 5 and art. 17a: for an intracommunautaire
+// verwerving and for verlegde btw the buyer owes the btw. Belastingdienst, "Verlegde btw aftrekken"
+// (rubriek 2a for a seller in the Netherlands), "Aangifte doen van goederen en diensten uit een
+// ander EU-land" (rubriek 4b) and "Btw-aangifte als u diensten afneemt van leveranciers uit landen
+// buiten de EU" (rubriek 4a), vendored in docs/specs/belastingdienst/pages/. EN 16931 BR-AE-02 and
+// BR-IC-02 make the seller's btw identification number mandatory for both categories.
+fn shifted_rubriek(category: opencash_ubl::VatCategory, seller: &opencash_ubl::Seller) -> Option<&'static str> {
+    use opencash_ubl::VatCategory;
+    match category {
+        VatCategory::IntraCommunity => Some("4b"),
+        VatCategory::ReverseCharge => {
+            let vat_id = seller.vat_id.as_deref()?.trim_start();
+            let prefix = vat_id.get(..2)?.to_ascii_uppercase();
+            if !prefix.bytes().all(|byte| byte.is_ascii_uppercase()) {
+                return None;
+            }
+            Some(match prefix.as_str() {
+                "NL" => "2a",
+                eu if EU_PREFIXES.contains(&eu) => "4b",
+                _ => "4a",
+            })
+        }
+        _ => None,
+    }
 }
 
 impl Purchase {
     /// Proposes the memoriaal of a received e-invoice on its issue date: a cost line per VAT
-    /// breakdown, for the penningmeester to give an account, the deductible VAT on Te vorderen btw
-    /// and the total on the crediteuren under the seller's relatie. A credit note takes the other
-    /// sides. Nothing is booked.
+    /// breakdown, for the penningmeester to give an account, the deductible VAT on Te vorderen btw,
+    /// btw shifted to the vereniging in its rubriek, a prepaid amount against Vooruitbetaalde
+    /// kosten, a rounding amount on a line of its own, and the amount due on the crediteuren under
+    /// the seller's relatie when the vereniging has one. A credit note takes the other sides.
+    /// Nothing is booked and no relatie is added.
     ///
     /// # Errors
     ///
     /// Returns the database's error and a [`KeyError`](crate::encryption::KeyError).
     // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the voorbelasting is the VAT the invoice states, so
     // each rate books its BT-117 as it stands; without btw-plicht nothing is deducted and the VAT
-    // is part of the cost. Reverse charge (art. 12 lid 2, category AE) and an intra-community
-    // acquisition (K) state no VAT, so their cost line waits for the penningmeester's rubriek.
+    // is part of the cost. Btw shifted to the vereniging is computed by it (art. 15 lid 1 onder b
+    // and c 2°) at the general tariff of art. 9 lid 1, which the penningmeester may change
+    // (Belastingdienst: "Controleer welk tarief van toepassing is"). EN 16931 BR-CO-16: the amount
+    // due is BT-112 − BT-113 + BT-114.
     pub async fn of(vereniging: VerenigingId, invoice: &opencash_ubl::Invoice) -> laravel::Result<Self> {
         use opencash_ubl::{Kind, VatCategory};
         let date = invoice.issued_on;
         let accounts = Account::bookable(vereniging, date).await?;
-        // The account with the lowest number under the code, as the chart lists it.
-        let first = |rgs: &str| {
+        // The account with the lowest number on or under the code, as the chart lists it.
+        let first = |rgs: &str, exact: bool| {
             accounts
                 .iter()
-                .find(|account| account.rgs_code.starts_with(rgs))
+                .find(|account| {
+                    if exact {
+                        account.rgs_code == rgs
+                    } else {
+                        account.rgs_code.starts_with(rgs)
+                    }
+                })
                 .map(|account| account.id)
         };
-        let voorbelasting = first("BSchBepBoo");
-        let crediteuren = first(relatie::CREDITEUREN);
+        // The btw report counts only lines on these two codes as btw.
+        let voorbelasting = first("BSchBepBoo", true);
+        let te_betalen = first("BSchBepBtw", true);
+        let crediteuren = first(relatie::CREDITEUREN, false);
+        let vooruitbetaald = first("BVorOvaVan", false);
         let plichtig = BtwStatus::plichtig_on(vereniging, date).await?;
+        let general = BtwTarief::on(BtwTariefKind::Hoog, date);
         let debit = invoice.kind == Kind::Invoice;
         let line = |account, cents: Cents, rubriek: Option<&str>, relatie| {
             // A negative amount, as a corrective invoice may state, books on the other side.
@@ -256,10 +318,33 @@ impl Purchase {
                 relatie,
             }
         };
-        let mut lines = Vec::with_capacity(invoice.breakdown.len().saturating_mul(2).saturating_add(1));
-        let mut reverse_charge = false;
+        let mut lines = Vec::with_capacity(invoice.breakdown.len().saturating_mul(3).saturating_add(3));
+        let mut reverse_charge = None;
         for row in &invoice.breakdown {
-            reverse_charge |= matches!(row.category, VatCategory::ReverseCharge | VatCategory::IntraCommunity);
+            if matches!(row.category, VatCategory::ReverseCharge | VatCategory::IntraCommunity) {
+                let shifted = shifted_rubriek(row.category, &invoice.seller)
+                    .zip(general)
+                    .zip(te_betalen.zip(voorbelasting))
+                    .filter(|_| plichtig);
+                let Some(((rubriek, tarief), (te_betalen, voorbelasting))) = shifted else {
+                    reverse_charge = Some(ReverseCharge::Open);
+                    lines.push(line(None, row.taxable.checked_add(row.tax)?, None, None));
+                    continue;
+                };
+                reverse_charge.get_or_insert(ReverseCharge::Proposed);
+                let btw = tarief.btw_over(row.taxable)?;
+                lines.push(line(None, row.taxable.checked_add(row.tax)?, Some(rubriek), None));
+                if btw != Cents::ZERO {
+                    lines.push(line(
+                        Some(te_betalen),
+                        Cents::ZERO.checked_sub(btw)?,
+                        Some(rubriek),
+                        None,
+                    ));
+                    lines.push(line(Some(voorbelasting), btw, Some("5b"), None));
+                }
+                continue;
+            }
             let deductible = plichtig && row.category == VatCategory::Standard && voorbelasting.is_some();
             let rubriek = deductible.then_some("5b");
             let cost = if deductible {
@@ -274,10 +359,21 @@ impl Purchase {
                 lines.push(line(voorbelasting, row.tax, rubriek, None));
             }
         }
+        if invoice.rounding != Cents::ZERO {
+            lines.push(line(None, invoice.rounding, None, None));
+        }
+        if invoice.prepaid != Cents::ZERO {
+            lines.push(line(
+                vooruitbetaald,
+                Cents::ZERO.checked_sub(invoice.prepaid)?,
+                None,
+                None,
+            ));
+        }
         let relatie = Relatie::of_seller(vereniging, &invoice.seller).await?;
         lines.push(line(
             crediteuren,
-            Cents::ZERO.checked_sub(invoice.gross)?,
+            Cents::ZERO.checked_sub(invoice.payable)?,
             None,
             relatie,
         ));
@@ -295,6 +391,43 @@ impl Purchase {
             },
             reverse_charge,
         })
+    }
+
+    /// Names the seller of e-invoice `document` on the crediteuren lines of `entry` that name no
+    /// relatie, and adds the seller as a relatie the first time, when `actor` is the penningmeester;
+    /// an entry that names its relatie already, a document that is no e-invoice and another role
+    /// leave it as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a document of another vereniging, the database's error and a
+    /// [`KeyError`](crate::encryption::KeyError).
+    // NOTE: #973 (owner, 2026-12-19): sources fill in the relatie themselves; #1192: the seller
+    // becomes a relatie when the purchase is booked, so a discarded upload leaves none.
+    pub async fn name_seller(actor: &User, document: DocumentId, entry: NewEntry) -> laravel::Result<NewEntry> {
+        let unnamed: Vec<AccountId> = entry.unnamed_accounts().collect();
+        if unnamed.is_empty() {
+            return Ok(entry);
+        }
+        let crediteuren: Vec<AccountId> = Account::query()
+            .filter(Account::vereniging_id.eq(actor.vereniging_id) & Account::id.is_in(unnamed))
+            .get()
+            .await?
+            .into_iter()
+            .filter(|account| account.rgs_code.starts_with(relatie::CREDITEUREN))
+            .map(|account| account.id)
+            .collect();
+        if crediteuren.is_empty() || !actor.can(LedgerPolicy::configure, ()).await? {
+            return Ok(entry);
+        }
+        let Some(invoice) = Document::of(actor, document).await?.invoice().await? else {
+            return Ok(entry);
+        };
+        let seller = Relatie::for_seller(actor, &invoice.seller).await?;
+
+        Ok(crediteuren
+            .into_iter()
+            .fold(entry, |entry, account| entry.naming(account, seller)))
     }
 }
 
@@ -703,3 +836,6 @@ impl Choices {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

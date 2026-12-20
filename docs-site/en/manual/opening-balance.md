@@ -18,7 +18,7 @@ Everyone with a role can read the opening balance, the kascommissie included. Be
 
 ## Switch from another package
 
-When your books came from another package, read in its XML Auditfile Financieel (XAF 4.0). Every Dutch bookkeeping package makes that file for the Belastingdienst.
+When your books came from another package, read in its XML Auditfile Financieel (XAF 4.0 or 3.2). Every Dutch bookkeeping package makes that file for the Belastingdienst. Do that before you book anything; [Switching from another package](./switching.md) says where your package makes the file.
 
 1. Open **Entries**, **Opening balance** and choose **Read XAF**.
 2. Choose the **XAF of the last closed financial year**. When you switch in the middle of the year, also choose the **XAF of this financial year up to the switch** and the **First day in OpenCash**.

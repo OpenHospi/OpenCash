@@ -20,12 +20,14 @@ const nl = {
             open: 'Menu openen',
             title: 'Menu',
             features: 'Functies',
+            pricing: 'Prijzen',
             security: 'Veiligheid',
             about: 'Over',
             contact: 'Contact',
         },
         pages: {
             features: 'Functies',
+            pricing: 'Prijzen',
             security: 'Veiligheid en privacy',
             about: 'Over OpenCash',
             contact: 'Contact',
@@ -49,9 +51,14 @@ const nl = {
             kvk: 'KvK-nummer',
             licence: 'Code onder de MIT-licentie',
         },
+        shots: {
+            overzicht: 'Het overzicht van een voorbeeldvereniging',
+            telefoon: 'De eigen declaraties van een lid, op een telefoon',
+        },
         features: {
             title: 'Wat OpenCash doet',
             more: 'Alle functies',
+            also: 'En verder',
             items: {
                 boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
                 kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
@@ -104,6 +111,7 @@ const nl = {
                         'Btw per regel, met het tarief van de boekingsdatum',
                         'Concepten bewaren en later boeken',
                         'Corrigeren met een tegenboeking: een geboekte boeking verandert nooit',
+                        'Overstappen uit een ander pakket met een XAF-bestand (4.0 of 3.2)',
                     ],
                     image: 'Een nieuwe boeking Geld uit met de bon ernaast',
                 },
@@ -162,7 +170,7 @@ const nl = {
                         'Een voorstel op basis van de vorige regel van dezelfde tegenpartij',
                         'Saldo bank naast saldo grootboek',
                     ],
-                    image: 'De pagina Te verwerken met open bankregels',
+                    image: 'De pagina Te verwerken met Congressus-facturen en de bankrekeningen',
                 },
                 koppelingen: {
                     title: 'Koppelingen',
@@ -178,6 +186,83 @@ const nl = {
             planned: {
                 title: 'Wat er nog komt',
                 items: ['E-facturen (UBL) inlezen als inkoopfactuur', 'Vereniging aanmelden'],
+            },
+        },
+        pricingPage: {
+            lead: 'OpenCash is gratis, voor altijd.',
+            forever: 'voor altijd',
+            unlimited: 'Onbeperkt: gebruikers, bank- en kasrekeningen, boekingen en boekjaren.',
+            fileSize: 'Elke bon en factuur van de administratie kan erbij, tot 10 MB per bestand.',
+            points: [
+                'Elke functie, voor elke vereniging',
+                'Geen abonnement, geen betaalde versie en geen proefperiode',
+                'Geen reclame, en we verkopen je gegevens niet',
+            ],
+            funding: [
+                'Wie het betaalt',
+                'Vrijwilligers van Stichting OpenHospi maken en beheren OpenCash. De stichting betaalt de kosten met donaties; doneren is vrijwillig.',
+            ],
+            own: {
+                title: 'Wat OpenCash zelf kost',
+                caption: 'De kosten van OpenCash per maand, voor alle verenigingen samen',
+                item: 'Onderdeel',
+                amount: 'Per maand',
+                app: 'Server voor de app',
+                vault: 'Server voor de sleutels',
+                backups: 'Opslag voor de back-ups',
+                hetzner: 'Hetzner',
+                domain: 'Domeinnaam opencash.nl',
+                perYear: (amount: string) => `Vimexx, ${amount} per jaar`,
+                mail: 'E-mail (Google Workspace)',
+                google: 'gesponsord door Google',
+                errors: 'Foutmeldingen (Sentry)',
+                sentry: 'gesponsord door Sentry',
+                total: 'Totaal, inclusief btw',
+            },
+            elsewhere: {
+                title: 'Kosten bij anderen',
+                lead: 'Een koppeling is een keuze. Wat ze kost, betaal je aan de aanbieder, niet aan OpenCash.',
+                mollie: ['Mollie', 'Betalingen ontvangen kost per geslaagde betaling.', 'Prijzen van Mollie'],
+                ponto: [
+                    'Ponto',
+                    'Je bank laten inlezen kost een abonnement per rekening, dat je vereniging zelf met Ponto afsluit. Afschriften uploaden kost niets.',
+                    'Prijzen van Ponto',
+                ],
+                congressus: [
+                    'Congressus',
+                    'Alleen als jullie Congressus gebruiken. Inloggen en leden werken vanaf het abonnement Start; facturen inlezen vraagt de financiële module van Plus.',
+                    'Prijzen van Congressus',
+                ],
+                bank: ['Je bank', 'De bank rekent haar eigen kosten voor de rekening.'],
+            },
+            faq: {
+                title: 'Vragen',
+                donate: ['Moeten we doneren?', 'Nee, doneren is vrijwillig.'],
+                leave: [
+                    'Kost vertrekken iets?',
+                    'Nee. Jullie kunnen altijd vertrekken, zonder reden en zonder kosten, en nemen een volledige export mee.',
+                ],
+                stop: {
+                    question: 'Wat als de donaties stoppen?',
+                    answer: (total: string) =>
+                        `OpenCash kost ${total} per maand, dus het kan ook zonder donaties blijven draaien. Moet OpenCash toch stoppen, dan hoor je dat minstens 3 maanden vooraf en werkt alles tot die dag. Daarna kun je nog 30 dagen alles bekijken en exporteren.`,
+                },
+                read: 'Lees de verwerkersovereenkomst',
+            },
+            notes: {
+                title: 'Bronnen',
+                note: (n: number) => `Voetnoot ${n}`,
+                back: (n: number) => `Terug naar voetnoot ${n} in de tekst`,
+                hetzner: (app: string, vault: string, storage: string) =>
+                    `CAX21 ${app} en CAX11 ${vault} per maand, elk met een IPv4-adres; Object Storage ${storage} per maand, met 1 TB opslag. Dit zijn de prijzen van Hetzner zonder btw; deze pagina telt er 21% btw bij op, omdat de stichting de btw niet kan terugvragen.`,
+                domain: (year: string, now: string, withBtw: string, month: string) =>
+                    `Verlenging bij Vimexx: ${year} per jaar vanaf 1 januari 2027 (tot dan ${now}), zonder btw. Met 21% btw is dat ${withBtw} per jaar, per maand afgerond ${month}. Opgave van de stichting, 20 december 2026.`,
+                mollie: (ideal: string) =>
+                    `iDEAL en Wero: ${ideal} per geslaagde betaling. Andere betaalmethoden hebben een eigen tarief.`,
+                ponto: 'Ponto noemt op zijn site geen bedrag: een abonnement per maand per gekoppelde rekening, de eerste 14 dagen gratis.',
+                congressus: (start: string, plus: string, member: string) =>
+                    `Start vanaf ${start} per maand, Plus vanaf ${plus} per maand, elk plus ${member} per lid; exclusief 21% btw, zoals Congressus ze noemt.`,
+                checked: (date: string) => `Laatst gecontroleerd op ${date}.`,
             },
         },
         securityPage: {
@@ -425,14 +510,14 @@ const nl = {
         xafSize: 'Een XAF-bestand is hoogstens 32 MB.',
         xafInvalid: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
-            return `Dit is geen geldig XAF 4.0-bestand: regel ${line}, ${path || 'het bestand'}.`;
+            return `Dit is geen geldig XAF-bestand: regel ${line}, ${path || 'het bestand'}.`;
         },
         xafUnbalanced: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
             return `Debet en credit zijn niet gelijk: regel ${line}, ${path}.`;
         },
         xafVersion: (version: string) =>
-            `Dit is een XAF ${version}-bestand. Exporteer het opnieuw als XAF 4.0 uit je vorige pakket.`,
+            `Dit is een XAF ${version}-bestand. Exporteer het opnieuw als XAF 4.0 of 3.2 uit je vorige pakket.`,
         xafYear: (date: string) => `Het boekjaar in dit bestand moet eindigen op de dag vóór ${date}.`,
         xafNumberLong: (number: string) => `Rekening ${number} heeft meer dan 6 cijfers.`,
         xafNumberDigits: (number: string) => `Rekening ${number} is geen nummer van alleen cijfers.`,
@@ -464,6 +549,8 @@ const nl = {
         subkostenplaatsUnknown: 'Deze subkostenplaats hoort niet bij de vereniging.',
         bankEntryUnreadable: (name: string) =>
             `${name} in het ZIP-bestand is geen camt.053-afschrift dat OpenCash kan lezen.`,
+        bankEntrySize: (name: string) =>
+            `${name} in het ZIP-bestand is groter dan 16 MB. Exporteer de afschriften over een kortere periode.`,
         bankZipDamaged: 'Dit ZIP-bestand is beschadigd of kan OpenCash niet uitpakken.',
         bankZipEntries: 'Dit ZIP-bestand bevat te veel bestanden. Upload de afschriften in kleinere delen.',
         bankZipSize: 'De bestanden in dit ZIP-bestand zijn samen te groot. Upload de afschriften in kleinere delen.',
@@ -648,6 +735,8 @@ const nl = {
         documentHint: 'Foto of PDF',
         fromDocument: 'Boeken vanuit document',
         reverseCharge: 'De btw van deze e-factuur is naar de vereniging verlegd. Vul de rubriek en de btw zelf in.',
+        reverseChargeProposed:
+            'De btw van deze e-factuur is naar de vereniging verlegd. De btw is berekend met het algemene tarief; controleer het tarief.',
         rubriekOf: (rubriek: string, name: string) => `Btw-rubriek ${rubriek}: ${name}`,
         differenceOf: (amount: string) => `Verschil ${amount}`,
         correcting: (number: string) => `Je corrigeert ${number}`,
@@ -1337,6 +1426,15 @@ const nl = {
         roles: { support: 'Support', bestuur: 'Bestuur' },
         verenigingen: 'Verenigingen',
         verenigingenCaption: 'Alle verenigingen',
+        storage: 'Opslag',
+        storageCaption: 'Opslag van documenten per vereniging en boekjaar',
+        storageEmpty: 'Nog geen documenten.',
+        storageMedian: (size: string) => `Mediaan per boekjaar: ${size}`,
+        storageOutlier: (times: number) => `Meer dan ${times}× de mediaan`,
+        storageBoekjaar: 'Boekjaar',
+        storageNoBoekjaar: 'Buiten een boekjaar',
+        storageSize: 'Grootte',
+        storageSort: (column: string) => `Sorteren op ${column}`,
         queueEmpty: 'Geen aanmeldingen in afwachting.',
         signupsOpen: 'Aanmelden open',
         logos: "Logo's",
@@ -1647,6 +1745,7 @@ const nl = {
         mollieHandled: 'Afgehandeld',
         mollieRemember: 'Onthouden',
         mollieFixed: 'Op de rekening van de betaling',
+        mollieCongressusFixed: 'Betaalt een Congressus-factuur',
         mollieKinds: {
             payment: 'Betaling',
             refund: 'Terugbetaling',
@@ -1869,6 +1968,7 @@ const nl = {
                 herstelcodes: 'Herstelcodes',
                 weergave: 'Weergave',
                 sessies: 'Sessies',
+                apps: 'Gekoppelde apps',
             },
         },
         sectionsLabel: 'Onderdelen',
@@ -1890,6 +1990,10 @@ const nl = {
         name: 'Naam',
         kvk: 'KvK-nummer',
         notices: 'Adres voor meldingen',
+        noKvk: 'Geen KvK-nummer',
+        kvkWhy: 'Klopt het KvK-nummer niet?',
+        kvkContact: 'Neem contact op met het OpenCash-team.',
+        saved: 'Opgeslagen.',
     },
     leden: {
         inviteList: 'Lijst uitnodigen',
@@ -2121,12 +2225,13 @@ const nl = {
         since: (date: string) => ` Laatst ingelezen op ${date}.`,
     },
     koppelingen: {
-        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },
-        kinds: { betalingen: 'Betalingen', bank: 'Bank', leden: 'Leden' },
+        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus', mcp: 'MCP-koppeling' },
+        kinds: { betalingen: 'Betalingen', bank: 'Bank', leden: 'Leden', assistenten: 'AI-assistenten' },
         lines: {
             mollie: 'Betalingen en uitbetalingen van jullie Mollie-account.',
             ponto: 'Bankmutaties rechtstreeks van de bank.',
             congressus: 'Verkoopfacturen en betalingen uit Congressus.',
+            mcp: 'Laat Claude of een andere AI-assistent werken binnen de rechten van de gebruiker.',
         },
         unavailable: 'Niet ingesteld op deze server.',
         attention: 'Actie nodig',
@@ -2242,7 +2347,20 @@ const nl = {
             disconnectConfirm:
                 'OpenCash beëindigt de koppeling bij Ponto, zodat Ponto er niets meer voor rekent, en leest daarna geen mutaties meer. Wat al ingelezen is, blijft staan.',
         },
+        mcp: {
+            switch: 'MCP-koppeling',
+            switchHint:
+                'Met de MCP-koppeling kan elke gebruiker Claude of een andere AI-assistent koppelen, binnen de eigen rechten. Uitzetten ontkoppelt elke assistent meteen. Het bestuur krijgt bij elke wijziging een mail.',
+            offTitle: 'MCP-koppeling uitzetten?',
+            offLine: 'Elke gekoppelde AI-assistent wordt meteen ontkoppeld.',
+            off: 'Uitzetten',
+            on: 'Aan',
+            isOff: 'Uit',
+            connections: 'Gekoppelde apps',
+            none: 'Nog geen gekoppelde apps.',
+        },
         outcomes: {
+            mcp: {} as Record<string, string>,
             mollie: {
                 connected: 'Mollie is gekoppeld.',
                 denied: 'De koppeling is bij Mollie geweigerd.',
@@ -2318,6 +2436,17 @@ const nl = {
         handoverWhy: 'Voor wie je rol overneemt; jij logt daarna niet meer in.',
         handoverButton: 'Overdragen',
         endOthersLine: 'Je passkeys zijn gewijzigd. Log ook uit op je andere apparaten.',
+        apps: {
+            caption: 'Gekoppelde apps',
+            none: 'Je hebt geen apps gekoppeld.',
+            hint: (address: string) => `Een app zoals Claude koppel je vanuit de app zelf, met het adres ${address}.`,
+            by: (user: string) => `Voor ${user}`,
+            connected: (date: string) => `Gekoppeld ${date}`,
+            used: (moment: string) => `Laatst gebruikt ${moment}`,
+            revoke: 'Intrekken',
+            revokeTitle: 'Koppeling intrekken?',
+            revokeLine: (client: string) => `${client} kan daarna niets meer in OpenCash.`,
+        },
     },
     amount: {
         invalid: 'Vul een bedrag in euro in, zoals 12,50 of 1.250,00.',
@@ -2471,6 +2600,7 @@ const nl = {
         skipped: 'Overgeslagen',
         showAgain: 'Opnieuw tonen',
         items: {
+            overstap: 'Overstappen van een ander pakket?',
             beginbalans: 'Boekjaar en beginbalans nakijken',
             congressus: 'Congressus koppelen',
             mollie: 'Mollie koppelen',
@@ -2478,6 +2608,7 @@ const nl = {
             bestuur: 'Bestuursleden uitnodigen',
         },
         hints: {
+            overstap: 'Lees eerst je XAF-bestand in, voordat je iets boekt.',
             beginbalans:
                 'Klopt het begin van het boekjaar? Vul de beginbalans in of lees de XAF van je vorige pakket in.',
             congressus: 'Leden loggen dan in via jullie Congressus-site.',

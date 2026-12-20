@@ -221,7 +221,9 @@ impl XafSwitch {
             .await?
             .filter(|switch| switch.journal_entry_id.is_none())
             .or_abort(404)?;
-        let boekjaar = startable(vereniging).await?;
+        let Some(boekjaar) = startable(vereniging).await? else {
+            invalid!(files => "xafStarted");
+        };
         let rows = switch.accounts().await?;
         let by_id = indexed(
             choices.rows.iter().map(|choice| choice.id),

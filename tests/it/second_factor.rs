@@ -146,10 +146,12 @@ fn open_pages() -> BTreeSet<String> {
         "/contact",
         "/functies",
         "/over",
+        "/prijzen",
         "/robots.txt",
         "/sitemap.xml",
         "/veiligheid",
         // The member's own pages.
+        "/account/apps",
         "/account/herstelcodes",
         "/account/passkeys",
         "/account/sessies",

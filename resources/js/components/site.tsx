@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, usePage } from '@inertiajs/react';
-import { MenuIcon, type LucideIcon } from 'lucide-react';
+import { ArrowRightIcon, MenuIcon, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
@@ -22,20 +22,98 @@ export interface Publisher {
     email: string | null;
 }
 
-/** The open ring of assets/brand/README.md, drawn in the theme's tokens. */
-export function Ring({ className }: { className: string }) {
+/**
+ * The open ring of assets/brand/README.md, drawn in the theme's tokens; `stroke` swaps the cobalt for
+ * another token, such as `currentColor` on a cobalt surface. A faint background motif leaves out the
+ * bars, whose coral would read as pink at low opacity.
+ */
+export function Ring({
+    className,
+    stroke = 'var(--oc-primary)',
+    bars = true,
+}: {
+    className: string;
+    stroke?: string;
+    bars?: boolean;
+}) {
     return (
         <svg viewBox="0 0 48 48" aria-hidden="true" className={className}>
             <path
                 d="M35.5 14.4A15 15 0 1 0 35.5 33.6"
+                pathLength={1}
                 fill="none"
-                stroke="var(--oc-primary)"
+                stroke={stroke}
                 strokeWidth="8"
                 strokeLinecap="round"
             />
-            <rect x="3" y="18" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
-            <rect x="3" y="25.5" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
+            {bars && (
+                <>
+                    <rect x="3" y="18" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
+                    <rect x="3" y="25.5" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
+                </>
+            )}
         </svg>
+    );
+}
+
+/** A screenshot of the app in one theme each; the page shows the one of its own theme. */
+export interface Screenshot {
+    light: string;
+    dark: string;
+    width: number;
+    height: number;
+}
+
+/**
+ * Frames a screenshot as a window of the app, with the image of the active theme; a phone's screen
+ * goes without the window's title bar.
+ */
+export function Shot({
+    shot,
+    alt,
+    phone = false,
+    className = '',
+}: {
+    shot: Screenshot;
+    alt: string;
+    phone?: boolean;
+    className?: string;
+}) {
+    const { light, dark, width, height } = shot;
+    return (
+        <figure
+            className={`overflow-hidden rounded-xl border bg-card shadow-2xl shadow-primary/15 ring-1 ring-foreground/5 ${className}`}
+        >
+            {!phone && (
+                <div aria-hidden="true" className="flex gap-1.5 border-b bg-secondary px-3 py-2.5">
+                    {[0, 1, 2].map((dot) => (
+                        <span key={dot} className="size-2.5 rounded-full bg-foreground/15" />
+                    ))}
+                </div>
+            )}
+            <img src={light} alt={alt} width={width} height={height} className="block h-auto w-full dark:hidden" />
+            <img src={dark} alt={alt} width={width} height={height} className="hidden h-auto w-full dark:block" />
+        </figure>
+    );
+}
+
+const panels = {
+    tint: 'bg-muted',
+    cobalt: 'bg-primary',
+    coral: 'bg-brand-accent',
+};
+
+/**
+ * Sets a screenshot on a brand-colour panel; the window runs off the panel's right and bottom edge,
+ * so the panel shows the top left of the screen.
+ */
+export function ShotPanel({ shot, alt, tone }: { shot: Screenshot; alt: string; tone: keyof typeof panels }) {
+    return (
+        <div className={`site-reveal relative overflow-hidden rounded-3xl ${panels[tone]}`}>
+            <div className="relative pt-10 pl-10 sm:pt-14 sm:pl-14">
+                <Shot shot={shot} alt={alt} className="w-[125%] max-w-none rounded-b-none" />
+            </div>
+        </div>
     );
 }
 
@@ -51,6 +129,44 @@ export function IconTile({ icon: Icon }: { icon: LucideIcon }) {
 export function Soon() {
     const t = useMessages();
     return <Badge variant="secondary">{t.site.soon}</Badge>;
+}
+
+/**
+ * Links to the signup as the one primary button while the OpenCash team has it open; otherwise
+ * marks it as coming, linking nowhere.
+ */
+export function SignUp({
+    open,
+    size = 'lg',
+    className = '',
+    onNavigate,
+}: {
+    open: boolean;
+    size?: 'default' | 'lg';
+    className?: string;
+    onNavigate?: () => void;
+}) {
+    const t = useMessages();
+    if (open) {
+        return (
+            <Link
+                href="/aanmelden"
+                className={buttonVariants({ size, className: `px-4 ${className}` })}
+                onClick={onNavigate}
+            >
+                {t.site.signUp}
+                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+            </Link>
+        );
+    }
+    return (
+        <p
+            className={`inline-flex min-h-10 items-center gap-2 rounded-md border border-dashed border-input px-4 py-1 text-sm font-medium ${className}`}
+        >
+            {t.site.signUp}
+            <Soon />
+        </p>
+    );
 }
 
 export function Section({
@@ -79,8 +195,9 @@ export function Section({
 /** The heading of a page below the home page, with an optional lead line. */
 export function PageTitle({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
     return (
-        <div className="border-b bg-secondary">
-            <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-14 lg:py-20">
+        <div className="relative overflow-hidden border-b bg-linear-to-b from-muted to-secondary">
+            <Ring className="site-draw pointer-events-none absolute top-1/2 right-[8%] hidden size-40 -translate-y-1/2 md:block" />
+            <div className="site-rise relative mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-14 lg:py-20">
                 <h1 className="w-full text-4xl font-extrabold tracking-[-0.035em] text-balance hyphens-auto sm:text-5xl">
                     {title}
                 </h1>
@@ -156,13 +273,24 @@ function MenuLinks({
  * Frames every public page: the skip link, the header with the site menu (a menu button below the
  * desktop width), and the footer.
  */
-export function SiteLayout({ publisher, children }: { publisher: Publisher; children: ReactNode }) {
+export function SiteLayout({
+    publisher,
+    signupsOpen,
+    children,
+}: {
+    publisher: Publisher;
+    signupsOpen: boolean;
+    children: ReactNode;
+}) {
     const t = useMessages();
     const [open, setOpen] = useState(false);
     const { url } = usePage();
     const path = url.split(/[?#]/)[0];
+    // While the signup is open it is the one primary button, so signing in steps back.
+    const signInVariant = signupsOpen ? 'outline' : 'default';
     const menu = [
         { href: '/functies', label: t.site.nav.features },
+        { href: '/prijzen', label: t.site.nav.pricing },
         { href: '/veiligheid', label: t.site.nav.security },
         { href: '/over', label: t.site.nav.about },
         { href: '/contact', label: t.site.nav.contact },
@@ -196,7 +324,7 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                     </nav>
                     <div className="hidden items-center gap-2 lg:flex">
                         <LanguageSwitch />
-                        <Link href="/sign-in" className={buttonVariants()}>
+                        <Link href="/sign-in" className={buttonVariants({ variant: signInVariant })}>
                             {t.site.signIn}
                         </Link>
                     </div>
@@ -226,9 +354,19 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                                     onNavigate={() => setOpen(false)}
                                 />
                             </nav>
-                            <SheetFooter className="flex-row items-start justify-between">
+                            <SheetFooter>
                                 <LanguageSwitch quiet />
-                                <Link href="/sign-in" className={buttonVariants()} onClick={() => setOpen(false)}>
+                                <SignUp
+                                    open={signupsOpen}
+                                    size="default"
+                                    className="justify-center"
+                                    onNavigate={() => setOpen(false)}
+                                />
+                                <Link
+                                    href="/sign-in"
+                                    className={buttonVariants({ variant: signInVariant })}
+                                    onClick={() => setOpen(false)}
+                                >
                                     {t.site.signIn}
                                 </Link>
                             </SheetFooter>
@@ -256,6 +394,7 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                                 title={t.site.footer.columns.product}
                                 links={[
                                     { href: '/functies', label: t.site.pages.features },
+                                    { href: '/prijzen', label: t.site.pages.pricing },
                                     { href: '/veiligheid', label: t.site.pages.security },
                                     { href: '/sign-in', label: t.site.signIn },
                                 ]}
