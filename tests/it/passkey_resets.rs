@@ -28,18 +28,25 @@ fn reset_of(user: &User) -> String {
     format!("{USERS}/{}/passkey-reset", user.id)
 }
 
-/// Gives each user a first passkey and its recovery codes, as the invitation does.
+/// Gives each user a first passkey, as the invitation does.
 pub(crate) async fn with_passkeys(vereniging: VerenigingId, users: &[&User]) -> laravel::Result<()> {
+    for user in users {
+        with_passkey(vereniging, user).await?;
+    }
+    Ok(())
+}
+
+/// Gives `user` a first passkey and returns the authenticator that holds it.
+pub(crate) async fn with_passkey(vereniging: VerenigingId, user: &User) -> laravel::Result<Authenticator> {
     let webauthn = laravel::resolve::<Webauthn>().await?;
     vereniging
         .scope(async || {
-            for user in users {
-                let (options, state) = Passkey::start_enrolment(&webauthn, user).await?;
-                let answer = Authenticator::new().create(&serde_json::to_value(&options)?, UP | UV);
-                let credential = Passkey::verify(&webauthn, &serde_json::from_value(answer)?, &state)?;
-                Passkey::enrol(user, &credential, "Telefoon").await?;
-            }
-            Ok(())
+            let (options, state) = Passkey::start_enrolment(&webauthn, user).await?;
+            let mut authenticator = Authenticator::new();
+            let answer = authenticator.create(&serde_json::to_value(&options)?, UP | UV);
+            let credential = Passkey::verify(&webauthn, &serde_json::from_value(answer)?, &state)?;
+            Passkey::enrol(user, &credential, "Telefoon").await?;
+            Ok(authenticator)
         })
         .await
 }

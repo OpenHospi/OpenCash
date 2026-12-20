@@ -54,7 +54,7 @@ test('a recovery code and the e-mailed code give a lost account a new passkey', 
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await expect(page).toHaveURL(/\/account\/passkeys$/);
-    await expect(page.getByRole('button', { name: 'Andere sessies beëindigen' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Andere sessies beëindigen' })).toBeVisible();
     await expectNoAxeViolations(page);
 });
 

@@ -2600,6 +2600,8 @@ const nl = {
         onlyHere: 'Je bent alleen hier ingelogd.',
         endedOthers: 'Je andere sessies zijn beëindigd.',
         endOthers: 'Andere sessies beëindigen',
+        endOthersTitle: 'Andere sessies beëindigen?',
+        endOthersConfirm: 'Log eerst opnieuw in met een passkey. Daarna moet elk ander apparaat opnieuw inloggen.',
         issuerLink: 'Inloggen via je vereniging',
         issuerLinkButton: 'Koppelen',
         issuerLinked: 'Gekoppeld',
