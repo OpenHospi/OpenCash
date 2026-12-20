@@ -18,8 +18,8 @@ mod write;
 
 pub use error::{ErrorKind, Location, XafError};
 pub use model::{
-    AccountKind, FiscalYear, FiscalYearError, HistoryLine, LedgerAccount, OpeningLine, Transaction, TransactionLine,
-    VatCode,
+    AccountKind, CustomerSupplier, FiscalYear, FiscalYearError, HistoryLine, LedgerAccount, OpeningLine,
+    RelatieOpening, Transaction, TransactionLine, VatCode,
 };
 pub use read::{Imported, read};
 pub use schema::{NAMESPACE, NAMESPACE_3_2, Schema, SchemaError, XSD};

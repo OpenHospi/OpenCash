@@ -284,7 +284,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("kostenplaats_id").nullable();
             table.foreign_id("subkostenplaats_id").nullable();
             table.text("btw_code").nullable();
+            // A relatie carried over with an open saldo, on a debiteuren or crediteuren account.
+            table.foreign_id("relatie_id").nullable();
             table.index(["vereniging_id", "xaf_file_id"]);
+            table.index(["vereniging_id", "relatie_id"]);
             table
                 .foreign(["vereniging_id", "xaf_file_id"])
                 .references("xaf_files", ["vereniging_id", "id"])
@@ -312,6 +315,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .foreign(["vereniging_id", "kostenplaats_id", "subkostenplaats_id"])
                 .references("subkostenplaatsen", ["vereniging_id", "kostenplaats_id", "id"]);
             table.foreign(["btw_code"]).references("btw_codes", ["code"]);
+            table
+                .foreign(["vereniging_id", "relatie_id"])
+                .references("relaties", ["vereniging_id", "id"]);
             table.check(
                 "xaf_lines_subkostenplaats_check",
                 db::raw!("subkostenplaats_id IS NULL OR kostenplaats_id IS NOT NULL"),
