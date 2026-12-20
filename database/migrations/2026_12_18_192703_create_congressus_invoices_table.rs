@@ -87,6 +87,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("vat");
             table.big_integer("price_paid");
             table.big_integer("price_unpaid");
+            // Cents Congressus reports paid through Mollie, and the cents of it moved off the
+            // member's relatie onto debiteuren without one (#1120).
+            table.big_integer("mollie_paid").default(0);
+            table.big_integer("mollie_settled").default(0);
             // Encrypted as record `congressus_invoices/<id>/details`.
             table.binary("details");
             table.timestamp_tz("synced_at").use_current();

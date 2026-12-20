@@ -29,6 +29,7 @@ mod congressus_collections;
 mod congressus_gate;
 mod congressus_keys;
 mod congressus_live;
+mod congressus_mollie;
 mod congressus_proposals;
 mod congressus_sync;
 mod congressus_webhooks;

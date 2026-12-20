@@ -121,6 +121,7 @@ own test environment through the same client code, one command per provider:
 ```sh
 scripts/dev/live-checks.sh mollie
 scripts/dev/live-checks.sh congressus
+scripts/dev/live-checks.sh ponto
 ```
 
 They read the provider keys from the environment file of the main checkout
@@ -128,7 +129,10 @@ They read the provider keys from the environment file of the main checkout
 stay the scratch ones. A check whose key is missing prints a `skipped:` line
 and makes no request, and a Mollie key that is not a test-mode key (`test_`)
 or an organisation token that is not `access_` stops the run before any
-request. The Congressus checks need the key of a demo administration that
+request. One Mollie check gives four test payments their final status (paid,
+failed, canceled, expired) at the test checkout with a headless browser
+(`scripts/dev/mollie-checkout.mjs`), so it needs `npm ci`; without Playwright
+it skips. The Congressus checks need the key of a demo administration that
 holds synthetic data only: they add synthetic members, a group with its
 memberships, a product and a sent sale invoice to it, and print field names,
 never values. The sign-in check also needs the demo's OpenID Connect app and a
@@ -136,6 +140,14 @@ synthetic test member (the `CONGRESSUS_TEST_OIDC_*`, `CONGRESSUS_TEST_ISSUER`
 and `CONGRESSUS_TEST_MEMBER_*` variables). It listens on port 8766 and signs
 the member in with a headless browser (`scripts/dev/congressus-sign-in.mjs`).
 The browser fills the password from the environment and keeps no trace.
+
+`scripts/dev/live-checks.sh congressus-journey` runs the browser journey of
+the same demo (`tests/e2e/congressus-demo.spec.ts`) on port 8766 with the same
+keys: the penningmeester connects the demo as the issuer, adds the API key and
+starts the sync with Nu ophalen, and a synced demo member signs in without an
+invitation and hands in a declaratie. It takes about four minutes, because the
+member sync waits out its two-minute debounce, and keeps no trace, screenshot
+or video.
 
 A change under `.github/` or to a shell script also passes the repository
 tooling:

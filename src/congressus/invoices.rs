@@ -98,6 +98,24 @@ pub struct Details {
     pub use_direct_debit: bool,
 }
 
+impl Details {
+    /// Returns what Congressus reports paid through Mollie, in ten-thousandths of a euro; `None`
+    /// when the sum leaves the range.
+    // NOTE: live read on the Congressus demo (#1120, 2026-12-20): a payment through Congressus'
+    // Mollie checkout reads `payment_type` `external`, a payment marked by hand `bank / payment`.
+    #[must_use]
+    pub fn mollie_paid(&self) -> Option<i64> {
+        self.payments
+            .iter()
+            .filter(|payment| {
+                payment.payment_type.as_deref() == Some("external") && payment.payment_status.as_deref() == Some("paid")
+            })
+            .try_fold(0_i64, |sum, payment| {
+                sum.checked_add(payment.payment_amount.ten_thousandths())
+            })
+    }
+}
+
 /// A line of an invoice.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Item {
@@ -108,12 +126,13 @@ pub struct Item {
     pub vat_percentage: Euros,
 }
 
-/// A payment on an invoice; OpenCash uses it only to know what is paid (#58).
+/// A payment on an invoice, for what is paid (#58) and what of it came through Mollie (#1120).
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Payment {
     pub id: i64,
     pub payment_date_time: Option<String>,
     pub payment_method: Option<String>,
+    pub payment_type: Option<String>,
     pub payment_status: Option<String>,
     pub payment_amount: Euros,
 }
@@ -166,6 +185,7 @@ struct WirePayment {
     id: i64,
     payment_date_time: Option<String>,
     payment_method: Option<String>,
+    payment_type: Option<String>,
     payment_status: Option<String>,
     payment_amount: Box<RawValue>,
 }
@@ -234,6 +254,7 @@ impl SaleInvoice {
                     id: payment.id,
                     payment_date_time: payment.payment_date_time,
                     payment_method: payment.payment_method,
+                    payment_type: payment.payment_type,
                     payment_status: payment.payment_status,
                     payment_amount: money("payments.payment_amount", &payment.payment_amount)?,
                 })

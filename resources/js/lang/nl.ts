@@ -15,6 +15,8 @@ const nl = {
         lead: 'Gratis boekhouding voor verenigingen met commissies.',
         nav: {
             label: 'Site',
+            open: 'Menu openen',
+            title: 'Menu',
             features: 'Functies',
             security: 'Veiligheid',
             about: 'Over',
@@ -51,13 +53,13 @@ const nl = {
             items: {
                 boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
                 kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
+                declaraties: [
+                    'Declaraties',
+                    'Leden dienen hun bonnen in, de penningmeester keurt goed en betaalt uit.',
+                ],
                 rapporten: [
                     'Rapporten',
-                    'Grootboek, saldibalans, balans, staat van baten en lasten, per kostenplaats en het btw-overzicht.',
-                ],
-                btw: [
-                    'Btw-overzicht',
-                    'De cijfers voor je btw-aangifte. De aangifte zelf doe je bij de Belastingdienst.',
+                    'Van grootboek tot jaarstukken, en de cijfers voor je btw-aangifte. Indienen doe je zelf.',
                 ],
             },
         },
@@ -74,11 +76,10 @@ const nl = {
             more: 'Meer over veiligheid en privacy',
             items: {
                 encryption: ['Eigen sleutel', 'Elke vereniging heeft een eigen sleutel voor haar gegevens.'],
-                hosting: ['In de EU', 'OpenCash draait bij Hetzner, in de EU.'],
+                hosting: ['In de EU', 'OpenCash draait bij Hetzner in Duitsland.'],
                 access: ['Niemand kijkt mee', 'Het OpenCash-team heeft geen toegang tot je boekhouding.'],
-                signIn: ['Geen wachtwoorden', 'Je logt in met je e-mailadres en een passkey.'],
+                signIn: ['Geen wachtwoorden', 'Je logt in via je vereniging of met een passkey.'],
             },
-            issuer: 'Inloggen via het inlogsysteem van je vereniging',
         },
         free: {
             title: 'Gratis, voor altijd',
@@ -114,11 +115,22 @@ const nl = {
                     ],
                     image: 'De begroting invullen',
                 },
+                declaraties: {
+                    title: 'Declaraties',
+                    body: 'Elk lid dient een declaratie in met de bon. De penningmeester keurt goed en betaalt uit.',
+                    points: [
+                        'Uitbetalen met één betaalbestand voor je bank',
+                        'Een termijn voor indienen; te laat kan met een reden',
+                        'Een register van betalingen aan personen, met de grenzen van de vrijwilligersregeling',
+                    ],
+                    image: 'Een declaratie beoordelen',
+                },
                 rapporten: {
                     title: 'Rapporten',
-                    body: 'Grootboek, saldibalans, balans, staat van baten en lasten en kostenplaatsen, per boekjaar, en het btw-overzicht per tijdvak.',
+                    body: 'Grootboek, saldibalans, balans, staat van baten en lasten, kostenplaatsen, openstaande posten en reserves per boekjaar, en het btw-overzicht per tijdvak.',
                     points: [
                         'Begroting naast realisatie, met Over budget',
+                        'De jaarstukken als één PDF om te tekenen',
                         'Exporteren naar Excel, CSV en PDF',
                         'Cijfers voor je eigen verslag: OpenCash dient niets in bij de Belastingdienst',
                     ],
@@ -128,7 +140,7 @@ const nl = {
                     title: 'Rollen en uitnodigen',
                     body: 'Penningmeester, bestuur, aspirant-penningmeester en kascommissie, elk met een eigen rol.',
                     points: [
-                        'Uitnodigen per e-mail, inloggen met een passkey',
+                        'Inloggen via het inlogsysteem van je vereniging of met een passkey',
                         'Een nieuwe penningmeester met een tweede bestuurslid',
                         'De kascommissie leest mee en wijzigt niets',
                     ],
@@ -142,25 +154,28 @@ const nl = {
                 },
                 bank: {
                     title: 'Bank',
-                    body: 'Bankafschriften uploaden en elke regel boeken vanuit Te verwerken.',
+                    body: 'Bankafschriften uploaden of laten inlezen via Ponto, en elke regel boeken vanuit Te verwerken.',
                     points: [
-                        'camt.053 van je bank; elke regel komt één keer binnen',
+                        'camt.053 van ABN AMRO, ING, Rabobank, de Volksbank en Triodos; elke regel komt één keer binnen',
                         'Een voorstel op basis van de vorige regel van dezelfde tegenpartij',
                         'Saldo bank naast saldo grootboek',
                     ],
                     image: 'De pagina Te verwerken met twee open regels',
                 },
+                koppelingen: {
+                    title: 'Koppelingen',
+                    body: 'Congressus, Mollie en Ponto, elk met een eigen kaart onder Koppelingen.',
+                    points: [
+                        'Congressus: inloggen, leden en facturen',
+                        'Mollie: betalingen komen in Te verwerken, of worden automatisch geboekt als je dat aanzet',
+                        'Ponto: je bankrekeningen vier keer per dag ingelezen; Ponto sluit en betaalt je vereniging zelf af',
+                    ],
+                    image: 'De pagina Koppelingen met een kaart per koppeling',
+                },
             },
             planned: {
                 title: 'Wat er nog komt',
-                items: [
-                    'Declaraties van leden',
-                    'Inloggen via het inlogsysteem van je vereniging',
-                    'Koppeling met Congressus',
-                    'Betalingen via Mollie',
-                    'Bankafschriften in MT940 van bunq',
-                    'Vereniging aanmelden',
-                ],
+                items: ['E-facturen (UBL) inlezen als inkoopfactuur', 'Vereniging aanmelden'],
             },
         },
         securityPage: {
@@ -168,16 +183,19 @@ const nl = {
             items: {
                 encryption: [
                     'Een eigen sleutel per vereniging',
-                    'De gegevens van elke vereniging staan versleuteld onder een eigen sleutel. Die sleutel ligt in een sleutelkluis die alleen de app gebruikt.',
+                    'De gegevens van elke vereniging staan versleuteld onder een eigen sleutel. Die sleutel ligt in een sleutelkluis op een eigen server, die alleen de app gebruikt.',
                 ],
                 access: [
                     'Niemand van OpenCash kijkt mee',
                     'Het OpenCash-team heeft geen toegang tot je boekhouding, ook niet voor support. Bij een vraag deel je zelf je scherm.',
                 ],
-                hosting: ['Hosting in de EU', 'OpenCash draait bij Hetzner, in de EU.'],
+                hosting: [
+                    'Hosting in de EU',
+                    'OpenCash draait bij Hetzner in Duitsland. De verbinding gebruikt een sleuteluitwisseling die ook tegen quantumcomputers bestand is, en back-ups staan versleuteld op een tweede locatie.',
+                ],
                 signIn: [
                     'Inloggen zonder wachtwoord',
-                    'Je logt in met een passkey op je telefoon, laptop of beveiligingssleutel, met herstelcodes als reserve.',
+                    'Je logt in via het inlogsysteem van je vereniging, of met een passkey op je telefoon, laptop of beveiligingssleutel, met herstelcodes als reserve.',
                 ],
                 openSource: ['Open source', 'Iedereen kan de code lezen en controleren.'],
             },
@@ -2429,7 +2447,7 @@ const nl = {
                 'Klopt het begin van het boekjaar? Vul de beginbalans in of lees de XAF van je vorige pakket in.',
             congressus: 'Leden loggen dan in via jullie Congressus-site.',
             mollie: 'Ontvang betalingen van leden op jullie eigen Mollie-account.',
-            bank: 'Upload een camt.053- of MT940-bestand uit je bankomgeving.',
+            bank: 'Upload een camt.053-bestand uit je bankomgeving.',
             bestuur: 'Geef minstens één ander bestuurslid toegang.',
         },
     },

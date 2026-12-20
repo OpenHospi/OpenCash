@@ -27,16 +27,16 @@ import { useMessages } from '@/lang';
 export default function Home({ publisher }: { publisher: Publisher }) {
     const t = useMessages().site;
     const features = [
-        { icon: BookOpenIcon, text: t.features.items.boekhouding, soon: false },
-        { icon: LayersIcon, text: t.features.items.kostenplaatsen, soon: false },
-        { icon: ChartColumnIcon, text: t.features.items.rapporten, soon: false },
-        { icon: ReceiptTextIcon, text: t.features.items.btw, soon: true },
+        { icon: BookOpenIcon, text: t.features.items.boekhouding },
+        { icon: LayersIcon, text: t.features.items.kostenplaatsen },
+        { icon: ReceiptTextIcon, text: t.features.items.declaraties },
+        { icon: ChartColumnIcon, text: t.features.items.rapporten },
     ];
     const safeguards = [
         { icon: LockKeyholeIcon, text: t.privacy.items.encryption },
         { icon: ServerIcon, text: t.privacy.items.hosting },
         { icon: EyeOffIcon, text: t.privacy.items.access },
-        { icon: FingerprintIcon, text: t.privacy.items.signIn, issuer: true },
+        { icon: FingerprintIcon, text: t.privacy.items.signIn },
     ];
     const soon = <Soon />;
 
@@ -74,14 +74,13 @@ export default function Home({ publisher }: { publisher: Publisher }) {
 
             <Section id="features" title={t.features.title} className="bg-secondary">
                 <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {features.map(({ icon, text: [title, body], soon: planned }) => (
+                    {features.map(({ icon, text: [title, body] }) => (
                         <li key={title} className="flex">
                             <Card className="w-full">
                                 <CardHeader className="gap-4">
                                     <IconTile icon={icon} />
-                                    <CardTitle className="flex flex-wrap items-center gap-2 text-lg font-bold">
+                                    <CardTitle className="text-lg font-bold">
                                         <h3>{title}</h3>
-                                        {planned && soon}
                                     </CardTitle>
                                     <CardDescription className="text-base">{body}</CardDescription>
                                 </CardHeader>
@@ -136,7 +135,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
 
             <Section id="privacy" title={t.privacy.title} className="bg-secondary">
                 <ul className="grid gap-4 sm:grid-cols-2">
-                    {safeguards.map(({ icon, text: [title, body], issuer }) => (
+                    {safeguards.map(({ icon, text: [title, body] }) => (
                         <Item key={title} variant="outline" className="items-start bg-card p-5" render={<li />}>
                             <ItemMedia>
                                 <IconTile icon={icon} />
@@ -146,12 +145,6 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                                     <h3>{title}</h3>
                                 </ItemTitle>
                                 <ItemDescription className="line-clamp-none text-base">{body}</ItemDescription>
-                                {issuer && (
-                                    <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                                        {t.privacy.issuer}
-                                        {soon}
-                                    </p>
-                                )}
                             </ItemContent>
                         </Item>
                     ))}

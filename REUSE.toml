@@ -31,6 +31,7 @@ path = [
   "docs-site/tsconfig.json",
   "docs-site/public/CNAME",
   "docs-site/public/screenshots/*.png",
+  "resources/images/site/*.png",
   "tsconfig.json",
   ".node-version",
   ".mcp.json",
@@ -304,6 +305,20 @@ SPDX-FileCopyrightText = "Vernum Projecten B.V."
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
+path = "docs/specs/ietf-drafts/*.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "IETF Trust and the persons identified as the document authors"
+SPDX-License-Identifier = "LicenseRef-IETF-Trust-Legal-Provisions"
+
+# The MCP project moves from MIT to Apache-2.0; contributions not yet
+# relicensed stay MIT, so both apply (docs/specs/mcp/LICENSE).
+[[annotations]]
+path = "docs/specs/mcp/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Model Context Protocol contributors"
+SPDX-License-Identifier = "Apache-2.0 AND MIT"
+
+[[annotations]]
 path = "docs/specs/si-ubl/**"
 precedence = "override"
 SPDX-FileCopyrightText = "Stichting Simplerinvoicing"
@@ -330,6 +345,8 @@ path = [
   "docs/specs/entra-docs/PROVENANCE.md",
   "docs/specs/hetzner-deploy-action/PROVENANCE.md",
   "docs/specs/clamav-docs/PROVENANCE.md",
+  "docs/specs/ietf-drafts/PROVENANCE.md",
+  "docs/specs/mcp/PROVENANCE.md",
   "docs/specs/si-ubl/PROVENANCE.md",
 ]
 precedence = "override"

@@ -104,11 +104,13 @@ test('the menu marks the current page and the footer names the stichting', async
     await expect(page.locator('main form')).toHaveCount(0);
 });
 
-test('planned work is marked as coming, never as built', async ({ page }) => {
+test('planned work is marked as coming, never as built', async ({ page }, testInfo) => {
     await page.goto('/functies');
-    await expect(page.getByRole('heading', { level: 2, name: 'Bank' })).not.toContainText('Binnenkort');
+    for (const name of ['Bank', 'Declaraties', 'Koppelingen']) {
+        await expect(page.getByRole('heading', { level: 2, name })).not.toContainText('Binnenkort');
+    }
     const planned = page.getByRole('region', { name: 'Wat er nog komt' }).getByRole('listitem');
-    await expect(planned).toHaveCount(6);
+    await expect(planned).toHaveCount(2);
     for (const item of await planned.all()) {
         await expect(item).toContainText('Binnenkort');
     }
@@ -116,9 +118,14 @@ test('planned work is marked as coming, never as built', async ({ page }) => {
         'Een nieuwe boeking Geld uit met btw',
         'De pagina Documenten',
         'De pagina Te verwerken met twee open regels',
+        'Een declaratie beoordelen',
+        'De pagina Koppelingen met een kaart per koppeling',
     ]) {
-        await expect(page.getByRole('img', { name })).toBeVisible();
+        const image = page.getByRole('img', { name });
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
     }
+    await screenshot(page, testInfo, 'site-functies-loaded');
 });
 
 test('a legal text points its relative links at the repository and names its language', async ({ page }) => {

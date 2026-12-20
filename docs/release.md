@@ -69,7 +69,11 @@ version differs from `Cargo.toml`, that is not on `main`, that has no
 `CHANGELOG.md` section, or whose milestone is missing or not empty. Then it builds the assets and the binary with
 `--locked` and no cache for two targets, each on a native runner, and packs
 `opencash-X.Y.Z-<target>.tar.gz` (the binary, `public/`,
-`resources/views/`, `LICENSE`, `NOTICE`, `CHANGELOG.md`). The production
+`resources/views/`, `LICENSE`, `NOTICE`, `CHANGELOG.md` and
+`migrations.sha256`, the sha256 of each migration source). The deploy
+rebuilds an empty production database when a migration it ran changed and
+refuses the release when the database holds data
+(`deploy/hetzner/README.md`, "Deploying and going back"). The production
 server is Arm (a Hetzner CAX), so it runs
 `aarch64-unknown-linux-gnu`; `x86_64-unknown-linux-gnu` is built too,
 because the runners of a public repository cost nothing. It writes the SPDX

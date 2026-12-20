@@ -11,7 +11,7 @@ import { forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey
 
 /**
  * Offers a passkey or the vereniging's own sign-in, the same page for every e-mail address outside a
- * verified domain.
+ * verified domain, with a link to account recovery.
  */
 export default function SignInMethods({ options, last }: { options: RequestOptions; last: ListedVereniging | null }) {
     const t = useMessages();
@@ -28,9 +28,14 @@ export default function SignInMethods({ options, last }: { options: RequestOptio
             >
                 <VerenigingPicker last={last} />
             </PasskeyCard>
-            <Link href="/sign-in" className="self-center text-sm underline underline-offset-4">
-                {t.passkey.other}
-            </Link>
+            <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+                <Link href="/sign-in" className="underline underline-offset-4">
+                    {t.passkey.other}
+                </Link>
+                <Link href="/recovery" className="underline underline-offset-4">
+                    {t.passkey.lost}
+                </Link>
+            </div>
         </AuthFrame>
     );
 }

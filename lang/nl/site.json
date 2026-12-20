@@ -5,11 +5,11 @@
     },
     "functies": {
         "title": "Functies",
-        "description": "Wat OpenCash doet: boeken, bankafschriften, kostenplaatsen en begroting, rapporten, rollen en documenten. En wat er nog komt."
+        "description": "Wat OpenCash doet: boeken, declaraties, de bank, kostenplaatsen en begroting, rapporten, rollen, documenten en koppelingen. En wat er nog komt."
     },
     "veiligheid": {
         "title": "Veiligheid en privacy",
-        "description": "Een eigen sleutel per vereniging, geen toegang voor het OpenCash-team, hosting in de EU en inloggen met een passkey."
+        "description": "Een eigen sleutel per vereniging, geen toegang voor het OpenCash-team, hosting in de EU en inloggen zonder wachtwoord."
     },
     "over": {
         "title": "Over OpenCash",

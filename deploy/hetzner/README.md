@@ -233,12 +233,23 @@ On the server the deploy key can only start
 2. checks the build provenance with `gh attestation verify`, signed by
    `.github/workflows/release.yml` for that tag, with the job's token, which
    expires with the job;
-3. refuses the release when `opencash migrate:status --database migrations`
-   lists a migration as `ran, not registered`: the database ran a migration
-   this release does not have, so it is older than the schema;
-4. runs `opencash migrate --force --database migrations`, as
-   `opencash_owner` through `DB_MIGRATIONS_URL` in `/etc/opencash/migrate.env`,
-   which only this step reads;
+3. compares the release's `migrations.sha256`, the sha256 of each
+   migration source, with `/opt/opencash/schema.sha256`, the record of the
+   migrations the database ran. Until the first vereniging, migrations are
+   edited in place under the same name, which `migrate` does not see. When a
+   migration the database ran changed, when there is no record, or when
+   `opencash migrate:status --database migrations` lists a migration as
+   `ran, not registered` (the database ran one this release does not have),
+   it counts, as the `postgres` superuser, whether `verenigingen`, `users`,
+   `journal_entries`, `documents` or `signups` holds a row:
+   - with a row, it refuses the release and the running version stays;
+   - without one, it stops the SSR server, the web server, the queue worker
+     and the Congressus worker and rebuilds the schema with
+     `opencash migrate:fresh --force --database migrations`;
+4. otherwise runs `opencash migrate --force --database migrations`. Both
+   run as `opencash_owner` through `DB_MIGRATIONS_URL` in
+   `/etc/opencash/migrate.env`, which only this step reads. It then records
+   the release's `migrations.sha256` as `schema.sha256`;
 5. points `/opt/opencash/current` at the release in one rename, restarts the
    SSR server, the web server and the queue worker, and waits for
    `/api/version`, asked with `Host: opencash.nl` as nginx forwards it;
@@ -254,7 +265,8 @@ running release and the two newest others in `/opt/opencash/releases/`; for
 one of them the script still downloads and checks the release, and reuses the
 unpacked copy. Migrations only go
 forward (laravel-rust 0.4 `migrations.md`), so step 3 refuses a release older
-than a migration the database ran and the running version stays. Going back
+than a migration the database ran, when the database holds data, and the
+running version stays. Going back
 across a migration means restoring the last backup taken before it; bookings
 made since that backup are lost, so first export or note them:
 
@@ -760,8 +772,10 @@ password and outside `pg_hba.conf`. Once, as `admin`:
 a rotation included; `scripts/checks/deploy.sh` runs
 `opencash-deploy` on synthetic releases with stubbed downloads, gh and units:
 a first and a newer deploy, a refused return past a migration, a return to a
-release with the same migrations, a release that does not answer and a sha256
-mismatch. `tests/it/database.rs` pins the `migrate:status` line the refusal
+release with the same migrations, a release that does not answer, a sha256
+mismatch, an edited migration refused with data and rebuilt on an empty
+database, a return past a migration rebuilt on an empty database, and a
+server without `schema.sha256` refused with data. `tests/it/database.rs` pins the `migrate:status` line the refusal
 reads. CI also runs `cloud-init schema` on both
 packed files, with the cloud-init of the Ubuntu 26.04 archive in a container
 pinned by digest. In an Ubuntu 26.04 Arm64 container, with `systemctl` and
