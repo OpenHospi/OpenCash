@@ -140,6 +140,7 @@ fn open_pages() -> BTreeSet<String> {
     [
         // The public site, the same for everyone.
         "/",
+        "/.well-known/oauth-authorization-server",
         "/.well-known/security.txt",
         "/api/oauth/recommand/client.json",
         "/api/version",
@@ -156,6 +157,8 @@ fn open_pages() -> BTreeSet<String> {
         "/account/weergave",
         "/declaraties",
         "/home",
+        // ARCHITECTURE 4.15: a one-factor member may connect a client, which reaches no further than `declaraties`.
+        "/oauth/authorize",
         "/recovery-codes",
         "/sessions",
         STEP,

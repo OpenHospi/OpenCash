@@ -24,7 +24,7 @@ import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/comp
 import { useMessages } from '@/lang';
 
 /** The home page of opencash.nl; the route sends a signed-in user to the app. */
-export default function Home({ publisher }: { publisher: Publisher }) {
+export default function Home({ publisher, signupsOpen }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const features = [
         { icon: BookOpenIcon, text: t.features.items.boekhouding },
@@ -58,10 +58,19 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                                 {t.signIn}
                                 <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
                             </Link>
-                            <p className="inline-flex h-10 items-center gap-2 rounded-md border border-dashed border-input px-4 text-sm font-medium">
-                                {t.signUp}
-                                {soon}
-                            </p>
+                            {signupsOpen ? (
+                                <Link
+                                    href="/aanmelden"
+                                    className={buttonVariants({ size: 'lg', variant: 'outline', className: 'px-4' })}
+                                >
+                                    {t.signUp}
+                                </Link>
+                            ) : (
+                                <p className="inline-flex h-10 items-center gap-2 rounded-md border border-dashed border-input px-4 text-sm font-medium">
+                                    {t.signUp}
+                                    {soon}
+                                </p>
+                            )}
                         </div>
                     </div>
                     <div className="flex justify-center lg:justify-end">

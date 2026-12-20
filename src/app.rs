@@ -116,6 +116,7 @@ pub fn configure() -> ApplicationBuilder {
                 .web(routes::web::routes)
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
+                .routes(routes::oauth::routes)
                 .health("/up");
             if config.app.env.is_local() {
                 routing.web(routes::fixtures::routes);

@@ -18,7 +18,7 @@ import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/comp
 import { useMessages } from '@/lang';
 
 /** Shows how OpenCash keeps a vereniging's bookkeeping its own, with the texts behind it. */
-export default function Security({ publisher }: { publisher: Publisher }) {
+export default function Security({ publisher }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const items = t.securityPage.items;
     const safeguards: { icon: LucideIcon; text: string[]; code?: boolean }[] = [

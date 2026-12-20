@@ -103,6 +103,40 @@ pub async fn overnemen() -> laravel::Result<Page> {
     ))
 }
 
+/// Picks the consent page of an MCP client (`?client=lokaal` for one with loopback redirects
+/// only, `?probleem=off` and the other problems for a page that offers nothing).
+#[laravel::query]
+pub struct ConsentQuery {
+    client: Option<String>,
+    probleem: Option<String>,
+}
+
+/// Shows the consent page where a user lets an MCP client act for them (docs/ARCHITECTURE.md 4.15).
+pub async fn koppelen(Query(query): Query<ConsentQuery>) -> laravel::Result<Page> {
+    let vereniging = "Studievereniging Voorbeeld";
+    if let Some(problem) = query.probleem {
+        return Ok(inertia::render(
+            "Auth/OAuthConsent",
+            props! { problem => problem, vereniging => vereniging },
+        ));
+    }
+    let local = query.client.as_deref() == Some("lokaal");
+    Ok(inertia::render(
+        "Auth/OAuthConsent",
+        props! {
+            problem => None::<&str>,
+            vereniging => vereniging,
+            client => json!({
+                "name": if local { "Voorbeeld Desktop" } else { "Voorbeeld Assistent" },
+                "host": "client.example.org",
+            }),
+            redirectHost => if local { "127.0.0.1" } else { "client.example.org" },
+            localOnly => local,
+            scopes => ["declaraties", "boekhouding:lezen", "boekhouding:schrijven"],
+        },
+    ))
+}
+
 /// Picks the language of an e-mail (`?lang=en`); Dutch is the default.
 #[laravel::query]
 pub struct MailQuery {

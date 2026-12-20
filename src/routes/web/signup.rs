@@ -6,10 +6,14 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::signup;
-use crate::http::middleware::throttle_sign_in;
+use crate::http::middleware::{signups_open, throttle_sign_in};
 
-/// Registers the routes of this area.
+/// Registers the routes of this area, which answer only while signups are open.
 pub fn routes(route: &mut Router) {
+    route.middleware(signups_open).group(steps);
+}
+
+fn steps(route: &mut Router) {
     route.get("/aanmelden", signup::kvk::show);
     route
         .post("/aanmelden", signup::kvk::store)
