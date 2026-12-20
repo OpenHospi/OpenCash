@@ -809,13 +809,17 @@ workflow requires its version at `https://app.opencash.nl/api/version`. The old
 app paths on `opencash.nl` answer `404`, and sessions from before start over,
 because the session cookie is now `__Host-` on the app's host.
 
-Change the redirect and webhook addresses registered at the providers to
-`app.opencash.nl` in the same window:
+Change the addresses registered at the providers to `app.opencash.nl`:
 
 - Mollie Connect app: redirect URL `https://app.opencash.nl/integrations/mollie/callback`.
-- Ponto Connect, live product (and sandbox if it holds the production host):
-  redirect URI `https://app.opencash.nl/integrations/ponto/callback`, webhook
-  `https://app.opencash.nl/api/webhooks/ponto`.
+- Ponto Connect, the live product only, once Isabel approves it; never the
+  sandbox: redirect URI `https://app.opencash.nl/integrations/ponto/callback`,
+  webhook `https://app.opencash.nl/api/webhooks/ponto` with the events
+  `pontoConnect.account.detailsUpdated`, `account.reauthorized`,
+  `account.transactionsCreated`, `account.transactionsUpdated`,
+  `integration.accountAdded`, `integration.accountRevoked`,
+  `integration.created`, `integration.revoked`, `organization.blocked` and
+  `organization.unblocked`.
 - A Congressus demo app that signs in to production: redirect URI
   `https://app.opencash.nl/sign-in/issuer/callback`.
 
