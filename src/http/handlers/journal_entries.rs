@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
@@ -468,10 +469,19 @@ pub async fn store(
         Some(file) => Some(documents::kept(Document::read(file).await)?),
         None => None,
     };
-    let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
-    if let Some(document) = document {
-        documents::linked_meanwhile(Document::link(&user, document, posted.id).await)?;
-    }
+    // The seller of an e-invoice becomes a relatie only with the entry that books it.
+    let posted = db::transaction(async |_| {
+        let entry = match document {
+            Some(document) => Purchase::name_seller(&user, document, entry).await?,
+            None => entry,
+        };
+        let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
+        if let Some(document) = document {
+            documents::linked_meanwhile(Document::link(&user, document, posted.id).await)?;
+        }
+        Ok(posted)
+    })
+    .await?;
     if let Some(read) = read {
         Document::keep(&user, &read, Some(posted.id)).await?;
     }

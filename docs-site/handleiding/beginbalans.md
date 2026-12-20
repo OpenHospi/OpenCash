@@ -18,7 +18,7 @@ Iedereen met een rol kan de beginbalans lezen, ook de kascommissie. Bij elke rek
 
 ## Overstappen vanuit een ander pakket
 
-Kwam je boekhouding uit een ander pakket, lees dan de XML Auditfile Financieel (XAF 4.0) daarvan in. Dat bestand maakt elk boekhoudpakket voor de Belastingdienst. Doe dat voordat je iets boekt; waar je het bestand in je pakket maakt, staat in [Overstappen van een ander pakket](./overstappen.md).
+Kwam je boekhouding uit een ander pakket, lees dan de XML Auditfile Financieel (XAF 4.0 of 3.2) daarvan in. Dat bestand maakt elk boekhoudpakket voor de Belastingdienst. Doe dat voordat je iets boekt; waar je het bestand in je pakket maakt, staat in [Overstappen van een ander pakket](./overstappen.md).
 
 1. Open **Boekingen**, **Beginbalans** en kies **XAF inlezen**.
 2. Kies de **XAF van het laatst afgesloten boekjaar**. Stap je midden in het boekjaar over, kies dan ook de **XAF van dit boekjaar tot de overstap** en de **Eerste dag in OpenCash**.
