@@ -14,6 +14,7 @@ use app::models::{
     AgreementAcceptance, AuditAction, AuditRecord, BoardRole, BtwStatus, LegalText, Role, RoleKind, Signup,
     SignupSignIn, User, Vereniging, VerenigingKind, VerenigingStatus,
 };
+use laravel::db;
 use laravel::http::client;
 use laravel::mail;
 use laravel::rate_limit::TooManyAttempts;
@@ -77,6 +78,22 @@ impl<'a> Applicant<'a> {
         Self::at(app, [203, 0, 113, 10])
     }
 
+    /// Opens the signup before the first request, as the team does on the admin dashboard; a test
+    /// on a database of its own opens it there.
+    async fn open(&self) {
+        if self.last.is_some() || Signup::are_open().await.expect("the settings row") {
+            return;
+        }
+        db::query!(
+            "SET LOCAL ROLE opencash_owner;
+             UPDATE platform_settings SET signups_open = true;
+             SET LOCAL ROLE opencash"
+        )
+        .unprepared()
+        .await
+        .expect("signups open");
+    }
+
     fn at(app: &'a Application, ip: impl Into<IpAddr>) -> Self {
         Self {
             app,
@@ -86,6 +103,7 @@ impl<'a> Applicant<'a> {
     }
 
     async fn get(&mut self, path: &str) -> &TestResponse {
+        self.open().await;
         let request = self.app.get(path).with_ip(self.ip);
         let request = match &self.last {
             Some(last) => request.with_cookies_from(last),
@@ -96,6 +114,7 @@ impl<'a> Applicant<'a> {
     }
 
     async fn post(&mut self, path: &str, body: Value) -> &TestResponse {
+        self.open().await;
         let request = self.app.post(path).with_ip(self.ip).from(path);
         let request = match &self.last {
             Some(last) => request.with_cookies_from(last),
@@ -106,6 +125,7 @@ impl<'a> Applicant<'a> {
     }
 
     async fn put(&mut self, path: &str) -> &TestResponse {
+        self.open().await;
         let request = self.app.put(path).with_ip(self.ip).from(path);
         let request = match &self.last {
             Some(last) => request.with_cookies_from(last),
@@ -433,6 +453,8 @@ async fn new_codes_wait_a_minute_and_are_limited_per_hour(app: Application) -> l
 
 #[laravel::test]
 async fn a_step_is_reached_only_after_the_steps_before_it(app: Application) -> laravel::Result<()> {
+    let mut applicant = Applicant::new(&app);
+    applicant.open().await;
     for path in [
         "/aanmelden/vereniging",
         "/aanmelden/account",
@@ -441,7 +463,6 @@ async fn a_step_is_reached_only_after_the_steps_before_it(app: Application) -> l
     ] {
         app.get(path).await.assert_redirect_to("/aanmelden");
     }
-    let mut applicant = Applicant::new(&app);
     applicant
         .post("/aanmelden/zonder-kvk", json!({}))
         .await
@@ -1072,4 +1093,46 @@ fn the_version_comes_from_the_version_line() {
     for text in LegalText::ALL {
         assert!(text.version().is_ok(), "{text:?}");
     }
+}
+
+// NOTE: owner, 2026-12-20 (#1159): signups start closed; the page says "Binnenkort", every other
+// request is refused, and sign-in keeps working.
+#[laravel::test]
+async fn signups_are_closed_on_a_fresh_database(app: Application) -> laravel::Result<()> {
+    assert!(!Signup::are_open().await?);
+    app.get("/")
+        .await
+        .assert_inertia()
+        .component("Site/Home")
+        .equals("signupsOpen", false);
+    for page in ["/functies", "/juridisch/verwerkersovereenkomst"] {
+        app.get(page).await.assert_inertia().equals("signupsOpen", false);
+    }
+    for page in [
+        "/aanmelden",
+        "/aanmelden/vereniging",
+        "/aanmelden/account",
+        "/aanmelden/passkey",
+    ] {
+        app.get(page)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .component("Site/SignupSoon");
+    }
+    let refused = [
+        app.post("/aanmelden").json(json!({ "kvk": KVK })).await,
+        app.post("/aanmelden/zonder-kvk").json(json!({})).await,
+        app.post("/aanmelden/vereniging")
+            .json(vereniging("Synthetica", json!({})))
+            .await,
+        app.put("/aanmelden/code").json(json!({})).await,
+    ];
+    for response in refused {
+        response.assert_status(403);
+    }
+    app.get("/sign-in").await.assert_ok();
+    assert!(!Signup::are_open().await?, "a refused request opens nothing");
+
+    Ok(())
 }

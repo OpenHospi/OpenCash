@@ -3968,6 +3968,7 @@ dependencies = [
  "opencash-bank",
  "opencash-money",
  "opencash-pades",
+ "opencash-ubl",
  "opencash-xaf",
  "opentelemetry",
  "opentelemetry-otlp",
@@ -4035,6 +4036,17 @@ dependencies = [
  "thiserror 2.0.21",
  "x509-cert 0.2.5",
  "x509-tsp",
+]
+
+[[package]]
+name = "opencash-ubl"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "jiff 1.1.1",
+ "opencash-money",
+ "opencash-xml",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

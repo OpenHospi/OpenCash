@@ -23,6 +23,10 @@ if [[ -n "${CI:-}" ]]; then
 else
   cargo run --locked --quiet -- migrate:fresh --database migrations
 fi
+# The journeys walk the signup, so the database opens it as the team does on the admin dashboard
+# (#1159); the owner sets the row the dashboard's audit record sets.
+owner_url="${DB_MIGRATIONS_URL:-${DATABASE_URL/opencash@/opencash_owner@}}"
+psql "$owner_url" -q -v ON_ERROR_STOP=1 -c "UPDATE platform_settings SET signups_open = true"
 # The uploads are scanned (ARCHITECTURE 4.10); a stand-in answers for clamd and stops with the server.
 CLAMD_SOCKET="/tmp/opencash-e2e-clamd-$$.sock"
 export CLAMD_SOCKET

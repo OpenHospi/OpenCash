@@ -172,6 +172,7 @@ const handleiding: DefaultTheme.SidebarItem[] = [
         text: 'Beheer',
         items: [
             { text: 'Gebruikers en rollen', link: '/handleiding/gebruikers-en-rollen' },
+            { text: 'Mijn account', link: '/handleiding/mijn-account' },
             { text: 'Passkeys en herstelcodes', link: '/handleiding/passkeys' },
             { text: 'Rekeningschema en boekjaren', link: '/handleiding/rekeningschema-en-boekjaren' },
             { text: 'Export en opzeggen', link: '/handleiding/export-en-opzeggen' },
@@ -229,6 +230,7 @@ const manual: DefaultTheme.SidebarItem[] = [
         text: 'Administration',
         items: [
             { text: 'Users and roles', link: '/en/manual/users-and-roles' },
+            { text: 'My account', link: '/en/manual/my-account' },
             { text: 'Passkeys and recovery codes', link: '/en/manual/passkeys' },
             { text: 'Chart of accounts and financial years', link: '/en/manual/chart-and-years' },
             { text: 'Export and leaving', link: '/en/manual/export-and-leaving' },

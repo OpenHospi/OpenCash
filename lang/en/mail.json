@@ -96,6 +96,13 @@
         "unexpected": "Not expected? Contact the board right away.",
         "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
     },
+    "recovery_codes_renewed": {
+        "subject": "New recovery codes for the account of :name",
+        "title": "New recovery codes",
+        "body": "The account of :name at :vereniging has new recovery codes. The old codes no longer work.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+    },
     "unknown_device": {
         "subject": "New sign-in to :vereniging in OpenCash",
         "title": "Signed in on a new device",
