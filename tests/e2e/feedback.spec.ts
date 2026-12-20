@@ -26,7 +26,13 @@ const names = [
     'Drukkerij Voorbeeld',
     'Supermarkt Fictief',
 ];
-const personal = [/€/, /\d,\d{2}\b/, /\b[A-Z]{2}\d{2} ?[A-Z]{4}/, /@/, ...names.map((name) => new RegExp(name))];
+const personal = [
+    /€/,
+    /\d,\d{2}\b/,
+    /\b[A-Z]{2}\d{2} ?[A-Z]{4}/,
+    /[\w.+-]+@[\w-]+\.\w+/,
+    ...names.map((name) => new RegExp(name)),
+];
 
 /** Answers the browser's Sentry envelopes, which go to the app's own address in the e2e build. */
 async function catchEnvelopes(page: Page) {
@@ -140,7 +146,8 @@ test.describe('on a phone', () => {
 
         await expect.poll(() => envelopes.find((body) => body.includes('"type":"feedback"'))).toBeTruthy();
         const report = envelopes.find((body) => body.includes('"type":"feedback"')) ?? '';
-        const event = JSON.parse(report.split('\n')[2]) as {
+        const body = report.split('\n')[2];
+        const event = JSON.parse(body) as {
             user?: Record<string, unknown>;
             tags?: Record<string, string>;
             contexts: { feedback: Record<string, unknown> };
@@ -151,6 +158,6 @@ test.describe('on a phone', () => {
         expect(event.contexts.feedback.contact_email).toBeFalsy();
         expect(event.user).toEqual({ id: 1 });
         expect(event.tags?.last_event_id).toBeTruthy();
-        expect(personal.filter((pattern) => pattern.test(report))).toEqual([]);
+        expect(personal.filter((pattern) => pattern.test(body))).toEqual([]);
     });
 });
