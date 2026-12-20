@@ -84,13 +84,20 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
     );
 }
 
-function CommandEmpty({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
+// NOTE: WAI-ARIA 1.2 (listbox) requires an option or a group in a listbox, and cmdk's empty element is
+// role="presentation" inside it, so the text sits in a disabled option, as React Aria's ListBox does.
+// It carries no cmdk-item attribute, so the keyboard never selects it.
+function CommandEmpty({ className, children, ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
     return (
         <CommandPrimitive.Empty
             data-slot="command-empty"
             className={cn('py-6 text-center text-sm', className)}
             {...props}
-        />
+        >
+            <div role="option" aria-disabled="true" aria-selected="false">
+                {children}
+            </div>
+        </CommandPrimitive.Empty>
     );
 }
 
