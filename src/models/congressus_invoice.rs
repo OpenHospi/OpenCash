@@ -237,19 +237,21 @@ pub struct CongressusSync {
 }
 
 impl CongressusSync {
-    /// Queues a sync for every approved vereniging with a Congressus key that has not reached its
-    /// read-only days.
+    /// Queues, for every approved vereniging with a Congressus key that has not reached its
+    /// read-only days, the sync whose night slot falls in the coming hour, delayed to that slot.
     ///
     /// # Errors
     ///
     /// Returns the database's or the queue's error.
-    pub async fn dispatch_all() -> laravel::Result<()> {
+    pub async fn dispatch_due() -> laravel::Result<()> {
         let today = today()?;
-        let due = db::query!("SELECT verenigingen_with_congressus_key({today})")
+        let keyed = db::query!("SELECT verenigingen_with_congressus_key({today})")
             .select_as::<VerenigingId>()
             .await?;
-        for vereniging in due {
-            Self { vereniging }.dispatch().await?;
+        for vereniging in keyed {
+            if let Some(wait) = congressus::due_within_the_hour(vereniging)? {
+                Self { vereniging }.dispatch().delay(wait.minutes()).await?;
+            }
         }
 
         Ok(())
@@ -262,7 +264,7 @@ impl CongressusSync {
 #[job(
     name = "congressus.sync",
     queue = "congressus",
-    unique_for = 1.hours(),
+    unique_for = 2.hours(),
     retry_for = 2.hours(),
     timeout = 30.minutes(),
 )]
