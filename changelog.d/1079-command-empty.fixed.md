@@ -1,0 +1,1 @@
+- A search in the vereniging picker that finds nothing reads out "Geen vereniging gevonden." to a screen reader as part of the list.

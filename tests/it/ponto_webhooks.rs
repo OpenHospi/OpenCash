@@ -5,7 +5,7 @@
 //! the faked API Hub lists, shaped as the Isabel API Hub webhooks examples. A forged, altered,
 //! expired or replayed call queues nothing, and a call for one organisation reads no other.
 
-use app::models::{PontoRead, VerenigingId};
+use app::models::{PontoConnection, PontoRead, ReadOutcome, VerenigingId};
 use aws_lc_rs::digest::{SHA512, digest};
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test API Hub signs with RS512, the only algorithm Ponto's webhooks use (Isabel API Hub webhooks, "Signature"; ARCHITECTURE 5.2).
@@ -23,8 +23,10 @@ use serde_json::{Value, json};
 use crate::bank_import::{iban, register};
 use crate::issuer_sign_in::components;
 use crate::ponto::{
-    ACCOUNT, APPLICATION_ID, ORGANIZATION, OTHER_ORGANIZATION, account, connect, ponto, ponto_after, tokens, with_ponto,
+    ACCOUNT, API, APPLICATION_ID, ORGANIZATION, OTHER_ORGANIZATION, SETTINGS, account, connect, ponto, ponto_after,
+    tokens, with_ponto,
 };
+use crate::roles::as_user;
 use crate::verenigingen::vereniging;
 
 const PATH: &str = "/api/webhooks/ponto";
@@ -239,6 +241,77 @@ async fn a_call_for_no_linked_organisation_or_outside_ponto_connect_reads_nothin
         call(&app, Some(&signature), body).await.assert_ok();
     }
     assert!(queue.pushed::<PontoRead>().is_empty());
+
+    Ok(())
+}
+
+async fn outcome(vereniging: VerenigingId) -> laravel::Result<Option<ReadOutcome>> {
+    Ok(vereniging
+        .scope(async || PontoConnection::of(vereniging).await)
+        .await?
+        .expect("a connection")
+        .read_outcome)
+}
+
+// NOTE: Ponto Connect v2 services, "Disabled Integrations", and the events
+// `pontoConnect.organization.blocked` and `unblocked`: the organisation stays blocked until a read
+// goes through, and Koppelingen asks the penningmeester to contact Ponto.
+#[laravel::test(app = with_ponto)]
+async fn a_blocked_organisation_shows_until_a_read_goes_through(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    register(&app, a, &pen, 1).await.assert_redirect();
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+        connect(&app, a, &pen).await;
+    }
+    let b = linked(&app, "B", OTHER_ORGANIZATION).await?;
+    let hub = Hub::new();
+    let queue = queue::fake();
+    {
+        let _http = hub.fake();
+        let body = event("pontoConnect.organization.blocked", ORGANIZATION);
+        call(&app, Some(&hub.sign(&body, |_| {})), &body).await.assert_ok();
+    }
+    assert!(read_for(&queue).is_empty(), "a blocked organisation is not read");
+    assert_eq!(outcome(a).await?, Some(ReadOutcome::Blocked));
+    assert_eq!(outcome(b).await?, Some(ReadOutcome::Read));
+
+    // Ponto refuses the reads of a blocked organisation, which stays blocked.
+    {
+        let _http = ponto_after(
+            client::fake().with(&format!("{API}/accounts*"), client::response().status(403)),
+            tokens(SCOPES),
+            ORGANIZATION,
+            vec![],
+        );
+        assert!(PontoConnection::read(a, None).await.is_err());
+    }
+    assert_eq!(outcome(a).await?, Some(ReadOutcome::Blocked));
+    let page = as_user(app.get(SETTINGS), a, &pen).await.assert_inertia();
+    assert_eq!(page.prop("details").expect("details")["consent"]["stopped"], "blocked");
+    assert_eq!(page.prop("integration").expect("integration")["status"], "attention");
+
+    {
+        let _http = hub.fake();
+        let body = event("pontoConnect.organization.unblocked", ORGANIZATION);
+        call(
+            &app,
+            Some(&hub.sign(&body, |claims| {
+                claims["jti"] = json!("00000000-0000-4000-8000-0000000b10c2")
+            })),
+            &body,
+        )
+        .await
+        .assert_ok();
+    }
+    assert_eq!(read_for(&queue), [a]);
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+        PontoConnection::read(a, None).await?;
+    }
+    assert_eq!(outcome(a).await?, Some(ReadOutcome::Read));
+    let page = as_user(app.get(SETTINGS), a, &pen).await.assert_inertia();
+    assert_eq!(page.prop("integration").expect("integration")["status"], "connected");
 
     Ok(())
 }

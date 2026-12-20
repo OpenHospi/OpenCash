@@ -1993,6 +1993,7 @@ const nl = {
         none: 'Nog geen bankrekeningen.',
         changeKostenplaats: 'Kostenplaats wijzigen',
         kostenplaatsOf: (name: string) => `Kostenplaats van ${name}`,
+        viaPonto: 'Via Ponto',
     },
     inloggen: {
         prefillIban: 'IBAN uit Congressus invullen',
@@ -2034,6 +2035,17 @@ const nl = {
         lapsedTitle: 'Inlezen via Ponto gestopt',
         lapsed: 'De toestemming van de bank is verlopen. Vernieuw haar om weer in te lezen.',
         renew: 'Toestemming vernieuwen',
+        stoppedTitles: {
+            blocked: 'Ponto heeft jullie organisatie geblokkeerd',
+            unreachable: 'Ponto is niet bereikbaar',
+            refused: 'Ponto weigert het inlezen',
+        },
+        stopped: {
+            blocked: 'Neem contact op met Ponto. Tot dan leest OpenCash geen nieuwe regels in.',
+            unreachable: 'OpenCash probeert het later opnieuw.',
+            refused: 'OpenCash probeert het later opnieuw.',
+        },
+        since: (date: string) => ` Laatst ingelezen op ${date}.`,
     },
     koppelingen: {
         names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },

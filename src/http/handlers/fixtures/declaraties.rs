@@ -15,7 +15,8 @@ use super::{
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger, and the
 /// Congressus sale invoices that wait as proposals; with `?state=bankwijziging` a booked line the
-/// bank changed afterwards.
+/// bank changed afterwards, and `?banner=ponto-verlopen` and `?banner=ponto-onbereikbaar` with
+/// reading through Ponto stopped.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let mut ledger = accounts(4)?;
     for account in &mut ledger {
@@ -92,6 +93,11 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
             kostenplaatsen => kostenplaats_ids(),
             subkostenplaatsen => subkostenplaats_ids(&variant),
             relaties => json!([]),
+            "pontoConsent" => match variant.banner.as_str() {
+                "ponto-verlopen" => json!({ "endsAt": null, "account": null, "lapsed": true, "stopped": null, "readAt": "2026-12-18T15:00:00Z" }),
+                "ponto-onbereikbaar" => json!({ "endsAt": null, "account": null, "lapsed": false, "stopped": "unreachable", "readAt": "2026-12-18T15:00:00Z" }),
+                _ => Value::Null,
+            },
         },
     ))
 }
@@ -162,6 +168,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             kostenplaatsen => kostenplaatsen(),
             subkostenplaatsen => subkostenplaatsen(&variant),
             relaties => json!([]),
+            "pontoConsent" => Value::Null,
         },
     ))
 }

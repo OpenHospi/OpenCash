@@ -2005,6 +2005,7 @@ const en: Messages = {
         none: 'No bank accounts yet.',
         changeKostenplaats: 'Change cost centre',
         kostenplaatsOf: (name: string) => `Cost centre of ${name}`,
+        viaPonto: 'Through Ponto',
     },
     inloggen: {
         prefillIban: 'Prefill the IBAN from Congressus',
@@ -2046,6 +2047,17 @@ const en: Messages = {
         lapsedTitle: 'Reading through Ponto stopped',
         lapsed: "The bank's consent has ended. Renew it to read again.",
         renew: 'Renew consent',
+        stoppedTitles: {
+            blocked: 'Ponto blocked your organisation',
+            unreachable: 'Ponto cannot be reached',
+            refused: 'Ponto refuses the read',
+        },
+        stopped: {
+            blocked: 'Contact Ponto. Until then OpenCash reads no new lines.',
+            unreachable: 'OpenCash tries again later.',
+            refused: 'OpenCash tries again later.',
+        },
+        since: (date: string) => ` Last read on ${date}.`,
     },
     koppelingen: {
         names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },

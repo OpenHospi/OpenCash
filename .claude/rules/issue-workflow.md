@@ -45,7 +45,10 @@ only in chat. Relationships between issues are in `issue-relationships.md`;
 5. **Record progress on the issue.** Tick verified acceptance criteria
    (`gh issue edit <n> --body-file`), post decisions as comments.
 6. **Commit and open the PR.** The body carries `Closes #<n>`, one keyword
-   per issue ("Closes #1, #2" closes only #1). Arm auto-merge as its own
+   per issue ("Closes #1, #2" closes only #1). A PR that delivers part of an
+   issue that must stay open (the repository side of a change finished
+   elsewhere) names it with `Refs #<n>` or `Part of #<n>`; the `no-issue`
+   label is only for a change no issue tracks. Arm auto-merge as its own
    command, `gh pr merge <n> --auto`, and watch it to the merge
    (`pr-auto-merge.md`).
 7. **Close out** with `/phase-done`.
