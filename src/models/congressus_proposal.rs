@@ -31,7 +31,7 @@ use crate::rules::{BtwTarief, BtwTariefKind};
 // NOTE: RGS 3.9 and the default chart (docs/research/default-chart-of-accounts.md): the accounts
 // decisions 2, 3 and 5 on #58 name, found by their RGS code, the lowest number first.
 pub(crate) const DEBITEUREN: &str = "BVorDebHad";
-pub(crate) const DEBITEUREN_LEDEN: &str = "BVorOvrLek";
+const DEBITEUREN_LEDEN: &str = "BVorOvrLek";
 const CONTRIBUTIE: &str = "WOvbSgbBvlBvl";
 const DONATIES: &str = "WOvbSgbBvdBvd";
 const ONINBAAR: &str = "WBedVkkAdd";
@@ -427,7 +427,7 @@ impl CongressusInvoice {
         // Mollie day's debiteuren, for this invoice and for those whose payment came after booking.
         let settlement = match CongressusProfile::of(vereniging)
             .await?
-            .and_then(|profile| profile.debiteuren.first().copied())
+            .and_then(|profile| profile.debiteuren)
         {
             Some(mollie) => {
                 let mut settlement = MollieSettlement::pending(vereniging, mollie).await?;

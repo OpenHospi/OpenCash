@@ -1736,6 +1736,7 @@ const en: Messages = {
         mollieHandled: 'Handled',
         mollieRemember: 'Remember',
         mollieFixed: "On the payment's account",
+        mollieCongressusFixed: 'Pays a Congressus invoice',
         mollieKinds: {
             payment: 'Payment',
             refund: 'Refund',

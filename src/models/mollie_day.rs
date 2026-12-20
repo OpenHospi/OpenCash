@@ -14,7 +14,7 @@ use opencash_money::{Cents, Side};
 use serde::Serialize;
 
 use super::congressus_mollie::MollieSettlement;
-use super::congressus_proposal::{DEBITEUREN, DEBITEUREN_LEDEN};
+use super::congressus_proposal::DEBITEUREN;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, Automatic, Booking, BookingKind, BookingLine, Categories,
     CongressusKey, JournalEntry, KostenplaatsId, LedgerPolicy, MollieConnection, MollieTransaction,
@@ -81,17 +81,18 @@ pub enum Origin {
 }
 
 /// The Mollie website profile Congressus takes its payments through, while the vereniging has a
-/// Congressus API key, and the Debiteuren accounts those payments settle, the default first.
-// NOTE: owner decision of 2026-12-18 on #61: with a Congressus key, a payment Congressus created
-// books Mollie-saldo aan Debiteuren and never on revenue; without a key nothing changes.
+/// Congressus API key, and the enabled Debiteuren account those payments settle.
+// NOTE: owner decisions of 2026-12-18 on #61 and 2026-12-20 on #1171: with a Congressus key, a
+// payment Congressus created books Mollie-saldo aan Debiteuren (`BVorDebHad`) and nowhere else, so
+// the move off the member's relatie (#1120) leaves no account with an opposite remainder.
 pub(crate) struct CongressusProfile {
     profile: String,
-    pub(crate) debiteuren: Vec<AccountId>,
+    pub(crate) debiteuren: Option<AccountId>,
 }
 
 impl CongressusProfile {
-    /// The Congressus profile the penningmeester marked, with its debiteuren accounts, the
-    /// default first; `None` without a marked profile or a Congressus key.
+    /// The Congressus profile the penningmeester marked, with its Debiteuren account, the lowest
+    /// number first; `None` without a marked profile or a Congressus key.
     pub(crate) async fn of(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
         let Some(profile) = MollieConnection::of(vereniging)
             .await?
@@ -102,21 +103,19 @@ impl CongressusProfile {
         if CongressusKey::of(vereniging).await?.is_none() {
             return Ok(None);
         }
-        let mut accounts = Account::query()
+        let debiteuren = Account::query()
             .filter(
                 Account::vereniging_id.eq(vereniging)
                     & Account::enabled.eq(true)
-                    & Account::rgs_code.is_in([DEBITEUREN, DEBITEUREN_LEDEN].map(str::to_owned)),
+                    & Account::rgs_code.eq(DEBITEUREN.to_owned()),
             )
             .order_by(Account::number.asc())
-            .get()
+            .first()
             .await?;
-        // Debiteuren comes before Debiteuren leden, so the default is the first.
-        accounts.sort_by_key(|account| account.rgs_code != DEBITEUREN);
 
         Ok(Some(Self {
             profile,
-            debiteuren: accounts.into_iter().map(|account| account.id).collect(),
+            debiteuren: debiteuren.map(|account| account.id),
         }))
     }
 
@@ -144,7 +143,8 @@ pub struct ProposedRow {
     pub description: Option<String>,
     pub coding: Option<Coding>,
     pub origin: Option<Origin>,
-    /// Set on a refund or chargeback whose payment is booked: it takes that coding and no other.
+    /// Set on a refund or chargeback whose payment is booked, and on a payment through the
+    /// Congressus profile: it takes that coding and no other.
     pub fixed: bool,
 }
 
@@ -227,14 +227,14 @@ impl MollieTransaction {
             let through_congressus = congressus.as_ref().filter(|congressus| congressus.takes(movement));
             let (coding, origin, fixed) = match movement.kind.as_str() {
                 "payment" if let Some(congressus) = through_congressus => (
-                    congressus.debiteuren.first().map(|&account| Coding {
+                    congressus.debiteuren.map(|account| Coding {
                         account,
                         kostenplaats: None,
                         subkostenplaats: None,
                         btw: None,
                     }),
                     Some(Origin::Congressus),
-                    false,
+                    congressus.debiteuren.is_some(),
                 ),
                 "payment" => {
                     let (coding, origin) = suggestion(movement).await?.unzip();
@@ -313,7 +313,7 @@ impl MollieTransaction {
             let row = index[&movement.id];
             let coding = chosen(&form.rows, row, saldo)?;
             if let Some(congressus) = congressus.as_ref().filter(|congressus| congressus.takes(movement))
-                && (coding.btw.is_some() || !congressus.debiteuren.contains(&coding.account))
+                && (coding.btw.is_some() || congressus.debiteuren != Some(coding.account))
             {
                 invalid!(format!("rows.{row}.account") => "mollieCongressusDebiteuren");
             }
@@ -352,8 +352,8 @@ impl MollieTransaction {
         if entries.is_empty() {
             invalid!(rows => "mollieDayChanged");
         }
-        let settlement = match congressus.as_ref().and_then(|congressus| congressus.debiteuren.first()) {
-            Some(&mollie) => {
+        let settlement = match congressus.as_ref().and_then(|congressus| congressus.debiteuren) {
+            Some(mollie) => {
                 let settlement = MollieSettlement::pending(vereniging, mollie).await?;
                 if let Some(booking) = settlement.booking(on, description.clone())? {
                     entries.push(booking.entry(vereniging, Categories::Either).await?);

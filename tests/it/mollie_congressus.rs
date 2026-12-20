@@ -157,9 +157,12 @@ async fn a_congressus_payment_books_on_debiteuren_and_never_on_revenue(app: Appl
     let page = mollie_prop(&as_user(app.get(TE_VERWERKEN), a, &pen).await);
     assert_eq!(page[0]["rows"][0]["coding"]["account"], json!(debiteuren));
     assert_eq!(page[0]["rows"][0]["origin"], json!("congressus"));
+    assert_eq!(page[0]["rows"][0]["fixed"], json!(true));
 
+    // NOTE: owner decision of 2026-12-20 on #1171: Debiteuren leden is no choice for it either.
     for row in [
         json!({ "transaction": first, "account": contributie }),
+        json!({ "transaction": first, "account": leden }),
         json!({ "transaction": first, "account": debiteuren, "btw": "hoog" }),
     ] {
         confirm(&app, a, &pen, "2026-09-15", json!([row]))
@@ -171,14 +174,14 @@ async fn a_congressus_payment_books_on_debiteuren_and_never_on_revenue(app: Appl
         a,
         &pen,
         "2026-09-15",
-        json!([{ "transaction": first, "account": leden }]),
+        json!([{ "transaction": first, "account": debiteuren }]),
     )
     .await
     .assert_redirect();
     check_now().await?;
     assert_eq!(
         booked(a, first).await?,
-        [line("1210", -1_500, None), line("2010", 1_500, None)]
+        [line("1200", -1_500, None), line("2010", 1_500, None)]
     );
 
     let second = movement(a, "payment", "tr_Synthetic02", 2_000, date(2026, 9, 16), None).await?;
