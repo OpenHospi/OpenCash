@@ -21,8 +21,8 @@ use crate::models::report;
 use crate::models::{
     Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,
     Categories, Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, Purchase, RecurringBooking, RecurringBookingId, Redaction, Relatie, Subkostenplaats,
-    SubkostenplaatsId, User, Vereniging, VerenigingId, relatie, today,
+    KostenplaatsId, LedgerPolicy, McpGrant, Purchase, RecurringBooking, RecurringBookingId, Redaction, Relatie,
+    Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 use opencash_money::Cents;
@@ -315,6 +315,17 @@ pub async fn show(
                 "description": entry.decrypt_description().await?,
                 "postedBy": poster.person().await?.name,
                 "automatic": entry.automatic,
+                "via": match entry.mcp_grant_id {
+                    Some(grant) => Some(
+                        McpGrant::query()
+                            .filter(McpGrant::vereniging_id.eq(vereniging) & McpGrant::id.eq(grant))
+                            .first_or_fail()
+                            .await?
+                            .decrypt_client_name()
+                            .await?,
+                    ),
+                    None => None,
+                },
                 "postedAt": entry.posted_at,
                 "reason": entry.decrypt_reason().await?,
                 "reverses": linked(entry.reverses).await?,
@@ -475,23 +486,45 @@ pub(crate) async fn budgets(boekjaar: &Boekjaar) -> laravel::Result<Value> {
 /// Posts the booking as one balanced, immutable entry.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
-    Valid(mut booking): Valid<Booking>,
+    Valid(booking): Valid<Booking>,
 ) -> laravel::Result<Redirect> {
+    post(&user, booking, None, "POST /boekingen").await?;
+
+    Ok(redirect!(index))
+}
+
+/// Posts `booking` as `user`: with the concept it posts, the recurring booking it books and the
+/// document it gets, as the booking form does, and with the reason it was `overridden` past a
+/// reminder. `source` names the request it came from.
+///
+/// # Errors
+///
+/// Returns a `403` when `user` may not book, a `404` for a concept, recurring booking or document
+/// of another vereniging, and the errors of [`JournalEntry::post`].
+pub async fn post(
+    user: &User,
+    mut booking: Booking,
+    overridden: Option<String>,
+    source: &str,
+) -> laravel::Result<JournalEntry> {
     user.authorize(LedgerPolicy::book, ()).await?;
     let concept = match booking.concept {
-        Some(id) => Some(Concept::of(&user, id).await?),
+        Some(id) => Some(Concept::of(user, id).await?),
         None => None,
     };
     let mut recurring = match booking.recurring {
         Some(id) => {
-            let template = RecurringBooking::of(&user, id).await?;
+            let template = RecurringBooking::of(user, id).await?;
             template.running().then_some(()).or_abort(404)?;
             Some(template)
         }
         None => None,
     };
     let (document, file) = (booking.document.take(), booking.files.take());
-    let entry = booking.entry(user.vereniging_id, Categories::OfKind).await?;
+    let entry = booking
+        .entry(user.vereniging_id, Categories::OfKind)
+        .await?
+        .overriding(overridden);
     let read = match &file {
         Some(file) => Some(documents::kept(Document::read(file).await)?),
         None => None,
@@ -499,12 +532,12 @@ pub async fn store(
     // The seller of an e-invoice becomes a relatie only with the entry that books it.
     let posted = db::transaction(async |_| {
         let entry = match document {
-            Some(document) => Purchase::name_seller(&user, document, entry).await?,
+            Some(document) => Purchase::name_seller(user, document, entry).await?,
             None => entry,
         };
-        let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
+        let posted = JournalEntry::post(user, source, entry).await?;
         if let Some(document) = document {
-            documents::linked_meanwhile(Document::link(&user, document, posted.id).await)?;
+            documents::linked_meanwhile(Document::link(user, document, posted.id).await)?;
         }
         Ok(posted)
     })
@@ -519,7 +552,7 @@ pub async fn store(
         template.advance().await?;
     }
 
-    Ok(redirect!(index))
+    Ok(posted)
 }
 
 /// Names every subkostenplaats of the vereniging as a line shows it: "210.01 Gala".

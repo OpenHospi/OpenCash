@@ -65,7 +65,7 @@ pub struct ReserveLine {
 
 /// How far a kostenplaats has booked its begrote lasten: past the vereniging's threshold, or over
 /// budget above 100%.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BudgetWarning {
     Near,

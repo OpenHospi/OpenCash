@@ -358,3 +358,67 @@ async fn a_member_call_naming_many_members_starts_the_full_sync(app: Application
 
     Ok(())
 }
+
+/// Fakes Congressus with no members, where creating a webhook answers `status`.
+fn refusing(status: u16) -> client::HttpFake {
+    let openbao = laravel::config()
+        .section::<OpenBao>()
+        .address
+        .trim_end_matches('/')
+        .to_owned();
+    client::fake()
+        .allow_stray_requests([format!("{openbao}/*")])
+        .with("api.congressus.nl/v30/vat-categories*", page(json!([])))
+        .with("api.congressus.nl/v30/member-statuses*", page(json!([])))
+        .with("api.congressus.nl/v30/members*", page(json!([])))
+        .with("api.congressus.nl/v30/webhooks*", move |request: &Request| {
+            if status != 201 {
+                return client::response()
+                    .status(status)
+                    .json(json!({ "message": "Forbidden" }));
+            }
+            client::response().status(201).json(json!({
+                "id": 901, "url": request.data()["url"], "signal": "member", "version": "v30",
+                "headers": {}, "http_basic_auth_enabled": false, "signing_secret": SECRET,
+            }))
+        })
+}
+
+async fn webhook_refused(app: &Application, cast: &Cast) -> Value {
+    let page = as_user(app.get("/settings/koppelingen/congressus"), cast.id, &cast.pen).await;
+    page.assert_inertia().page().props["details"]["members"]["webhookRefused"].clone()
+}
+
+// NOTE: Congressus API v30, `POST /v30/webhooks` answers 403 when the user group of the key lacks
+// the right; the member sync still reads the members, and the page names what to change (#1262).
+#[laravel::test]
+async fn a_webhook_congressus_refuses_shows_on_the_congressus_page(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    {
+        let _http = refusing(403);
+        let _queue = queue::fake();
+        as_user(
+            app.post("/integrations/congressus").json(json!({ "key": KEY })),
+            cast.id,
+            &cast.pen,
+        )
+        .await
+        .assert_redirect_to("/settings/koppelingen/congressus");
+        assert_eq!(webhook_refused(&app, &cast).await, json!(false));
+
+        CongressusMemberSync::run(cast.id).await?;
+        assert_eq!(webhook_refused(&app, &cast).await, json!(true));
+        assert!(webhooks(cast.id).await?.is_empty());
+    }
+    {
+        // Another failure says nothing about the right.
+        let _http = refusing(500);
+        CongressusMemberSync::run(cast.id).await?;
+        assert_eq!(webhook_refused(&app, &cast).await, json!(true));
+    }
+    let _http = refusing(201);
+    CongressusMemberSync::run(cast.id).await?;
+    assert_eq!(webhook_refused(&app, &cast).await, json!(false));
+
+    Ok(())
+}

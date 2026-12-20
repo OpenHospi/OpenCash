@@ -57,7 +57,8 @@ pub enum DeclaratieStatus {
 /// vrijwilligersregeling.
 // NOTE: Belastingdienst, "Vrijwilligersregeling" (vendored) and Handboek Loonheffingen 2026 §18.20
 // voorbeeld 1: a purchase for the vereniging is no vergoeding, reiskosten on top of one are.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "snake_case")]
 pub enum DeclaratieKind {
     Aankoop,
@@ -144,6 +145,8 @@ pub struct Submission {
 
 /// How the penningmeester books a declaratie on approval.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct Approval {
     #[validate(required.message("required"))]
@@ -162,10 +165,15 @@ pub struct Approval {
     /// Why a typed btw amount differs from its tariff.
     #[validate(max_length(500).message("descriptionLength"))]
     pub reason: Option<String>,
+    /// Why the approval is booked past a reminder, such as a begroting it goes over.
+    #[validate(max_length(500).message("descriptionLength"))]
+    pub overridden: Option<String>,
 }
 
 /// Why the penningmeester rejects a declaratie.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct Rejection {
     #[validate(required.message("required"), max_length(500).message("descriptionLength"))]
@@ -513,7 +521,8 @@ impl Declaratie {
         let entry = booking
             .entry_against(vereniging, Categories::OfKind, payable.id)
             .await?
-            .naming(payable.id, relatie);
+            .naming(payable.id, relatie)
+            .overriding(form.overridden);
         let posted = JournalEntry::post(actor, source, entry).await?;
         update!(declaratie {
             status: DeclaratieStatus::Goedgekeurd,

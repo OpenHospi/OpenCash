@@ -12,12 +12,14 @@ use crate::models::{KostenplaatsId, Subkostenplaats, SubkostenplaatsId, User};
 // NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message is a key of
 // the frontend's `validation` messages, translated in the user's language.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct NewSubkostenplaats {
     #[validate(required.message("required"))]
-    kostenplaats_id: KostenplaatsId,
+    pub kostenplaats_id: KostenplaatsId,
     #[validate(required.message("required"), max_length(100).message("nameLength"))]
-    name: String,
+    pub name: String,
 }
 
 #[laravel::input]

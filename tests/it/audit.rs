@@ -154,6 +154,7 @@ async fn a_record_holds_ids_and_no_personal_data(_app: Application) -> laravel::
             "subject_id bigint",
             "hash bytea",
             "source text",
+            "mcp_grant_id bigint",
         ]
     );
 

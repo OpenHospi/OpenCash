@@ -600,7 +600,7 @@ fn recommand(variant: &Variant) -> Page {
 }
 
 /// The real Congressus page with 42 invoices read and one refused; `?state=verlopen` with the key
-/// expired and `?state=leeg` without a key.
+/// expired, `?state=webhook` with the webhook refused and `?state=leeg` without a key.
 fn congressus(variant: &Variant) -> Page {
     let expired = variant.state == "verlopen";
     let details = (variant.state != "leeg").then(|| {
@@ -618,6 +618,7 @@ fn congressus(variant: &Variant) -> Page {
                 "chosen": null, "signIn": true, "issuer": true,
                 "outcome": if expired { "expired" } else { "synced" },
                 "syncedAt": "2026-12-02T04:00:00Z", "relaties": 214, "users": 187,
+                "webhookRefused": variant.state == "webhook",
             },
         })
     });

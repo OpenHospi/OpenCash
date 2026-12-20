@@ -61,7 +61,8 @@ impl BtwForm {
 }
 
 /// The two btw tariffs a booking line names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "lowercase")]
 pub enum BtwTariefKind {
     /// The general tariff, Wet OB 1968 art. 9 lid 1.
