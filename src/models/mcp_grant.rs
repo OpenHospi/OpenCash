@@ -534,12 +534,17 @@ impl McpGrant {
 ///
 /// # Errors
 ///
-/// Returns a `403` unless `actor` may connect integrations, and the database's and the queue's
-/// error.
+/// Returns a `403` unless `actor` may connect integrations (on) or is the penningmeester (off),
+/// and the database's and the queue's error.
 // NOTE: owner decisions 3 and 8 on #1135 (docs/ARCHITECTURE.md 4.15): only the penningmeester
 // switches it, the bestuur gets a mail on each change, and off revokes everything in one transaction.
+// Off reduces access, so it needs no approved or writable vereniging (#1223).
 pub async fn switch_mcp(actor: &User, on: bool, source: &str) -> laravel::Result<()> {
-    actor.authorize(IntegrationPolicy::connect, ()).await?;
+    if on {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+    } else {
+        actor.authorize(McpGrantPolicy::revoke_any, ()).await?;
+    }
     let vereniging = actor.vereniging_id;
     let mut found = Vereniging::query()
         .filter(Vereniging::id.eq(vereniging))
@@ -578,23 +583,32 @@ pub async fn switch_mcp(actor: &User, on: bool, source: &str) -> laravel::Result
     .map(drop)
 }
 
-/// Who may end a connected client.
+/// Who sees and ends connected clients.
 pub struct McpGrantPolicy;
 
 #[policy]
 impl McpGrantPolicy {
-    /// Allows the user the grant acts for, and the penningmeester of the vereniging for any grant
-    /// (owner decision 4 on #1135).
+    /// Allows the user the grant acts for, and the penningmeester for any grant (owner decision 4
+    /// on #1135).
     pub async fn disconnect(user: &User, grant: &McpGrant) -> laravel::Result<bool> {
-        Ok(grant.user_id == user.id || Self::view_any(user).await?)
+        Ok(grant.user_id == user.id || Self::revoke_any(user).await?)
     }
 
-    /// Allows the penningmeester, who sees every connected client of the vereniging.
-    pub async fn view_any(user: &User) -> laravel::Result<bool> {
+    /// Allows the penningmeester, who ends any connected client and switches the koppeling off.
+    pub async fn revoke_any(user: &User) -> laravel::Result<bool> {
         Ok(user
             .role()
             .await?
             .is_some_and(|role| role.kind == RoleKind::Penningmeester))
+    }
+
+    /// Allows the penningmeester and the aspirant-penningmeester, who reads what the penningmeester
+    /// reads (#1223).
+    pub async fn view_any(user: &User) -> laravel::Result<bool> {
+        Ok(user
+            .role()
+            .await?
+            .is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::AspirantPenningmeester)))
     }
 }
 

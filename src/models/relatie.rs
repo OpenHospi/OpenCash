@@ -582,17 +582,19 @@ pub async fn open_lines(vereniging: VerenigingId, on: Date) -> laravel::Result<V
 }
 
 /// Names the relatie of the last line that names one on each account of the vereniging, which a
-/// manual booking on that account proposes.
+/// manual booking on that account proposes: a booking in OpenCash first, then the history of the
+/// package before, then a beginbalans.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
 pub async fn last_relaties(vereniging: VerenigingId) -> laravel::Result<HashMap<AccountId, RelatieId>> {
+    // The ids of the history lines ascend in the order of their file.
     let rows = db::query!(
         "SELECT DISTINCT ON (account_id) account_id, relatie_id
-           FROM journal_lines
+           FROM ledger_lines
           WHERE vereniging_id = {vereniging} AND relatie_id IS NOT NULL
-          ORDER BY account_id, id DESC"
+          ORDER BY account_id, opening, journal_entry_id IS NULL, id DESC"
     )
     .select_as::<(AccountId, RelatieId)>()
     .await?;

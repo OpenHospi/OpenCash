@@ -655,7 +655,8 @@ fn mcp_connections(named: bool) -> Value {
 /// The real MCP page of Koppelingen: on with two connections; `?state=leeg` off.
 fn mcp(variant: &Variant) -> Page {
     let on = variant.state != "leeg";
-    let details = (on && writes(&variant.role)).then(|| json!({ "connections": mcp_connections(true) }));
+    let details = (on && matches!(variant.role.as_str(), "" | "penningmeester" | "aspirant"))
+        .then(|| json!({ "connections": mcp_connections(true), "canRevoke": writes(&variant.role) }));
 
     inertia::render(
         "Settings/Koppelingen/Mcp",
