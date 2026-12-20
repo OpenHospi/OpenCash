@@ -138,6 +138,9 @@ impl CongressusKey {
         CongressusWebhook::unregister(actor.vereniging_id, &key.api().await?).await?;
         let id = key.id;
         key.delete().await?;
+        // NOTE: decision on #995 (owner, 2026-12-20): the member list is the access list only
+        // while it is connected; ASVS 5.0 7.4.2.
+        User::end_member_sessions(actor.vereniging_id).await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::CongressusKeyRemoved, id, Some(source)).await
     }
