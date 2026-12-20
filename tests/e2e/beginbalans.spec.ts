@@ -148,6 +148,8 @@ test('the penningmeester reads in the last year closed elsewhere and maps its ac
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
     await page.goto('/beginbalans');
+    await expect(page.getByRole('alert').filter({ hasText: 'Overstappen van een ander pakket?' })).toBeVisible();
+    await screenshot(page, testInfo, 'beginbalans-overstap');
 
     await page.getByRole('button', { name: 'XAF inlezen' }).click();
     await page

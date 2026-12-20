@@ -3,8 +3,8 @@
 
 use laravel::db::Transaction;
 
-// The metadata the admin user reads about every vereniging, its signup, its KvK extract, its hold
-// and its bezwaar, defined once after every table it reads. The view runs as its owner, whose
+// The metadata the admin user reads about every vereniging, its signup, its KvK extract, its hold,
+// its bezwaar and the storage its documents take, defined once after every table it reads. The view runs as its owner, whose
 // policies on these tables show every row only while the admin user's own connection reads through
 // the view: that user has no privilege on the tables, so the view's columns and counts are all it
 // gets.
@@ -16,6 +16,7 @@ CREATE POLICY admin_metadata ON verenigingen FOR SELECT TO opencash_owner USING 
 CREATE POLICY admin_metadata ON users FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 CREATE POLICY admin_metadata ON journal_entries FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 CREATE POLICY admin_metadata ON documents FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
+CREATE POLICY admin_metadata ON boekjaren FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 CREATE POLICY admin_metadata ON signups FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 CREATE POLICY admin_metadata ON kvk_extracts FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 
@@ -44,9 +45,24 @@ CREATE VIEW admin_verenigingen WITH (security_barrier) AS
     FROM verenigingen v LEFT JOIN signups s ON s.vereniging_id = v.id
         LEFT JOIN kvk_extracts k ON k.vereniging_id = v.id;
 
--- The default privileges give the app's user every new view; this one is the admin user's alone.
-REVOKE ALL ON admin_verenigingen FROM opencash;
-GRANT SELECT ON admin_verenigingen TO opencash_admin;
+-- The storage of each vereniging per boekjaar: how many documents and how many encrypted bytes,
+-- never a name, a file name, a content or an amount. A document counts in the boekjaar of its
+-- entry, or else in the boekjaar that holds the day it was uploaded, or in none.
+CREATE VIEW admin_document_storage WITH (security_barrier) AS
+    SELECT d.vereniging_id, v.name, b.id AS boekjaar_id, b.starts_on, b.ends_on,
+        count(*) AS documents, sum(d.stored_bytes)::bigint AS stored_bytes
+    FROM documents d
+        JOIN verenigingen v ON v.id = d.vereniging_id
+        LEFT JOIN journal_entries e ON e.vereniging_id = d.vereniging_id AND e.id = d.journal_entry_id
+        LEFT JOIN boekjaren b ON b.vereniging_id = d.vereniging_id AND b.id = coalesce(e.boekjaar_id,
+            (SELECT y.id FROM boekjaren y
+              WHERE y.vereniging_id = d.vereniging_id
+                AND (d.uploaded_at AT TIME ZONE 'Europe/Amsterdam')::date BETWEEN y.starts_on AND y.ends_on))
+    GROUP BY d.vereniging_id, v.name, b.id, b.starts_on, b.ends_on;
+
+-- The default privileges give the app's user every new view; these are the admin user's alone.
+REVOKE ALL ON admin_verenigingen, admin_document_storage FROM opencash;
+GRANT SELECT ON admin_verenigingen, admin_document_storage TO opencash_admin;
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

@@ -116,6 +116,7 @@ Wij verwerken de gegevens alleen om jullie boekhouding en de accounts van jullie
 
    Behalve bij misbruik krijgen jullie altijd minstens 30 dagen om de export te downloaden.
 8. Bij misbruik, zoals spam vanuit OpenCash, mogen wij de dienst meteen beperken tot alleen lezen en exporteren. Wij laten jullie direct weten waarom.
+9. Staan er in OpenCash duidelijk bestanden die niet bij de administratie horen, dan nemen wij eerst contact op met het bestuur. Haalt het bestuur ze niet zelf weg, dan mogen wij ze weghalen. Geboekte administratie en de documenten waar die op steunt, halen wij nooit weg.
 
 ## 16. Verwijderen
 

@@ -11,15 +11,19 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::beginbalans::{first_boekjaar, opening_entry};
+use super::xaf_switch::startable;
 use super::{
     BankStatement, Invitation, Issuer, IssuerKind, LedgerPolicy, MollieConnection, Role, RoleKind, User, Vereniging,
-    VerenigingId, VerenigingStatus,
+    VerenigingId, VerenigingStatus, XafSwitch,
 };
 
 /// An item of the list, in the order it shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum StartItem {
+    /// The switch from another package with an XAF file, first because it closes once anything
+    /// is booked.
+    Overstap,
     /// The boekjaar and its beginbalans.
     Beginbalans,
     /// The vereniging's Congressus website as its sign-in issuer.
@@ -33,7 +37,8 @@ pub enum StartItem {
 }
 
 impl StartItem {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
+        Self::Overstap,
         Self::Beginbalans,
         Self::Congressus,
         Self::Mollie,
@@ -44,6 +49,7 @@ impl StartItem {
     /// Returns the name the list stores the item under.
     fn key(self) -> &'static str {
         match self {
+            Self::Overstap => "overstap",
             Self::Beginbalans => "beginbalans",
             Self::Congressus => "congressus",
             Self::Mollie => "mollie",
@@ -55,6 +61,9 @@ impl StartItem {
     /// Tells whether the vereniging did the work of the item.
     async fn done(self, vereniging: VerenigingId) -> laravel::Result<bool> {
         match self {
+            Self::Overstap => Ok(XafSwitch::of(vereniging)
+                .await?
+                .is_some_and(|switch| switch.journal_entry_id.is_some())),
             Self::Beginbalans => Ok(opening_entry(&first_boekjaar(vereniging).await?).await?.is_some()),
             Self::Congressus => {
                 Issuer::query()
@@ -93,17 +102,24 @@ pub struct StartStep {
 }
 
 impl Vereniging {
-    /// Lists the items of the "Aan de slag" list with their state.
+    /// Lists the items of the "Aan de slag" list with their state. The switch shows only while
+    /// it is done or still possible.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
+    // NOTE: owner, 2026-12-20 (#1177): the XAF switch works only before the first booking, so the
+    // list offers it first and drops it once it no longer can be done.
     pub async fn start_steps(&self) -> laravel::Result<Vec<StartStep>> {
         let mut steps = Vec::with_capacity(StartItem::ALL.len());
         for item in StartItem::ALL {
+            let done = item.done(self.id).await?;
+            if item == StartItem::Overstap && !done && startable(self.id).await?.is_none() {
+                continue;
+            }
             steps.push(StartStep {
                 item,
-                done: item.done(self.id).await?,
+                done,
                 skipped: self.skipped_start_items.contains(&item),
             });
         }

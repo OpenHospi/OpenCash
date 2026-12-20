@@ -4,7 +4,7 @@
 //! A bounded element tree read with a streaming XML reader, for files from outside.
 //!
 //! The tree refuses a document type declaration and every entity but the five XML predefines, a
-//! character XML 1.0 does not allow, and nesting or text over the limits its [`Options`] set. A
+//! character XML 1.0 does not allow, and nesting, elements or text over the limits its [`Options`] set. A
 //! refusal is an [`Error`] with its [`Location`]; each reader turns it into its own error.
 
 use std::fmt;
@@ -21,6 +21,8 @@ const XSI: &str = "http://www.w3.org/2001/XMLSchema-instance";
 pub struct Options {
     /// The deepest nesting.
     pub max_depth: usize,
+    /// The most elements, each of which becomes a node in memory.
+    pub max_elements: usize,
     /// The longest text of one element, in characters.
     pub max_text_chars: usize,
     /// The encodings the XML declaration may name; the text is already decoded.
@@ -86,6 +88,9 @@ pub enum ErrorKind {
     /// Elements nest deeper than the reader takes.
     #[error("elements nest deeper than {0}")]
     TooDeep(usize),
+    /// More elements than the reader takes.
+    #[error("more than {0} elements")]
+    TooManyElements(usize),
     /// A text longer than the reader takes.
     #[error("a text longer than {0} characters")]
     TooLong(usize),
@@ -279,6 +284,9 @@ impl<'i> Builder<'i> {
         }
         if self.open.len() >= self.options.max_depth {
             return Err(self.fail(ErrorKind::TooDeep(self.options.max_depth)));
+        }
+        if self.nodes.len() >= self.options.max_elements {
+            return Err(self.fail(ErrorKind::TooManyElements(self.options.max_elements)));
         }
         if self.options.one_namespace {
             let root = self.nodes.first().map(|root| root.namespace.as_deref());
