@@ -1,0 +1,1 @@
+- On a phone or tablet the public site's header shows a menu button instead of the squeezed tabs. It opens a side menu with the pages, the current one marked, the language switch and Inloggen; Escape or a link closes it. Desktop keeps the tabs.
