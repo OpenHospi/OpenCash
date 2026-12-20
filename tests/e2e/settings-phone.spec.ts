@@ -15,19 +15,26 @@ const pages = [
     { path: '/account/passkeys', heading: 'Passkeys', shot: 'account-passkeys' },
 ];
 
-/** Fails when the page scrolls sideways, or a table does without a sticky first column to read it by. */
+/**
+ * Fails when the page scrolls sideways, or a table does without a sticky first column to read it by.
+ * The layout follows a new viewport a few frames later, so the measurement is repeated until it
+ * holds or the assertion times out.
+ */
 async function expectNoOverflow(page: Page) {
-    const overflow = await page.evaluate(() => {
-        const wide = (element: Element) => element.scrollWidth > element.clientWidth;
-        const main = document.getElementById('main');
-        return {
-            page: wide(document.documentElement) || (main !== null && wide(main)),
-            tables: [...document.querySelectorAll('[data-slot=table-container]')]
-                .filter((container) => wide(container) && !container.querySelector('[data-sticky-column]'))
-                .map((container) => container.querySelector('caption')?.textContent ?? ''),
-        };
-    });
-    expect(overflow).toEqual({ page: false, tables: [] });
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const wide = (element: Element) => element.scrollWidth > element.clientWidth;
+                const main = document.getElementById('main');
+                return {
+                    page: wide(document.documentElement) || (main !== null && wide(main)),
+                    tables: [...document.querySelectorAll('[data-slot=table-container]')]
+                        .filter((container) => wide(container) && !container.querySelector('[data-sticky-column]'))
+                        .map((container) => container.querySelector('caption')?.textContent ?? ''),
+                };
+            }),
+        )
+        .toEqual({ page: false, tables: [] });
 }
 
 /** Fails when a passkey's row actions leave its text's side, as a long name can push them below it. */

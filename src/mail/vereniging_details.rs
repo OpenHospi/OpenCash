@@ -21,7 +21,7 @@ pub struct VerenigingDetailsMail {
     locale: Locale,
     actor: String,
     vereniging: String,
-    /// The keys of the changed fields in the strings, `name` and `notices`.
+    /// The keys of the changed fields in the strings, `name`, `notices` and `kvk`.
     changed: Vec<&'static str>,
     link: String,
 }
@@ -58,6 +58,8 @@ pub struct VerenigingDetailsNotice {
     pub name: bool,
     /// Whether the address for notices changed.
     pub notices: bool,
+    /// Whether a bestuurslid asked the team for the KvK number.
+    pub kvk: bool,
 }
 
 // NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
@@ -81,7 +83,7 @@ impl VerenigingDetailsNotice {
                 Ok((found.notice_recipients(&RoleKind::BESTUUR).await?, actor, found.name))
             })
             .await?;
-        let changed: Vec<&'static str> = [(self.name, "name"), (self.notices, "notices")]
+        let changed: Vec<&'static str> = [(self.name, "name"), (self.notices, "notices"), (self.kvk, "kvk")]
             .into_iter()
             .filter_map(|(changed, key)| changed.then_some(key))
             .collect();

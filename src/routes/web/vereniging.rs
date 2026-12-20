@@ -7,8 +7,8 @@ use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    home, kvk_extracts, leaving, review_answers, skipped_start_items, takeover_objections, vereniging_details,
-    vereniging_logos,
+    home, kvk_extracts, kvk_number_lookups, kvk_number_requests, leaving, review_answers, skipped_start_items,
+    takeover_objections, vereniging_details, vereniging_logos,
 };
 
 /// Registers the routes of this area.
@@ -26,6 +26,13 @@ pub fn routes(route: &mut Router) {
     route.delete("/aan-de-slag/overgeslagen", skipped_start_items::destroy);
     route.get("/settings/vereniging", vereniging_details::index);
     route.put("/settings/vereniging", vereniging_details::update);
+    // Each lookup asks free.bedrijfsdata.nl, so a bestuurslid looks up five numbers a minute.
+    // NOTE: OWASP ASVS 5.0 2.4.1: an outbound call per request is bounded in rate.
+    route
+        .post("/settings/vereniging/kvk-nummer", kvk_number_lookups::store)
+        .middleware(Throttle::per_minute(5).bucket("kvk-number"));
+    route.delete("/settings/vereniging/kvk-nummer", kvk_number_lookups::destroy);
+    route.post("/settings/vereniging/kvk-nummer/aanvraag", kvk_number_requests::store);
     route.get("/settings/logo", vereniging_logos::index);
     // One logo of at most 2 MB, with room for the form around it, three a minute per user.
     // NOTE: OWASP ASVS 5.0 5.2.1: each upload is decoded, so their size and rate are bounded.

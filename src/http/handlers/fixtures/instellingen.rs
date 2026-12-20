@@ -23,16 +23,27 @@ pub async fn vereniging(
 ) -> laravel::Result<Page> {
     let section = section.unwrap_or_else(|| "vereniging".into());
     Ok(match section.as_str() {
-        "vereniging" => inertia::render(
-            "Settings/Vereniging",
-            props! {
-                shell => shell(&variant),
-                name => "Studievereniging Voorbeeld",
-                kvk => (variant.state != "zonder-kvk").then_some("12345678"),
-                notices => "bestuur@example.org",
-                canEdit => matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur"),
-            },
-        ),
+        // `?state=zonder-kvk` without a number, `kvk-opgezocht` with a looked-up one,
+        // `kvk-aangevraagd` with an open request and `kvk-afgewezen` after a rejection (#1205).
+        "vereniging" => {
+            let bestuur = matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur");
+            let without = variant.state.starts_with("kvk-") || variant.state == "zonder-kvk";
+            let state = variant.state.as_str();
+            inertia::render(
+                "Settings/Vereniging",
+                props! {
+                    shell => shell(&variant),
+                    name => "Studievereniging Voorbeeld",
+                    kvk => (!without).then_some("12345678"),
+                    notices => "bestuur@example.org",
+                    canEdit => bestuur,
+                    canAskKvk => bestuur && without && state != "kvk-aangevraagd",
+                    kvkLookedUp => (state == "kvk-opgezocht").then(|| json!({ "number": "90000001", "check": "passed", "name": "Studievereniging Voorbeeld Utrecht", "city": "Utrecht" })),
+                    kvkAsked => (state == "kvk-aangevraagd").then(|| json!({ "number": "90000001" })),
+                    kvkRejected => (state == "kvk-afgewezen").then(|| json!({ "number": "90000001", "reason": "Het nummer hoort bij een stichting." })),
+                },
+            )
+        }
         "gebruikers" => users(&variant),
         "kostenplaatsen" => kostenplaatsen(&variant),
         "begroting" => begroting(budget.versie, &variant)?,

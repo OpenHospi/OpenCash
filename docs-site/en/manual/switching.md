@@ -16,6 +16,8 @@ OpenCash reads an XAF file only while your first financial year has no entry at 
 
 Choose **version 4.0** when you export if your package offers it, otherwise **version 3.2**. OpenCash reads both. OpenCash does not read a file of an older version, such as 3.1 or 2.0, and says so when you read it in.
 
+If your package split a year over several files (`file.xaf`, `file-2.xaf` and on), choose all files of that year at once.
+
 ## Making the XAF file
 
 Each package has its own screens. Follow your package's help page; the table shows where the export is. The packages' pages are in Dutch.

@@ -10,7 +10,9 @@ use laravel::time::Timestamp;
 use crate::config::signup::KvkExtractTrust;
 use crate::kvk::extract::{self, Extract, Outcome};
 use crate::mail::TeamKvkExtractNotice;
-use crate::models::{AuditAction, AuditRecord, User, UserId, Vereniging, VerenigingId, VerenigingStatus};
+use crate::models::{
+    AuditAction, AuditRecord, KvkNumberRequest, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
+};
 
 /// What the check of the KvK extract a bestuurslid uploaded found (`docs/ARCHITECTURE.md` 4.3).
 /// A vereniging has at most one; a new upload replaces it. The PDF itself is never kept.
@@ -37,7 +39,8 @@ pub struct KvkExtract {
 }
 
 /// Who may upload the KvK extract: the penningmeester or another bestuurslid of a vereniging that
-/// waits for its review, has a KvK number and no extract has moved its application up yet.
+/// waits for the review of its signup with a KvK number or of the KvK number it asks for later, while
+/// no extract of that number has moved it up yet.
 pub struct KvkExtractPolicy;
 
 #[policy]
@@ -48,14 +51,13 @@ impl KvkExtractPolicy {
         if !role.is_some_and(|role| role.kind.is_bestuur()) {
             return Ok(false);
         }
-        let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
-        if vereniging.status != VerenigingStatus::Pending || vereniging.kvk_number.is_none() {
+        let Some(number) = KvkExtract::number_in_review(user.vereniging_id).await? else {
             return Ok(false);
-        }
+        };
 
         Ok(KvkExtract::of(user.vereniging_id)
             .await?
-            .is_none_or(|extract| !extract.moves_up()))
+            .is_none_or(|extract| !extract.moves_up() || extract.kvk_number.as_ref() != Some(&number)))
     }
 }
 
@@ -65,6 +67,22 @@ impl KvkExtract {
     #[must_use]
     pub fn moves_up(&self) -> bool {
         self.outcome == Outcome::Passed && self.uploader_is_bestuurder == Some(true)
+    }
+
+    /// Returns the KvK number of `vereniging` the team reviews: the one of a signup that waits, or
+    /// the one the vereniging asks for later (#1205).
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn number_in_review(vereniging: VerenigingId) -> laravel::Result<Option<String>> {
+        let vereniging = Vereniging::find_or_fail(vereniging).await?;
+        match vereniging.kvk_number {
+            Some(number) => Ok((vereniging.status == VerenigingStatus::Pending).then_some(number)),
+            None => Ok(KvkNumberRequest::open(vereniging.id)
+                .await?
+                .map(|request| request.kvk_number)),
+        }
     }
 
     /// Returns what the last check of `vereniging`'s extract found.
@@ -85,8 +103,7 @@ impl KvkExtract {
     /// the person fields do not decrypt, and the database's error.
     pub async fn check(actor: &User, pdf: Vec<u8>, trust: &KvkExtractTrust, source: &str) -> laravel::Result<Self> {
         actor.authorize(KvkExtractPolicy::upload, ()).await?;
-        let vereniging = Vereniging::find_or_fail(actor.vereniging_id).await?;
-        let kvk_number = vereniging.kvk_number.or_abort(403)?;
+        let kvk_number = Self::number_in_review(actor.vereniging_id).await?.or_abort(403)?;
         let anchor = extract::anchor(trust.trusted_list.as_deref())?;
         let sha256: String = digest::digest(&digest::SHA256, &pdf)
             .as_ref()
