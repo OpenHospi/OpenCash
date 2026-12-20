@@ -38,6 +38,11 @@ export const screens: Screen[] = [
     { slug: 'nieuwe-boeking-gesplitst', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split' },
     { slug: 'nieuwe-boeking-verschil', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=verschil' },
     { slug: 'nieuwe-boeking-zonder-btw', path: '/_fixtures/boekingen/nieuw?soort=uit&btw=nee' },
+    { slug: 'nieuwe-boeking-drie-regels', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=drie' },
+    {
+        slug: 'nieuwe-boeking-drie-regels-zonder-btw',
+        path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=drie&btw=nee',
+    },
     {
         slug: 'nieuwe-boeking-zonder-subkostenplaatsen',
         path: '/_fixtures/boekingen/nieuw?soort=uit&state=split&subkostenplaatsen=uit',

@@ -1,0 +1,1 @@
+- The lines of a booking take less room beside the document and on a phone: two or three fields a row, labels only on the first line, a subkostenplaats only under a kostenplaats that has them, and "Regel toevoegen" with the totals kept in view.
