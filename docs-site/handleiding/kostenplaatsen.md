@@ -5,14 +5,18 @@
 
 Met kostenplaatsen zie je per commissie, activiteit of onderdeel wat er binnenkwam en wat het kostte. Elke regel op een baten- of lastenrekening heeft een kostenplaats. Zonder keuze is dat **100 Algemeen**, die altijd blijft bestaan.
 
-Je beheert ze bij **Instellingen**, **Kostenplaatsen**.
+De penningmeester beheert ze bij **Instellingen**, **Kostenplaatsen**. Wie mag boeken, boekt erop en maakt subkostenplaatsen.
 
 ## Een kostenplaats toevoegen
 
 1. Kies **Kostenplaats toevoegen**.
 2. Vul de naam in. Heb je groepen een naam gegeven, kies dan ook de **Groep**. OpenCash kiest zelf een vrij nummer van drie cijfers.
 
-Via het menu **...** van een rij kun je een kostenplaats hernoemen, een ander nummer geven, als **Commissie** markeren of op inactief zetten. Commissies krijgen een eigen blok op het Overzicht; verder verandert dat vinkje niets. Een inactieve kostenplaats verdwijnt uit de keuzelijsten bij het boeken en blijft in de rapporten. Een kostenplaats die al in een boeking staat, kun je niet verwijderen, alleen op inactief zetten.
+Via het menu **...** van een rij kun je een kostenplaats hernoemen, een ander nummer geven, als **Commissie** markeren of op inactief zetten. Commissies krijgen een eigen blok op het Overzicht; verder verandert dat vinkje niets. Een inactieve kostenplaats verdwijnt uit de keuzelijsten bij het boeken en blijft in de rapporten. Een kostenplaats die al in een boeking staat, kun je niet verwijderen, alleen op inactief zetten. Met **Tonen** kies je Alle, Actief of Inactief.
+
+## Eigen kas- of bankrekening
+
+Heeft een commissie een eigen kas of bankrekening, koppel die dan via het menu **...** en **Eigen rekeningen**. Het blijft een rekening van de vereniging. De rekening moet eerst bestaan onder [Rekeningschema](./rekeningschema-en-boekjaren.md) of [Bankrekeningen](./bank.md).
 
 ## Groepen
 
@@ -24,7 +28,7 @@ Onder **Groepen** geef je een reeks van honderd een naam, bijvoorbeeld 200 tot e
 
 Een subkostenplaats deelt een kostenplaats verder op, zoals 210.01 Borrel november onder 210 Borrel.
 
-1. Zet **Subkostenplaatsen** aan. Dat doet de penningmeester, één keer.
+1. De penningmeester zet **Subkostenplaatsen** aan, één keer.
 2. Kies **Subkostenplaats toevoegen**, kies de kostenplaats en vul een naam in. OpenCash kiest het volgende vrije nummer.
 
 Bij het boeken verschijnt het veld **Subkostenplaats** onder Kostenplaats zodra die kostenplaats actieve subkostenplaatsen heeft. Je kunt daar ook meteen een nieuwe maken.
