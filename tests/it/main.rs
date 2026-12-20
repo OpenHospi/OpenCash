@@ -71,6 +71,7 @@ mod logos;
 mod mail;
 mod mail_content;
 mod mailables;
+mod mcp_oauth;
 mod mollie;
 mod mollie_automatic;
 mod mollie_congressus;

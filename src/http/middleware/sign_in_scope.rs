@@ -290,7 +290,11 @@ pub async fn scope_to_vereniging(
             }
             // NOTE: laravel-rust 0.4 validation.md, "Displaying errors and old input": invalid input on a
             // web route is a 302 back, so its status alone would commit a write made before `invalid!`.
-            let refused = response.status().is_client_error()
+            // NOTE: Inertia protocol, "External redirects": a `409` with `X-Inertia-Location` is the
+            // answer of a request that succeeded and leaves for another site.
+            let leaves =
+                response.status() == StatusCode::CONFLICT && response.headers().contains_key("x-inertia-location");
+            let refused = (response.status().is_client_error() && !leaves)
                 || response.status().is_server_error()
                 || response.error().is_some_and(|error| error.is::<InvalidInput>());
             if refused {
