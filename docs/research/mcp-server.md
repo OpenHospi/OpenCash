@@ -74,6 +74,7 @@ MCP recommends CIMD for the common case where client and server have no prior re
 
 ```mermaid
 sequenceDiagram
+    accTitle: An MCP client connects over OAuth 2.1
     participant U as User (browser)
     participant C as MCP client
     participant O as OpenCash (AS and /mcp)

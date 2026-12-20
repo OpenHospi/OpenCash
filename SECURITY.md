@@ -3,16 +3,13 @@
 
 # Security policy
 
-OpenCash will hold the books of Dutch associations (verenigingen): member data,
-bank transactions and payment links. It is in its requirements phase and
-nothing runs in production yet, but the code on `main` is treated as if it
-did.
+OpenCash holds the books of Dutch associations (verenigingen): member data,
+bank transactions and payment links.
 
 ## Supported versions
 
-There is no release yet. Until the first release, only `main` receives
-fixes. After it, only the newest release and the hosted service at
-opencash.nl will; there are no maintenance branches and no backports.
+Only the newest release and the hosted service at opencash.nl receive
+fixes. There are no maintenance branches and no backports.
 
 ## Reporting a vulnerability
 
@@ -31,8 +28,8 @@ required).
 
 OpenCash is maintained by one person, so these are best effort: an
 acknowledgement within about 5 business days and an initial assessment within
-about 10. A confirmed vulnerability is fixed on `main` (and, once there are
-releases, in a new patch release) and published as a GitHub security advisory.
+about 10. A confirmed vulnerability is fixed in a new patch release and
+published as a GitHub security advisory.
 
 ## Coordinated disclosure
 

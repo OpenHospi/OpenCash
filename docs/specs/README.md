@@ -51,6 +51,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `privacy-guidance` | AP DPIA list, WP248 rev.01, EDPB Guidelines 07/2020 (cache only) |
 | `processor-terms` | the processing terms of Hetzner, Sentry and Google (cache only) |
 | `case-law` | the judgments `docs/ARCHITECTURE.md` cites (cache only) |
+| `retention-guidance` | the Belastingdienst brochure on the fiscal bewaarplicht, the Ondernemersplein invoice page and the Nationaal Archief's preferred formats (cache only) |
 | `rfc` | the IETF RFCs |
 | `rj` | Richtlijnen voor de Jaarverslaggeving (withheld) |
 | `sbr-nt` | Nederlandse Taxonomie and Referentie Grootboekschema (cache only) |
