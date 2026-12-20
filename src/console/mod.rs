@@ -95,11 +95,12 @@ fn schedule(schedule: &mut Schedule) {
         .name("congressus-sync")
         .hourly()
         .without_overlapping_for(1.hours());
-    // NOTE: decision on #995 (owner, 2026-12-19): the members sync daily and on the member webhooks.
+    // NOTE: decision on #995 (owner, 2026-12-19): the members sync daily and on the member webhooks;
+    // #1054: each vereniging in its own night slot.
     schedule
-        .call(CongressusMemberSync::dispatch_all)
+        .call(CongressusMemberSync::dispatch_due)
         .name("congressus-member-sync")
-        .daily()
+        .hourly()
         .without_overlapping_for(1.hours());
     // NOTE: decision 5 on #56: the penningmeester hears the same day of a membership behind a
     // confirmed role that ended, also when no webhook came.

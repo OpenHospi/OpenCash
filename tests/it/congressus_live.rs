@@ -321,6 +321,20 @@ async fn congressus_live_lists_members_as_the_fakes_do(_app: Application) -> lar
         .map(|status| status.id)
         .collect();
     assert_eq!(default, current);
+    // NOTE: #1054: a member webhook judges one member by the flags of its own membership status,
+    // which must agree with the status list the full sync reads.
+    let one = api.member(ids[0]).await?;
+    let membership = one.status.expect("the member's status");
+    let listed = statuses
+        .items
+        .iter()
+        .find(|status| status.id == membership.status_id)
+        .expect("the member's status is listed");
+    assert_eq!(
+        (membership.archived, membership.deceased),
+        (listed.archived, listed.deceased)
+    );
+    assert!(!one.deleted);
 
     Ok(())
 }
