@@ -15,6 +15,8 @@ const nl = {
         lead: 'Gratis boekhouding voor verenigingen met commissies.',
         nav: {
             label: 'Site',
+            open: 'Menu openen',
+            title: 'Menu',
             features: 'Functies',
             security: 'Veiligheid',
             about: 'Over',

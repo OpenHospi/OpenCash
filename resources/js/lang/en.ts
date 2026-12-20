@@ -15,6 +15,8 @@ const en: Messages = {
         lead: 'Free bookkeeping for associations with committees.',
         nav: {
             label: 'Site',
+            open: 'Open the menu',
+            title: 'Menu',
             features: 'Features',
             security: 'Security',
             about: 'About',
