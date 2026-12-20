@@ -87,6 +87,7 @@ export default function Show({ canEdit, person, year, limits, notEligible, month
     return (
         <Page
             title={person.name}
+            personal
             crumbs={[
                 { label: t.navigation.declaraties, href: '/declaraties' },
                 { label: t.navigation.betalingenAanPersonen, href: `${REGISTER}?jaar=${year}` },

@@ -56,7 +56,8 @@ export interface Shell {
     vereniging: string;
     /** The vereniging's newest logo, which its own members see before the team approves it. */
     logo: string | null;
-    user: { name: string; email: string };
+    /** `id` is the one detail of the user a report to Sentry carries. */
+    user: { id: number; name: string; email: string };
     /** The user's own settings, reached from the user menu. */
     account: string | null;
     /** Groups of pages; the `end` group stands at the bottom, above the user menu. */
@@ -116,7 +117,7 @@ export function AppSidebar({ shell }: { shell: Shell }) {
                 <VerenigingSwitcher current={shell.vereniging} logo={shell.logo} />
             </SidebarHeader>
             <SidebarContent>
-                <nav aria-label={t.layout.navigation} className="contents">
+                <nav aria-label={t.layout.navigation} className="contents" data-feedback-safe>
                     {shell.navigation.map((group) => (
                         <SidebarGroup
                             key={group.group ?? (group.end ? 'end' : 'start')}
@@ -138,6 +139,7 @@ export function AppSidebar({ shell }: { shell: Shell }) {
                     account={shell.account}
                     onSignOut={() => signOut('/sign-in')}
                     onSignOutEverywhere={() => signOut('/sessions')}
+                    report
                 />
             </SidebarFooter>
             <SidebarRail />

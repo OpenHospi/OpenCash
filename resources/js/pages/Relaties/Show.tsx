@@ -42,6 +42,7 @@ export default function Show({ relatie, open, lines, canConfigure }: Props) {
     return (
         <Page
             title={relatie.name}
+            personal
             crumbs={[{ label: t.navigation.relaties, href: '/relaties' }]}
             line={[r.kinds[relatie.kind], relatie.memberNumber && r.memberNumber(relatie.memberNumber), relatie.iban]
                 .filter(Boolean)

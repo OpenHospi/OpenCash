@@ -7,6 +7,7 @@ import {
     ChevronsUpDownIcon,
     LanguagesIcon,
     LogOutIcon,
+    MessageSquareWarningIcon,
     MonitorIcon,
     MonitorSmartphoneIcon,
     MoonIcon,
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { isTheme, themes, useTheme } from '@/components/theme-provider';
+import { canReport, reportProblem } from '@/feedback';
 import { useMessages } from '@/lang';
 
 const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
@@ -44,12 +46,15 @@ export function NavUser({
     account,
     onSignOut,
     onSignOutEverywhere,
+    report = false,
 }: {
     /** The first line names the person, the second their e-mail address or role. */
     user: { name: string; email: string };
     account: string | null;
     onSignOut: () => void;
     onSignOutEverywhere?: () => void;
+    /** Offers "Probleem melden", in the app of a vereniging. */
+    report?: boolean;
 }) {
     const t = useMessages();
     const { isMobile } = useSidebar();
@@ -133,6 +138,12 @@ export function NavUser({
                                 </DropdownMenuRadioGroup>
                             </DropdownMenuSubContent>
                         </DropdownMenuSub>
+                        {report && canReport() && (
+                            <DropdownMenuItem onClick={() => void reportProblem(t.feedback)}>
+                                <MessageSquareWarningIcon />
+                                {t.userMenu.report}
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={onSignOut}>
                             <LogOutIcon />

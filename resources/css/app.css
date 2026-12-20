@@ -153,6 +153,40 @@
     [role='button']:not(:disabled) {
         cursor: pointer;
     }
+
+    /* Safe chrome inherits a masked colour; its own colour utilities still win over this layer. */
+    html[data-masked] [data-feedback-safe] {
+        color: var(--foreground);
+        -webkit-text-fill-color: currentcolor;
+    }
+}
+
+/*
+ * Masked for a report (resources/js/feedback.ts): while the feedback form is open, every text,
+ * field, picture and PDF page outside the chrome marked data-feedback-safe is hidden, and text
+ * that holds nothing safe shows as a grey bar. Masked is the default, so a new screen never leaks.
+ */
+html[data-masked] body :not(#sentry-feedback, [data-feedback-safe], [data-feedback-safe] *) {
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    caret-color: transparent !important;
+    text-shadow: none !important;
+    background-image: none !important;
+    transition: none !important;
+
+    &:not(:has([data-feedback-safe])) {
+        text-decoration: line-through 1.1em color-mix(in oklch, var(--muted-foreground) 40%, transparent) !important;
+        text-decoration-skip-ink: none !important;
+    }
+
+    &:is(text, tspan) {
+        fill: transparent !important;
+        stroke: transparent !important;
+    }
+
+    &:is(img, picture, video, canvas, iframe, embed, object) {
+        visibility: hidden !important;
+    }
 }
 
 /* On a phone a wide report keeps its first column in view while the figures scroll under it. */
