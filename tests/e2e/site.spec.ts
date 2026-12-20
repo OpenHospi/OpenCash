@@ -7,6 +7,9 @@ import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
 import { screenshot } from './session';
 
+// The public site's own host.
+test.use({ baseURL: process.env.SITE_URL });
+
 const pages = [
     { path: '/', title: 'OpenCash: gratis boekhouding voor verenigingen', heading: 'Voor studenten, door studenten.' },
     { path: '/functies', title: 'Functies - OpenCash', heading: 'Functies' },

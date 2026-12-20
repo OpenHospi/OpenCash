@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use laravel::url;
 use serde_json::json;
 
+use crate::config::site::Site;
 use crate::http::handlers::recommand_authorizations;
 use crate::models::recommand_client_id;
 
@@ -15,10 +16,11 @@ use crate::models::recommand_client_id;
 // NOTE: Recommand docs, "OAuth for apps", "A client ID metadata document": `client_id` is the URL
 // it is served from, no secret, under 5 KB, served without a redirect, kept for its max-age.
 pub async fn show() -> laravel::Result<Response> {
+    let site = laravel::config().section::<Site>().url().map(str::to_owned);
     let document = json!({
         "client_id": recommand_client_id()?,
         "client_name": "OpenCash",
-        "client_uri": url::to("/"),
+        "client_uri": site.unwrap_or_else(|| url::to("/")),
         "grant_types": ["authorization_code", "refresh_token"],
         "redirect_uris": [url::route(recommand_authorizations::show, ())?],
         "token_endpoint_auth_method": "none",

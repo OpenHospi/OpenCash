@@ -33,6 +33,7 @@ import {
     repository,
     type Publisher,
 } from '@/components/site';
+import { HostLink, useHosts } from '@/components/host-link';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useMessages } from '@/lang';
@@ -41,6 +42,7 @@ import { screenshots } from '@/lib/site-screenshots';
 /** The home page of opencash.nl; the route sends a signed-in user to the app. */
 export default function Home({ publisher, signupsOpen }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
+    const hosts = useHosts();
     const groups = t.featuresPage.groups;
     const features = [
         { icon: BookOpenIcon, text: t.features.items.boekhouding, shot: screenshots.boeken, alt: groups.boeken.image },
@@ -94,8 +96,8 @@ export default function Home({ publisher, signupsOpen }: { publisher: Publisher;
                         <p className="max-w-xl text-lg text-muted-foreground sm:text-xl">{t.lead}</p>
                         <div className="flex flex-wrap items-center gap-3 pt-2">
                             {signupsOpen && <SignUp open />}
-                            <Link
-                                href="/sign-in"
+                            <HostLink
+                                href={`${hosts.app}/sign-in`}
                                 className={buttonVariants({
                                     variant: signupsOpen ? 'outline' : 'default',
                                     size: 'lg',
@@ -104,7 +106,7 @@ export default function Home({ publisher, signupsOpen }: { publisher: Publisher;
                             >
                                 {t.signIn}
                                 {!signupsOpen && <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />}
-                            </Link>
+                            </HostLink>
                             <Link
                                 href="/functies"
                                 className={buttonVariants({ variant: 'outline', size: 'lg', className: 'px-4' })}

@@ -6,6 +6,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::config::site::Site;
 use crate::http::handlers::home;
 use crate::http::middleware::sign_in_scope::SIGNED_IN;
 use crate::http::middleware::{SignedIn, session_ends_in};
@@ -21,11 +22,13 @@ struct Language {
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
-    /// Shares the locale and the session's time left with every page, and the frame of the app with
+    /// Shares the locale, the session's time left and where links to the site and the app start
+    /// with every page, and the frame of the app with
     /// every page of a signed-in user with the verenigingen of the user's address, built when the page
     /// renders.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let session = request.session()?;
+        let config = laravel::config();
         // A public page's English address carries `?lang=en`, so a crawler without a session reads it
         // in English and a visitor keeps the language on the next page.
         if let Some(locale) = request.query::<Language>().await?.lang {
@@ -34,6 +37,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let mut shared = props! {
             locale => Locale::of(request),
             sessionEndsIn => session_ends_in(session)?,
+            hosts => config.section::<Site>().links(&config.app.url, &request.host()),
         };
         // Only a safe request renders a page of the app; a write redirects, or renders the error
         // page, which stands outside the frame. The frame is read in the vereniging the sign-in

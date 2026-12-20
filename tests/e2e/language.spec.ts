@@ -4,10 +4,11 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { site } from './hosts';
 import { chooseLanguage } from './language-menu';
 
 test('the landing page is Dutch by default and switches to English with the keyboard', async ({ page }) => {
-    await page.goto('/');
+    await page.goto(site('/'));
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     await expect(page.getByText('Gratis boekhouding voor verenigingen met commissies.')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -50,7 +51,7 @@ test('the error page follows the language', async ({ page }) => {
 test('a refused language shows the server message in the page language', async ({ page }) => {
     // The menu offers only the languages there are, so the request is changed on its way out.
     await page.route('**/language', (route) => route.continue({ postData: JSON.stringify({ locale: 'de' }) }));
-    await page.goto('/');
+    await page.goto(site('/'));
     await page.locator('header').getByRole('button', { name: 'Taal kiezen, Nederlands' }).click();
     await page.getByRole('menuitemradio', { name: 'English' }).click();
     await expect(page.locator('header').getByRole('alert')).toHaveText('Kies Nederlands of English.');

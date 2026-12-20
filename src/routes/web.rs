@@ -34,12 +34,20 @@ mod vereniging;
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 
-/// Registers every route of the web group.
-pub fn routes(route: &mut Router) {
-    site::routes(route);
+/// Registers the answers the site and the app share.
+pub fn shared(route: &mut Router) {
+    site::shared(route);
+}
 
+/// Registers the public site's routes.
+pub fn site(route: &mut Router) {
+    site::routes(route);
+    route.middleware(RedirectIfAuthenticated).group(site::landing);
+}
+
+/// Registers the routes of the vereniging's app.
+pub fn app(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
-        site::landing(route);
         sign_in::routes(route);
         signup::routes(route);
         takeover::routes(route);
@@ -69,6 +77,9 @@ pub fn routes(route: &mut Router) {
         integrations::routes(route);
         oauth::routes(route);
     });
+}
 
+/// Answers `404` to every path no route of the request's host matches.
+pub fn fallback(route: &mut Router) {
     route.fallback(async || laravel::abort(404));
 }

@@ -10,6 +10,8 @@ declare module '@inertiajs/core' {
             locale: Locale;
             /** Whole seconds until the sign-in ends if the session stays idle; `null` for a guest. */
             sessionEndsIn: number | null;
+            /** Where links to the public site and to the app start: empty on its own host. */
+            hosts: { site: string; app: string };
             /** The verenigingen where the signed-in address has an account that can sign in. */
             memberships?: Membership[];
         };
