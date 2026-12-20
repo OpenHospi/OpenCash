@@ -1,1 +1,0 @@
-- The home page and the Functies page of opencash.nl show the app itself in light and dark, on brand-colour panels with the OpenCash ring, and the phone menu offers signing in and signing up.
