@@ -5,7 +5,7 @@
 //! violation is refused at its element.
 
 use opencash_money::Cents;
-use opencash_xaf::{ErrorKind, Schema, read};
+use opencash_xaf::{ErrorKind, MAX_FILE_BYTES, Schema, read};
 
 use super::{ODB_TEST, edit, refusal, refused_at};
 
@@ -251,10 +251,53 @@ fn refuses_an_element_inside_a_value() {
 }
 
 #[test]
-fn refuses_a_file_of_another_version() {
+fn names_the_version_of_an_older_file() {
     let xml = ODB_TEST.replace("XmlauditfileXAF_4.0", "XmlauditfileXAF_3.2");
 
-    assert_eq!(refusal(&xml).kind, ErrorKind::NotXaf);
+    assert_eq!(refusal(&xml).kind, ErrorKind::OlderVersion("3.2".into()));
+}
+
+/// The root of an audit file in the namespace that ends in `version`, as packages that export
+/// XAF 3.2, 3.1 or 2.0 write it.
+fn older(version: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<auditfile xmlns=\"http://www.auditfiles.nl/XAF/{version}\">\n\t<header>\n\t\t<fiscalYear>2026</fiscalYear>\n\t</header>\n</auditfile>\n"
+    )
+}
+
+#[test]
+fn names_each_version_before_four() {
+    for version in ["3.2", "3.1", "2.0"] {
+        let error = refusal(&older(version));
+
+        assert_eq!(error.kind, ErrorKind::OlderVersion(version.into()), "{version}");
+        assert_eq!(error.location.path, "auditfile");
+    }
+}
+
+#[test]
+fn refuses_a_root_that_is_no_auditfile_or_names_no_older_version() {
+    let other_root = older("3.2").replace("auditfile", "auditFile");
+    let newer = older("5.0");
+    let no_version = older("3.2").replace("XAF/3.2", "XAF");
+    let toelichting = ODB_TEST.replace(
+        "http://www.odb.belastingdienst.nl/Belastingdienst/BCPP/1.1/structures/XmlauditfileXAF_4.0",
+        "http://www.odb.belastingdienst.nl/XAF/4.0",
+    );
+
+    for xml in [other_root, newer, no_version, toelichting] {
+        assert_eq!(refusal(&xml).kind, ErrorKind::NotXaf);
+    }
+}
+
+// NOTE: OWASP ASVS 5.0 5.2.3: a file under the size limit may still hold too many elements.
+#[test]
+fn refuses_more_elements_than_the_limit() {
+    let limit = MAX_FILE_BYTES / 16;
+    let xml = edit(&ODB_TEST, "<header>", &format!("<header>{}", "<x/>".repeat(limit)));
+    assert!(xml.len() < MAX_FILE_BYTES);
+
+    refused_at(&xml, ErrorKind::TooManyElements(limit), "header");
 }
 
 #[test]

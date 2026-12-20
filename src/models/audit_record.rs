@@ -420,6 +420,17 @@ pub enum AuditAction {
     /// The penningmeester switched whether everyone the issuer vouches for at a proven domain signs
     /// in; the subject is the domain.
     DomainAccessChanged,
+    /// A user let an MCP client act for them; the subject is the grant.
+    McpGrantApproved,
+    /// An authorization code was presented again, which ended its grant; the subject is the grant.
+    McpCodeReplayed,
+    /// A refresh token was presented after it was exchanged, which ended its grant; the subject is
+    /// the grant.
+    McpRefreshTokenReplayed,
+    /// The client revoked its refresh token, which ended the grant; the subject is the grant.
+    McpGrantRevoked,
+    /// The client revoked an access token; the subject is the token.
+    McpAccessTokenRevoked,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

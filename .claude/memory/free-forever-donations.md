@@ -1,6 +1,6 @@
 ---
 name: free-forever-donations
-description: OpenCash is free forever, financed by donations: never subscriptions, paid plans, paywalls or feature tiers; Mollie is never used to bill OpenCash customers; donations via Open Collective through a fiscal host, which one is open (owner 2026-12-14, 2026-12-15)
+description: OpenCash is free forever, financed by donations: never subscriptions, paid plans, paywalls or feature tiers; Mollie is never used to bill OpenCash customers; donations via Open Collective through a fiscal host, which one is open; no ANBI status (owner 2026-12-14, 2026-12-15, 2026-12-20)
 metadata:
   type: project
 ---
@@ -19,7 +19,13 @@ none now, because there is no income yet and an account costs money (owner,
 Europe Foundation; it asks for "no separate legal entity", so it first has
 to say whether a project behind the stichting is accepted.
 
-**Why:** owner decision, 2026-12-14.
+Stichting OpenHospi has no ANBI status and cannot get it (owner,
+2026-12-20: tried and refused), so no agent proposes it. A Dutch donor
+deducts a gift only when the fiscal host itself holds Dutch ANBI status
+(Wet IB 2001 art. 6.33; AWR art. 5b lid 1 onder d), which is one point when
+the host is chosen.
+
+**Why:** owner decisions, 2026-12-14 and 2026-12-20.
 
 **How to apply:** no agent designs pricing, plans, billing, usage limits
 tied to payment, or a "pro" feature. The admin dashboard's metadata holds

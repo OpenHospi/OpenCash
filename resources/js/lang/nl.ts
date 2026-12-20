@@ -431,6 +431,8 @@ const nl = {
             const [line, path] = place.split(/:(.*)/s);
             return `Debet en credit zijn niet gelijk: regel ${line}, ${path}.`;
         },
+        xafVersion: (version: string) =>
+            `Dit is een XAF ${version}-bestand. Exporteer het opnieuw als XAF 4.0 uit je vorige pakket.`,
         xafYear: (date: string) => `Het boekjaar in dit bestand moet eindigen op de dag vóór ${date}.`,
         xafNumberLong: (number: string) => `Rekening ${number} heeft meer dan 6 cijfers.`,
         xafNumberDigits: (number: string) => `Rekening ${number} is geen nummer van alleen cijfers.`,
@@ -1211,6 +1213,30 @@ const nl = {
         passkeyLine: 'Met deze passkey log je in. Daarna staat jullie administratie klaar.',
         already: 'Al een account?',
         signIn: 'Inloggen',
+    },
+    oauthConsent: {
+        title: 'Koppeling toestaan',
+        asks: (client: string, vereniging: string) => `${client} vraagt toegang tot ${vereniging}`,
+        from: 'Client van',
+        returnsTo: 'Stuurt je terug naar',
+        may: 'Wat de client mag',
+        scopes: {
+            declaraties: 'Je eigen declaraties indienen en bekijken',
+            'boekhouding:lezen': 'De boekhouding lezen, zoals jij dat mag',
+            'boekhouding:schrijven': 'De boekhouding wijzigen, zoals jij dat mag',
+        },
+        lifetime: 'De koppeling vervalt na 14 dagen zonder gebruik, en altijd na 90 dagen.',
+        localOnly: 'Deze client draait alleen op een apparaat. Sta hem alleen toe als je hem zelf net hebt gestart.',
+        approve: 'Toestaan',
+        deny: 'Weigeren',
+        notConnected: 'Niet gekoppeld',
+        problems: {
+            off: (vereniging: string) =>
+                `De MCP-koppeling staat uit voor ${vereniging}. Alleen de penningmeester zet haar aan.`,
+            client: 'Deze client is onbekend of zijn gegevens kloppen niet.',
+            unreachable: 'De gegevens van deze client zijn nu niet te bereiken. Probeer het later opnieuw.',
+            redirect: 'Deze client vraagt een terugkeeradres dat niet bij hem hoort.',
+        },
     },
     takeover: {
         title: 'Overname aanvragen',

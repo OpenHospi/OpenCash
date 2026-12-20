@@ -19,6 +19,7 @@ mod documents;
 mod integrations;
 mod kostenplaatsen;
 mod links;
+mod oauth;
 mod relaties;
 mod reports;
 mod sign_in;
@@ -66,6 +67,7 @@ pub fn routes(route: &mut Router) {
         sign_in_settings::routes(route);
         boekjaren::routes(route);
         integrations::routes(route);
+        oauth::routes(route);
     });
 
     route.fallback(async || laravel::abort(404));

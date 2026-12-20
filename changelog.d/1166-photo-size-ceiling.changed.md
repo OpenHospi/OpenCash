@@ -1,0 +1,1 @@
+- Every kept photo of a receipt, and every drawn page of a PDF, is at most 400 KB: a grainy phone photo is encoded at a lower quality, or a little smaller, until it fits.

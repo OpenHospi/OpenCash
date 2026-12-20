@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, Decoding, Document, Grant, JournalEntry, MAX_READ_TIME, MAX_SLOT_WAIT, NewEntry,
-    NewLine, User, VerenigingId,
+    Account, AuditAction, AuditRecord, Decoding, Document, Grant, JournalEntry, MAX_KEPT_BYTES, MAX_READ_TIME,
+    MAX_SLOT_WAIT, NewEntry, NewLine, User, VerenigingId,
 };
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use laravel::db;
@@ -588,6 +588,66 @@ async fn a_receipt_photo_is_kept_small_and_legible(app: Application) -> laravel:
     assert!(
         unreadable.is_empty(),
         "the supplier, date and amount stay legible: {unreadable:?}"
+    );
+    Ok(())
+}
+
+/// A synthetic 12-megapixel phone photo of a receipt on a grainy table, as a JPEG of high quality:
+/// the grain is what makes a phone photo large once it is encoded again.
+fn grainy_photo() -> Vec<u8> {
+    let image = RgbImage::from_fn(4032, 3024, |x, y| {
+        let grain = (x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(2_246_822_519)).rotate_left(13) % 41;
+        let base = if (1200..2800).contains(&x) { 235 } else { 120 };
+        let ink = (1200..2800).contains(&x) && (y / 30) % 3 == 0 && (x / 18) % 2 == 0;
+        let level = if ink { 30 } else { base } + grain - 20;
+        let level = u8::try_from(level.min(255)).expect("a level fits a byte");
+        Rgb([level, level, level.saturating_sub(8)])
+    });
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92)
+        .encode_image(&image)
+        .expect("a JPEG encodes");
+    jpeg
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.10 (owner, 2026-12-15, #1166): every kept photo fits a fixed size
+// and resolution, however much grain the phone put in it.
+#[laravel::test]
+async fn a_grainy_photo_is_kept_within_the_size_and_resolution_bound(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let upload = grainy_photo();
+    assert!(
+        (4 * 1024 * 1024..10 * 1024 * 1024).contains(&upload.len()),
+        "the phone photo is between 4 and 10 MB: {} bytes",
+        upload.len()
+    );
+
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(upload, "IMG_0004.jpg"))
+        .await
+        .assert_redirect();
+    let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    let kept = app
+        .get(format!("/documenten/{}/bestand", document.id))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    kept.assert_ok().assert_header("content-type", "image/jpeg");
+    let jpeg = kept.bytes().to_vec();
+    assert!(
+        jpeg.len() <= MAX_KEPT_BYTES,
+        "the kept photo is at most {MAX_KEPT_BYTES} bytes: {}",
+        jpeg.len()
+    );
+    let image = image::load_from_memory_with_format(&jpeg, ImageFormat::Jpeg).expect("the kept photo decodes");
+    assert!(
+        image.width().max(image.height()) <= 2000,
+        "the longest side is at most 2000 pixels: {} by {}",
+        image.width(),
+        image.height()
     );
     Ok(())
 }

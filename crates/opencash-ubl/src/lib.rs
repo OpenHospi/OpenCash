@@ -22,9 +22,8 @@ pub use opencash_xml::Location;
 
 /// The largest file the reader takes, as an upload of a document may be.
 pub const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
-/// The most markup a file may hold, counted as its `<` characters: every start tag, end tag,
-/// comment and declaration opens with one, so this bounds the elements the tree keeps.
-pub const MAX_MARKUP: usize = 100_000;
+/// The most elements a file may hold, each of which the tree keeps in memory.
+pub const MAX_ELEMENTS: usize = 100_000;
 
 const INVOICE: &str = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
 const CREDIT_NOTE: &str = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
@@ -39,6 +38,7 @@ const EN16931: &str = "urn:cen.eu:en16931:2017";
 const OPTIONS: Options = Options {
     // An invoice nests about ten levels; UBL extensions a few more.
     max_depth: 32,
+    max_elements: MAX_ELEMENTS,
     // An embedded PDF (BT-125) is one base64 text; the file size bounds it anyway.
     max_text_chars: MAX_FILE_BYTES,
     encodings: &["UTF-8"],
@@ -164,9 +164,6 @@ pub enum ErrorKind {
     /// The file is larger than [`MAX_FILE_BYTES`].
     #[error("the file is larger than {0} bytes")]
     TooLarge(usize),
-    /// The file holds more markup than [`MAX_MARKUP`].
-    #[error("the file holds more than {0} tags")]
-    TooMuchMarkup(usize),
     /// The file is no well-formed XML within the reader's limits.
     #[error("{0}")]
     Xml(opencash_xml::ErrorKind),
@@ -312,7 +309,7 @@ const SELLER: Term = Term {
 ///
 /// # Errors
 ///
-/// Refuses a file over [`MAX_FILE_BYTES`] or [`MAX_MARKUP`], XML the bounded tree refuses (a
+/// Refuses a file over [`MAX_FILE_BYTES`] or [`MAX_ELEMENTS`], XML the bounded tree refuses (a
 /// document type declaration and with it every entity definition, an undeclared entity, another
 /// encoding than UTF-8), a root other than a UBL `Invoice` or `CreditNote`, another specification
 /// than EN 16931, a missing or unreadable mandatory term, an amount in another currency than the
@@ -326,12 +323,6 @@ pub fn read(input: &[u8]) -> Result<Invoice, UblError> {
         return Err(UblError {
             location: start,
             kind: ErrorKind::TooLarge(MAX_FILE_BYTES),
-        });
-    }
-    if input.iter().filter(|&&byte| byte == b'<').count() > MAX_MARKUP {
-        return Err(UblError {
-            location: start,
-            kind: ErrorKind::TooMuchMarkup(MAX_MARKUP),
         });
     }
     let text = std::str::from_utf8(input).map_err(|_| UblError {

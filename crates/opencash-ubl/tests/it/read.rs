@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use opencash_money::Cents;
-use opencash_ubl::{ErrorKind, Kind, MAX_FILE_BYTES, MAX_MARKUP, VatBreakdown, VatCategory, opens_as_ubl, read};
+use opencash_ubl::{ErrorKind, Kind, MAX_ELEMENTS, MAX_FILE_BYTES, VatBreakdown, VatCategory, opens_as_ubl, read};
 
 use crate::{CREDIT_NOTE, INVOICE};
 
@@ -250,11 +250,11 @@ fn refuses_oversized_input_before_parsing_it() {
     );
     let flat = format!(
         "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\">{}</Invoice>",
-        "<a/>".repeat(MAX_MARKUP)
+        "<a/>".repeat(MAX_ELEMENTS)
     );
     assert_eq!(
         read(flat.as_bytes()).unwrap_err().kind,
-        ErrorKind::TooMuchMarkup(MAX_MARKUP)
+        ErrorKind::Xml(opencash_xml::ErrorKind::TooManyElements(MAX_ELEMENTS))
     );
 }
 

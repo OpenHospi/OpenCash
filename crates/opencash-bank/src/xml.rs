@@ -15,6 +15,9 @@ pub const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
 const OPTIONS: Options = Options {
     // camt.053 nests about fifteen levels.
     max_depth: 40,
+    // NOTE: OWASP ASVS 5.0 5.2.3 and the XML Security Cheat Sheet: the bank profiles hold one
+    // element per 21 bytes or more, so a file of the largest size fits at 16.
+    max_elements: MAX_FILE_BYTES / 16,
     // The longest text type of camt.053 is `Max2048Text`.
     max_text_chars: 2048,
     encodings: &["UTF-8"],
@@ -53,8 +56,8 @@ pub struct Fields<'t> {
 ///
 /// Refuses a file over [`MAX_FILE_BYTES`], bytes that are not UTF-8, a
 /// character XML 1.0 does not allow, a document type declaration, an
-/// undeclared entity, malformed XML, nesting over the depth limit, long
-/// text, text next to elements, and an element outside the root's
+/// undeclared entity, malformed XML, nesting over the depth limit, more
+/// elements than the limit, long text, text next to elements, and an element outside the root's
 /// namespace.
 pub fn parse(input: &[u8]) -> Result<Tree, ReadError> {
     if input.len() > MAX_FILE_BYTES {
