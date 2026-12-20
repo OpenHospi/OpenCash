@@ -6,7 +6,8 @@
 //! no invitation mail; leaving the chosen statuses or the switch "Leden mogen inloggen en
 //! declaraties indienen" ends that access, and a role holder always signs in.
 
-use app::models::{Admission, CongressusMemberChange, CongressusMemberSync, Relatie, RelatieKind};
+use app::mail::RecoveryCodeMail;
+use app::models::{Admission, CongressusMemberChange, CongressusMemberSync, Passkey, Relatie, RelatieKind};
 
 use super::*;
 
@@ -690,6 +691,104 @@ async fn the_page_shows_the_statuses_the_sync_read_without_calling_congressus(ap
         .filter_map(|status| status["name"].as_str())
         .collect();
     assert_eq!(names, ["Lid", "Reünist", "Oud-lid"]);
+
+    Ok(())
+}
+
+// NOTE: decision on #995 (owner, 2026-12-19): a recovery code gives a member whose access ended no
+// new passkey and no session (ASVS 5.0 7.4.2).
+#[laravel::test]
+async fn a_recovery_does_not_pass_the_switch(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let anna = synced(a, 31).await?.expect("Anna");
+    let queue = queue::fake();
+    a.scope(async || Invitation::from_console(&anna, Offer::Member, "test").await.map(drop))
+        .await?;
+    let link = sent_link(&app, &queue, "anna@example.test").await;
+    let (enrolled, _) = crate::sign_in::enrolled(&app, &link).await;
+    let codes = crate::sign_in::follow(&app, &enrolled)
+        .await
+        .assert_inertia()
+        .prop("codes")
+        .and_then(Value::as_array)
+        .and_then(|codes| codes.first())
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .expect("a recovery code");
+
+    as_user(app.put(MEMBERS).json(json!({ "sign_in": false })), a, &pen)
+        .await
+        .assert_redirect_to("/settings/koppelingen/congressus");
+
+    let mail = mail::fake();
+    let page = app.get("/recovery").await;
+    let started = app
+        .post("/recovery")
+        .with_cookies_from(&page)
+        .form([("email", "anna@example.test"), ("code", codes.as_str())])
+        .await;
+    started.assert_redirect_to("/recovery/code");
+    let sent = mail.queued::<RecoveryCodeMail>();
+    let code = sent.first().expect("the e-mailed code").mailable().code().to_owned();
+    let passed = app
+        .post("/recovery/code")
+        .with_cookies_from(&started)
+        .from("/recovery/code")
+        .form([("code", code.as_str())])
+        .await;
+    passed.assert_redirect_to("/recovery/passkey");
+    let prompt = crate::sign_in::follow(&app, &passed).await;
+    let options = prompt.assert_inertia().prop("options").cloned().expect("options");
+    let mut passkey = crate::sign_in::Authenticator::new();
+    app.post("/recovery/passkey")
+        .with_cookies_from(&prompt)
+        .json(passkey.create(&options, UP | UV))
+        .await
+        .assert_status(422)
+        .assert_guest();
+    let held = a.scope(async || Passkey::of(&anna).await).await?;
+    assert_eq!(held.len(), 1, "the recovery stored no passkey");
+
+    Ok(())
+}
+
+// NOTE: decision on #995 (owner, 2026-12-20): removing the Congressus key ends the sessions of the
+// members the list admitted without a role; a role holder keeps access (ASVS 5.0 7.4.2).
+#[laravel::test]
+async fn removing_the_key_ends_member_sessions_but_not_roles(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![
+        member(31, "Anna", Some("anna@example.test"), 1),
+        member(32, "Bram", Some("bram@example.test"), 1),
+    ]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let bram = synced(a, 32).await?.expect("Bram");
+    a.scope(async || give_role(&pen, bram.id, Grant::Bestuur).await.map(drop))
+        .await?;
+    let anna = sign_in(&app, &idp, "31", "anna@example.test").await;
+    anna.assert_redirect_to("/home");
+    let bram = sign_in(&app, &idp, "32", "bram@example.test").await;
+    bram.assert_redirect_to("/home");
+
+    let _queue = queue::fake();
+    as_user(app.delete("/integrations/congressus"), a, &pen)
+        .await
+        .assert_redirect();
+
+    app.get("/home")
+        .with_cookies_from(&anna)
+        .await
+        .assert_redirect_to("/sign-in");
+    app.get("/home").with_cookies_from(&bram).await.assert_ok();
+    as_user(app.get("/home"), a, &pen).await.assert_ok();
 
     Ok(())
 }

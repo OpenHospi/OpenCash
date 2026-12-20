@@ -14,7 +14,7 @@ use laravel::time::civil::{Date, date};
 use serde_json::{Value, json};
 
 use crate::bank_import::{Line, by_iban, camt, iban, lines, register, upload};
-use crate::congressus_proposals::{audited, book, entry_lines, id_of, of, row, synced};
+use crate::congressus_proposals::{audited, book, entry_lines, id_of, member_relatie, of, relaties_of, row, synced};
 use crate::congressus_sync::{congressus, invoice, page, with_key};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
@@ -444,6 +444,64 @@ async fn a_line_of_another_vereniging_is_out_of_reach(app: Application) -> larav
 
     as_user(collect(&app, line), b, &other).await.assert_not_found();
     assert_eq!(entry_of(a, line).await?, None);
+
+    Ok(())
+}
+
+// NOTE: owner decision of 2026-12-19 on #973: a direct debit takes the receivable of each invoice's
+// member, so the invoice and its collection net to zero on that relatie.
+#[laravel::test]
+async fn a_collection_settles_the_relatie_of_each_invoices_member(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen, _http) = synced(
+        &app,
+        vec![invoice(371, json!({})), invoice(372, json!({ "member_id": 9 }))],
+        true,
+    )
+    .await?;
+    let seven = member_relatie(a, 7).await?;
+    let nine = member_relatie(a, 9).await?;
+    register(&app, a, &pen, 1).await.assert_redirect();
+    for congressus_id in [371, 372] {
+        as_user(book(&app, id_of(a, congressus_id).await?, json!({})), a, &pen)
+            .await
+            .assert_redirect();
+    }
+    let line = import(
+        &app,
+        a,
+        &pen,
+        statement_on(
+            5,
+            Line(2_420, "REF-0371", "Synthetisch Lid", 2, "Incasso SYN-371 SYN-372"),
+        ),
+    )
+    .await?;
+
+    as_user(collect(&app, line), a, &pen).await.assert_redirect();
+
+    let entry = entry_of(a, line).await?.expect("the line is booked");
+    assert_eq!(
+        entry_lines(a, entry).await?,
+        [
+            of("1100", 2_420, None),
+            of("1210", -1_210, None),
+            of("1210", -1_210, None)
+        ]
+    );
+    let named = relaties_of(a, entry).await?;
+    assert_eq!(named.first(), Some(&None), "the bank names no relatie");
+    assert_eq!(
+        named[1..].iter().copied().collect::<std::collections::HashSet<_>>(),
+        [Some(seven), Some(nine)].into(),
+        "each receivable names its member's relatie"
+    );
+    let open = a
+        .scope(async || app::models::relatie::open_items(a, date(2026, 12, 31)).await)
+        .await?;
+    for relatie in [seven, nine] {
+        assert!(open.get(&Some(relatie)).is_none_or(|open| open.settled()), "{open:?}");
+    }
 
     Ok(())
 }

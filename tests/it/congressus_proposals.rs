@@ -5,11 +5,12 @@
 //! btw and revenue, the accounts, the credit invoice, the write-off, Overslaan and who may confirm.
 
 use app::congressus::invoices::Item;
+use app::congressus::members::Member;
 use app::congressus::money::Euros;
 use app::congressus::proposal::{Rate, Split, SplitError, split};
 use app::models::{
     Account, AccountId, AuditAction, AuditRecord, Boekjaar, BtwPlicht, BtwStatus, CongressusInvoice,
-    CongressusInvoiceId, CongressusSync, JournalLine, REDACTED, User, VerenigingId,
+    CongressusInvoiceId, CongressusSync, JournalEntryId, JournalLine, REDACTED, Relatie, RelatieId, User, VerenigingId,
 };
 use laravel::http::client::HttpFake;
 use laravel::testing::prelude::*;
@@ -205,6 +206,41 @@ async fn proposals(app: &Application, vereniging: VerenigingId, user: &User) -> 
 pub(crate) fn book(app: &Application, invoice: CongressusInvoiceId, body: Value) -> TestRequest {
     app.post(format!("/te-verwerken/congressus/{invoice}/boeking"))
         .json(body)
+}
+
+/// Keeps the relatie of Congressus member `member` for `vereniging`, as the member sync does.
+pub(crate) async fn member_relatie(vereniging: VerenigingId, member: i64) -> laravel::Result<RelatieId> {
+    let synced = Member {
+        id: member,
+        name: "Synthetisch Lid".to_owned(),
+        username: None,
+        email: None,
+        iban: None,
+        status: None,
+        deleted: false,
+    };
+    vereniging
+        .scope(async || Ok(Relatie::keep_member(vereniging, &synced, None).await?.id))
+        .await
+}
+
+/// The relatie each line of `entry` names, in line order.
+pub(crate) async fn relaties_of(
+    vereniging: VerenigingId,
+    entry: JournalEntryId,
+) -> laravel::Result<Vec<Option<RelatieId>>> {
+    vereniging
+        .scope(async || {
+            Ok(JournalLine::query()
+                .filter(JournalLine::journal_entry_id.eq(entry))
+                .order_by(JournalLine::id)
+                .get()
+                .await?
+                .into_iter()
+                .map(|line| line.relatie_id)
+                .collect())
+        })
+        .await
 }
 
 fn write_off(app: &Application, invoice: CongressusInvoiceId) -> TestRequest {
@@ -470,6 +506,52 @@ async fn an_uncollectible_invoice_is_written_off_once_on_confirmation(app: Appli
         .await
         .assert_invalid(&["invoice"]);
     assert_eq!(audited(a, AuditAction::CongressusInvoiceWrittenOff).await?, 1);
+
+    Ok(())
+}
+
+// NOTE: owner decision of 2026-12-19 on #973: the receivable names the member's relatie, so the
+// write-off of what stays unpaid settles that relatie; a member the sync has not read names none.
+#[laravel::test]
+async fn a_member_invoice_and_its_write_off_name_the_members_relatie(app: Application) -> laravel::Result<()> {
+    app.travel_to(date(2026, 12, 1).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    let (a, pen, _http) = synced(
+        &app,
+        vec![
+            invoice(811, json!({ "invoice_status": "uncollectible" })),
+            invoice(812, json!({ "member_id": 8 })),
+        ],
+        true,
+    )
+    .await?;
+    let (b, _) = vereniging(&app, "B").await?;
+    let theirs = member_relatie(b, 7).await?;
+    let mine = member_relatie(a, 7).await?;
+    assert_ne!(mine, theirs);
+
+    for congressus_id in [811, 812] {
+        as_user(book(&app, id_of(a, congressus_id).await?, json!({})), a, &pen)
+            .await
+            .assert_redirect();
+    }
+    as_user(write_off(&app, id_of(a, 811).await?), a, &pen)
+        .await
+        .assert_redirect();
+
+    let booked = row(a, 811).await?;
+    let entry = booked.journal_entry_id.expect("booked");
+    assert_eq!(relaties_of(a, entry).await?, [Some(mine), None, None]);
+    let written_off = booked.write_off_entry_id.expect("written off");
+    assert_eq!(relaties_of(a, written_off).await?, [None, Some(mine)]);
+    let open = a
+        .scope(async || app::models::relatie::open_items(a, date(2026, 12, 31)).await)
+        .await?;
+    assert!(open.get(&Some(mine)).is_none_or(|open| open.settled()), "{open:?}");
+    let unsynced = row(a, 812).await?.journal_entry_id.expect("booked");
+    assert!(
+        relaties_of(a, unsynced).await?.iter().all(Option::is_none),
+        "a member the sync has not read names no relatie"
+    );
 
     Ok(())
 }
