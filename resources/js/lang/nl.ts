@@ -1384,6 +1384,11 @@ const nl = {
         domain: 'E-maildomein',
         submitted: 'Ingediend',
         fast: 'Snelle route',
+        duplicate: 'Mogelijk dubbel',
+        duplicateOn: {
+            name: (other: string) => `Zelfde naam en plaats als ${other}`,
+            address: (other: string) => `Zelfde algemene e-mailadres als ${other}`,
+        },
         kvkChecks: {
             passed: 'Rechtspersoon, actief',
             not_found: 'Niet gevonden',

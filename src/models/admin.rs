@@ -8,7 +8,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use super::{BoardRole, SignupSignIn, VerenigingId, VerenigingKind, VerenigingStatus};
+use super::{BoardRole, DuplicateOn, SignupSignIn, VerenigingId, VerenigingKind, VerenigingStatus};
 use crate::kvk::KvkCheck;
 use crate::kvk::extract::Outcome;
 
@@ -322,6 +322,10 @@ pub struct AdminVereniging {
     pub kvk_extract: Option<Outcome>,
     /// The day the bezwaar against its rejection came in, while that bezwaar runs.
     pub objection_received_on: Option<Date>,
+    /// The administration its signup may double, by name, and what they share (#1264).
+    pub duplicate_of: Option<VerenigingId>,
+    pub duplicate_name: Option<String>,
+    pub duplicate_on: Option<DuplicateOn>,
 }
 
 impl AdminVereniging {

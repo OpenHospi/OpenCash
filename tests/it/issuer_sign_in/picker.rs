@@ -13,8 +13,9 @@ use super::*;
 /// Records the KvK plaats a signup of the current vereniging gave.
 async fn signed_up_in(city: &str) -> laravel::Result<()> {
     db::query!(
-        "INSERT INTO signups (kvk_check, city, sign_in, email_domain, board_role, about, link)
-         VALUES ('none', {city}, 'congressus', 'example.test', 'penningmeester', 'Synthetisch', 'https://example.test')"
+        "INSERT INTO signups (kvk_check, city, sign_in, email_domain, board_role, about, link, name_key, role_address_index)
+         VALUES ('none', {city}, 'congressus', 'example.test', 'penningmeester', 'Synthetisch', 'https://example.test',
+                 {city}, '\\x00')"
     )
     .statement()
     .await

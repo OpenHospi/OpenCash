@@ -1375,6 +1375,11 @@ const en: Messages = {
         domain: 'E-mail domain',
         submitted: 'Submitted',
         fast: 'Fast route',
+        duplicate: 'Possible double',
+        duplicateOn: {
+            name: (other: string) => `Same name and plaats as ${other}`,
+            address: (other: string) => `Same general e-mail address as ${other}`,
+        },
         kvkChecks: {
             passed: 'Legal entity, active',
             not_found: 'Not found',

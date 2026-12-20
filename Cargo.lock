@@ -4073,6 +4073,7 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
+ "unicode-normalization",
  "url",
  "webauthn-rs",
  "webauthn-rs-proto",
