@@ -316,7 +316,6 @@ const en: Messages = {
     },
     language: {
         name: 'English',
-        short: 'EN',
         choose: 'Choose language',
     },
     error: {

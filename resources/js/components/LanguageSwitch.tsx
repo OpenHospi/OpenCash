@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { router, usePage } from '@inertiajs/react';
-import { LanguagesIcon } from 'lucide-react';
+import { ChevronDownIcon, GlobeIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -48,7 +48,7 @@ export function LanguageRadioGroup() {
 }
 
 /**
- * Offers the languages of the interface behind a button with the current one's short code. A page
+ * Offers the languages of the interface behind a button with the current one's own name. A page
  * with two switches shows a refusal at the first only, so it is announced once.
  */
 export function LanguageSwitch({ quiet = false }: { quiet?: boolean }) {
@@ -59,10 +59,11 @@ export function LanguageSwitch({ quiet = false }: { quiet?: boolean }) {
         <div className="flex flex-col items-end gap-1">
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={<Button variant="ghost" aria-label={`${t.language.choose}, ${t.language.short}`} />}
+                    render={<Button variant="ghost" aria-label={`${t.language.choose}, ${t.language.name}`} />}
                 >
-                    <LanguagesIcon aria-hidden="true" />
-                    {t.language.short}
+                    <GlobeIcon aria-hidden="true" />
+                    {t.language.name}
+                    <ChevronDownIcon data-icon="inline-end" className="text-muted-foreground" aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto">
                     <LanguageRadioGroup />
