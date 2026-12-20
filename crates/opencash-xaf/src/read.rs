@@ -11,7 +11,7 @@ use opencash_money::{Cents, scaled};
 
 use crate::error::{ErrorKind, XafError};
 use crate::model::{AccountKind, HistoryLine, LedgerAccount, OpeningLine, VatCode};
-use crate::schema::{Number, Schema};
+use crate::schema::{NAMESPACE_3_2, Number, Schema};
 use crate::tree::{self, El, XafElement};
 
 /// What an audit file brings to OpenCash: its boekjaar, its chart of accounts, its beginbalans and
@@ -41,16 +41,17 @@ pub struct Imported {
     pub history: Vec<HistoryLine>,
 }
 
-/// Reads `input` after validating it against the XSD of XAF 4.0.
+/// Reads `input` after validating it against the XSD of XAF 4.0, or against the structure of
+/// XAF 3.2 when its root is in the namespace of 3.2.
 ///
 /// # Errors
 ///
-/// Returns an [`XafError`] at the element that fails: the XML, the XSD, a rule of the
+/// Returns an [`XafError`] at the element that fails: the XML, the structure, a rule of the
 /// functional specification on the accounts, the opening balance or the transactions, or an
 /// administration in another currency than the euro.
 pub fn read(input: &[u8]) -> Result<Imported, XafError> {
     let tree = tree::parse(input)?;
-    Schema::xaf()
+    Schema::of(&tree)
         .map_err(|error| XafError {
             location: crate::Location::default(),
             kind: ErrorKind::Malformed(error.to_string()),
@@ -58,6 +59,11 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
         .validate(&tree)?;
     // The XSD made every required element present, so a missing one below is unreachable.
     let root = tree.root().ok_or_else(missing_root)?;
+    let version = if root.namespace() == Some(NAMESPACE_3_2) {
+        Version::V3_2
+    } else {
+        Version::V4_0
+    };
     let header = required(root, "header")?;
     let company = required(root, "company")?;
     let currency = required(header, "curCode")?;
@@ -65,16 +71,25 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
         return Err(currency.error(ErrorKind::Currency));
     }
 
-    let accounts = accounts(company)?;
+    let accounts = accounts(company, version)?;
     let vat_codes = vat_codes(company)?;
-    let opening = match company.child("openingBalance") {
+    let opening_balance_element = company.child("openingBalance");
+    let mut opening = match opening_balance_element {
         Some(opening) => opening_balance(opening, &accounts)?,
         None => Vec::new(),
     };
-    let (movements, history) = match company.child("transactions") {
-        Some(transactions) => movements(transactions, &accounts, &vat_codes)?,
-        None => (Vec::new(), Vec::new()),
+    let moved = match company.child("transactions") {
+        Some(transactions) => movements(transactions, &accounts, &vat_codes, version)?,
+        None => Moved::default(),
     };
+    // NOTE: XAF 3.2 (2017), openingBalance: "De openingsbalans mag maar 1 keer in de Auditfile
+    // worden opgenomen. OF onder het element openingsbalans of onder transactions."
+    if let Some(first) = moved.opening_at {
+        if opening_balance_element.is_some() {
+            return Err(first.error(ErrorKind::SecondOpeningBalance));
+        }
+        opening = moved.opening;
+    }
 
     Ok(Imported {
         fiscal_year: required(header, "fiscalYear")?.text().to_owned(),
@@ -84,10 +99,38 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
         company_name: required(company, "companyName")?.text().to_owned(),
         accounts,
         opening,
-        movements,
+        movements: moved.movements,
         vat_codes,
-        history,
+        history: moved.history,
     })
+}
+
+/// The XAF version of a file, which names some elements differently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Version {
+    V4_0,
+    V3_2,
+}
+
+impl Version {
+    /// Returns the names of the kostenplaats and the project of a transaction line.
+    // NOTE: XAF 3.2 (2017) trLine costID and projID, renamed to cost and project in XAF 4.0
+    // (XMLAuditfileFinancieel_4.0_FunHie, trLine).
+    const fn cost_and_project(self) -> (&'static str, &'static str) {
+        match self {
+            Self::V4_0 => ("cost", "project"),
+            Self::V3_2 => ("costID", "projID"),
+        }
+    }
+}
+
+/// What the transactions moved, and for XAF 3.2 the opening balance they carry in period 0.
+#[derive(Default)]
+struct Moved<'t> {
+    movements: Vec<OpeningLine>,
+    history: Vec<HistoryLine>,
+    opening: Vec<OpeningLine>,
+    opening_at: Option<El<'t>>,
 }
 
 fn missing_root() -> XafError {
@@ -103,10 +146,10 @@ fn required<'t>(el: El<'t>, name: &str) -> Result<El<'t>, XafError> {
 }
 
 /// Reads the general ledger.
-// NOTE: XMLAuditfileFinancieel_4.0_FunHie, ledgerAccount: rule [0002] makes accID unique. Rule
-// [0003] asks the same of RGScode, but RGS maps many accounts to one code, as OpenCash's own
-// default chart (docs/research/default-chart-of-accounts.csv) does, so a repeated code is read.
-fn accounts(company: El<'_>) -> Result<Vec<LedgerAccount>, XafError> {
+// NOTE: XMLAuditfileFinancieel_4.0_FunHie, ledgerAccount: rule [0002] makes accID unique, as XAF
+// 3.2 does ("Unieke grootboekrekeningcode"). Rule [0003] asks the same of RGScode, but RGS maps
+// many accounts to one code, as OpenCash's default chart does, so a repeated code is read.
+fn accounts(company: El<'_>, version: Version) -> Result<Vec<LedgerAccount>, XafError> {
     let Some(ledger) = company.child("generalLedger") else {
         return Ok(Vec::new());
     };
@@ -118,18 +161,47 @@ fn accounts(company: El<'_>) -> Result<Vec<LedgerAccount>, XafError> {
             if !seen.insert(id.text()) {
                 return Err(id.error(ErrorKind::Duplicate));
             }
-            let kind = match required(account, "accTp")?.text() {
-                "B" => AccountKind::Balance,
-                _ => AccountKind::ProfitAndLoss,
+            let rgs_code = match version {
+                Version::V4_0 => account.child("RGScode").map(|code| code.text().to_owned()),
+                Version::V3_2 => rgs_concept(account),
+            };
+            let kind_element = required(account, "accTp")?;
+            // NOTE: XAF 3.2 (2017), accTp: code list Accounttype B Balance, M Mixed, P Profit and
+            // Loss; RGS codes start with B on the balans and W on the result side.
+            let kind = match (kind_element.text(), rgs_code.as_deref().and_then(|code| code.get(..1))) {
+                ("B", _) | ("M", Some("B")) => AccountKind::Balance,
+                ("M", Some("W")) | ("P", _) => AccountKind::ProfitAndLoss,
+                _ => return Err(kind_element.error(ErrorKind::MixedAccount)),
             };
             Ok(LedgerAccount {
                 id: id.text().to_owned(),
                 description: required(account, "accDesc")?.text().to_owned(),
                 kind,
-                rgs_code: account.child("RGScode").map(|code| code.text().to_owned()),
+                rgs_code,
             })
         })
         .collect()
+}
+
+/// Returns the RGS code of an XAF 3.2 account: the one concept its RGS taxonomies name.
+// NOTE: XAF 3.2 (2017), taxonomy/taxoRef "Bevat RGS namespace van het conceptenschema uit de SBR
+// taxonomie" and entryPoint/conceptRef "Bevat de RGS conceptnaam"; two concepts name no code.
+fn rgs_concept(account: El<'_>) -> Option<String> {
+    let mut found: Option<&str> = None;
+    for taxonomy in account.all("taxonomy") {
+        let rgs = taxonomy
+            .child("taxoRef")
+            .is_some_and(|reference| reference.text().starts_with("http://www.nltaxonomie.nl/rgs/"));
+        for concept in taxonomy.all("entryPoint").filter_map(|entry| entry.child("conceptRef")) {
+            match found {
+                _ if !rgs => {}
+                Some(code) if code != concept.text() => return None,
+                _ => found = Some(concept.text()),
+            }
+        }
+    }
+
+    found.map(str::to_owned)
 }
 
 /// Reads the btw codes of the general ledger.
@@ -206,13 +278,13 @@ fn opening_balance(opening: El<'_>, accounts: &[LedgerAccount]) -> Result<Vec<Op
 /// totals do not balance.
 // NOTE: XMLAuditfileFinancieel_4.0_FunHie, transactions: linesCount is the number of trLines, rules
 // [0007] and [0008] make totalDebit and totalCredit the sums of the lines of each amntTp, [0009]
-// makes them equal and [0010] balances each transaction; a transaction nr is unique in its journal,
-// a line nr in its transaction, and each line names an account of the general ledger by its accID.
-fn movements(
-    transactions: El<'_>,
+// makes them equal and [0010] balances each transaction; XAF 3.2 states the counts and sums alike.
+fn movements<'t>(
+    transactions: El<'t>,
     accounts: &[LedgerAccount],
     vat_codes: &[VatCode],
-) -> Result<(Vec<OpeningLine>, Vec<HistoryLine>), XafError> {
+    version: Version,
+) -> Result<Moved<'t>, XafError> {
     let mut sums: HashMap<&str, Cents> = accounts
         .iter()
         .map(|account| (account.id.as_str(), Cents::ZERO))
@@ -220,8 +292,17 @@ fn movements(
     let mut moved = HashSet::new();
     let (mut debit, mut credit, mut count) = (Cents::ZERO, Cents::ZERO, 0_usize);
     let mut history = Vec::new();
+    let (mut opening, mut opening_at) = (Vec::new(), None);
+    let (cost, project) = version.cost_and_project();
+    let mut journals = HashSet::new();
+    // NOTE: jrnID "Unieke dagboekcode", transaction nr "Moet uniek zijn binnen het dagboek" and
+    // trLine nr unique in its transaction, in XAF 4.0 and 3.2 alike; each line names an accID.
     for journal in transactions.all("journal") {
-        let journal_id = required(journal, "jrnID")?.text();
+        let journal_element = required(journal, "jrnID")?;
+        if !journals.insert(journal_element.text()) {
+            return Err(journal_element.error(ErrorKind::Duplicate));
+        }
+        let journal_id = journal_element.text();
         let mut numbers = HashSet::new();
         for transaction in journal.all("transaction") {
             let nr = required(transaction, "nr")?;
@@ -231,6 +312,12 @@ fn movements(
             let transaction_nr = nr.text();
             let booked_on = date(required(transaction, "trDt")?)?;
             let description = transaction.child("desc").map_or("", |desc| desc.text());
+            // NOTE: XAF 3.2 (2017), transaction/periodNumber: "Indien een openingsbalans wordt
+            // doorgegeven door middel van transacties, dan krijgt periode de waarde 0 (nul)."
+            let opens = version == Version::V3_2 && number(required(transaction, "periodNumber")?.text()) == Some(0);
+            if opens && opening_at.is_none() {
+                opening_at = Some(transaction);
+            }
             let first = history.len();
             let mut lines = HashSet::new();
             let mut balance = Cents::ZERO;
@@ -249,10 +336,17 @@ fn movements(
                 let out_of_range = |_| line.error(ErrorKind::AmountRange);
                 let total = if credit_side { &mut credit } else { &mut debit };
                 *total = total.checked_add(amount).map_err(out_of_range)?;
-                *sum = sum.checked_add(signed).map_err(out_of_range)?;
                 balance = balance.checked_add(signed).map_err(out_of_range)?;
-                moved.insert(account.text());
                 count = count.saturating_add(1);
+                if opens {
+                    opening.push(OpeningLine {
+                        account: account.text().to_owned(),
+                        cents: signed,
+                    });
+                    continue;
+                }
+                *sum = sum.checked_add(signed).map_err(out_of_range)?;
+                moved.insert(account.text());
                 history.push(HistoryLine {
                     journal: journal_id.to_owned(),
                     transaction: transaction_nr.to_owned(),
@@ -260,8 +354,8 @@ fn movements(
                     description: line.child("desc").map_or(description, |desc| desc.text()).to_owned(),
                     account: account.text().to_owned(),
                     cents: signed,
-                    cost: line.child("cost").map(|cost| cost.text().to_owned()),
-                    project: line.child("project").map(|project| project.text().to_owned()),
+                    cost: line.child(cost).map(|code| code.text().to_owned()),
+                    project: line.child(project).map(|code| code.text().to_owned()),
                     vat: vat(line, vat_codes)?,
                 });
             }
@@ -295,7 +389,12 @@ fn movements(
         })
         .collect();
 
-    Ok((movements, history))
+    Ok(Moved {
+        movements,
+        history,
+        opening,
+        opening_at,
+    })
 }
 
 /// Reads the btw code of a line: the `vatID` of its `vat` elements, one code at most.

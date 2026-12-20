@@ -14,7 +14,7 @@ pub const MAX_ZIP_ENTRIES: usize = 1_000;
 
 /// The most bytes the entries of one ZIP file may unpack to together: twice the
 /// [`MAX_FILE_BYTES`](crate::MAX_FILE_BYTES) one statement file may have.
-pub const MAX_UNCOMPRESSED_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_UNCOMPRESSED_BYTES: u64 = 32 * 1024 * 1024;
 
 /// The longest entry name an error repeats.
 const NAME_CHARS: usize = 80;

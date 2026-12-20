@@ -25,7 +25,7 @@ function repositoryLinks(folder: string) {
 }
 
 /** Shows a legal text as its Markdown file in the repository reads. */
-export default function Legal({ publisher, text }: Props) {
+export default function Legal({ publisher, signupsOpen, text }: Props) {
     const t = useMessages().site;
     const { locale } = usePage().props;
     const components: Components = {
@@ -49,7 +49,7 @@ export default function Legal({ publisher, text }: Props) {
     };
 
     return (
-        <SiteLayout publisher={publisher}>
+        <SiteLayout publisher={publisher} signupsOpen={signupsOpen}>
             <article
                 lang={text.lang}
                 className="legal mx-auto flex max-w-3xl flex-col gap-4 px-6 py-14 break-words lg:py-20"

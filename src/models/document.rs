@@ -21,9 +21,7 @@ use laravel::validation::invalid;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::encryption;
-use crate::models::{
-    AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, Relatie, User, UserId, VerenigingId,
-};
+use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
 use crate::scan::{self, ScanError};
 use opencash_money::Cents;
 
@@ -377,17 +375,19 @@ impl Document {
     // NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": the type comes from the
     // contents, and the kept file is written again by OpenCash, so nothing of the upload runs.
     async fn decode(upload: Upload) -> Result<ReadUpload, DocumentError> {
+        let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
+        let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
         let read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable> = match upload.kind.as_deref() {
             Some("application/pdf") => preview::pdf,
             Some("image/jpeg" | "image/png" | "image/webp") => |bytes, _| preview::photo(&bytes),
             Some("image/heif") => |bytes, _| preview::heic(&bytes),
             // NOTE: laravel-rust 0.4 validation.md, "Files": the bytes name XML by its declaration,
-            // and only a UBL invoice or credit note of EN 16931 reads as one.
+            // which XML 1.0 section 2.8 makes optional, so text that opens with a UBL root is XML
+            // too; only a UBL invoice or credit note of EN 16931 reads as one.
             Some("text/xml") => preview::einvoice,
+            None if opencash_ubl::opens_as_ubl(&bytes) => preview::einvoice,
             _ => return Err(DocumentError::Kind),
         };
-        let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
-        let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
         scan::check(&bytes).await?;
         let kept = bounded(move |deadline| read(bytes, deadline)).await?;
 
@@ -398,8 +398,7 @@ impl Document {
     }
 
     /// Keeps uploads as documents of `actor`'s vereniging, linked to `entry` when given. Every
-    /// file is read before the first is kept, so a slow file holds no lock the others took. The
-    /// seller of an e-invoice becomes a relatie when the penningmeester uploads it.
+    /// file is read before the first is kept, so a slow file holds no lock the others took.
     ///
     /// # Errors
     ///
@@ -421,15 +420,8 @@ impl Document {
             reads.push(Self::read(file).await?);
         }
         let mut documents = Vec::with_capacity(reads.len());
-        let adds_relaties = actor.can(LedgerPolicy::configure, ()).await?;
         for read in &reads {
             documents.push(Self::keep(actor, read, entry).await?);
-            // Only the penningmeester adds a relatie; for anyone else the booking finds it later.
-            if let Some(invoice) = read.kept.invoice.as_deref()
-                && adds_relaties
-            {
-                Relatie::for_seller(actor, &invoice.seller).await?;
-            }
         }
 
         Ok(documents)

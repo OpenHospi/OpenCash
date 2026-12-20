@@ -126,7 +126,11 @@ pub struct Invoice {
     pub vat: Cents,
     /// BT-112, the total with VAT.
     pub gross: Cents,
-    /// BT-115, the amount due for payment.
+    /// BT-113, the amount paid in advance, or zero.
+    pub prepaid: Cents,
+    /// BT-114, the amount added to round the amount due, or zero.
+    pub rounding: Cents,
+    /// BT-115, the amount due for payment: BT-112 − BT-113 + BT-114 (BR-CO-16).
     pub payable: Cents,
     /// BG-23, one breakdown per VAT category and rate.
     pub breakdown: Vec<VatBreakdown>,
@@ -385,6 +389,8 @@ pub fn read(input: &[u8]) -> Result<Invoice, UblError> {
         net: totals.net.1,
         vat: vat.1,
         gross: totals.gross.1,
+        prepaid: totals.prepaid.map_or(Cents::ZERO, |(_, cents)| cents),
+        rounding: totals.rounding.map_or(Cents::ZERO, |(_, cents)| cents),
         payable: totals.payable.1,
         breakdown: breakdown.iter().map(|(_, row)| row.clone()).collect(),
         pdf: pdf(root)?,
@@ -392,6 +398,42 @@ pub fn read(input: &[u8]) -> Result<Invoice, UblError> {
     totals.check(root, vat, &breakdown, &lines, &allowances, &charges)?;
 
     Ok(invoice)
+}
+
+/// Whether a file that names no type of its own opens with the root element of a UBL invoice or
+/// credit note, so it is read as one: the XML declaration is optional, and a byte order mark,
+/// white space, comments and processing instructions may come before the root.
+// NOTE: XML 1.0 (Fifth Edition) section 2.8, `prolog ::= XMLDecl? Misc* (doctypedecl Misc*)?` with
+// `Misc ::= Comment | PI | S`; a document type declaration is refused by [`read`] anyway, so its
+// presence ends the look here. Only the name is looked at; [`read`] checks the namespace.
+#[must_use]
+pub fn opens_as_ubl(head: &[u8]) -> bool {
+    let mut rest = head.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(head);
+    loop {
+        rest = rest.trim_ascii_start();
+        let close: &[u8] = if rest.starts_with(b"<!--") {
+            b"-->"
+        } else if rest.starts_with(b"<?") {
+            b"?>"
+        } else {
+            break;
+        };
+        let Some(end) = rest.windows(close.len()).position(|window| window == close) else {
+            return false;
+        };
+        rest = rest.get(end.saturating_add(close.len())..).unwrap_or_default();
+    }
+    let Some(tag) = rest.strip_prefix(b"<") else {
+        return false;
+    };
+    let name_end = tag
+        .iter()
+        .position(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
+        .unwrap_or(tag.len());
+    let name = tag.get(..name_end).unwrap_or_default();
+    let local = name.rsplit(|byte| *byte == b':').next().unwrap_or_default();
+    // The name must end within what was read, or it may go on beyond it.
+    name_end < tag.len() && matches!(local, b"Invoice" | b"CreditNote")
 }
 
 /// The document totals (BG-22), each with the element that holds it.

@@ -1,5 +1,5 @@
 [Unit]
-Description=Back up the OpenCash database and the OpenBao storage
+Description=Back up the OpenCash database, its files and the OpenBao storage
 After=postgresql.service network-online.target
 Wants=network-online.target
 OnFailure=alert@%n.service
