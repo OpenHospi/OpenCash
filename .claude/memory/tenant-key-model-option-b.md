@@ -9,9 +9,8 @@ metadata:
 <!-- SPDX-License-Identifier: MIT -->
 
 OpenCash is **not** zero-knowledge. Each vereniging gets its own AES-256 data
-keys (envelope encryption), wrapped by OpenBao at Hetzner, on the app's own
-server until #367 moves it to its own host
-([[openbao-single-server]]). The
+keys (envelope encryption), wrapped by OpenBao at Hetzner, on its own
+server apart from the app's ([[openbao-single-server]]). The
 app runtime may unwrap them; the admin dashboard and operators hold no decrypt
 right. There is no recovery key per vereniging (owner, 2026-12-15).
 

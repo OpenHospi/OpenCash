@@ -12,44 +12,52 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
 
 ## The setup
 
-- **One instance with raft storage.** For now it runs on the
-  app's one server, a CAX21-class Arm server in Falkenstein (FSN1) that also holds the app and
-  PostgreSQL (owner, 2026-12-17; `docs/ARCHITECTURE.md` 2). #367 moves it
-  to its own small server. Only the owner has root
-  for now (owner, 2026-12-15).
+- **One instance with raft storage, on its own server.** It runs alone on
+  `opencash-openbao`, a CAX11 Arm server in Falkenstein (FSN1), apart from
+  the app server `OpenCash`, which holds the app and PostgreSQL (owner,
+  2026-12-19; `docs/ARCHITECTURE.md` 2). Root on the OpenBao server and root
+  on the app server can be held by different people; only the owner has
+  root on the OpenBao server and holds the recovery key (owner, 2026-12-15,
+  2026-12-19). `deploy/hetzner/openbao/cloud-init.yaml` builds it.
 - **Its own system user.** OpenBao runs as `openbao`, a system user with no
   login shell. Its storage (`/var/lib/openbao`), the unseal key
   (`/etc/openbao/unseal`) and its TLS key are owned by `openbao`, mode 700 for
   the directories and 600 for the files, so the app's user cannot read them.
-- **Localhost only.** The listener binds `127.0.0.1`; the firewall has no
-  rule for 8200 or 8201. The app reaches it at `https://127.0.0.1:8200`.
-  The app refuses to start when `OPENBAO_ADDR` is plain `http`, unless the
-  host is a loopback address under `APP_ENV=local` or `testing`, where the
-  dev-mode OpenBao of the tests runs (ASVS 5.0 12.3.1, 12.3.3).
+- **On the private network only.** The listener binds `10.0.0.3:8200` on
+  the Hetzner private network `opencash`; the Hetzner firewall lets only SSH
+  in from outside, and `ufw` lets only the app server, `10.0.0.2`, reach
+  port 8200, because a Hetzner Cloud Firewall does not filter a private
+  network (Hetzner Docs, Firewalls FAQ). The app reaches it at
+  `https://10.0.0.3:8200` over TLS 1.3, X25519MLKEM768 first, and verifies
+  its certificate against the OpenBao server's own CA, whose name
+  constraints let it sign only `10.0.0.3`, `127.0.0.1` and
+  `openbao.invalid` (RFC 5280 4.2.1.10). The app refuses to start when
+  `OPENBAO_ADDR` is plain `http`, unless the host is a loopback address
+  under `APP_ENV=local` or `testing`, where the dev-mode OpenBao of the
+  tests runs (ASVS 5.0 12.3.1, 12.3.3).
 - **Static seal.** The server unseals itself after a restart with a 32-byte
-  AES-256-GCM key in a file on that server only
+  AES-256-GCM key in a file on the OpenBao server only
   (<https://openbao.org/docs/configuration/seal/static/>). The key never goes
-  into a backup.
+  into a backup, and the app server never holds it.
 - **Two offline copies** of the unseal key and the recovery key, both in
   the owner's password manager, in two separate places (two vaults that do
   not share a sign-in or a recovery path), so losing one place leaves the
   other. Which vaults these are is recorded by the owner outside this
   repository. See "The unseal key" for a lost copy and a second holder.
-- **A daily snapshot** (`bao operator raft snapshot save`) goes to the
-  encrypted backups: a short-lived copy on the server's own disk in
-  Falkenstein (FSN1) for a fast restore, and the only off-host copy in a
-  Hetzner Object Storage bucket in Nuremberg (NBG1). The local copy is kept
-  7 days, the bucket copy 35 days through the bucket's lifecycle rule. Until
-  a second bucket is added, a lost server leaves only the Nuremberg copy.
-  The bucket has no Object Lock, so the server's bucket key can also delete
-  backups; #367 moves the backups to a pull from a separate server with
-  Object Lock.
-  A snapshot holds the Transit keys encrypted under the seal key, so a
-  snapshot without the unseal key opens nothing.
+- **A daily snapshot** goes to the encrypted backups. The app server's
+  `opencash-backup` takes it over the private network with the backup token
+  (`GET sys/storage/raft/snapshot`, OpenBao API, "Raft"), encrypts it with
+  the database dump and keeps the newest copy on its own disk in
+  Falkenstein (FSN1) and the only off-host copy in a Hetzner Object Storage bucket in
+  Nuremberg (NBG1) for 35 days, through the bucket's lifecycle rule. The
+  OpenBao server holds no bucket key and no backup passphrase. The bucket
+  has no Object Lock, so the app server's bucket key can also delete
+  backups (#367). A snapshot holds the Transit keys encrypted under the seal
+  key, so a snapshot without the unseal key opens nothing.
 - **No whole-server backup.** Hetzner's Backups and snapshots stay off for
-  this server: while it holds the database, the OpenBao storage and the
-  unseal key, one such image would hold all three. The database goes to the
-  backups as its own encrypted dump; OpenBao only as the raft snapshot.
+  the OpenBao server, because one such image would hold the OpenBao storage
+  and the unseal key together. OpenBao goes to the backups only as the raft
+  snapshot.
 - **An audit device** logs every request to `/var/log/openbao/audit.log`;
   OpenBao HMACs the tokens and the values in each entry. OpenBao 2.7
   refuses to enable an audit device through the API ("cannot enable audit
@@ -62,7 +70,8 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
   - a refusal (`permission denied`), whether a bad token or a path the
     token may not use;
   - a token whose policies are not exactly `opencash-app`,
-    `opencash-backup` or `opencash-key-delete`, a root token included;
+    `opencash-backup` or `opencash-key-delete`, a root token included, so
+    `opencash-bao-init` and `opencash-bao-root` always alert;
   - a `sys/` path other than the backup's `sys/storage/raft/snapshot`, so
     `generate-root`, policy, mount and audit changes all alert.
 
@@ -74,12 +83,13 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
   every day, keeps 90 days and reloads OpenBao, whose SIGHUP makes the file
   audit device reopen its file (OpenBao docs, "File audit device").
   `scripts/checks/openbao-watch.sh` runs it on sample lines in CI.
-- **A snapshot right after each new vereniging key.** When the watch sees a
-  successful create of `transit/keys/vereniging-*`, it leaves
-  `/var/lib/openbao-watch/new-key`; `openbao-snapshot.path` then starts
-  `backup.service`, which removes the mark before its snapshot, so a key
-  made during that run starts one more.
-  This is the control the ASVS 13.3.3 deviation records.
+- **A snapshot right after each new vereniging.** Before each snapshot the
+  backup writes the ids of the verenigingen; the app makes a vereniging's
+  Transit key before it stores the vereniging. Every five minutes the app
+  server's `opencash-backup-new-key` reads them again and starts a backup
+  when one is new. The `sign-in-lookup` key, made once at the first
+  sign-in, waits for the nightly run. This is the control the ASVS 13.3.3
+  deviation records.
 
 ### Server configuration
 
@@ -90,9 +100,11 @@ storage "raft" {
 }
 
 listener "tcp" {
-  address       = "127.0.0.1:8200"
-  tls_cert_file = "/etc/openbao/tls/server.crt"
-  tls_key_file  = "/etc/openbao/tls/server.key"
+  address         = "10.0.0.3:8200"
+  cluster_address = "127.0.0.1:8201"
+  tls_cert_file   = "/etc/openbao/tls/server.crt"
+  tls_key_file    = "/etc/openbao/tls/server.key"
+  tls_min_version = "tls13"
 }
 
 seal "static" {
@@ -106,29 +118,41 @@ audit "file" "file" {
   }
 }
 
-api_addr     = "https://127.0.0.1:8200"
-cluster_addr = "https://127.0.0.1:8201"
+api_addr      = "https://10.0.0.3:8200"
+cluster_addr  = "https://127.0.0.1:8201"
+disable_mlock = true
 ```
 
-Make the key with `openssl rand -out /etc/openbao/unseal/unseal-1.key 32`,
-readable by the `openbao` user only, and make the two offline copies before
-the first start.
+`opencash-bao-first-boot` makes the key with
+`openssl rand -out /etc/openbao/unseal/unseal-1.key 32`, readable by the
+`openbao` user only; `opencash-bao-init` shows it once for the two offline
+copies.
 
 ### First start
+
+The owner runs `ssh -t opencash-openbao sudo opencash-bao-init` in their own
+terminal. It does, with the root token of the init:
 
 ```sh
 bao operator init -recovery-shares=1 -recovery-threshold=1
 bao secrets enable transit
-bao policy write opencash-app opencash-app.hcl
-bao policy write opencash-key-delete opencash-key-delete.hcl
+bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl
+bao policy write opencash-backup /etc/openbao/policies/opencash-backup.hcl
+bao policy write opencash-key-delete /etc/openbao/policies/opencash-key-delete.hcl
 bao token create -policy=opencash-app -no-default-policy -orphan -period=768h
+bao token create -policy=opencash-backup -no-default-policy -orphan -period=768h
 bao token create -policy=opencash-key-delete -no-default-policy -orphan -period=768h
+bao token revoke -self
 ```
 
 With a static seal, `init` hands out recovery keys instead of unseal keys
 (five shares by default). One share matches the decision of no Shamir
-scheme; it goes offline with the unseal key. Revoke the root token once the
-policies exist (`bao token revoke -self`).
+scheme; it goes offline with the unseal key. The three tokens go into
+`/root/opencash-tokens.env` on the OpenBao server, which
+`opencash-bao-tokens` on the app server reads from stdin and writes into
+the files that use them (`deploy/hetzner/README.md`, step 10); then the file
+is shredded. The recovery key and the unseal key appear on the owner's
+terminal only, once.
 
 ### A new root token
 
@@ -141,8 +165,8 @@ generate-root` and the tcp listener parameters). With every root token
 revoked, only the legacy endpoints are left, and the generate-root API page
 advises turning them on only for the time a new root token takes.
 
-`sudo opencash-bao-root [command ...]` does this on the server, in a
-terminal (`ssh -t opencash sudo opencash-bao-root`):
+`sudo opencash-bao-root [command ...]` does this on the OpenBao server, in a
+terminal (`ssh -t opencash-openbao sudo opencash-bao-root`):
 
 1. It turns `disable_unauthed_generate_root_endpoints` off in the tcp
    listener and restarts OpenBao, which the static seal unseals.
@@ -299,7 +323,7 @@ Rotation").
 
 The batches of posted entries and linked documents run as the database
 user `opencash_rekey` (`database/roles.sql`), the only one their triggers
-let rewrite ciphertext. Give it its own password on the server and set
+let rewrite ciphertext. Give it its own password on the app server and set
 `DB_REKEY_URL` for the app, with `sslmode=verify-full`, before the first
 `keys:replace`.
 
@@ -349,14 +373,18 @@ What limits a compromised app:
   the OpenBao snapshot of the night before, kept 35 days (restore runbook
   below).
 
-The residual risk: whoever has root on the server can read the deletion
-token and destroy keys; the snapshot restores them.
+The residual risk: whoever has root on the app server can read the deletion
+token and destroy keys; the snapshot restores them. Root on the OpenBao
+server can destroy every key and the storage at once; the snapshot and the
+offline unseal key restore them.
 
-After a change to `opencash-app.hcl` or `opencash-key-delete.hcl`, write it
-again on the server; the running token picks it up at its next request:
+After a change to a policy file, write it again on the OpenBao server with a
+root token from `opencash-bao-root`; the running token picks it up at its
+next request:
 
 ```sh
 bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl
+bao policy write opencash-backup /etc/openbao/policies/opencash-backup.hcl
 bao policy write opencash-key-delete /etc/openbao/policies/opencash-key-delete.hcl
 ```
 
@@ -373,18 +401,22 @@ token, or leave it.
 Use this when the key server is lost or its storage is damaged. Until it is
 back, the app answers 503 on every page that reads encrypted fields.
 
-1. **Open the bucket to the host that restores.** The backup bucket
-   answers only the server's own addresses (`deploy/hetzner/README.md`,
-   step 10.4). On any other host, reset the bucket's policy first (Hetzner
-   Console, "Reset visibility/policy", Private), wait 15 minutes, and apply
-   the policy again for the new server's addresses once the restore is done.
-2. **Get the inputs.** The newest snapshot from the backups (check its
-   sha256 against the backup's record) and one offline copy of the unseal
-   key. The recovery key is needed only to make a new root token.
-3. **Build the server.** The same OpenBao version on the server that will
-   run it (for now the app's server, rebuilt if it was lost), the
-   configuration above, the `openbao` user, and the unseal key at its path,
-   mode 600, owned by `openbao`.
+1. **Get the snapshot.** On the app server, decrypt `openbao.snap.gpg` of
+   the newest backup (`deploy/hetzner/README.md`, "Restore", after checking
+   its `SHA256SUMS`), copy it to the OpenBao server through your own machine
+   and remove the decrypted copy on the app server. A lost app server is
+   rebuilt first, or the bucket's policy is reset for the host that reads
+   it (Hetzner Console, "Reset visibility/policy", Private; wait 15 minutes
+   and apply the policy for the new address afterwards).
+2. **Get the unseal key.** One offline copy, back in its file with
+   `base64 -d`. The recovery key is needed only to make a new root token.
+3. **Build the server.** The OpenBao server from
+   `deploy/hetzner/openbao/cloud-init.yaml` (`deploy/hetzner/README.md`,
+   step 7), on `10.0.0.3`; before OpenBao starts with a new key, stop it,
+   put the offline unseal key at `/etc/openbao/unseal/unseal-1.key`, mode
+   600, owned by `openbao`, remove `/var/lib/openbao/data/*`, and start it
+   again. A rebuilt server has a new CA: install it on the app server and
+   record the new host key (step 9).
 4. **Start it and initialise it.** `bao operator init -recovery-shares=1
    -recovery-threshold=1`. This fresh cluster exists only to receive the
    snapshot; its root token is used once in the next step.
@@ -395,18 +427,19 @@ back, the app answers 503 on every page that reads encrypted fields.
 6. **Check.** `bao status` shows `Sealed false`; `bao list transit/keys`
    lists the verenigingen; `bao audit list` shows `file/`. Restart the
    server once and check that it unseals itself.
-7. **Point the app at it.** Set `OPENBAO_ADDR` if the address changed and
-   restart the app. Sign in as a test member and open a page with encrypted
-   fields.
+7. **Point the app at it.** The address stays `https://10.0.0.3:8200`;
+   restart the app after a new CA. Sign in as a test member and open a page
+   with encrypted fields.
 8. **Record it.** Write the date, the snapshot used and the time it took on
    the tracker issue of the incident.
 
 A request made after the snapshot was taken is lost: a vereniging created
 after it has a wrapped data key in the database whose Transit key is not in
-OpenBao. The snapshot after each new key keeps that window short: up to
-five minutes until the watch runs, plus the backup's own run, about a
-minute. A failed backup alerts and leaves the window open until the next
-one succeeds; start it by hand with `systemctl start backup.service`. List
+OpenBao. The snapshot after each new vereniging keeps that window short: up to
+five minutes until `opencash-backup-new-key` runs, plus the backup's own
+run, about a minute. A failed backup alerts and leaves the window open until
+the next one succeeds; start it by hand on the app server with
+`systemctl start backup.service`. List
 the verenigingen in the window (`data_keys` rows newer than the snapshot):
 their encrypted fields cannot be read. The OpenCash team mails each of
 their bestuur the same day:
@@ -451,7 +484,7 @@ their bestuur the same day:
   copies are destroyed.
 - **A second key holder:** the owner chooses the person and shares the
   entry with them in a password manager place of their own, or hands over a
-  copy in person; never in chat, mail or a repository. Root on the server is a separate grant. Who holds a copy is
+  copy in person; never in chat, mail or a repository. Root on either server is a separate grant. Who holds a copy is
   recorded on the owner's offline list, never in this repository. Whether
   a second holder also holds the recovery key is open (owner question on
   #96).
@@ -472,6 +505,9 @@ static seal, steps 2 to 5:
   configuring seal"); with the file back it unsealed itself;
 - the audit log held the requests with every token and value HMAC-ed.
 
-The drill did not run on a Hetzner server, did not measure the time to
-restore a full backup, and did not cover TLS on the listener. A drill on
-the production server is still to do.
+The drill did not run on a Hetzner server and did not measure the time to
+restore a full backup. On 2026-12-19 the same steps ran again with OpenBao
+2.7.3 on a laptop for the two-server design (`deploy/hetzner/README.md`,
+"Not tested"), with TLS 1.3 on the listener and the backup token's API
+calls; a drill between the two production servers follows the move
+(`docs/operations/openbao-move.md`).

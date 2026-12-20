@@ -7,10 +7,9 @@ Status: **decided 2026-12-14: option B (D1).** D2 to D5 and D8 to D10
 decided 2026-12-15 (`docs/ARCHITECTURE.md` 4.1, 4.11 and 4.14); D6 and D7
 remain open (section 7, question 1). **Superseded 2026-12-15:** break-glass
 (section 6.2 and every mention of it) is not built, and OpenBao runs on one
-server that unseals itself. **Superseded 2026-12-17:** until #367 moves it,
-OpenBao runs on the app's own server, a recorded deviation
-(`docs/ARCHITECTURE.md` 4.1); every "separate host" below describes the
-design after that move. This
+server that unseals itself. **Decided 2026-12-19 (#367):** that server is
+OpenBao's own, apart from the app server, on a Hetzner private network
+(`docs/ARCHITECTURE.md` 4.1). This
 document answers open question 1 in `docs/ARCHITECTURE.md` (section 4.1 and
 section 7). Facts were read from the cited sources on 2026-12-14. A claim
 marked **(unverified)** could not be confirmed at a primary source; check it
