@@ -21,8 +21,8 @@ use crate::congressus::money::Euros;
 use crate::congressus::proposal::{self, SplitError};
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, BtwStatus, Categories,
-    CongressusInvoice, CongressusInvoiceId, JournalEntry, KostenplaatsId, LedgerPolicy, SubkostenplaatsId, User,
-    VerenigingId, today,
+    CongressusInvoice, CongressusInvoiceId, JournalEntry, KostenplaatsId, LedgerPolicy, Relatie, RelatieId,
+    SubkostenplaatsId, User, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -106,6 +106,8 @@ pub struct InvoiceProposal {
     pub blocked: Option<Blocked>,
     /// What an uncollectible invoice that is booked still has open, to write off.
     pub write_off: Option<Cents>,
+    #[serde(skip)]
+    member: Option<i64>,
 }
 
 /// How the penningmeester confirms an invoice: an account per btw percentage where it differs
@@ -261,6 +263,7 @@ impl InvoiceProposal {
             rates: Vec::new(),
             blocked: None,
             write_off: None,
+            member: details.member_id,
         };
         if invoice.journal_entry_id.is_some() {
             proposal.write_off = Some(Cents::from_ten_thousandths(invoice.price_unpaid));
@@ -384,7 +387,10 @@ impl CongressusInvoice {
         };
         let mut lines = Vec::with_capacity(proposal.rates.len() * 2 + 1);
         let (debit, credit) = sides(proposal.receivable, Side::Debit);
-        lines.push(line(receivable, debit, credit, None, None, None));
+        lines.push(BookingLine {
+            relatie: member_relatie(vereniging, proposal.member).await?,
+            ..line(receivable, debit, credit, None, None, None)
+        });
         let mut chosen = Vec::with_capacity(proposal.rates.len());
         for rate in &proposal.rates {
             let picked = form
@@ -470,7 +476,10 @@ impl CongressusInvoice {
         let (debit, credit) = sides(Cents::new(open)?, Side::Debit);
         let lines = vec![
             line(oninbaar, debit, credit, form.kostenplaats, form.subkostenplaats, None),
-            line(receivable, credit, debit, None, None, None),
+            BookingLine {
+                relatie: member_relatie(vereniging, details.member_id).await?,
+                ..line(receivable, credit, debit, None, None, None)
+            },
         ];
         let booking = memoriaal(
             today()?,
@@ -601,6 +610,19 @@ fn description(proposal: &InvoiceProposal) -> String {
             .clone()
             .unwrap_or_else(|| proposal.congressus_id.to_string())
     )
+}
+
+/// The relatie the member sync keeps for the invoice's member; `None` for an addressee who is no
+/// member, or a member the sync has not read yet.
+// NOTE: owner decision of 2026-12-19 on #973: a Congressus invoice on debiteuren names its member's
+// relatie, so the invoice and what settles it net to zero per relatie.
+pub(super) async fn member_relatie(
+    vereniging: VerenigingId,
+    member: Option<i64>,
+) -> laravel::Result<Option<RelatieId>> {
+    let Some(member) = member else { return Ok(None) };
+
+    Ok(Relatie::for_member(vereniging, member).await?.map(|relatie| relatie.id))
 }
 
 pub(super) fn line(

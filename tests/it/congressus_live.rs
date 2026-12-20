@@ -793,3 +793,74 @@ async fn congressus_live_syncs_the_members_as_relaties(app: Application) -> lara
 
     Ok(())
 }
+
+/// Whether `text` holds `reference` as a whole word, so a short id does not match inside another.
+fn names(text: &str, reference: &str) -> bool {
+    text.split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+        .any(|word| word == reference)
+}
+
+// NOTE: #1029: Congressus API v30 `SaleInvoicePayment` names no Mollie payment, so the check looks
+// for an invoice number or id in the Mollie test payments' description and metadata (Mollie
+// OpenAPI, `list-payments`); it prints counts and field names, never a value.
+#[laravel::test]
+#[ignore = "live Congressus demo; run with scripts/dev/live-checks.sh congressus"]
+async fn congressus_live_shows_whether_a_mollie_payment_names_its_invoice(_app: Application) -> laravel::Result<()> {
+    let Some(api) = api() else {
+        return Ok(());
+    };
+    let mut methods = std::collections::BTreeMap::<String, usize>::new();
+    let mut references = std::collections::HashSet::new();
+    let (from, to) = (Date::new(2020, 1, 1)?, Date::new(2027, 12, 31)?);
+    for number in 1..=20 {
+        let page = api.sale_invoices(from, to, Order::All, number).await?;
+        for raw in &page.data {
+            let invoice: Value = serde_json::from_str(raw.get())?;
+            if let Some(reference) = invoice["invoice_number"].as_str() {
+                references.insert(reference.to_owned());
+            }
+            if let Some(id) = invoice["id"].as_i64() {
+                references.insert(id.to_string());
+            }
+            for payment in invoice["payments"].as_array().into_iter().flatten() {
+                let method = format!("{} / {}", payment["payment_method"], payment["payment_type"]);
+                *methods.entry(method).or_default() += 1;
+            }
+        }
+        if !page.has_next {
+            break;
+        }
+    }
+    eprintln!("invoice numbers and ids read: {}", references.len());
+    eprintln!("invoice payments by payment_method / payment_type: {methods:?}");
+
+    let Some(key) = live::required(&live::keys().mollie_test_api_key, "MOLLIE_TEST_API_KEY") else {
+        return Ok(());
+    };
+    let access = app::mollie::Access::test_api_key(key.to_owned())
+        .expect("MOLLIE_TEST_API_KEY is no test-mode key (test_); no request was made");
+    let listed: Value = app::mollie::json(access.api().get("/payments").query([("limit", "250")]), "payments").await?;
+    let payments = listed["_embedded"]["payments"].as_array().cloned().unwrap_or_default();
+    let mut with_metadata = 0;
+    let mut metadata_fields = std::collections::BTreeSet::new();
+    let mut naming = 0;
+    for payment in &payments {
+        let metadata = &payment["metadata"];
+        if !metadata.is_null() {
+            with_metadata += 1;
+            if let Some(fields) = metadata.as_object() {
+                metadata_fields.extend(fields.keys().cloned());
+            }
+        }
+        let text = format!("{} {}", payment["description"].as_str().unwrap_or_default(), metadata);
+        if references.iter().any(|reference| names(&text, reference)) {
+            naming += 1;
+        }
+    }
+    eprintln!(
+        "mollie test payments: {}, with metadata: {with_metadata}, metadata fields: {metadata_fields:?}, naming a Congressus invoice: {naming}",
+        payments.len()
+    );
+
+    Ok(())
+}
