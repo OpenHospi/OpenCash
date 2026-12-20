@@ -525,3 +525,80 @@ async fn a_dormant_vereniging_reads_nothing_from_congressus(app: Application) ->
 
     Ok(())
 }
+
+// NOTE: decided on #1054 (owner, 2026-12-19): the first sync and one a week read every invoice;
+// the others read the most recently changed first and stop at what they read before.
+#[laravel::test]
+async fn a_sync_after_the_sweep_reads_only_what_changed(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    {
+        let _http = congressus(json!({}));
+        with_key(&app, a, &pen).await;
+    }
+    let old = || invoice(801, json!({ "modified": "2026-10-01T10:00:00" }));
+    {
+        let http = congressus(page(vec![old()], None));
+        CongressusSync::run(a).await?;
+        http.assert_not_sent(|request: &Request| request.url().contains("order="));
+        assert!(key(a).await?.swept_at.is_some());
+    }
+
+    app.travel(1.days());
+    let changed = page(
+        vec![
+            invoice(802, json!({ "modified": laravel::now().timestamp().to_string() })),
+            old(),
+        ],
+        Some(2),
+    );
+    let http = congressus(move |request: &Request| -> client::FakeHandler {
+        if request.url().contains("page=2") {
+            client::response().status(500).json(json!({})).into()
+        } else {
+            changed.clone().into()
+        }
+    });
+    CongressusSync::run(a).await?;
+
+    http.assert_sent_count(1);
+    http.assert_sent(|request: &Request| request.url().contains("order=modified%3Adesc"));
+    assert_eq!(kept(a).await?.len(), 2);
+    assert_eq!(key(a).await?.sync_outcome, Some(SyncOutcome::Synced));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invoice_whose_modified_did_not_change_is_not_written_again(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let same = page(vec![invoice(811, json!({ "modified": "2026-10-01T10:00:00" }))], None);
+    let _http = congressus(same);
+    with_key(&app, a, &pen).await;
+    CongressusSync::run(a).await?;
+    let written = kept(a).await?[0].synced_at;
+
+    app.travel(1.days());
+    CongressusSync::run(a).await?;
+
+    assert_eq!(kept(a).await?[0].synced_at, written);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_week_after_the_sweep_the_sync_reads_every_invoice_again(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    {
+        let _http = congressus(page(vec![invoice(821, json!({}))], None));
+        with_key(&app, a, &pen).await;
+        CongressusSync::run(a).await?;
+    }
+
+    app.travel(7.days());
+    let http = congressus(page(vec![invoice(821, json!({}))], None));
+    CongressusSync::run(a).await?;
+
+    http.assert_sent(|request: &Request| request.url().starts_with(INVOICES) && !request.url().contains("order="));
+
+    Ok(())
+}

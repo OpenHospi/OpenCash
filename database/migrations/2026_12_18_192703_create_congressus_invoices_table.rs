@@ -90,6 +90,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // Encrypted as record `congressus_invoices/<id>/details`.
             table.binary("details");
             table.timestamp_tz("synced_at").use_current();
+            // Congressus' own `modified` of the invoice, so a read that finds it unchanged writes nothing.
+            table.text("modified").nullable();
             // What became of the invoice in Te verwerken (docs/ARCHITECTURE.md 4.4, #58).
             table.foreign_id("journal_entry_id").nullable();
             table.foreign_id("write_off_entry_id").nullable();

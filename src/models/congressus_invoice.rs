@@ -9,11 +9,11 @@ use laravel::db;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{IntoMiddleware, Queueable, job};
-use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::congressus::invoices::{Details, InvoiceStatus, Refused, SaleInvoice};
+use crate::congressus::invoices::{Details, InvoiceStatus, Order, Refused, SaleInvoice};
 use crate::congressus::{self, Congressus, CongressusError};
 use crate::encryption;
 use crate::models::{
@@ -45,6 +45,9 @@ pub struct CongressusInvoice {
     pub details: Vec<u8>,
     #[default]
     pub synced_at: Timestamp,
+    /// Congressus' own `modified` of the invoice when OpenCash last wrote it.
+    #[default]
+    pub modified: Option<String>,
     /// The entry the penningmeester confirmed the invoice with.
     #[default]
     pub journal_entry_id: Option<JournalEntryId>,
@@ -104,6 +107,8 @@ impl CongressusInvoice {
             .first()
             .await?;
         match existing {
+            // NOTE: decided on #1054: an invoice whose `modified` did not change is not written.
+            Some(row) if invoice.modified.is_some() && row.modified == invoice.modified => Ok(()),
             // A redaction keeps what Congressus still holds out of the details.
             Some(mut row) if row.redacted_at.is_some() => update!(row {
                 invoice_date: invoice.invoice_date,
@@ -114,6 +119,7 @@ impl CongressusInvoice {
                 price_paid: invoice.price_paid.ten_thousandths(),
                 price_unpaid: invoice.price_unpaid.ten_thousandths(),
                 synced_at: laravel::now().timestamp(),
+                modified: invoice.modified,
             })
             .await
             .map(drop),
@@ -134,6 +140,7 @@ impl CongressusInvoice {
                     )
                     .await?,
                     synced_at: laravel::now().timestamp(),
+                    modified: invoice.modified,
                 })
                 .await
                 .map(drop)
@@ -162,6 +169,7 @@ impl CongressusInvoice {
                         &details
                     )
                     .await?,
+                    modified: invoice.modified,
                 })
                 .await
                 .map(drop)
@@ -291,7 +299,7 @@ impl CongressusSync {
     /// `Gate` after recording the outage, so the job runs again from the page it stopped at; and
     /// the database's or the key service's error.
     pub async fn run(vereniging: VerenigingId) -> laravel::Result<()> {
-        let Some((api, period)) = vereniging
+        let Some((api, period, since)) = vereniging
             .scope(async || {
                 let Some(key) = CongressusKey::of(vereniging).await? else {
                     return Ok(None);
@@ -301,15 +309,16 @@ impl CongressusSync {
                 if Vereniging::find_or_fail(vereniging).await?.is_dormant()? {
                     return Ok(None);
                 }
-                Ok(Some((key.api().await?, open_period(vereniging).await?)))
+                Ok(Some((key.api().await?, open_period(vereniging).await?, since(&key)?)))
             })
             .await?
         else {
             return Ok(());
         };
 
+        let swept = since.is_none();
         let outcome = match period {
-            Some((from, to)) => read(&api, vereniging, from, to).await?,
+            Some((from, to)) => read(&api, vereniging, from, to, since).await?,
             None => Ok((Vec::new(), false)),
         };
         let (result, refused) = match outcome {
@@ -328,13 +337,13 @@ impl CongressusSync {
                 | CongressusError::Gate(_)),
             ) => {
                 vereniging
-                    .scope(async || CongressusKey::record_sync(vereniging, SyncOutcome::Unreachable, None).await)
+                    .scope(async || CongressusKey::record_sync(vereniging, SyncOutcome::Unreachable, None, false).await)
                     .await?;
                 return Err(error.into());
             }
         };
         vereniging
-            .scope(async || CongressusKey::record_sync(vereniging, result, Some(refused)).await)
+            .scope(async || CongressusKey::record_sync(vereniging, result, Some(refused), swept).await)
             .await?;
 
         Ok(())
@@ -353,10 +362,38 @@ async fn open_period(vereniging: VerenigingId) -> laravel::Result<Option<(Date, 
     Ok(from.zip(to))
 }
 
-/// Reads every page from `from` to `to`, up to [`congressus::MAX_PAGES`], keeping each page in its
-/// own transaction and storing the next page, so a run after an outage resumes there. Returns the
-/// invoices it refused and whether the list was longer than the cap, or why Congressus gave no
-/// page.
+/// The days back from the last sync that a read of changed invoices still covers, so a clock or
+/// a zone that differs between Congressus and OpenCash loses nothing.
+const OVERLAP_DAYS: i64 = 2;
+/// How often a sync reads every invoice of the open boekjaren instead of only the changed ones.
+const SWEEP_DAYS: i64 = 7;
+
+/// The first day a sync of changed invoices reads back to; `None` when it is time for a sweep of
+/// every invoice: before the first sync, or a week after the last sweep.
+// NOTE: decided on #1054 (owner, 2026-12-19): daily only what changed, the full open-boekjaar
+// sweep weekly, so an invoice Congressus changes without a newer `modified` is still read.
+fn since(key: &CongressusKey) -> laravel::Result<Option<Date>> {
+    let now = laravel::now().timestamp();
+    let (Some(synced), Some(swept)) = (key.synced_at, key.swept_at) else {
+        return Ok(None);
+    };
+    if now.duration_since(swept) >= SignedDuration::from_hours(24 * SWEEP_DAYS) {
+        return Ok(None);
+    }
+
+    Ok(Some(
+        synced
+            .in_tz("Europe/Amsterdam")?
+            .date()
+            .checked_sub(OVERLAP_DAYS.days())?,
+    ))
+}
+
+/// Reads the pages from `from` to `to`, up to [`congressus::MAX_PAGES`]: every invoice without
+/// `since`, else the most recently changed first until a page reaches back before `since`. Each
+/// page is its own transaction and the next page is stored, so a run after an outage resumes
+/// there. Returns the invoices it refused and whether the list was longer than the cap, or why
+/// Congressus gave no page.
 ///
 /// # Errors
 ///
@@ -366,12 +403,18 @@ async fn read(
     vereniging: VerenigingId,
     from: Date,
     to: Date,
+    since: Option<Date>,
 ) -> laravel::Result<Result<(Vec<RefusedInvoice>, bool), CongressusError>> {
-    let resume = format!("congressus:sync:{vereniging}:page");
+    let order = if since.is_some() {
+        Order::ChangedFirst
+    } else {
+        Order::All
+    };
+    let resume = format!("congressus:sync:{vereniging}:{order:?}:page");
     let mut refused = Vec::new();
     let mut page: u32 = cache::get(&resume).await?.unwrap_or(1);
     loop {
-        let answer = match api.sale_invoices(from, to, page).await {
+        let answer = match api.sale_invoices(from, to, order, page).await {
             Ok(answer) => answer,
             Err(error) => return Ok(Err(error)),
         };
@@ -391,8 +434,9 @@ async fn read(
                 Ok(())
             })
             .await?;
+        let reached = since.is_some_and(|since| answer.oldest_modified().is_some_and(|oldest| oldest < since));
         let next = match (answer.has_next, answer.next_num) {
-            (true, Some(next)) if next > page => next,
+            (true, Some(next)) if next > page && !reached => next,
             _ => {
                 cache::forget(&resume).await?;
                 return Ok(Ok((refused, false)));

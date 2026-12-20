@@ -27,6 +27,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.text("sync_outcome").nullable();
             table.timestamp_tz("synced_at").nullable();
             table.timestamp_tz("sync_attempted_at").nullable();
+            // When a sync last read every invoice of the open boekjaren, not only the changed ones.
+            table.timestamp_tz("swept_at").nullable();
             table.jsonb("refused").default(db::raw!("'[]'::jsonb"));
             table.unique(["vereniging_id"]);
             table.check(
