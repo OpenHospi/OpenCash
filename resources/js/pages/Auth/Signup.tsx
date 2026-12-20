@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import mark from '../../../../assets/brand/opencash-mark.svg';
 import { DatePicker } from '@/components/DatePicker';
+import { useHosts } from '@/components/host-link';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { PasskeyCard } from '@/components/passkey-card';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -462,6 +463,7 @@ function AccountStep({
     const roles = BOARD_ROLES.map((role) => ({ value: role, label: s.roles[role] }));
     const [role, setRole] = useState<BoardRole | null>(account?.board_role ?? null);
     const [accepted, setAccepted] = useState(false);
+    const hosts = useHosts();
     const link = (href: string, label: string) => (
         <a href={href} target="_blank" rel="noopener" className="text-foreground underline underline-offset-4">
             {label}
@@ -545,8 +547,8 @@ function AccountStep({
                                             {s.accept}
                                         </FieldLabel>
                                         <FieldDescription>
-                                            {link('/juridisch/verwerkersovereenkomst', s.agreement)} ·{' '}
-                                            {link('/juridisch/gebruiksvoorwaarden', s.terms)}
+                                            {link(`${hosts.site}/juridisch/verwerkersovereenkomst`, s.agreement)} ·{' '}
+                                            {link(`${hosts.site}/juridisch/gebruiksvoorwaarden`, s.terms)}
                                         </FieldDescription>
                                         <FieldError id="accepted-error">
                                             {errors.accepted && validationMessage(t, errors.accepted)}
@@ -558,7 +560,7 @@ function AccountStep({
                         <p className="text-sm text-muted-foreground">
                             {s.privacy}{' '}
                             <a
-                                href="/juridisch/privacyverklaring"
+                                href={`${hosts.site}/juridisch/privacyverklaring`}
                                 className="text-foreground underline underline-offset-4"
                             >
                                 {s.privacyMore}
@@ -566,7 +568,7 @@ function AccountStep({
                             {!accepting && (
                                 <>
                                     {' · '}
-                                    {link('/juridisch/gebruiksvoorwaarden', s.terms)}
+                                    {link(`${hosts.site}/juridisch/gebruiksvoorwaarden`, s.terms)}
                                 </>
                             )}
                         </p>

@@ -48,8 +48,7 @@ test('the penningmeester names a group and adds, changes and removes kostenplaat
     await expect(page.getByRole('cell', { name: '310' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Commissie' }).click();
-    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', { name: 'Markeren als commissie' }).click();
     await expect(page.getByRole('rowheader', { name: 'Borrel Commissie' })).toBeVisible();
 
     // A kostenplaats owns a kas or bank account of the vereniging, and lets it go again.
@@ -66,9 +65,13 @@ test('the penningmeester names a group and adds, changes and removes kostenplaat
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Actief' }).click();
-    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', { name: 'Deactiveren' }).click();
     await expect(page.getByRole('rowheader', { name: 'Borrel Commissie Inactief' })).toBeVisible();
+    // The menu names what each action does to the row as it stands now.
+    await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Activeren' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Geen commissie meer' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'kostenplaatsen');
 
@@ -79,7 +82,7 @@ test('the penningmeester names a group and adds, changes and removes kostenplaat
     // Algemeen stays: it can be neither removed nor made inactive.
     await page.getByRole('button', { name: 'Acties voor Algemeen' }).click();
     await expect(page.getByRole('menuitem', { name: 'Verwijderen' })).toBeDisabled();
-    await expect(page.getByRole('menuitemcheckbox', { name: 'Actief' })).toBeDisabled();
+    await expect(page.getByRole('menuitem', { name: 'Deactiveren' })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
 

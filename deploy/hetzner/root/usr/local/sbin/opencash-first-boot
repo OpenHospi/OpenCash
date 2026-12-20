@@ -57,7 +57,8 @@ cat >/etc/opencash/app.env <<ENV
 APP_NAME=OpenCash
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://opencash.nl
+APP_URL=https://app.opencash.nl
+SITE_URL=https://opencash.nl
 APP_KEY=base64:$(openssl rand -base64 32)
 APP_CIPHER=AES-256-GCM
 LOG_CHANNEL=stderr

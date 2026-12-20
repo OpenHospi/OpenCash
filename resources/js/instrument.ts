@@ -32,6 +32,8 @@ export function withoutText(event: ErrorEvent): ErrorEvent {
 if (dsn && typeof window !== 'undefined') {
     Sentry.init({
         dsn,
+        // Only the e2e build sets it: each page then reports to its own host, the site's or the app's.
+        tunnel: import.meta.env.VITE_SENTRY_TUNNEL,
         environment: import.meta.env.MODE,
         // No user details, cookies, headers or bodies: ledger data stays out of Sentry.
         dataCollection: {

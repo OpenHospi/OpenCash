@@ -87,6 +87,7 @@ fn start(environment: &str, url: &str) {
             ("DB_REKEY_URL", url),
             ("DB_ADMIN_URL", url),
             ("ADMIN_HOST", "admin.example.test"),
+            ("SITE_URL", "https://example.test"),
             ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
         ])
         .with_envs(OPENBAO)
@@ -162,6 +163,7 @@ fn start_with(extra: (&str, &str)) {
             ("DB_REKEY_URL", url),
             ("DB_ADMIN_URL", url),
             ("ADMIN_HOST", "admin.example.test"),
+            ("SITE_URL", "https://example.test"),
             ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
             extra,
         ])

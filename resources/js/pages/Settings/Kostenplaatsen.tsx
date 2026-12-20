@@ -2,7 +2,18 @@
 // SPDX-License-Identifier: MIT
 
 import { router, usePage } from '@inertiajs/react';
-import { HashIcon, LandmarkIcon, LockIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import {
+    HashIcon,
+    LandmarkIcon,
+    LockIcon,
+    PencilIcon,
+    PlusIcon,
+    PowerIcon,
+    PowerOffIcon,
+    Trash2Icon,
+    UserRoundMinusIcon,
+    UsersRoundIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
@@ -386,15 +397,16 @@ function KostenplaatsActions({
                     ),
                 },
                 {
-                    label: k.commissie,
-                    checked: kostenplaats.commissie,
-                    onCheckedChange: (commissie) => router.patch(path, { commissie }, { preserveScroll: true }),
+                    label: kostenplaats.commissie ? k.unmarkCommissie : k.markCommissie,
+                    icon: kostenplaats.commissie ? UserRoundMinusIcon : UsersRoundIcon,
+                    onSelect: () =>
+                        router.patch(path, { commissie: !kostenplaats.commissie }, { preserveScroll: true }),
                 },
                 {
-                    label: k.active,
-                    checked: kostenplaats.active,
+                    label: kostenplaats.active ? k.deactivate : k.activate,
+                    icon: kostenplaats.active ? PowerOffIcon : PowerIcon,
                     disabled: kostenplaats.fixed,
-                    onCheckedChange: (active) => router.patch(path, { active }, { preserveScroll: true }),
+                    onSelect: () => router.patch(path, { active: !kostenplaats.active }, { preserveScroll: true }),
                 },
                 {
                     label: t.common.remove,
@@ -448,9 +460,9 @@ function SubkostenplaatsActions({ sub }: { sub: Subkostenplaats }) {
                     ),
                 },
                 {
-                    label: k.active,
-                    checked: sub.active,
-                    onCheckedChange: (active) => router.patch(path, { active }, { preserveScroll: true }),
+                    label: sub.active ? k.deactivate : k.activate,
+                    icon: sub.active ? PowerOffIcon : PowerIcon,
+                    onSelect: () => router.patch(path, { active: !sub.active }, { preserveScroll: true }),
                 },
                 {
                     label: t.common.remove,

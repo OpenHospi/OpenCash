@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
 # Serves OpenCash for the Playwright journeys (playwright.config.ts): the
-# frontend build with the Fixtures pages (`--mode e2e`), the APP_KEY and APP_URL
+# frontend build with the Fixtures pages (`--mode e2e`), the APP_KEY, APP_URL and SITE_URL
 # the journeys share (playwright.config.ts) or a fresh key, database sessions,
 # the migrations as opencash_owner (a fresh schema outside CI), then the server on SERVER_PORT. DATABASE_URL names a
 # throwaway database: in CI the job's, locally the one of
@@ -11,7 +11,8 @@ set -euo pipefail
 
 : "${DATABASE_URL:?names the database of the journeys; run them under scripts/dev/with-scratch-services.sh}"
 export APP_ENV=local APP_DEBUG=false SESSION_DRIVER=database
-export APP_URL="${APP_URL:-http://localhost:${SERVER_PORT:-8000}}"
+export APP_URL="${APP_URL:-http://app.opencash.localhost:${SERVER_PORT:-8000}}"
+export SITE_URL="${SITE_URL:-http://opencash.localhost:${SERVER_PORT:-8000}}"
 # The synthetic environment playwright.config.ts sets too, so a server started on its own matches.
 while IFS='=' read -r key value; do
   if [[ "$key" =~ ^[A-Z_]+$ ]]; then
@@ -21,8 +22,8 @@ done < scripts/e2e/server.properties
 export MAIL_LOGO_URL="${MAIL_LOGO_URL:-$APP_URL/mail/opencash-lockup.png}"
 
 # A Sentry DSN on the app's own address, so the browser has the feedback form and sends nothing
-# out; the journeys answer its envelopes themselves.
-VITE_SENTRY_DSN="${APP_URL/:\/\//://e2e@}/0" npx vp build --mode e2e
+# out; the tunnel keeps each page's envelopes on its own host, where the journeys answer them.
+VITE_SENTRY_DSN="${APP_URL/:\/\//://e2e@}/0" VITE_SENTRY_TUNNEL=/api/0/envelope/ npx vp build --mode e2e
 APP_KEY="${APP_KEY:-$(cargo run --locked --quiet -- key:generate --show)}"
 export APP_KEY
 # Locally the scratch database is rebuilt, because an unreleased migration may have been edited in

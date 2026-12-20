@@ -1086,6 +1086,7 @@ fn a_cookie_session_driver_stops_the_server() {
                 "postgres://opencash_admin@db.example.test/opencash?sslrootcert=system",
             ),
             ("ADMIN_HOST", "admin.example.test"),
+            ("SITE_URL", "https://example.test"),
             ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
             ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
         ])

@@ -309,7 +309,7 @@ export function Gallery() {
                             <InputGroupAddon align="inline-end">@example.org</InputGroupAddon>
                         </InputGroup>
                         <InputGroup>
-                            <InputGroupInput aria-label="Inloglink" readOnly defaultValue="opencash.nl/sign-in" />
+                            <InputGroupInput aria-label="Inloglink" readOnly defaultValue="app.opencash.nl/sign-in" />
                             <InputGroupAddon align="inline-end">
                                 <InputGroupButton aria-label="Kopiëren">
                                     <MailIcon />

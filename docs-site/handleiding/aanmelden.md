@@ -3,7 +3,7 @@
 
 # Aanmelden
 
-Een bestuurslid meldt de vereniging aan op [opencash.nl/aanmelden](https://opencash.nl/aanmelden). OpenCash is er voor verenigingen in Nederland. Per KvK-nummer is er één administratie.
+Een bestuurslid meldt de vereniging aan op [app.opencash.nl/aanmelden](https://app.opencash.nl/aanmelden). OpenCash is er voor verenigingen in Nederland. Per KvK-nummer is er één administratie.
 
 ## Je vereniging aanmelden
 
@@ -33,7 +33,7 @@ Bestel het uittreksel bij de KVK als PDF. Upload het originele bestand: een gepr
 
 ## Nieuw bestuur zonder toegang
 
-Bereikt een nieuw bestuur niemand meer die toegang heeft, vraag de administratie dan over op [opencash.nl/overname](https://opencash.nl/overname).
+Bereikt een nieuw bestuur niemand meer die toegang heeft, vraag de administratie dan over op [app.opencash.nl/overname](https://app.opencash.nl/overname).
 
 1. Vul de gegevens van je vereniging en jezelf in.
 2. Vul de code uit de e-mail in.
