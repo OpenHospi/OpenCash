@@ -25,7 +25,7 @@ says; otherwise run the step's rollback and stop.
 |---|---|---|
 | 1. Network | attaches both servers to a private network | no |
 | 2. Firewall | read only | no |
-| 3. App server files | the backup scripts and units, not the app | no; backups pause until step 8 |
+| 3. App server files | the server files of `main`, not the app, PostgreSQL or nginx | no; backups pause until step 8 |
 | 4. OpenBao server | rebuilds `opencash-openbao` | no |
 | 5. Trust | the CA and a host key on the app server | no |
 | 6. Alerts | one test mail | no |
@@ -142,34 +142,103 @@ hcloud firewall apply-to-resource opencash-openbao --type server --server openca
 
 ## 3. The app server's new files
 
-The app server gets the files of the new `deploy/hetzner/root/`: the backup
-through the private network, the new-key check, the restore test over SSH,
-`opencash-bao-tokens`, the alert mail with the server's name, and units
-without `openbao.service`. The app itself does not change and keeps running
-on the local OpenBao until step 8. The new backup script already talks to
-`10.0.0.3`, so the backup timers and the old snapshot trigger pause until
+The app server gets the files of `deploy/hetzner/root/` as `main` has them.
+The production server was built before cloud-init kept its archive, so it
+has no `/var/lib/opencash-setup/`, and its files are older than `main` in
+more places than this move. This step saves the current version of every
+file the archive holds, compares, unpacks, and keeps the archive as the one
+the server compares against from now on.
+
+The app keeps running on the local OpenBao until step 7, and nothing in this
+step restarts it, PostgreSQL or nginx. The new backup script already talks
+to `10.0.0.3`, so the backup timers and the old snapshot trigger pause until
 step 8.
 
+Copy the archive to the server and pause the backups:
+
 ```sh
-ssh opencash 'set -e; sudo systemctl stop backup.timer backup-check.timer restore-test.timer
-  sudo systemctl disable --now openbao-snapshot.path
-  sudo cp -p /var/lib/opencash-setup/files.tar.gz /var/lib/opencash-setup/files.before-367.tar.gz'
 yq '.write_files[] | select(.path == "/var/lib/opencash-setup/files.tar.gz") | .content' \
   deploy/hetzner/cloud-init.yaml | base64 -d >/tmp/opencash-files.tar.gz
 ssh opencash 'cat >/tmp/files.tar.gz' </tmp/opencash-files.tar.gz
 rm /tmp/opencash-files.tar.gz
-ssh opencash 'sudo tar -dzf /tmp/files.tar.gz -C / 2>&1 | sed -n "s/: .*//p" | sort -u'
+ssh opencash 'set -e; sudo systemctl stop backup.timer backup-check.timer restore-test.timer
+  sudo systemctl disable --now openbao-snapshot.path'
 ```
 
-The last command lists the files that differ; expect the backup, restore
-and alert scripts, the `opencash-local-tls` script and the backup, restore,
-key-deletion and `opencash-` units, and `opencash-backup-new-key`,
-`opencash-bao-tokens` and `backup-new-key.*` as missing. Then unpack:
+Save the server's own version of every file in the archive, and the list of
+the archive's files the server does not have yet. Then compare by content:
+
+```sh
+ssh opencash sudo bash -s <<'SH'
+set -euo pipefail
+install -d -m 700 /var/lib/opencash-setup
+cd /
+tar -tzf /tmp/files.tar.gz | grep -v '/$' | sed 's|^\./||' >/var/lib/opencash-setup/archive.list
+while read -r p; do [[ -e /$p || -L /$p ]] && echo "$p"; done </var/lib/opencash-setup/archive.list \
+  >/var/lib/opencash-setup/before-367.list
+grep -vxF -f /var/lib/opencash-setup/before-367.list /var/lib/opencash-setup/archive.list \
+  >/var/lib/opencash-setup/new-367.list || true
+tar -czf /var/lib/opencash-setup/files.before-367.tar.gz -C / -T /var/lib/opencash-setup/before-367.list
+chmod 600 /var/lib/opencash-setup/*
+work="$(mktemp -d)"
+tar -xzf /tmp/files.tar.gz -C "$work"
+while read -r p; do cmp -s "$work/$p" "/$p" || echo "CHANGED /$p"; done </var/lib/opencash-setup/before-367.list
+sed 's|^|NEW /|' /var/lib/opencash-setup/new-367.list
+rm -r "$work"
+SH
+```
+
+Expected, exactly these lines and no other:
+
+```text
+CHANGED /etc/opencash/postgres/opencash.conf
+CHANGED /etc/opencash/postgres/pg_hba.conf
+CHANGED /etc/systemd/system/backup-check.service
+CHANGED /etc/systemd/system/backup.service
+CHANGED /etc/systemd/system/key-deletion.service
+CHANGED /etc/systemd/system/localhost-tls.service
+CHANGED /etc/systemd/system/localhost-tls.timer
+CHANGED /etc/systemd/system/opencash-.service.d/opencash.conf
+CHANGED /etc/systemd/system/restore-test.service
+CHANGED /usr/local/sbin/opencash-alert
+CHANGED /usr/local/sbin/opencash-backup
+CHANGED /usr/local/sbin/opencash-backup-check
+CHANGED /usr/local/sbin/opencash-deploy
+CHANGED /usr/local/sbin/opencash-enable-https
+CHANGED /usr/local/sbin/opencash-first-boot
+CHANGED /usr/local/sbin/opencash-local-tls
+CHANGED /usr/local/sbin/opencash-restore-test
+NEW /etc/systemd/system/backup-new-key.service
+NEW /etc/systemd/system/backup-new-key.timer
+NEW /etc/systemd/system/opencash-congressus.service
+NEW /usr/local/sbin/opencash-backup-new-key
+NEW /usr/local/sbin/opencash-bao-tokens
+```
+
+What each needs, and why none of it is unsafe now:
+
+| File | From | Effect on the running server |
+|---|---|---|
+| `postgres/opencash.conf` | #429 | a comment; PostgreSQL reads its own copy in `conf.d`, nothing to reload |
+| `postgres/pg_hba.conf` | #453 | the `opencash_admin` line; the live `/etc/postgresql/18/main/pg_hba.conf` has it already, nothing to reload |
+| `backup.service`, `restore-test.service`, `key-deletion.service`, `opencash-.service.d/opencash.conf` | #1065, #429 | no `openbao.service` in the ordering; `daemon-reload`, no restart |
+| `localhost-tls.*`, `opencash-local-tls` | #1065 | renews only the PostgreSQL certificate; the old OpenBao's runs to 2028-01-18 and goes in step 9 |
+| `backup-check.service`, `opencash-backup-check` | #1065 | also alerts above 70% disk (the disk is at 6%) |
+| `opencash-backup`, `opencash-restore-test`, `backup-new-key.*`, `opencash-backup-new-key` | #1065 | the backups through the private network; paused until step 8 |
+| `opencash-alert` | #1065 | names the server in the subject |
+| `opencash-deploy`, `opencash-congressus.service` | #1064 | the Congressus queue worker; the next Deploy (the release with #1064) restarts it, so it is enabled below, not started |
+| `opencash-enable-https` | #429 | the SPDX header |
+| `opencash-first-boot` | #1065, #1064 | runs only on a new server; its new steps for this server are the commands below |
+| `opencash-bao-tokens` | #1065 | for a new OpenBao server; the move does not use it |
+
+Unpack, enable the Congressus worker for the next Deploy, make the restore
+test's key and point the backups at the new address:
 
 ```sh
 ssh opencash 'set -e; sudo tar -xzf /tmp/files.tar.gz -C / --no-same-owner
   sudo install -m 600 /tmp/files.tar.gz /var/lib/opencash-setup/files.tar.gz && rm /tmp/files.tar.gz
   sudo systemctl daemon-reload
+  sudo systemctl enable opencash-congressus.service
   sudo test -s /etc/opencash/backup/restore-test.key ||
     sudo ssh-keygen -q -t ed25519 -N "" -C opencash-restore-test -f /etc/opencash/backup/restore-test.key
   sudo grep -q "^BAO_ADDR=" /etc/opencash/backup/backup.env ||
@@ -179,25 +248,35 @@ ssh opencash 'set -e; sudo tar -xzf /tmp/files.tar.gz -C / --no-same-owner
 Check:
 
 ```sh
-ssh opencash 'sudo tar -dzf /var/lib/opencash-setup/files.tar.gz -C / 2>&1 | wc -l
-  sudo grep -c "^BAO_ADDR=https://10.0.0.3:8200$" /etc/opencash/backup/backup.env
-  sudo cat /etc/opencash/backup/restore-test.key.pub | cut -d" " -f1,3
-  systemctl is-active opencash-web openbao backup.timer'
+ssh opencash sudo bash -s <<'SH'
+set -euo pipefail
+work="$(mktemp -d)"
+tar -xzf /var/lib/opencash-setup/files.tar.gz -C "$work"
+while read -r p; do cmp -s "$work/$p" "/$p" || echo "DIFFERS /$p"; done </var/lib/opencash-setup/archive.list | wc -l
+rm -r "$work"
+grep -c '^BAO_ADDR=https://10.0.0.3:8200$' /etc/opencash/backup/backup.env
+cut -d' ' -f1,3 /etc/opencash/backup/restore-test.key.pub
+systemctl is-enabled opencash-congressus.service
+systemctl is-active opencash-web openbao backup.timer opencash-congressus.service || true
+SH
 ```
 
-Expected: `0`, `1`, `ssh-ed25519 opencash-restore-test`, then `active`,
-`active`, `inactive`.
+Expected: `0`, `1`, `ssh-ed25519 opencash-restore-test`, `enabled`, then
+`active`, `active`, `inactive`, `inactive`.
 
-**Rollback:**
+**Rollback:** put the saved files back and remove the new ones.
 
 ```sh
-ssh opencash 'set -e; sudo tar -xzf /var/lib/opencash-setup/files.before-367.tar.gz -C / --no-same-owner
-  sudo install -m 600 /var/lib/opencash-setup/files.before-367.tar.gz /var/lib/opencash-setup/files.tar.gz
-  sudo rm -f /usr/local/sbin/opencash-backup-new-key /usr/local/sbin/opencash-bao-tokens \
-    /etc/systemd/system/backup-new-key.service /etc/systemd/system/backup-new-key.timer
-  sudo systemctl daemon-reload
-  sudo systemctl enable --now openbao-snapshot.path
-  sudo systemctl start backup.timer backup-check.timer restore-test.timer'
+ssh opencash sudo bash -s <<'SH'
+set -euo pipefail
+tar -xzf /var/lib/opencash-setup/files.before-367.tar.gz -C / --no-same-owner
+systemctl disable opencash-congressus.service
+while read -r p; do rm -f "/$p"; done </var/lib/opencash-setup/new-367.list
+rm -f /var/lib/opencash-setup/files.tar.gz
+systemctl daemon-reload
+systemctl enable --now openbao-snapshot.path
+systemctl start backup.timer backup-check.timer restore-test.timer
+SH
 ```
 
 ## 4. The OpenBao server
@@ -470,7 +549,8 @@ ssh opencash 'set -e
     /etc/systemd/system/openbao.service.d
   sudo rm -f /etc/systemd/system/openbao-snapshot.path /etc/systemd/system/openbao-watch.service \
     /etc/systemd/system/openbao-watch.timer /usr/local/sbin/opencash-bao-watch /usr/local/sbin/opencash-bao-root \
-    /etc/profile.d/openbao.sh /etc/logrotate.d/openbao /var/lib/opencash-setup/files.before-367.tar.gz
+    /etc/profile.d/openbao.sh /etc/logrotate.d/openbao /var/lib/opencash-setup/files.before-367.tar.gz \
+    /var/lib/opencash-setup/before-367.list /var/lib/opencash-setup/new-367.list
   sudo systemctl daemon-reload
   ! id openbao 2>/dev/null || sudo userdel openbao'
 hcloud server add-label --overwrite OpenCash role=app-db
