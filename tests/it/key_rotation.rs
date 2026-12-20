@@ -177,6 +177,46 @@ async fn rotating_the_transit_key_rewraps_the_data_key_and_every_field_stays_rea
     Ok(())
 }
 
+/// The lines `opencash-key-versions` prints, from the query in the script itself, as the
+/// vereniging sees them.
+async fn key_versions(vereniging: VerenigingId) -> laravel::Result<Vec<String>> {
+    let script = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/deploy/hetzner/root/usr/local/sbin/opencash-key-versions"
+    ))?;
+    let query = script
+        .split_once("<<'SQL'")
+        .and_then(|(_, rest)| rest.split_once('\n'))
+        .and_then(|(_, rest)| rest.split_once("\nSQL\n"))
+        .map(|(query, _)| query.trim().trim_end_matches(';').to_owned())
+        .expect("opencash-key-versions holds its query between <<'SQL' and SQL");
+    vereniging
+        .scope(async || {
+            db::default_connection()?
+                .query(db::AssertSqlSafe(query))
+                .select_as::<String>()
+                .await
+        })
+        .await
+}
+
+// NOTE: #1083 and docs/operations/openbao.md, the restore runbook: a rotation adds a Transit key
+// version the last snapshot lacks, so the line opencash-backup-new-key compares changes with it
+// and a backup starts.
+#[laravel::test]
+async fn a_rotation_changes_the_key_version_the_backup_trigger_compares(app: Application) -> laravel::Result<()> {
+    let (a, _pen) = vereniging(&app, "A", "pen@example.test").await?;
+    assert_eq!(key_versions(a).await?, [format!("{a} v1")]);
+
+    app.command_args(["keys:rotate", &a.to_string()])
+        .await
+        .assert_successful();
+
+    assert_eq!(key_versions(a).await?, [format!("{a} v2")]);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Application) -> laravel::Result<()> {
     // The rekey user works on its own connection, so this test commits its rows.
