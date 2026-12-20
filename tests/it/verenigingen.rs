@@ -717,8 +717,8 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
     .await?;
     // NOTE: docs/ARCHITECTURE.md 4.1 and 4.13: the metadata view, the admin audit log with the
     // reasons and the team's notices beside it, the review's questions with their answers (#556),
-    // the logos that wait for a decision (#992), the storage per vereniging and boekjaar (#1165),
-    // nothing else.
+    // the logos that wait for a decision (#992), the platform's signup switch (#1159), the storage
+    // per vereniging and boekjaar (#1165), nothing else.
     assert_eq!(
         granted,
         [
@@ -729,7 +729,8 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
             "admin_notices",
             "admin_questions",
             "admin_takeover_requests",
-            "admin_verenigingen"
+            "admin_verenigingen",
+            "platform_settings"
         ]
     );
 

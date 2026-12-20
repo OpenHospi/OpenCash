@@ -55,6 +55,7 @@ pub async fn aanmeldingen(Query(variant): Query<Variant>) -> Page {
             pendingCount => pending.as_array().map_or(0, Vec::len),
             logoCount => 1,
             pending => pending,
+            signupsOpen => true,
             questions => json!({ "4": "answered" }),
         },
     )
