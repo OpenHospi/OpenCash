@@ -11,6 +11,8 @@ const en: Messages = {
         signIn: 'Sign in',
         signUp: 'Sign up your association',
         soon: 'Coming soon',
+        signUpSoon:
+            'New associations cannot sign up yet. Is your association on OpenCash already? Ask your treasurer for an invitation.',
         motto: 'By students, for students.',
         lead: 'Free bookkeeping for associations with committees.',
         nav: {
@@ -1301,6 +1303,7 @@ const en: Messages = {
         verenigingen: 'Associations',
         verenigingenCaption: 'All associations',
         queueEmpty: 'No pending sign-ups.',
+        signupsOpen: 'Sign-ups open',
         logos: 'Logos',
         logosEmpty: 'No logos waiting.',
         logoOf: (vereniging: string) => `Logo of ${vereniging}`,

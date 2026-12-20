@@ -24,11 +24,11 @@ test('a guest reads the landing page and goes to the sign-in', async ({ page }, 
     ]) {
         await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
     }
-    // Signup opens at go-live: it shows, marked as coming, and links nowhere.
-    await expect(page.getByText('Vereniging aanmelden')).toBeVisible();
-    await expect(page.getByRole('link', { name: /aanmelden/i })).toHaveCount(0);
-    // Only signup and donating are still to come; the issuer sign-in and the btw overview are built.
-    await expect(page.getByRole('main').getByText('Binnenkort', { exact: true })).toHaveCount(2);
+    // scripts/e2e/serve.sh opens the signup, so the button links to it; tests/it/signup.rs holds the
+    // closed state, where it reads "Binnenkort" and links nowhere.
+    await expect(page.getByRole('link', { name: 'Vereniging aanmelden' })).toHaveAttribute('href', '/aanmelden');
+    // Only donating is still to come; the issuer sign-in and the btw overview are built.
+    await expect(page.getByRole('main').getByText('Binnenkort', { exact: true })).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Bekijk de code op GitHub' })).toHaveAttribute(
         'href',
         'https://github.com/OpenHospi/OpenCash',

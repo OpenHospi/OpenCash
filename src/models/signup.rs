@@ -190,6 +190,19 @@ impl Signup {
             .await?
             .or_abort(500)
     }
+
+    /// Tells whether the team has the signup of new verenigingen open, which it switches on the
+    /// admin dashboard.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, or a `500` when the settings row is missing.
+    pub async fn are_open() -> laravel::Result<bool> {
+        db::query!("SELECT signups_open FROM platform_settings")
+            .scalar::<bool>()
+            .await?
+            .or_abort(500)
+    }
 }
 
 impl Vereniging {
