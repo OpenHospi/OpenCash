@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! Signing in again at the issuer before adding a first passkey or handing the own account over.
+//! Signing in again at the issuer before adding a first passkey, handing the own account over,
+//! giving a new e-mail address or ending the other sessions.
 
 use super::*;
 
@@ -316,7 +317,7 @@ async fn an_issuer_user_gives_a_new_address_after_signing_in_again_there(app: Ap
     let start = app
         .post("/account/passkeys/issuer")
         .with_cookies_from(&session)
-        .json(json!({ "email": true }))
+        .json(json!({ "back": "profiel" }))
         .await;
     let request = authorization(&start);
     idp.answer(
@@ -338,6 +339,69 @@ async fn an_issuer_user_gives_a_new_address_after_signing_in_again_there(app: Ap
 
     // A later re-authentication for another purpose returns to Passkeys.
     reauthenticated(&app, &idp, &asked, "1234", json!({}), |_| {}).await;
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 7.5.2: a user without a passkey ends the other sessions only after signing in
+// again at the issuer, and comes back to Sessies.
+#[laravel::test(app = crate::my_account::sessions_in_the_database)]
+async fn an_issuer_user_ends_the_other_sessions_after_signing_in_again_there(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    let phone = join(&app, &idp, a, "1234", "lid@example.test").await;
+    let here = sign_in(&app, &idp, "1234", "lid@example.test").await;
+
+    let page = app.get("/account/sessies").with_cookies_from(&here).await;
+    page.assert_inertia()
+        .component("Account/Sessies")
+        .has_count("sessions", 2)
+        .equals("confirm", Value::Null)
+        .equals("issuer", true)
+        .equals("reauthenticated", false);
+    app.delete("/sessions/others")
+        .with_cookies_from(&page)
+        .json(json!({}))
+        .await
+        .assert_invalid(&["credential"]);
+    app.get("/home").with_cookies_from(&phone).await.assert_ok();
+
+    let start = app
+        .post("/account/passkeys/issuer")
+        .with_cookies_from(&here)
+        .json(json!({ "back": "sessies" }))
+        .await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("1234", &request["nonce"])),
+        info("1234", "lid@example.test"),
+    );
+    let back = callback(&app, &start, &format!("code=c9&state={}", request["state"])).await;
+    back.assert_redirect_to("/account/sessies");
+    let page = app.get("/account/sessies").with_cookies_from(&back).await;
+    page.assert_inertia().equals("reauthenticated", true);
+
+    let ended = app
+        .delete("/sessions/others")
+        .with_cookies_from(&page)
+        .from("/account/sessies")
+        .json(json!({}))
+        .await;
+    ended.assert_redirect_to("/account/sessies");
+    app.get("/home")
+        .with_cookies_from(&phone)
+        .await
+        .assert_redirect_to("/sign-in");
+    app.get("/home").with_cookies_from(&ended).await.assert_ok();
+
+    // The sign-in again counts once.
+    app.delete("/sessions/others")
+        .with_cookies_from(&ended)
+        .json(json!({}))
+        .await
+        .assert_invalid(&["credential"]);
 
     Ok(())
 }
