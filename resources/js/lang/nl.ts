@@ -465,6 +465,8 @@ const nl = {
         subkostenplaatsUnknown: 'Deze subkostenplaats hoort niet bij de vereniging.',
         bankEntryUnreadable: (name: string) =>
             `${name} in het ZIP-bestand is geen camt.053-afschrift dat OpenCash kan lezen.`,
+        bankEntrySize: (name: string) =>
+            `${name} in het ZIP-bestand is groter dan 16 MB. Exporteer de afschriften over een kortere periode.`,
         bankZipDamaged: 'Dit ZIP-bestand is beschadigd of kan OpenCash niet uitpakken.',
         bankZipEntries: 'Dit ZIP-bestand bevat te veel bestanden. Upload de afschriften in kleinere delen.',
         bankZipSize: 'De bestanden in dit ZIP-bestand zijn samen te groot. Upload de afschriften in kleinere delen.',
