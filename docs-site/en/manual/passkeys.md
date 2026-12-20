@@ -9,12 +9,14 @@ Open your name at the bottom left and choose **My account**, **Passkeys**.
 
 Add a second passkey, so you are not locked out when you lose a device.
 
+![The Passkeys page](/screenshots/en/passkeys.webp)
+
+![The Passkeys page on a phone](/screenshots/en/passkeys-telefoon.webp)
+
 1. Choose **Add passkey** and follow your browser or phone.
 2. Give the passkey a name you recognise, such as Phone or Laptop.
 
 Each passkey shows **Backed up**, **Can be backed up** or **Only on this device**. A backed-up passkey is in your password manager too, so you get it back on a new device.
-
-![Two passkeys on the Passkeys page](/screenshots/6-passkeys-toegevoegd.png)
 
 ## Rename or remove
 

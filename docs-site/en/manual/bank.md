@@ -9,6 +9,8 @@ Bank lines come into OpenCash with a statement you download at your bank and upl
 
 The treasurer records every account of the association under **Settings**, **Bank and cash accounts**.
 
+![Bank accounts in the settings](/screenshots/en/bankrekeningen.webp)
+
 1. Choose **Add account**.
 2. Enter the name and the **IBAN**, and optionally a **Cost centre (optional)** when the account belongs to one commissie.
 3. Tick **This account is in the association's name.** and choose **Save**.

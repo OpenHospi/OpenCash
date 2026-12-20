@@ -103,7 +103,7 @@ const nl = {
                         'Concepten bewaren en later boeken',
                         'Corrigeren met een tegenboeking: een geboekte boeking verandert nooit',
                     ],
-                    image: 'Een nieuwe boeking Geld uit met btw',
+                    image: 'Een nieuwe boeking Geld uit met de bon ernaast',
                 },
                 kostenplaatsen: {
                     title: 'Kostenplaatsen en begroting',
@@ -144,7 +144,7 @@ const nl = {
                         'Een nieuwe penningmeester met een tweede bestuurslid',
                         'De kascommissie leest mee en wijzigt niets',
                     ],
-                    image: 'Gebruikers en rollen met een uitnodiging',
+                    image: 'Gebruikers en rollen met een rol per persoon',
                 },
                 documenten: {
                     title: 'Documenten',
@@ -160,7 +160,7 @@ const nl = {
                         'Een voorstel op basis van de vorige regel van dezelfde tegenpartij',
                         'Saldo bank naast saldo grootboek',
                     ],
-                    image: 'De pagina Te verwerken met twee open regels',
+                    image: 'De pagina Te verwerken met open bankregels',
                 },
                 koppelingen: {
                     title: 'Koppelingen',

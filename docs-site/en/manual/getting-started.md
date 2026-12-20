@@ -10,23 +10,23 @@ You join OpenCash through an invitation by e-mail, or you sign your association 
 1. Open the link in the e-mail. The link works for 24 hours and once. When someone sends you a new invitation, the old link stops working.
 2. Choose **Create passkey**. Your browser or phone asks for your fingerprint, face or PIN.
 
+![The Create your passkey screen](/screenshots/en/passkey-aanmaken.webp)
+
 When your association has set up its own sign-in, such as Congressus or Google Workspace, the page also offers **Sign in with Congressus** or **Sign in through your association**. If you choose that, OpenCash links your account to that sign-in.
 
 When you already have a passkey for OpenCash, you sign in with that passkey to accept the invitation.
 
-![The Create your passkey screen](/screenshots/1-passkey-aanmaken.png)
-
 ## Keep your recovery codes
 
 After your first passkey, OpenCash shows ten recovery codes. You see them once.
+
+![The Keep your recovery codes screen](/screenshots/en/herstelcodes.webp)
 
 1. Choose **Download** or **Copy**.
 2. Keep the codes in a safe place, such as your password manager.
 3. Choose **Continue to OpenCash**. The button works only after you downloaded or copied the codes.
 
 Each code works once. With a code you recover your account when you lose your passkey (see [Signing in](./signing-in.md#lost-your-passkey)).
-
-![The Keep your recovery codes screen](/screenshots/2-herstelcodes.png)
 
 ## Sign in again
 

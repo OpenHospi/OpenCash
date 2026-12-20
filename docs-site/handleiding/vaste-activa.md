@@ -13,6 +13,8 @@ Onder **Instellingen vaste activa** zet de penningmeester de **Activeringsgrens*
 
 Boek de aankoop eerst, met Geld uit of via Te verwerken, op een activarekening zoals Inventaris. De regel staat daarna onder **Nog geen activum**.
 
+![De pagina Vaste activa](/screenshots/nl/vaste-activa.webp)
+
 1. Kies bij de regel **Activum maken**.
 2. Vul de naam in en kies de **Soort**, de **Kostenplaats**, de **Levensduur in jaren** en de **Restwaarde**.
 3. Is de vereniging btw-plichtig, vul dan de **Btw op de aankoop** in en **Waarvan afgetrokken**. Dat is nodig voor de herziening van de btw.

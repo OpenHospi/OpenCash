@@ -5,7 +5,7 @@
 
 Onder **Boekingen**, **Te verwerken** wacht alles wat nog een boeking moet krijgen: de regels van je [bankafschriften](./bank.md) en van [Ponto](./ponto.md), de terugkerende boekingen, de dagen van [Mollie](./mollie.md) en de facturen van [Congressus](./congressus.md). Iedereen met een rol ziet de lijst; de penningmeester verwerkt hem.
 
-![Te verwerken](/screenshots/te-verwerken.png)
+![De pagina Te verwerken met bankregels](/screenshots/nl/te-verwerken.webp)
 
 ## Een bankregel boeken
 

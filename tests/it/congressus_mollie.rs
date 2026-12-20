@@ -80,19 +80,33 @@ fn through_mollie(id: i64) -> Value {
 /// Connects Mollie and Congressus for `vereniging`, marks the Congressus profile and keeps the
 /// relatie of member 7.
 async fn connected(app: &Application, vereniging: VerenigingId, pen: &User) -> laravel::Result<RelatieId> {
+    let relatie = keyed(app, vereniging, pen).await?;
+    mark(app, vereniging, pen, PROFILE).await;
+
+    Ok(relatie)
+}
+
+/// Connects Mollie and Congressus for `vereniging` without marking a profile, and keeps the
+/// relatie of member 7.
+async fn keyed(app: &Application, vereniging: VerenigingId, pen: &User) -> laravel::Result<RelatieId> {
     started(app, vereniging, pen).await?;
     let _http = fakes(Vec::new());
     with_key(app, vereniging, pen).await;
+
+    member_relatie(vereniging, 7).await
+}
+
+/// Marks `profile` as the Congressus profile, or clears the mark with an empty one.
+async fn mark(app: &Application, vereniging: VerenigingId, pen: &User, profile: &str) {
+    let _http = fakes(Vec::new());
     as_user(
         app.post("/integrations/mollie/congressus")
-            .json(json!({ "profile": PROFILE })),
+            .json(json!({ "profile": profile })),
         vereniging,
         pen,
     )
     .await
     .assert_redirect();
-
-    member_relatie(vereniging, 7).await
 }
 
 /// Reads `invoices` as the nightly sync does.
@@ -229,14 +243,7 @@ async fn a_payment_marked_by_hand_is_never_taken_for_mollie(app: Application) ->
 async fn without_a_congressus_profile_nothing_moves(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let mine = connected(&app, a, &pen).await?;
-    as_user(
-        app.post("/integrations/mollie/congressus")
-            .json(json!({ "profile": "" })),
-        a,
-        &pen,
-    )
-    .await
-    .assert_redirect();
+    mark(&app, a, &pen, "").await;
     sync(a, vec![contribution(904, Some(through_mollie(4)))]).await?;
 
     as_user(book(&app, id_of(a, 904).await?, json!({})), a, &pen)
@@ -300,6 +307,66 @@ async fn a_mollie_day_moves_only_its_own_verenigings_invoices(app: Application) 
         !settled(&open(b).await?, Some(theirs)),
         "B's relatie is out of A's reach"
     );
+
+    Ok(())
+}
+
+// NOTE: #1170: a Mollie payment from before the Congressus profile was marked was booked like any
+// other Mollie payment, so marking the profile counts it as settled; only later ones move.
+#[laravel::test(app = crate::mollie::with_mollie)]
+async fn marking_the_profile_leaves_earlier_mollie_payments_where_they_are(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let mine = keyed(&app, a, &pen).await?;
+    let theirs = connected(&app, b, &pen_b).await?;
+    for vereniging in [a, b] {
+        sync(
+            vereniging,
+            vec![contribution(906, Some(through_mollie(6))), contribution(907, None)],
+        )
+        .await?;
+    }
+    as_user(book(&app, id_of(a, 906).await?, json!({})), a, &pen)
+        .await
+        .assert_redirect();
+
+    mark(&app, a, &pen, PROFILE).await;
+    assert_eq!(row(a, 906).await?.mollie_settled.get(), 1_210);
+    assert_eq!(
+        row(b, 906).await?.mollie_settled.get(),
+        0,
+        "B's invoices are out of A's reach"
+    );
+    as_user(book(&app, id_of(a, 907).await?, json!({})), a, &pen)
+        .await
+        .assert_redirect();
+    sync(
+        a,
+        vec![
+            contribution(906, Some(through_mollie(6))),
+            contribution(907, Some(through_mollie(7))),
+        ],
+    )
+    .await?;
+    mollie_day(&app, a, &pen, "tr_Synthetic07", "2026-10-02").await;
+
+    assert_eq!(row(a, 906).await?.mollie_settled.get(), 1_210);
+    assert_eq!(row(a, 907).await?.mollie_settled.get(), 1_210);
+    let left = open(a).await?;
+    assert_eq!(
+        left.get(&Some(mine)).map(|open| open.receivable),
+        Some(1_210),
+        "906 waits for the penningmeester, 907 moved: {left:?}"
+    );
+    as_user(book(&app, id_of(b, 906).await?, json!({})), b, &pen_b)
+        .await
+        .assert_redirect();
+    assert_eq!(
+        row(b, 906).await?.mollie_settled.get(),
+        1_210,
+        "B marked first, so its payment moves"
+    );
+    assert!(settled(&open(b).await?, Some(theirs)));
 
     Ok(())
 }

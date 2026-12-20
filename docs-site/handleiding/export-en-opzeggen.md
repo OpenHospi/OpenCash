@@ -7,6 +7,8 @@
 
 Bij **Instellingen**, **Export en opzeggen** download je alles van een boekjaar in één ZIP-bestand: kies rechtsboven het boekjaar en kies **Downloaden**. Dat kunnen de penningmeester, het bestuur en de aspirant-penningmeester. Elke export staat in het logboek van de vereniging.
 
+![Export in de instellingen](/screenshots/nl/export.webp)
+
 Het bestand bevat:
 
 - het grootboek en de andere tabellen als CSV, en de rapporten als PDF;
