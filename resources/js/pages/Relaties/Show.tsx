@@ -23,6 +23,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages } from '@/lang';
 import { Form } from '@/lib/form';
 import type { Open } from '@/pages/Relaties/Index';
@@ -40,8 +41,8 @@ interface Line {
     cents: number;
     /** The saldo of the relatie after this line, in cents, as the server summed it. */
     saldo: number;
-    /** The ids of the documents of its entry. */
-    documents: number[];
+    /** The documents of its entry, by id and file name. */
+    documents: { id: number; name: string }[];
 }
 
 interface Props {
@@ -72,7 +73,6 @@ export default function Show({ relatie, open, lines, totals, years, query, canCo
     const figures = [
         { label: r.receivable, value: money(open.receivable) },
         { label: r.payable, value: money(open.payable) },
-        { label: r.booked, value: signed(totals.net) },
     ];
 
     return (
@@ -116,7 +116,7 @@ export default function Show({ relatie, open, lines, totals, years, query, canCo
                     {r.inactive}
                 </Badge>
             )}
-            <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            <div className="grid max-w-2xl grid-cols-2 gap-2 sm:gap-4">
                 {figures.map((figure) => (
                     <Card key={figure.label} size="sm">
                         <CardHeader>
@@ -224,20 +224,26 @@ export default function Show({ relatie, open, lines, totals, years, query, canCo
                                                             {line.description}
                                                         </Link>
                                                     )}
-                                                    {line.documents.map((document, place) => (
-                                                        <a
-                                                            key={document}
-                                                            href={`/documenten/${document}/bestand`}
-                                                            target="_blank"
-                                                            rel="noopener"
-                                                            className={buttonVariants({
-                                                                variant: 'ghost',
-                                                                size: 'icon-sm',
-                                                            })}
-                                                            aria-label={r.document(line.description, place + 1)}
-                                                        >
-                                                            <PaperclipIcon />
-                                                        </a>
+                                                    {line.documents.map((document) => (
+                                                        <Tooltip key={document.id}>
+                                                            <TooltipTrigger
+                                                                render={
+                                                                    <a
+                                                                        href={`/documenten/${document.id}/bestand`}
+                                                                        target="_blank"
+                                                                        rel="noopener"
+                                                                        className={buttonVariants({
+                                                                            variant: 'ghost',
+                                                                            size: 'icon-sm',
+                                                                        })}
+                                                                        aria-label={r.document(document.name)}
+                                                                    />
+                                                                }
+                                                            >
+                                                                <PaperclipIcon />
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>{document.name}</TooltipContent>
+                                                        </Tooltip>
                                                     ))}
                                                 </div>
                                             </TableCell>

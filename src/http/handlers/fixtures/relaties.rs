@@ -128,7 +128,7 @@ pub async fn show(Query(variant): Query<Variant>, Query(asked): Query<ShowQuery>
                 "Declaratie boodschappen borrel",
                 "1610 Te betalen declaraties",
                 -4_235,
-                json!([11]),
+                json!([{ "id": 11, "name": "bon-albert-heijn.jpg" }]),
             ),
             (
                 10,
@@ -152,7 +152,7 @@ pub async fn show(Query(variant): Query<Variant>, Query(asked): Query<ShowQuery>
                 "Declaratie drukwerk almanak",
                 "1610 Te betalen declaraties",
                 -12_890,
-                json!([12, 13]),
+                json!([{ "id": 12, "name": "factuur-drukkerij.pdf" }, { "id": 13, "name": "offerte-drukkerij.pdf" }]),
             ),
             (
                 12,

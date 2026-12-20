@@ -23,7 +23,7 @@ Zoek bovenaan op naam of lidnummer, of op een volledig IBAN of e-mailadres. Daar
 
 Een boekingsregel op een debiteuren- of crediteurenrekening noemt bij **Relatie** wie het is. Een declaratie, een Congressus-factuur en de bankregel die ze betaalt, noemen hun relatie vanzelf.
 
-Klik op een relatie om alles te zien wat op haar geboekt is. Bovenaan staat wat zij nog moet betalen (**Te ontvangen**), wat zij nog krijgt (**Te betalen**) en het **Totaal geboekt**. Daaronder staat elke boeking met een link naar de boeking, een paperclip voor elk document en het **Saldo** na die regel. Kies een boekjaar om alleen dat jaar te zien, met de totalen eronder, of zoek in de omschrijvingen.
+Klik op een relatie om alles te zien wat op haar geboekt is. Bovenaan staat wat zij nog moet betalen (**Te ontvangen**) en wat zij nog krijgt (**Te betalen**). Daaronder staat elke boeking met een link naar de boeking, een paperclip voor elk document en het **Saldo** na die regel. Kies een boekjaar om alleen dat jaar te zien, met de totalen eronder, of zoek in de omschrijvingen.
 
 ![Een relatie met de boekingen van één boekjaar](/screenshots/nl/relatie.webp)
 

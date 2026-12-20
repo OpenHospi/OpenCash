@@ -980,7 +980,10 @@ async fn the_relatie_shows_its_lines_per_boekjaar_with_saldo_documents_and_total
         .equals("lines.0.description", "Sponsorcontract")
         .equals("lines.0.number", "2026-0001")
         .equals("lines.0.saldo", 50_000)
-        .equals("lines.0.documents", json!([document.id]))
+        .equals(
+            "lines.0.documents",
+            json!([{ "id": document.id, "name": "contract.png" }]),
+        )
         .equals("lines.1.saldo", 30_000)
         .equals("lines.1.documents", json!([]))
         .equals("totals", json!({ "debit": 50_000, "credit": 20_000, "net": 30_000 }))

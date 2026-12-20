@@ -3,6 +3,8 @@
 
 //! The relaties of the vereniging: who owes it and whom it owes (#973).
 
+use std::collections::HashMap;
+
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::pagination::{self, Paginator};
@@ -14,8 +16,8 @@ use serde_json::json;
 
 use crate::models::relatie::open_items;
 use crate::models::{
-    Account, BankLine, BoekjaarId, Boekjaren, LedgerPolicy, Locale, Open, Relatie, RelatieForm, RelatieId, RelatieKind,
-    User, UserId, today, typed_iban,
+    Account, BankLine, BoekjaarId, Boekjaren, Document, DocumentId, LedgerPolicy, Locale, Open, Relatie, RelatieForm,
+    RelatieId, RelatieKind, User, UserId, today, typed_iban,
 };
 
 // NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message is a key of
@@ -237,6 +239,18 @@ pub async fn show(
     let english = matches!(Locale::of(&request), Locale::En);
     let accounts = Account::chart(vereniging, today()?).await?;
     let history = relatie.history().await?;
+    let ids: Vec<DocumentId> = history
+        .iter()
+        .flat_map(|line| line.documents.iter().copied().map(DocumentId::from))
+        .collect();
+    let mut names = HashMap::with_capacity(ids.len());
+    for document in Document::query()
+        .filter(Document::vereniging_id.eq(vereniging) & Document::id.is_in(&ids))
+        .get()
+        .await?
+    {
+        names.insert(document.id, document.decrypt_name().await?);
+    }
     let years: Vec<_> = boekjaren
         .iter()
         .filter(|boekjaar| history.iter().any(|line| line.boekjaar == boekjaar.id))
@@ -276,7 +290,10 @@ pub async fn show(
             }),
             "cents": line.cents,
             "saldo": saldo.get(),
-            "documents": line.documents,
+            "documents": line.documents.iter().map(|&id| {
+                let id = DocumentId::from(id);
+                json!({ "id": id, "name": names.get(&id) })
+            }).collect::<Vec<_>>(),
         }));
     }
 
