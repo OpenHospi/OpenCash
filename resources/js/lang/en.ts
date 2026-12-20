@@ -15,6 +15,8 @@ const en: Messages = {
         lead: 'Free bookkeeping for associations with committees.',
         nav: {
             label: 'Site',
+            open: 'Open the menu',
+            title: 'Menu',
             features: 'Features',
             security: 'Security',
             about: 'About',
@@ -51,13 +53,10 @@ const en: Messages = {
             items: {
                 boekhouding: ['Double-entry bookkeeping', 'Entries in one general ledger, with the receipt attached.'],
                 kostenplaatsen: ['Cost centres', 'A cost centre per committee, with a budget per financial year.'],
+                declaraties: ['Expense claims', 'Members hand in their receipts, the treasurer approves and pays out.'],
                 rapporten: [
                     'Reports',
-                    'General ledger, trial balance, balance sheet, income and expenditure, per cost centre and the btw overview.',
-                ],
-                btw: [
-                    'Btw overview',
-                    'The figures for your btw return. You file the return with the Belastingdienst yourself.',
+                    'From the general ledger to the annual accounts, and the figures for your btw return. You file it yourself.',
                 ],
             },
         },
@@ -74,11 +73,10 @@ const en: Messages = {
             more: 'More on security and privacy',
             items: {
                 encryption: ['A key of its own', 'Every association has its own key for its data.'],
-                hosting: ['In the EU', 'OpenCash runs at Hetzner, in the EU.'],
+                hosting: ['In the EU', 'OpenCash runs at Hetzner in Germany.'],
                 access: ['No one looks in', 'The OpenCash team has no access to your bookkeeping.'],
-                signIn: ['No passwords', 'You sign in with your e-mail address and a passkey.'],
+                signIn: ['No passwords', 'You sign in through your association or with a passkey.'],
             },
-            issuer: "Sign-in through your association's own sign-in system",
         },
         free: {
             title: 'Free, forever',
@@ -114,11 +112,22 @@ const en: Messages = {
                     ],
                     image: 'Entering the budget',
                 },
+                declaraties: {
+                    title: 'Expense claims',
+                    body: 'Every member hands in an expense claim with the receipt. The treasurer approves and pays out.',
+                    points: [
+                        'Pay out with one payment file for your bank',
+                        'A deadline for claims; a late one comes with a reason',
+                        'A register of payments to people, with the limits of the vrijwilligersregeling',
+                    ],
+                    image: 'Reviewing an expense claim',
+                },
                 rapporten: {
                     title: 'Reports',
-                    body: 'General ledger, trial balance, balance sheet, income and expenditure and cost centres per financial year, and the VAT overview per return period.',
+                    body: 'General ledger, trial balance, balance sheet, income and expenditure, cost centres, open items and reserves per financial year, and the btw overview per return period.',
                     points: [
                         'Budget against actual, with Over budget',
+                        'The annual accounts as one PDF to sign',
                         'Export to Excel, CSV and PDF',
                         'Figures for your own report: OpenCash files nothing with the Belastingdienst',
                     ],
@@ -128,7 +137,7 @@ const en: Messages = {
                     title: 'Roles and invitations',
                     body: 'Treasurer, board, treasurer-elect and kascommissie, each with a role of its own.',
                     points: [
-                        'Invite by e-mail, sign in with a passkey',
+                        "Sign in through your association's own sign-in system or with a passkey",
                         'A new treasurer with a second board member',
                         'The kascommissie reads along and changes nothing',
                     ],
@@ -142,25 +151,28 @@ const en: Messages = {
                 },
                 bank: {
                     title: 'Bank',
-                    body: 'Upload bank statements and book each line from Te verwerken.',
+                    body: 'Upload bank statements or have Ponto read them, and book each line from Te verwerken.',
                     points: [
-                        'camt.053 from your bank; every line comes in once',
+                        'camt.053 from ABN AMRO, ING, Rabobank, de Volksbank and Triodos; every line comes in once',
                         'A proposal from the last line of the same counterparty',
                         'Bank balance next to the ledger balance',
                     ],
                     image: 'The Te verwerken page with two open lines',
                 },
+                koppelingen: {
+                    title: 'Integrations',
+                    body: 'Congressus, Mollie and Ponto, each with a card of its own under Koppelingen.',
+                    points: [
+                        'Congressus: sign-in, members and invoices',
+                        'Mollie: payments arrive in Te verwerken, or are booked by themselves when you turn that on',
+                        'Ponto: your bank accounts read four times a day; your association signs up with Ponto and pays it itself',
+                    ],
+                    image: 'The Koppelingen page with a card per integration',
+                },
             },
             planned: {
                 title: 'What is still to come',
-                items: [
-                    'Expense claims from members',
-                    "Sign-in through your association's own sign-in system",
-                    'Link with Congressus',
-                    'Payments through Mollie',
-                    'Bank statements in MT940 from bunq',
-                    'Sign up your association',
-                ],
+                items: ['Reading e-invoices (UBL) as purchase invoices', 'Sign up your association'],
             },
         },
         securityPage: {
@@ -168,16 +180,19 @@ const en: Messages = {
             items: {
                 encryption: [
                     'A key of its own for every association',
-                    "Every association's data is encrypted under a key of its own. That key sits in a key vault only the app uses.",
+                    "Every association's data is encrypted under a key of its own. That key sits in a key vault on a server of its own, which only the app uses.",
                 ],
                 access: [
                     'No one at OpenCash looks in',
                     'The OpenCash team has no access to your bookkeeping, not even for support. With a question, you share your own screen.',
                 ],
-                hosting: ['Hosting in the EU', 'OpenCash runs at Hetzner, in the EU.'],
+                hosting: [
+                    'Hosting in the EU',
+                    'OpenCash runs at Hetzner in Germany. The connection uses a key exchange that also holds against quantum computers, and backups are kept encrypted at a second location.',
+                ],
                 signIn: [
                     'Sign in without a password',
-                    'You sign in with a passkey on your phone, laptop or security key, with recovery codes as a fallback.',
+                    "You sign in through your association's own sign-in system, or with a passkey on your phone, laptop or security key, with recovery codes as a fallback.",
                 ],
                 openSource: ['Open source', 'Anyone can read and check the code.'],
             },

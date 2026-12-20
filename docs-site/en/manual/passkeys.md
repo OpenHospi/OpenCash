@@ -12,7 +12,7 @@ Add a second passkey, so you are not locked out when you lose a device.
 1. Choose **Add passkey** and follow your browser or phone.
 2. Give the passkey a name you recognise, such as Phone or Laptop.
 
-Each passkey shows **Backed up** or **Only on this device**. A backed-up passkey is in your password manager too, so you get it back on a new device.
+Each passkey shows **Backed up**, **Can be backed up** or **Only on this device**. A backed-up passkey is in your password manager too, so you get it back on a new device.
 
 ![Two passkeys on the Passkeys page](/screenshots/6-passkeys-toegevoegd.png)
 
@@ -24,6 +24,16 @@ In the **...** menu of a passkey, choose **Change name** or **Remove**. To remov
 
 After a change to your passkeys, the page shows **End other sessions**. Choose it when your other devices should sign in again. In the menu under your name, choose **Sign out**, or **Sign out everywhere** for all your devices.
 
+## Link sign-in through your association
+
+Does your association have its own sign-in, such as Congressus or Google Workspace, and do you sign in with a passkey now? Then choose **Link** at **Sign in through your association** and sign in there. After that you can sign in either way.
+
+When you sign in only through your association and want to add a passkey, OpenCash first sends you to your association's sign-in again.
+
 ## Recovery codes
 
-You get your recovery codes once, after your first passkey (see [Getting started](./getting-started.md#keep-your-recovery-codes)). Keep them apart from your devices.
+You get your recovery codes once, after your first passkey (see [Getting started](./getting-started.md#keep-your-recovery-codes)). Keep them apart from your devices. When you have lost all your passkeys, recover your account with a code (see [Signing in](./signing-in.md#lost-your-passkey)).
+
+## Notices
+
+You get an e-mail on every change to your passkeys, and when you sign in from a browser you did not use in the last 90 days.

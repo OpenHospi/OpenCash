@@ -84,8 +84,8 @@ OpenCash vraagt geen burgerservicenummer en geen bijzondere gegevens. Die kunnen
 
 - van de leden zelf (declaraties, hun account);
 - van het bestuur (boekingen, uitnodigingen, het register van betalingen aan personen);
-- uit de bankafschriften die de penningmeester uploadt;
-- als jullie die koppelingen aanzetten: uit Mollie (betalingen) en uit Congressus (leden om uit te nodigen, facturen, betalingen en het rekeningnummer van een lid als de penningmeester dat aanzet).
+- uit de bankafschriften die de penningmeester uploadt, of die Ponto inleest als jullie Ponto koppelen;
+- als jullie die koppelingen aanzetten: uit Mollie (betalingen) en uit Congressus (leden, facturen, betalingen en het rekeningnummer van een lid als de penningmeester dat aanzet).
 
 ### 2.4 Wie de gegevens ziet
 
@@ -117,7 +117,7 @@ De wet laat jullie bestuur de administratie zeven jaar bewaren (BW 2:10 lid 3, A
 
 - **OpenCash**, een dienst van Stichting OpenHospi, als verwerker onder de verwerkersovereenkomst.
 - **De subverwerkers van OpenCash:** Hetzner (servers, database, sleutels, documenten en back-ups, in Duitsland), Google Workspace (e-mail van OpenCash, ook buiten Europa) en Sentry (foutmeldingen zonder persoonsgegevens van jullie). Bijlage IV van de verwerkersovereenkomst noemt adressen en waarborgen.
-- **Wat jullie zelf koppelen:** jullie bank, Mollie en Congressus. Met hen hebben jullie een eigen overeenkomst; ze zijn geen subverwerker van OpenCash.
+- **Wat jullie zelf koppelen:** jullie bank, Ponto, Mollie en Congressus. Met hen hebben jullie een eigen overeenkomst; ze zijn geen subverwerker van OpenCash.
 - **Mensen en apparaten:** de bestuursleden, de kascommissie en de leden met hun eigen telefoon of computer. [Noem hier waar jullie exports en papieren stukken bewaren.]
 
 ### 2.7 Gedragscodes (art. 35 lid 8)
@@ -150,7 +150,7 @@ WP248 vraagt per risico wat er mis kan gaan voor de mensen zelf: dat iemand onbe
 | 2. Een lid ziet gegevens van anderen | rekeningnummers en declaraties van andere leden | klein, middel | Een lid zonder rol ziet alleen de eigen declaraties. De database laat een vereniging alleen haar eigen gegevens zien. | [Geen rol geven waar alleen declareren nodig is.] |
 | 3. Inbraak bij OpenCash, of een gelekte database | gegevens van leden openbaar | klein, hoog | Omschrijvingen, namen, rekeningnummers, andere gegevens over personen en documenten zijn versleuteld met een eigen sleutel per vereniging (AES-256-GCM). Het beheerscherm van OpenCash kan niet bij boekhoudingen of sleutels. | Niets extra. |
 | 4. Bedragen en datums zijn niet versleuteld | in een gelekte database is te zien welke bedragen op welke dag geboekt zijn, zonder namen of omschrijvingen | klein, klein | De database rekent met de bedragen, om te garanderen dat elke boeking klopt. Namen en omschrijvingen staan er versleuteld naast. Ook de naam van de vereniging is niet versleuteld. | Niets te doen: dit is een restrisico (hoofdstuk 5). |
-| 5. Wie root heeft op de server, kan bij de sleutels | één persoon van het OpenCash-team kan technisch alle gegevens lezen | klein, hoog | Tot het einde van de proef staan de database en de sleuteldienst op dezelfde server. Eén persoon van het team heeft root. Die persoon tekende een geheimhoudingsverklaring en mag dit alleen als de wet het verplicht. De sleuteldienst draait als eigen gebruiker. | Niets te doen: dit is een restrisico (hoofdstuk 5). |
+| 5. Wie root heeft op de server, kan bij de sleutels | één persoon van het OpenCash-team kan technisch alle gegevens lezen | klein, hoog | De sleuteldienst draait op een eigen server, los van de database. Eén persoon van het team heeft daar root. Die persoon tekende een geheimhoudingsverklaring en mag dit alleen als de wet het verplicht. | Niets te doen: dit is een restrisico (hoofdstuk 5). |
 | 6. E-mail met namen en bedragen buiten Europa | een bericht over een declaratie, met omschrijving en bedrag, gaat via Google | middel, klein | Google verstuurt de e-mail onder een verwerkersovereenkomst en het Data Privacy Framework. Een bericht noemt de vereniging, wat er gebeurde en, waar dat hoort, de omschrijving en het bedrag. | [Geen gevoelige tekst in een omschrijving zetten.] |
 | 7. Gevoelige gegevens op een bon | medische of andere bijzondere gegevens in de boekhouding | middel, middel | OpenCash vraagt er niet om. De penningmeester haalt een tekst of een pagina uit een geboekte post. | [Vooraf zwart maken; leden vragen alleen de bon te sturen.] |
 | 8. Een export lekt uit | de volledige administratie met adressen en rekeningnummers bij een ander | middel, hoog | De export is een ZIP zonder versleuteling, want hij moet zonder OpenCash leesbaar zijn. Elke export staat in het logboek. | [Waar jullie exports bewaren, en wie erbij kan.] |
@@ -166,7 +166,7 @@ WP248 vraagt per risico wat er mis kan gaan voor de mensen zelf: dat iemand onbe
 Ook met alle maatregelen blijven deze risico's bestaan. Wij noemen ze zoals ze zijn:
 
 - **Bedragen, datums en nummers zijn leesbaar** voor wie de database in handen krijgt, en de naam van de vereniging ook. Namen, omschrijvingen en rekeningnummers niet.
-- **Root op de server.** Tot het einde van de proef staan de database en de sleuteldienst op één server. Wie daar root heeft, of een kopie van de schijf krijgt, kan elke vereniging ontsleutelen. De versleuteling beschermt niet tegen die persoon. Nu is dat één persoon van het OpenCash-team.
+- **Root op de server van de sleuteldienst.** De sleuteldienst draait op een eigen server, los van de database. Wie daar root heeft, kan bij de sleutels. De versleuteling beschermt niet tegen die persoon. Nu is dat één persoon van het OpenCash-team.
 - **Back-ups na verwijderen.** Tot 35 dagen na het verwijderen staan bedragen, datums en nummers nog in een back-up, en de sleutel in een versleutelde kopie van de sleuteldienst.
 - **Verlies.** Gaan de server en alle kopieën van de sleutel verloren, dan zijn de versleutelde gegevens weg. Jullie eigen export is dan wat jullie hebben.
 - **E-mail via Google** kan buiten Europa komen, met namen en soms bedragen.

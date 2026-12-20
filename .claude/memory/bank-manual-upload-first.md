@@ -1,6 +1,6 @@
 ---
 name: bank-manual-upload-first
-description: Bank data by manual statement upload from every bank that serves verenigingen, camt.053 for every bank and MT940 only for bunq; only the penningmeester imports, lines wait in a Te verwerken list; PSD2 follows through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-15, 2026-12-16)
+description: Bank data by manual statement upload from every bank that serves verenigingen, camt.053 for every bank that publishes a description, bunq and Qonto on hold; only the penningmeester imports, lines wait in a Te verwerken list; PSD2 follows through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-15, 2026-12-16, 2026-12-20)
 metadata:
   type: project
 ---
@@ -20,18 +20,18 @@ Every bank that offers an account to a vereniging and lets it export
 transactions is supported, each with its own format built in Rust, only for
 accounts in the vereniging's name (never a board member's private account),
 and only against a published format description, never observed exports, so
-no CSV. In scope: ABN AMRO, ING, Rabobank, de Volksbank, Triodos, bunq and
-Qonto; the owner supplies the descriptions of sites that refuse automated
-clients. Only the
+no CSV. In scope: ABN AMRO, ING, Rabobank, de Volksbank and Triodos; the owner
+supplies the descriptions of sites that refuse automated clients. bunq
+(MT940) and Qonto publish no description, so both are on hold with no
+milestone until one is public (owner, 2026-12-20, #41, #48). Only the
 vereniging's penningmeester imports and books bank statements. Imported lines
 are not booked at import: they wait in a "Te verwerken" list with a proposed
 booking, and a period closes only when the list is empty (docs/ARCHITECTURE.md
 section 6).
 
 **How to apply:** build the manual upload as the bank import path:
-camt.053 for every bank, MT940 only for bunq, which offers no camt.053
-(owner, 2026-12-15; the earlier go-ahead for ABN AMRO and Triodos MT940
-profiles is withdrawn). The penningmeester declares an account is the
+camt.053 for every bank (owner, 2026-12-15; the earlier go-ahead for ABN
+AMRO and Triodos MT940 profiles is withdrawn); no MT940 reader is built. The penningmeester declares an account is the
 vereniging's, each statement is checked against the vereniging's accounts,
 and a statement without an IBAN is refused with instructions.
 The owner supplies reusable code from elsewhere when it fits; never name or
