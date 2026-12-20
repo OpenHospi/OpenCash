@@ -3,7 +3,11 @@
 
 # PSD2 account information for OpenCash: provider research
 
-Date: 2026-12-16. Scope: read-only account information (AIS) for Dutch verenigingen, with no AISP licence for OpenCash itself. Every claim carries its source. Where a source could not be read or a figure sits behind a sales call, the text says so.
+Date: 2026-12-16, with facts from a first comparison of 2026-12-14 folded in and marked with that date. This file is the evidence behind the PSD2 bank link. The owner chose Ponto Connect on 2026-12-16, with each vereniging contracting and paying Ponto itself: `docs/ARCHITECTURE.md` 5.2 records the design, and 4.2 the exception from the post-quantum rule for this link.
+
+Scope: read-only account information (AIS) for Dutch verenigingen, with no AISP licence for OpenCash itself. Every claim carries its source. Where a source could not be read or a figure sits behind a sales call, the text says so.
+
+Most Dutch banks implement the Berlin Group NextGenPSD2 XS2A Framework (vendored under `docs/specs/berlin-group-nextgenpsd2/`, OpenAPI 1.3.16). A provider puts its own API in front of it, so OpenCash talks to the provider's API, never to the banks directly.
 
 ## 1. The legal model
 
@@ -56,6 +60,10 @@ Notes:
 - Salt Edge has no EEA entity in the register. Salt Edge Limited is FCA-registered (822499) and its delegated terms are UK-only (<https://www.saltedge.com/enduser_ais.pdf>). For EEA accounts its terms say "Your contracting party is Salt Edge Limited" while the service relies on an unnamed "Gateway Partner" licensed by a national authority (<https://www.saltedge.com/pages/fino_ais_terms>). That gateway could not be identified from Salt Edge's pages.
 - Moneybird, the reference the owner gave, now holds its own DNB licence for AIS and PIS since 2026-09-28. Whether it is leaving Ponto is not stated anywhere I found; it shows that a large Dutch package decided the licence was worth having at its volume.
 
+### 1.4 An own AISP licence
+
+Read 2026-12-14. AIS is payment service 8, under a proportionate regime in article 2:3a Wft (<https://www.dnb.nl/voor-de-sector/open-boek-toezicht/sectoren/betaalinstellingen/vergunningaanvraag-betaaldiensten-overzichtspagina/rekeninginformatiedienst>). The statutory decision period is three months from a complete application, and DNB says it usually takes longer; there is an application fee and a yearly supervision cost (<https://www.dnb.nl/voor-de-sector/open-boek-toezicht/sectoren/betaalinstellingen/vergunningaanvraag-betaaldiensten-overzichtspagina/duur-vergunningaanvraag/>, <https://www.dnb.nl/voor-de-sector/open-boek-toezicht/sectoren/betaalinstellingen/vergunningaanvraag-betaaldiensten-overzichtspagina/kosten-vergunningaanvraag/>). After the licence come eIDAS QWAC and QSealC certificates and onboarding at each bank's PSD2 portal (ING <https://developer.ing.com/openbanking/>, Rabobank <https://developer.rabobank.nl/overview/account-information>, ABN AMRO <https://developer.abnamro.com/api-products/account-information-psd2>). This costs months and ongoing supervision, which is why the research looks for model A.
+
 ## 2. The providers
 
 ### 2.1 Summary table
@@ -76,9 +84,9 @@ The PQ column comes from `openssl s_client -groups X25519MLKEM768:X25519` (OpenS
 ### 2.2 Ponto (Isabel Group)
 
 - **Contract and licence.** Isabel NV is a payment institution authorised by the National Bank of Belgium, passported to NL for AIS and PIS (EBA register, 1.3; <https://myponto.com/en/>). Two pricing models: "Partner Paying Model: The application owner (our partner) pays per interaction" and "Customer Paying Model: The end users themselves register directly with Ponto and we charge them based on usage" (<https://myponto.com/en/pricing>). In both, the vereniging becomes a Ponto organisation and gives consent through Ponto, which is model A. Multi-tenant software "must become partners of Ponto and use Ponto Connect" (Ponto docs, Connect integrations page, <https://documentation.myponto.com/developers/connect-integrations>, read from the site's page bundle).
-- **Coverage.** Ponto claims "+1,700 European banks in 15 countries" (<https://myponto.com/en/>). Informer says "Vanaf nu kun je elke Nederlandse bank koppelen via de service van Ponto" (<https://www.informer.nl/koppelingen/banken/ponto>). Nmbrs Accounting (formerly Yuki) says Ponto links "more than thirty banks", NL, BE and ES only, no savings accounts, and recommends the banks' own accounting links for ABN AMRO, Rabobank, ING and Knab because those are authorised once and "more stable" (<https://support.accounting.nmbrs.com/en/settings/bank/ponto-psd2-links>). **Not verified:** a bank-by-bank Ponto list for NL with business accounts; Ponto's bank list page did not render (<https://www.isabel.eu/en/ponto/banks>).
+- **Coverage.** Ponto claims "+1,700 European banks in 15 countries" (<https://myponto.com/en/>). Informer says "Vanaf nu kun je elke Nederlandse bank koppelen via de service van Ponto" (<https://www.informer.nl/koppelingen/banken/ponto>). Nmbrs Accounting (formerly Yuki) says Ponto links "more than thirty banks", NL, BE and ES only, no savings accounts, and recommends the banks' own accounting links for ABN AMRO, Rabobank, ING and Knab because those are authorised once and "more stable" (<https://support.accounting.nmbrs.com/en/settings/bank/ponto-psd2-links>). Isabel's bank directory, which combines Isabel 6 and Ponto, listed ABN AMRO, ASN, ING, Knab, Rabobank, RegioBank, SNS, Triodos and bunq on 2026-12-14 (<https://www.isabel.eu/en/banks>). **Not verified:** a bank-by-bank Ponto list for NL with business accounts; Ponto's own bank list page did not render (<https://www.isabel.eu/en/ponto/banks>).
 - **Price.** No figures on Ponto's own pages: account information is "a simple monthly subscription per linked account", 14-day free trial, "Tiered pricing model: more accounts, lower price" (<https://myponto.com/en/pricing/customer-paying-model/>, <https://myponto.com/en/pricing/partner-paying-model/>). Third parties: Informer quotes "Ponto vraagt voor deze service € 4 per maand" and itself charges EUR 1 per month per active connection (<https://www.informer.nl/koppelingen/banken/ponto>); Nmbrs charges EUR 1.00 per authorised account per month (Nmbrs page above). The partner price is not public. Free sandbox.
-- **Consent.** Reauthorisation every 180 days (Odoo docs, <https://www.odoo.com/documentation/18.0/applications/finance/accounting/bank/bank_synchronization/ponto.html>; Nmbrs page above). The account object carries `authorizationExpirationExpectedAt`, so OpenCash can warn ahead of expiry. EU basis: RTS art. 10a as inserted by Delegated Regulation (EU) 2022/2360 (180 days; text via <https://lawplayer.com/eu/act/32022R2360> and EBA Q&A 2023_6820, <https://www.eba.europa.eu/single-rule-book-qa/qna/view/publicId/2023_6820>; the EUR-Lex page did not render).
+- **Consent.** Reauthorisation every 180 days (Odoo docs, <https://www.odoo.com/documentation/18.0/applications/finance/accounting/bank/bank_synchronization/ponto.html>; Nmbrs page above). The account object carries `authorizationExpirationExpectedAt`, so OpenCash can warn ahead of expiry. EU basis: RTS art. 10a as inserted by Delegated Regulation (EU) 2022/2360 (180 days instead of 90, from 25 July 2023; ELI <https://eur-lex.europa.eu/eli/reg_del/2022/2360/oj>, read 2026-12-14, text also via <https://lawplayer.com/eu/act/32022R2360>; EBA Q&A 2023_6820, <https://www.eba.europa.eu/single-rule-book-qa/qna/view/publicId/2023_6820>). This applies to every provider: a bank's own maximum can be shorter, never longer.
 - **Sync.** "Ponto automatically synchronizes all account details and transactions 4 times per day." Manual syncs "must always be created in the presence of the Ponto user" with the user's real IP; faking it may block the integration (Ponto docs, custom integrations page, <https://documentation.myponto.com/developers/custom-integrations>).
 - **Transaction data.** Fields documented in the Ponto API reference (read from the docs bundle): `counterpartReference` ("Number representing the counterpart's account"), `counterpartName`, `remittanceInformation` with `remittanceInformationType` structured or unstructured, `valueDate`, `executionDate`, `internalReference` ("Internal resource reference provided by the financial institution"), `endToEndId`, `creditorId`, `mandateId`, `bankTransactionCode`, and a `digest` that "may not be unique if the same transaction happens twice on the same day on the same account and the financial institution does not return a unique internal reference".
 - **Webhooks and API.** Ponto Connect webhooks in Isabel's official Ruby SDK: `synchronization.succeededWithoutChange`, `synchronization.failed`, `account.detailsUpdated`, `account.transactionsCreated`, `account.transactionsUpdated`, `account.pendingTransactionsCreated/Updated`, `account.reauthorized`, `integration.accountAdded/accountRevoked/created/revoked`, `organization.blocked/unblocked` (<https://github.com/ibanity/ibanity-ruby/blob/master/lib/ibanity/api/webhooks/ponto_connect.rb>). OAuth 2 authorization code with PKCE and refresh tokens, plus a TLS client certificate on every call (`ssl_client_cert` in <https://github.com/ibanity/ibanity-ruby/blob/master/lib/ibanity/client.rb>, token flow in `lib/ibanity/api/ponto_connect/token.rb`). Official SDKs: Ruby, Java, .NET, Elixir (<https://github.com/ibanity>); no Rust, plain JSON:API REST works.
@@ -88,7 +96,7 @@ The PQ column comes from `openssl s_client -groups X25519MLKEM768:X25519` (OpenS
 ### 2.3 Enable Banking
 
 - **Contract and licence.** Enable Banking Oy is a registered AISP under FIN-FSA, passported to NL (EBA register). The end user sees Enable Banking's terms page before the bank, because "we must ensure that end users (PSUs) are fully aware of the service they are using" (<https://enablebanking.com/docs/faq/>). Its API terms say production calls rely "on Enable Banking acting as an authorised AISP" and that end users are governed by separate end-user terms (<https://enablebanking.com/terms>). That is model A. The end-user terms at <https://tilisy.enablebanking.com/terms> did not render, so their exact wording is **not verified**.
-- **Coverage (verified).** The public bank list (<https://enablebanking.com/api/aspsps>, backing <https://enablebanking.com/open-banking-apis>) lists for NL, out of beta, with both business and personal: ABN AMRO, ING, Rabobank, ASN Bank, SNS Bank, Regio Bank, Triodos Bank, Knab, bunq, Revolut, plus ING Wholesale Banking (business), Van Lanschot, N26, Wise, PayPal. Maximum consent 180 days for all of these.
+- **Coverage (verified).** The public bank list (<https://enablebanking.com/api/aspsps>, backing <https://enablebanking.com/open-banking-apis>) lists for NL, out of beta, with both business and personal: ABN AMRO, ING, Rabobank, ASN Bank, SNS Bank, Regio Bank, Triodos Bank, Knab, bunq, Revolut, plus ING Wholesale Banking (business), Van Lanschot, N26, Wise, PayPal. Maximum consent 180 days for all of these. Enable Banking's Dutch market notes (read 2026-12-14) cover ING's business channel (Mijn ING Zakelijk), eHerkenning, and Rabobank, where "some corporate accounts may require additional signing authority" (<https://enablebanking.com/docs/markets/nl/>).
 - **Price.** "Our pricing is volume based ... There is a minimum invoicing per month which includes a certain amount of accounts and payments" (FAQ). A "Get a Quote" form exists (<https://enablebanking.com/blog/2026/04/08/enable-banking-changelogmarch-2026>). The free restricted mode (linking your own accounts) is "for evaluation or personal use. Business use is not licensed" (<https://enablebanking.com/terms>). **Not verified:** any figure, the minimum.
 - **Background access.** "many ASPSPs have the limit of 4 times a day for data fetches when PSU (i.e. the end-user) is not online"; scheduled fetches send no PSU headers (FAQ). Enable Banking does not store the data: it "does not store, cache, or process data for any purpose other than delivering it to the application" (FAQ). OpenCash polls.
 - **Transaction data.** API reference fields: `entry_reference`, `creditor` and `debtor` with name, `creditor_account.iban`, `debtor_account.iban`, `remittance_information` (array), `reference_number` (structured), `booking_date`, `value_date`, `transaction_date`, `credit_debit_indicator`, `status` (BOOK or PDNG), `bank_transaction_code`, `balance_after_transaction` (<https://enablebanking.com/docs/api/reference/>). FAQ: unique ids are "provided for the majority of ASPSPs in the entry_reference field", stable per account but not globally unique, reliable for booked transactions only; `transaction_id` must not be used as a unique reference.
@@ -108,16 +116,22 @@ Closed to new customers: "New signups for Bank Account Data are currently disabl
 
 ### 2.6 Tink (Visa)
 
-Pricing page: Standard plan covers "current, savings, and credit card accounts (personal accounts only)" on "Tink's license"; Enterprise is "Tink or your own license" with custom pricing; prices only for existing customers (<https://tink.com/pricing/>). Business accounts therefore need Enterprise. US-owned (Visa), so the CLOUD Act applies to the parent. API host negotiates X25519 only.
+Pricing page: Standard plan covers "current, savings, and credit card accounts (personal accounts only)" on "Tink's license"; Enterprise is "Tink or your own license" with custom pricing; prices only for existing customers (<https://tink.com/pricing/>). Business accounts therefore need Enterprise. US-owned (Visa), so the CLOUD Act applies to the parent. API host negotiates X25519 only. Tink's NL bank list dates from a 2019 press release: ABN AMRO, ING, Rabobank, ASN, RegioBank, SNS and bunq (<https://tink.com/press/tink-abn-amro/>).
 
 ### 2.7 TrueLayer, Yapily, finAPI, Plaid EU
 
-- **TrueLayer:** Irish entity passported to NL (EBA). Data API still documented (<https://docs.truelayer.com/docs/data-api-basics>); end-user terms mention 180-day re-authentication for EU banks (<https://truelayer.com/en-ie/enduser_tos>). Pricing page 404. Positioning is payments first.
-- **Yapily:** pricing on request only; "Yapily Connect UAB is regulated by the Bank of Lithuania"; Yapily Ltd itself is not regulated (<https://www.yapily.com/pricing>). Passport recorded as "EU" only.
-- **finAPI:** BaFin payment institution passported to NL (EBA). Pricing page 404; not researched further.
-- **Plaid:** Plaid B.V. holds a DNB licence (EBA). NL launch with ING, Rabobank and ABN AMRO in 2020 (<https://plaid.com/blog/plaid-in-the-netherlands/>). Business account coverage per bank not found; pricing on request; US parent.
+- **TrueLayer:** Irish entity passported to NL (EBA). Data API still documented (<https://docs.truelayer.com/docs/data-api-basics>); end-user terms mention 180-day re-authentication for EU banks (<https://truelayer.com/en-ie/enduser_tos>). Pricing page 404. Positioning is payments first. Its 2022 coverage named 9 NL banks, Triodos, SNS and ASN among them (<https://www.crowdfundinsider.com/2022/01/186191-truelayer-welcomes-5-countries-to-growing-european-open-banking-platform/>, 3P).
+- **Yapily:** pricing on request only; "Yapily Connect UAB is regulated by the Bank of Lithuania"; Yapily Ltd itself is not regulated (<https://www.yapily.com/pricing>). Passport recorded as "EU" only. Its NL institution pages (read 2026-12-14) document ABN AMRO, Rabobank, bunq, de Volksbank and Knab; ING NL and Triodos were not found (<https://docs.yapily.com/institution-configurations/netherlands/>).
+- **finAPI:** BaFin payment institution passported to NL (EBA). On 2026-12-14 its price page listed B2X at EUR 100 a month plus an AIS PSD2 fee of EUR 200 a month (<https://www.finapi.io/en/prices/>); on 2026-12-16 the page answered 404. Not researched further.
+- **Plaid:** Plaid B.V. holds a DNB licence (EBA). NL launch with ING, Rabobank and ABN AMRO in 2020 (<https://plaid.com/blog/plaid-in-the-netherlands/>). Consent renews every 180 days, announced by a `PENDING_EXPIRATION` webhook (<https://support.plaid.com/hc/en-us/articles/43359270181911-How-does-Open-Banking-consent-renewal-work-in-the-UK-and-Europe>). The free plan allows 10 Items in limited production; custom plans may carry a minimum spend (<https://plaid.com/en-gb/pricing/>, read 2026-12-14). Business account coverage per bank not found; US parent.
 
 None of these four showed a model-A contract, NL business coverage or a public price in the sources read.
+
+Three more providers appeared only in the comparison of 2026-12-14:
+
+- **Mastercard Open Finance (formerly Aiia):** licensed by the Danish FSA (22030); unlicensed clients use "Mastercard's license". Its supported-providers page (dated 2024-07-01) is the only source found that flags NL business accounts per bank: ABN AMRO, ING, Knab, Rabobank and bunq for personal and business, Triodos and de Volksbank personal only (<https://developer.mastercard.com/open-finance-europe/documentation/unlicensed/aiia-data/production/supported-providers/>, <https://developer.mastercard.com/open-finance-europe/documentation/unlicensed/>). Consent period and price not found.
+- **Token.io:** Token GmbH, BaFin 158595; clients need no own licence; claims 89% of NL accounts without a bank list (<https://support.token.io/hc/en-us/articles/30231084155417-Do-I-need-to-have-an-AISP-or-PISP-license-to-use-your-service>).
+- **Klarna Kosma:** the brand was retired in 2023 (<https://www.finextra.com/newsarticle/42716/klarna-ditches-open-banking-brand>, 3P).
 
 ### 2.8 Dutch specialists and the banks' own accounting links
 
@@ -141,19 +155,18 @@ Post-quantum: `post-quantum-required.md` makes hybrid TLS a hard requirement. Po
 
 ## 4. Recommendation
 
+The research recommended Enable Banking; the owner chose Ponto on 2026-12-16, in the customer-paying model, and accepted its classical TLS (`docs/ARCHITECTURE.md` 4.2, 5.2). The reasoning below is the record of the comparison.
+
 **First choice: Enable Banking.** It is the only provider where every target bank, business accounts included, is confirmed from the provider's own data; it runs model A, so OpenCash needs no licence or DNB step; its API is plain REST with a JWT, which suits a Rust client and a small team; it negotiates X25519MLKEM768 today; it is an EU company with no US parent found.
 
 **Fallback: Ponto (Isabel).** EU, bank-owned, proven with Dutch accounting packages, model A, and it syncs and sends webhooks by itself, which is the better design for background sync. Against it: X25519 only on its API today, an extra Ponto account per vereniging, a client certificate to manage, and Nmbrs' remark that the banks' own links are more stable for the four big Dutch banks.
 
 Excluded: GoCardless (closed), Salt Edge (no EEA licence of its own in the register), Tink Standard (personal accounts only). TrueLayer, Yapily, finAPI and Plaid showed nothing that beats the two above for this use.
 
-### Contract steps for the owner
+### What still holds under the chosen model
 
-1. Send Enable Banking's "Get a Quote" form, and ask Ponto sales for the partner-paying price, with the same facts: AIS only, NL banks, business accounts, 3 verenigingen in the pilot, 50 after a year, 300 later, about 1 to 2 accounts each, a donation-funded stichting. Ask for: monthly minimum, price per account, any non-profit rate, contract term, DPA and GDPR roles, hosting region, sub-processors, end-user terms text, and (for Ponto) whether it plans hybrid PQ TLS.
-2. Choose on the quotes. Sign the service agreement and the DPA in the stichting's name.
-3. No DNB application or notification for OpenCash under model A (DNB Q&A answers 1 and 3). Do not accept an agent arrangement.
-4. Add the provider to the verwerkersovereenkomst and privacy notice as the documents' structure requires (`docs/legal/`), and record the decision in `docs/ARCHITECTURE.md` section 5.
-5. Use real accounts (the stichting's own first) only after the contract; build against the sandbox before.
+- OpenCash files no DNB application or notification under model A (DNB Q&A answers 1 and 3), and accepts no agent arrangement.
+- Ponto's DPA decides whether Ponto joins OpenCash's sub-processor list (1.2); the verwerkersovereenkomst and privacy notice follow that role (`docs/legal/`).
 
 ### Cost at 3, 50 and 300 verenigingen
 
@@ -165,7 +178,7 @@ No provider publishes a price, so these are bounds, not quotes. Assumption: 1.5 
 | 50 | 75 | EUR 0; about EUR 300/month across them | about EUR 75/month | minimum or volume price (unknown) |
 | 300 | 450 | EUR 0; about EUR 1,800/month across them | about EUR 450/month or less with tiering | volume price (unknown) |
 
-The customer-paying model costs OpenCash nothing, but each vereniging then pays a third party for a feature of OpenCash. Whether that is compatible with "free forever, no feature tiers" is an owner decision.
+The customer-paying model costs OpenCash nothing; each vereniging pays Ponto for its own bank link. The owner chose it on 2026-12-16, and OpenCash names no price but links to Ponto's (`docs/ARCHITECTURE.md` 5.2).
 
 ## 5. Not verified
 
@@ -176,5 +189,6 @@ The customer-paying model costs OpenCash nothing, but each vereniging then pays 
 - Salt Edge's EEA gateway partner.
 - Business account coverage of TrueLayer, Yapily, finAPI, Plaid and Bizcuit's API offer.
 - Whether PSD2 transaction ids match camt.053 references at each Dutch bank.
+- Whether a vereniging's account, often with two signatories, can grant AIS consent online at each bank, or needs extra signing authority (Enable Banking says so for some Rabobank corporate accounts, 2.3).
 - Rabobank, ABN AMRO and ING pages were read from search results only; rabobank.nl and developer.abnamro.com refused automated fetches.
 - The DNB Q&A is from 2019; it was read through a fetch tool because dnb.nl refused curl. Whether DNB still holds it was not confirmed with DNB.

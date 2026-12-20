@@ -1515,7 +1515,7 @@ const en: Messages = {
         noticeAll: 'Notice to every association',
         noticeTitle: (name: string) => `Notice to ${name}`,
         noticeAllTitle: 'Notice to every association',
-        noticeLine: 'The board and the general address receive it by e-mail.',
+        noticeLine: 'The board and the general e-mail address of the association receive it by e-mail.',
         noticeSubject: 'Subject',
         noticeBody: 'Message',
         noticeSend: 'Send',
@@ -2043,7 +2043,6 @@ const en: Messages = {
     vereniging: {
         name: 'Name',
         kvk: 'KvK number',
-        notices: 'Address for notices',
         noKvk: 'No KvK number',
         kvkWhy: 'Is the KvK number wrong?',
         kvkAdd: 'Add the KvK number',

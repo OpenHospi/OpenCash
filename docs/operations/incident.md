@@ -5,37 +5,39 @@
 
 This is the server side of `docs/legal/procedure-datalekken.md`. The
 procedure says who decides and who is told; this page says what the person
-with root on the server does. Write every step you take, with its time,
+with root on the servers does. Write every step you take, with its time,
 into the incident record the procedure opens.
 
 ## 1. Keep the traces
 
 Before you change anything, copy what would otherwise rotate away into a
-folder only root can read, for example `/root/incident-<date>/`:
+folder only root can read, for example `/root/incident-<date>/`, on each
+server:
 
-- the nginx access and error logs, kept 14 days
-  (`/etc/logrotate.d/nginx`);
-- the journal of every OpenCash unit:
-  `journalctl -u 'opencash-*' -u openbao.service -u backup.service --since <date>`;
-- the OpenBao audit log (`/etc/logrotate.d/openbao`), in which values are
-  HMAC'd;
-- the admin audit chain, from the database (`docs/ARCHITECTURE.md` 4.1).
+- **The app server:** the nginx access and error logs, kept 14 days
+  (`/etc/logrotate.d/nginx`), and the journal of every OpenCash unit:
+  `journalctl -u 'opencash-*' -u backup.service -u key-deletion.service --since <date>`.
+- **The OpenBao server:** the journal of `openbao.service`, and the OpenBao
+  audit log `/var/log/openbao/audit.log`, kept 90 days
+  (`/etc/logrotate.d/openbao`), in which values are HMAC'd.
+- **The database:** the admin audit chain (`docs/ARCHITECTURE.md` 4.1).
 
-Copy nothing of a vereniging's books there. Do not start a deletion of any
+Copy nothing of a vereniging's books there. Start no deletion of any
 vereniging the incident may touch (`docs/legal/procedure-vorderingen.md`,
 section 1, applies the same way).
 
 ## 2. Stop it
 
-Pick what fits; each links to the runbook that already describes it.
+Pick what fits; each links to the runbook that describes it.
 
 | What leaked or may have | Step |
 |---|---|
-| An admin's Google account | Suspend the account in the stichting's Google Workspace and sign it out of every session there. Admin sessions in OpenCash are short (`docs/ARCHITECTURE.md` 4.3), and the admin audit chain shows what the account did. |
+| An admin's Google account | Suspend the account in the stichting's Google Workspace and sign it out of every session there. Admin sessions in OpenCash are short (`docs/ARCHITECTURE.md` 4.4), and the admin audit chain shows what the account did. |
 | The app's OpenBao token | Write a new token with the `opencash-app` policy and revoke the old one (`docs/operations/openbao.md`, "The app's token"). |
 | The backup's OpenBao token or the backup passphrase | Replace it; `deploy/hetzner/README.md`, "Secrets and where they live", says where it lives. |
 | A vereniging's data key, or its ciphertext together with the means to unwrap it | `keys:replace <vereniging>` (`docs/operations/openbao.md`, "Rotating a vereniging's keys"). |
-| The whole server | Stop the services (`systemctl stop opencash-web opencash-queue opencash-congressus opencash-schedule.timer`), and build a new server from a backup (`deploy/hetzner/README.md`, "Restore"). The unseal key never comes from a backup (`docs/operations/openbao.md`, "The unseal key"). |
+| The app server | Stop the services and the daily deletion (`systemctl stop opencash-web opencash-queue opencash-congressus opencash-schedule.timer opencash-schedule key-deletion.timer`), and build a new server from a backup (`deploy/hetzner/README.md`, "Restore"). |
+| The OpenBao server | Restore it on a new server (`docs/operations/openbao.md`, "Restore runbook"). The unseal key never comes from a backup (`docs/operations/openbao.md`, "The unseal key"). |
 | A database password or the TLS key | Replace it; `deploy/hetzner/README.md`, "Secrets and where they live", says where it lives. |
 
 ## 3. Check what changed
@@ -45,8 +47,8 @@ Pick what fits; each links to the runbook that already describes it.
   (`deploy/hetzner/README.md`, "Restore"). A broken chain names the first
   record that does not match.
 - The monthly restore test checks that every journal entry balances
-  (`opencash-restore-test`); run `restore-test.service` by hand to check
-  the newest backup now (`systemctl start restore-test.service`).
+  (`opencash-restore-test`); run it now on the newest backup with
+  `systemctl start restore-test.service`.
 
 ## 4. A notice from a sub-processor
 
@@ -57,5 +59,5 @@ Sentry DPA 5.1.0, §4.2). Forward it to <privacy@opencash.nl> at once; the
 
 ## 5. After
 
-Write what you did and what you found into the incident record, then
-file an issue for each change the incident shows is needed.
+Write what you did and what you found into the incident record, then file
+an issue for each change the incident shows is needed.
