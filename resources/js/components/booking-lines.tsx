@@ -135,12 +135,6 @@ export function NoSubCell() {
 }
 
 /**
- * Whether the labels of the fields of a line show: on a compact line only on the first one, never under
- * the column headers. Every field is still named by its column and the line.
- */
-export const lineLabel = (index: number) => (index === 0 ? '@3xl:sr-only' : 'sr-only');
-
-/**
  * One line: a row under the column headers when the form has the width, otherwise a compact block of
  * two or three fields a row under a header with "Regel 2" and the remove button.
  */

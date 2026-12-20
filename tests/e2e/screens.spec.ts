@@ -262,11 +262,11 @@ test('a compact line shows a subkostenplaats only under a kostenplaats that has 
     const kostenplaats = await page.getByRole('combobox', { name: 'Kostenplaats Regel 1', exact: true }).boundingBox();
     const under = await sub(1).boundingBox();
     expect(under && kostenplaats && under.y > kostenplaats.y + kostenplaats.height).toBe(true);
-    // Only the first line shows its labels.
+    // Every compact line shows its labels.
     const shown = await page
         .locator('label', { hasText: /^Categorie$/ })
         .evaluateAll((labels) => labels.filter((label) => label.getBoundingClientRect().height > 1).length);
-    expect(shown).toBe(1);
+    expect(shown).toBe(3);
 
     const second = page.getByRole('combobox', { name: 'Kostenplaats Regel 2', exact: true });
     await second.fill('310');

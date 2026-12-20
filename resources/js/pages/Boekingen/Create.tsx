@@ -22,7 +22,6 @@ import {
     LineFooter,
     LineHeader,
     LineRow,
-    lineLabel,
     NoSubCell,
     SimpleSelect,
     SubCell,
@@ -682,14 +681,13 @@ function Money({
                     const named = (column: string) => `${id}-${column} ${rowId}-name`;
                     const path = (name: string) => `lines.${index}.${name}`;
                     const proposed = proposal(row);
-                    const labels = lineLabel(index);
                     const amount = (
                         <LineCell span={btw ? 'third' : 'thirdEndTop'}>
                             <AmountInput
                                 name={`lines[${index}][cents]`}
                                 defaultCents={row.cents ?? undefined}
                                 label={amountLabel}
-                                labelClassName={labels}
+                                labelClassName="@3xl:sr-only"
                                 labelledBy={named('amount')}
                                 error={
                                     error(path('cents')) ??
@@ -716,7 +714,7 @@ function Money({
                                 <AccountSearch
                                     name={`lines[${index}][account]`}
                                     label={n.category}
-                                    labelClassName={labels}
+                                    labelClassName="@3xl:sr-only"
                                     labelledBy={named('category')}
                                     accounts={categories}
                                     defaultNumber={row.account || undefined}
@@ -729,7 +727,7 @@ function Money({
                                     id={`${id}-kostenplaats-${row.key}`}
                                     name={`lines[${index}][kostenplaats]`}
                                     label={t.common.kostenplaats}
-                                    labelClassName={labels}
+                                    labelClassName="@3xl:sr-only"
                                     labelledBy={named('kostenplaats')}
                                     items={kostenplaatsen}
                                     defaultValue={row.kostenplaats}
@@ -745,7 +743,7 @@ function Money({
                                         kostenplaats={row.kostenplaats}
                                         subkostenplaatsen={subkostenplaatsen}
                                         defaultValue={row.subkostenplaats}
-                                        labelClassName={labels}
+                                        labelClassName="@3xl:sr-only"
                                         labelledBy={named('subkostenplaats')}
                                         onNew={() => onNewSubkostenplaats(row.kostenplaats)}
                                     />
@@ -760,7 +758,7 @@ function Money({
                                         <SimpleSelect
                                             id={`${id}-btw-${row.key}`}
                                             label={n.btw}
-                                            labelClassName={labels}
+                                            labelClassName="@3xl:sr-only"
                                             labelledBy={named('btw')}
                                             items={btwItems}
                                             defaultValue={row.btw}
@@ -784,7 +782,7 @@ function Money({
                                                 name={row.btwTyped ? `lines[${index}][btw_cents]` : undefined}
                                                 defaultCents={(row.btwTyped ? row.btwCents : proposed) ?? undefined}
                                                 label={n.btwAmount}
-                                                labelClassName={labels}
+                                                labelClassName="@3xl:sr-only"
                                                 labelledBy={named('btwAmount')}
                                                 required={false}
                                                 error={error(path('btw_cents'))}
@@ -1037,7 +1035,6 @@ function Memoriaal({
                     const named = (column: string) => `${tableId}-${column} ${rowId}-name`;
                     const path = (name: string) => `lines.${index}.${name}`;
                     const result = row.kind === 'baten' || row.kind === 'lasten';
-                    const labels = lineLabel(index);
                     return (
                         <LineRow
                             key={row.key}
@@ -1054,7 +1051,7 @@ function Memoriaal({
                                 <AccountSearch
                                     name={`lines[${index}][account]`}
                                     label={n.account}
-                                    labelClassName={labels}
+                                    labelClassName="@3xl:sr-only"
                                     labelledBy={named('account')}
                                     accounts={accounts}
                                     defaultNumber={row.account || undefined}
@@ -1075,7 +1072,7 @@ function Memoriaal({
                                         id={`${tableId}-kostenplaats-${row.key}`}
                                         name={`lines[${index}][kostenplaats]`}
                                         label={t.common.kostenplaats}
-                                        labelClassName={labels}
+                                        labelClassName="@3xl:sr-only"
                                         labelledBy={named('kostenplaats')}
                                         items={kostenplaatsen}
                                         defaultValue={row.kostenplaats}
@@ -1089,7 +1086,7 @@ function Memoriaal({
                                         id={`${tableId}-relatie-${row.key}`}
                                         name={`lines[${index}][relatie]`}
                                         label={n.relatie}
-                                        labelClassName={labels}
+                                        labelClassName="@3xl:sr-only"
                                         items={relaties}
                                         defaultValue={row.relatie}
                                         optional
@@ -1109,7 +1106,7 @@ function Memoriaal({
                                         kostenplaats={row.kostenplaats}
                                         subkostenplaatsen={subkostenplaatsen}
                                         defaultValue={row.subkostenplaats}
-                                        labelClassName={labels}
+                                        labelClassName="@3xl:sr-only"
                                         labelledBy={named('subkostenplaats')}
                                         onNew={() => onNewSubkostenplaats(row.kostenplaats)}
                                     />
@@ -1121,7 +1118,7 @@ function Memoriaal({
                                 <AmountInput
                                     name={`lines[${index}][debit]`}
                                     label={n.debit}
-                                    labelClassName={labels}
+                                    labelClassName="@3xl:sr-only"
                                     labelledBy={named('debit')}
                                     required={false}
                                     defaultCents={row.debit || undefined}
@@ -1140,7 +1137,7 @@ function Memoriaal({
                                 <AmountInput
                                     name={`lines[${index}][credit]`}
                                     label={n.credit}
-                                    labelClassName={labels}
+                                    labelClassName="@3xl:sr-only"
                                     labelledBy={named('credit')}
                                     required={false}
                                     defaultCents={row.credit || undefined}
