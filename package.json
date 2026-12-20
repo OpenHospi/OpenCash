@@ -15,7 +15,8 @@
         "check": "vp check",
         "check:fix": "vp check --fix",
         "test": "vp test run",
-        "test:e2e": "playwright test"
+        "test:e2e": "playwright test",
+        "screenshots:manual": "OPENCASH_MANUAL_SCREENSHOTS=1 playwright test manual-screenshots --project light"
     },
     "dependencies": {
         "@base-ui/react": "1.9.0",

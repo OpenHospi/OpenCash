@@ -5,6 +5,8 @@
 
 Everyone with a role reads the reports under **Reports**. Each report shows the financial year you choose at the top right, and where it can, the year before beside it.
 
+![The Balance sheet report](/screenshots/en/rapporten.webp)
+
 - **General ledger:** every account. Click an account for its entries with opening and closing balance. There you can choose a month or one cost centre, and hide corrected entries.
 - **Trial balance:** the balance of every account, debit and credit.
 - **Balance sheet:** the assets and liabilities at the end of the year. An overdrawn bank account counts as a liability.

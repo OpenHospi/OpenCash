@@ -5,6 +5,8 @@
 
 De beginbalans zet de saldi van het vorige boekjaar in OpenCash, zodat je eerste boekjaar met de goede bedragen begint. De penningmeester voert hem één keer in, voor het eerste boekjaar.
 
+![De beginbalans invullen](/screenshots/nl/beginbalans.webp)
+
 1. Open **Boekingen** en kies **Beginbalans**. De knop staat in het eerste boekjaar.
 2. Vul per balansrekening het **Beginsaldo** in, zoals het op de balans van vorig jaar staat. Laat een rekening zonder saldo leeg.
 3. Kijk onderaan naar het **Totaal**. Je kunt pas boeken als debet en credit gelijk zijn; OpenCash toont dan **In balans**.
@@ -25,5 +27,3 @@ Kwam je boekhouding uit een ander pakket, lees dan de XML Auditfile Financieel (
 5. Kies **Koppeling bevestigen en boeken**.
 
 De beginbalans komt dan uit het bestand. Bij een overstap midden in het jaar blijven de boekingen van vóór de overstap als historie staan en boekt OpenCash vanaf de eerste dag. Klopt het bestand niet, kies dan **Bestand verwijderen** en begin opnieuw. Het bestand zelf gaat mee in de [export](./export-en-opzeggen.md) van dat boekjaar.
-
-![De beginbalans invullen](/screenshots/beginbalans.png)

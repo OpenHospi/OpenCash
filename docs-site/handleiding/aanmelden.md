@@ -13,6 +13,8 @@ Een bestuurslid meldt de vereniging aan op [opencash.nl/aanmelden](https://openc
 4. **Code invullen:** vul de code van 6 cijfers uit de e-mail in.
 5. **Passkey:** maak je passkey aan. Je bent nu de eerste penningmeester.
 
+![De eerste stap van het aanmelden](/screenshots/nl/aanmelden.webp)
+
 Gebruikt je vereniging OpenCash al, dan zegt de pagina dat. Vraag dan de penningmeester of een ander bestuurslid om een uitnodiging.
 
 ## De controle door het OpenCash-team

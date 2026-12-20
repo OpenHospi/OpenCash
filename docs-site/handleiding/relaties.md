@@ -11,6 +11,8 @@ Onder **Relaties** staan de leden, leveranciers, sponsors en anderen met wie de 
 2. Vul de **Naam** in, kies de **Soort** (Lid, Leverancier, Sponsor of Overig) en vul eventueel het **IBAN** in.
 3. Kies **Opslaan**.
 
+![De pagina Relaties met een sponsor](/screenshots/nl/relaties.webp)
+
 Met een IBAN herkent [Te verwerken](./te-verwerken.md) de relatie aan haar bankregels. Een bankregel van een onbekend IBAN maak je daar met één klik tot relatie. Met een [Congressus](./congressus.md)-koppeling komen de leden vanzelf binnen, met hun lidnummer en IBAN.
 
 ## Wat openstaat

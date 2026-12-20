@@ -13,6 +13,8 @@ Under **Fixed asset settings** the treasurer sets the **Capitalisation threshold
 
 First book the purchase, with Money out or through To process, on an asset account such as Inventaris. The line then shows under **Not an asset yet**.
 
+![The Fixed assets page](/screenshots/en/vaste-activa.webp)
+
 1. Choose **Make asset** at the line.
 2. Enter the name and choose the **Kind**, the **Cost centre**, the **Useful life in years** and the **Residual value**.
 3. When the association is liable for btw, enter the **VAT on the purchase** and **Of which deducted**. That is needed for the VAT adjustment.

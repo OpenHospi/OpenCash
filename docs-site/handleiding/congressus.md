@@ -15,6 +15,8 @@ Beide stelt de penningmeester in, nadat het OpenCash-team de vereniging heeft go
 1. Maak in Congressus Manager een eigen gebruiker voor OpenCash, in een eigen gebruikersgroep die alleen mag bekijken: Leden en de verkoopfacturen. Maak daarvoor een API-sleutel aan (zie [Toegang tot de Congressus API](https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api)).
 2. Open in OpenCash **Instellingen**, **Koppelingen**, kies bij Congressus **Koppelen** en plak de **API-sleutel**.
 
+![Congressus onder Koppelingen](/screenshots/nl/congressus.webp)
+
 OpenCash controleert de sleutel bij Congressus, bewaart hem versleuteld en toont hem niet meer. Met **Vervangen** zet je een nieuwe sleutel, met **Ontkoppelen** vergeet OpenCash hem. Is de sleutel verlopen, dan zegt de pagina dat; verleng hem in Congressus Manager en sla hem opnieuw op.
 
 ## Leden

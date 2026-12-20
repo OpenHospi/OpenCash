@@ -11,6 +11,8 @@ Under **Relations** are the members, suppliers, sponsors and others the associat
 2. Enter the **Name**, choose the **Kind** (Member, Supplier, Sponsor or Other) and optionally enter the **IBAN**.
 3. Choose **Save**.
 
+![The Relations page with a sponsor](/screenshots/en/relaties.webp)
+
 With an IBAN, [To process](./to-process.md) recognises the relation by its bank lines. A bank line from an unknown IBAN becomes a relation there with one click. With a [Congressus](./congressus.md) connection the members come in by themselves, with their member number and IBAN.
 
 ## What is open
