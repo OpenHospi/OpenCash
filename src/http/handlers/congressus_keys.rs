@@ -37,7 +37,8 @@ pub async fn store(
                 CongressusError::Unreachable(_)
                 | CongressusError::Failed(_)
                 | CongressusError::RateLimited(_)
-                | CongressusError::Unreadable,
+                | CongressusError::Unreadable
+                | CongressusError::Gate(_),
             ) => {
                 invalid!(key => "congressusUnreachable")
             }

@@ -116,9 +116,13 @@ export default function CongressusRoles({
     return (
         <SettingsLayout
             title={t.settings.vereniging.title}
-            crumbs={[{ href: '/settings/users', label: t.settings.vereniging.sections.gebruikers }]}
+            crumbs={[
+                { href: '/settings/users', label: t.settings.vereniging.sections.gebruikers },
+                { label: t.congressusRoles.title },
+            ]}
             sections={sections}
             current="/settings/users"
+            wide
             action={
                 canMap &&
                 connected && (
@@ -191,26 +195,23 @@ export default function CongressusRoles({
                 </Alert>
             )}
 
-            <Table>
-                <TableCaption className="text-left text-base font-medium text-foreground caption-top">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        {t.congressusRoles.proposals}
-                        {proposals.filter(decides).length > 1 && (
-                            <Button
-                                size="sm"
-                                onClick={() => router.post('/settings/users/role-proposals/confirmation')}
-                            >
-                                <CheckCheckIcon data-icon="inline-start" />
-                                {t.congressusRoles.confirmAll}
-                            </Button>
-                        )}
-                    </div>
-                </TableCaption>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="proposals" className="text-base font-medium">
+                    {t.congressusRoles.proposals}
+                </h3>
+                {proposals.filter(decides).length > 1 && (
+                    <Button size="sm" onClick={() => router.post('/settings/users/role-proposals/confirmation')}>
+                        <CheckCheckIcon data-icon="inline-start" />
+                        {t.congressusRoles.confirmAll}
+                    </Button>
+                )}
+            </div>
+            <Table aria-labelledby="proposals">
                 <TableHeader>
                     <TableRow>
                         <TableHead>{t.common.name}</TableHead>
-                        <TableHead>{t.congressusRoles.kind}</TableHead>
-                        <TableHead>{t.congressusRoles.since}</TableHead>
+                        <TableHead className="hidden sm:table-cell">{t.congressusRoles.kind}</TableHead>
+                        <TableHead className="hidden sm:table-cell">{t.congressusRoles.since}</TableHead>
                         <TableHead className="text-right">
                             <span className="sr-only">{t.congressusRoles.confirm}</span>
                         </TableHead>
@@ -254,7 +255,7 @@ export default function CongressusRoles({
                     )}
                     {mappings.map((mapping) => (
                         <TableRow key={mapping.id}>
-                            <TableCell className="font-medium">
+                            <TableCell className="font-medium whitespace-normal">
                                 {mapping.label}
                                 <Badge variant="outline" className="ml-2">
                                     {mapping.folder ? t.congressusRoles.folder : t.congressusRoles.group}
@@ -298,8 +299,9 @@ function ProposalRow({ proposal, decides }: { proposal: Proposal; decides: boole
 
     return (
         <TableRow>
-            <TableCell className="font-medium">
+            <TableCell className="font-medium whitespace-normal">
                 {proposal.name}
+                <span className="block font-normal text-muted-foreground sm:hidden">{t.roles[proposal.kind]}</span>
                 {!proposal.known && (
                     <Badge variant="outline" className="ml-2">
                         {t.congressusRoles.invite}
@@ -311,11 +313,13 @@ function ProposalRow({ proposal, decides }: { proposal: Proposal; decides: boole
                     </Badge>
                 )}
             </TableCell>
-            <TableCell>{t.roles[proposal.kind]}</TableCell>
-            <TableCell>{proposal.startsOn ? format.date(proposal.startsOn) : ''}</TableCell>
-            <TableCell className="text-right">
+            <TableCell className="hidden sm:table-cell">{t.roles[proposal.kind]}</TableCell>
+            <TableCell className="hidden sm:table-cell">
+                {proposal.startsOn ? format.date(proposal.startsOn) : ''}
+            </TableCell>
+            <TableCell className="pr-0 text-right whitespace-normal sm:pr-2">
                 {decides && (
-                    <div className="flex flex-wrap items-end justify-end gap-2">
+                    <div className="flex flex-col items-end gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                         {kascommissie && (
                             <DatePicker
                                 name={`appointed_on_${proposal.id}`}

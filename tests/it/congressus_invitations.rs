@@ -452,6 +452,8 @@ async fn an_unreachable_congressus_shows_why_and_invites_nobody(app: Application
         (client::response().status(500).json(json!({})), "congressusUnreachable"),
     ] {
         let _http = congressus_with(answer);
+        // The gate holds the vereniging's requests back until the last `Retry-After` has passed.
+        app.travel(1.minutes());
         as_user(app.get(format!("{PAGE}?status=1")), a, &pen)
             .await
             .assert_ok()

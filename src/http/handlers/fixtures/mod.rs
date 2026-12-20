@@ -448,6 +448,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             "canSkip": writes(role),
         })
     });
+    let commissies = kostenplaatsen::commissies()?;
     let ledger = (reads_ledger(role) && role != "kascommissie").then(|| {
         if empty {
             return json!({
@@ -481,7 +482,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 "budget": { "booked": 502590, "total": 870000, "percent": 57, "near": 0, "over": 0 },
             },
             "todo": todo,
-            "commissies": kostenplaatsen::commissies(),
+            "commissies": commissies,
             "entries": [
                 entry(25, "2026-0025", "2026-10-03", "Drukwerk almanak", "Almanakcommissie", 25400),
                 entry(23, "2026-0023", "2026-10-02", "Contributie oktober", "Algemeen", 312500),

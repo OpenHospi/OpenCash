@@ -151,7 +151,8 @@ ufw allow 443/tcp
 ufw --force enable
 
 # Enabled during boot, a timer would wait for the next boot to start; --now starts it now.
-systemctl enable opencash-ssr.service opencash-web.service opencash-queue.service
+systemctl enable opencash-ssr.service opencash-web.service opencash-queue.service \
+  opencash-congressus.service
 systemctl enable --now opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer \
   backup-new-key.timer restore-test.timer key-deletion.timer
 systemctl restart ssh

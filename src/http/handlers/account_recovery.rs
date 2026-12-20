@@ -8,8 +8,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::http::handlers::account_recovery_code;
-use crate::models::Locale;
-use crate::models::{Recovery, User, Vereniging};
+use crate::models::Recovery;
 
 pub(crate) const RECOVERY: &str = "account_recovery";
 
@@ -29,26 +28,10 @@ pub async fn show() -> Page {
     inertia::render("Auth/Recover", props! {})
 }
 
-/// Starts the recovery at every vereniging of the address and goes on to the e-mailed code, whether
-/// or not the address is known and a recovery code matched.
+/// Starts the recovery and goes on to the e-mailed code, whether or not the address is known and a
+/// recovery code matched.
 pub async fn store(session: Session, Valid(input): Valid<StartRecovery>) -> laravel::Result<Redirect> {
-    let locale = session.get::<Locale>("locale").unwrap_or_default();
-    let mut started: Option<Recovery> = None;
-    for user in User::signing_in(&input.email).await? {
-        let id = user.vereniging_id;
-        let vereniging = id.scope(async || Vereniging::find_or_fail(id).await).await?;
-        let recovery = Recovery::start(&vereniging, &input.email, &input.code, locale).await?;
-        if recovery.matched() {
-            started = Some(recovery);
-            break;
-        }
-        started.get_or_insert(recovery);
-    }
-    let recovery = match started {
-        Some(recovery) => recovery,
-        None => Recovery::unknown()?,
-    };
-    session.put(RECOVERY, recovery);
+    session.put(RECOVERY, Recovery::start(&input.email, &input.code).await?);
 
     Ok(redirect!(account_recovery_code::show))
 }

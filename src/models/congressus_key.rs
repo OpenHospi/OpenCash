@@ -61,7 +61,7 @@ impl CongressusKey {
     /// [`crate::encryption::KeyError`] and the database's error.
     pub async fn save(actor: &User, key: String, source: &str) -> laravel::Result<Self> {
         actor.authorize(IntegrationPolicy::connect, ()).await?;
-        let congressus = Congressus::new(key);
+        let congressus = Congressus::new(actor.vereniging_id, key);
         congressus.check().await?;
         let vereniging = actor.vereniging_id;
         let existing = Self::query()
@@ -141,7 +141,7 @@ impl CongressusKey {
         )
         .await?;
 
-        Ok(Congressus::new(key))
+        Ok(Congressus::new(self.vereniging_id, key))
     }
 
     /// Records how a sync of `vereniging` ended; `refused` is none when the sync read no page.
