@@ -15,7 +15,10 @@ use crate::models::{McpGrant, McpGrantId, User};
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let connections = McpGrant::connected(user.vereniging_id, Some(user.id)).await?;
 
-    Ok(inertia::render("Account/Apps", props! { connections, endpoint => crate::mcp::resource() }))
+    Ok(inertia::render(
+        "Account/Apps",
+        props! { connections, endpoint => crate::mcp::resource() },
+    ))
 }
 
 /// Ends a connected client: the user's own, or any as the penningmeester.

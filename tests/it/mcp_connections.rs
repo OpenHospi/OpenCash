@@ -62,7 +62,13 @@ async fn connect(id: VerenigingId, user: &User, name: &str) -> laravel::Result<C
     .await?
     .expect("tokens");
     let grant = id
-        .scope(async || Ok(McpGrant::query().order_by(McpGrant::id.desc()).first_or_fail().await?.id))
+        .scope(async || {
+            Ok(McpGrant::query()
+                .order_by(McpGrant::id.desc())
+                .first_or_fail()
+                .await?
+                .id)
+        })
         .await?;
 
     Ok(Connected {
@@ -87,7 +93,7 @@ async fn refresh(connected: &Connected) -> laravel::Result<Result<(), OAuthError
 }
 
 async fn switch(app: &Application, cast: &Cast, user: &User, on: bool) -> TestResponse {
-    as_user(app.put(SWITCH).json(&json!({ "on": on })), cast.id, user).await
+    as_user(app.put(SWITCH).json(json!({ "on": on })), cast.id, user).await
 }
 
 async fn enabled(id: VerenigingId) -> laravel::Result<bool> {

@@ -79,7 +79,13 @@ export default function Mcp({ integration, details, canEdit }: Props) {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive" onClick={() => save(false)}>
+                        <AlertDialogAction
+                            variant="destructive"
+                            onClick={() => {
+                                setConfirming(false);
+                                save(false);
+                            }}
+                        >
                             {m.off}
                         </AlertDialogAction>
                     </AlertDialogFooter>
