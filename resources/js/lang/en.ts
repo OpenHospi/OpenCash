@@ -1253,7 +1253,7 @@ const en: Messages = {
         role: 'Your role on the board',
         yearStart: 'Start of the financial year',
         yearStartHint: 'Look in the statutes.',
-        address: 'Role address for notices',
+        address: 'General e-mail address of the association',
         accept: 'I am authorised to represent the association in this and accept the processing agreement and the terms of use on its behalf.',
         lookup: 'Search',
         withoutKvk: 'Continue without a KvK number',
@@ -1271,7 +1271,8 @@ const en: Messages = {
         btwHint: 'Does your association file btw returns? Check with the Belastingdienst.',
         yes: 'Yes',
         no: 'No',
-        addressHint: 'This board address gets the notices about retention and deletion.',
+        addressHint:
+            'An address of the association, such as board@ or info@, not of one person. It gets the important notices, also after a change of board.',
         free: 'Free, forever',
         motto: 'Voor studenten, door studenten.',
         points: [

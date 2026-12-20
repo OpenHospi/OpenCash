@@ -64,7 +64,7 @@ test('a new vereniging signs up through the wizard and waits for the review', as
         .click();
     await expect(date).not.toHaveText('Kies een datum');
     await page.getByRole('radio', { name: 'Nee' }).click();
-    await page.getByLabel('Rol-adres voor meldingen').fill('bestuur@example.test');
+    await page.getByLabel('Algemeen e-mailadres van de vereniging').fill('bestuur@example.test');
     // The server names each field to fix; fixing one clears only its own error.
     await page.getByRole('button', { name: 'Volgende' }).click();
     const kindError = page.getByText('Kies de soort vereniging.');
