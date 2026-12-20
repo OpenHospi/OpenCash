@@ -22,7 +22,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, BoekjaarId, JournalEntryId, KostenplaatsId, LedgerPolicy, User, UserId, VerenigingId,
+    AuditAction, AuditRecord, BoekjaarId, BtwPlicht, BtwStatus, JournalEntryId, KostenplaatsId, LedgerPolicy, User,
+    UserId, VerenigingId,
 };
 
 pub use booking::{DepreciationProposal, Disposal, ProposedLine};
@@ -68,6 +69,9 @@ pub enum AssetError {
     #[error("the asset is disposed of or written off in a booked entry")]
     #[status(422)]
     Kept,
+    #[error("a btw-plichtige vereniging states the btw on the purchase and the part deducted")]
+    #[status(422)]
+    BtwRequired,
 }
 
 /// A fixed asset of a vereniging.
@@ -120,8 +124,10 @@ pub struct NewAsset {
     pub kostenplaats: KostenplaatsId,
     pub life_years: i16,
     pub residual: i64,
-    pub btw: i64,
-    pub btw_deducted: i64,
+    /// The voorbelasting on the purchase and the part of it deducted; a btw-plichtige vereniging
+    /// states both, for another they are zero.
+    pub btw: Option<i64>,
+    pub btw_deducted: Option<i64>,
     /// For a line of the beginbalans, which holds what is left of older purchases.
     pub opening: Option<Opening>,
 }
@@ -176,6 +182,16 @@ impl Asset {
             (true, None) => return Err(AssetError::OpeningExceeded.into()),
             (false, Some(_)) => return Err(AssetError::NotAnAssetLine.into()),
         };
+        // NOTE: Uitvoeringsbeschikking OB 1968 art. 13: the herziening needs the voorbelasting
+        // of a btw-plichtige vereniging, so it is stated, never assumed.
+        let (btw, btw_deducted) = if BtwStatus::plichtig_on(vereniging, booked_on).await? {
+            match (asset.btw, asset.btw_deducted) {
+                (Some(btw), Some(deducted)) => (btw, deducted),
+                _ => return Err(AssetError::BtwRequired.into()),
+            }
+        } else {
+            (asset.btw.unwrap_or(0), asset.btw_deducted.unwrap_or(0))
+        };
         // The id comes first, because it is bound into the ciphertext.
         let id = db::query!("SELECT nextval('assets_id_seq')")
             .scalar::<AssetId>()
@@ -199,8 +215,8 @@ impl Asset {
             residual: Cents::new(asset.residual)?,
             life_years: asset.life_years,
             depreciated_before: Cents::new(depreciated_before)?,
-            btw: Cents::new(asset.btw)?,
-            btw_deducted: Cents::new(asset.btw_deducted)?,
+            btw: Cents::new(btw)?,
+            btw_deducted: Cents::new(btw_deducted)?,
             made_by: actor.id,
             disposed_on: None,
             proceeds: None,
@@ -257,6 +273,52 @@ impl Asset {
                 && letters.next().is_some_and(|c| c.is_ascii_uppercase())
                 && letters.all(|c| c.is_ascii_lowercase())
         })
+    }
+
+    /// Whether an account with RGS code `rgs_code` holds the small purchases of inventaris booked
+    /// as costs at once (RGS `WBedEemKai`, Kleine aanschaffingen).
+    pub fn on_small_purchases(rgs_code: &str) -> bool {
+        rgs_code.starts_with("WBedEemKai")
+    }
+
+    /// Returns whether the vereniging was btw-plichtig on the date of debit line `line` (for the
+    /// beginbalans, whose purchases predate OpenCash: ever btw-plichtig), and the
+    /// voorbelasting its entry booked when the line is the entry's only purchase, so an asset
+    /// made of it takes that btw; `None` when the entry holds more purchases.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a `404` for a line of another vereniging.
+    pub async fn btw_of_line(vereniging: VerenigingId, line: i64) -> laravel::Result<(bool, Option<Cents>)> {
+        let found = db::query!(
+            "SELECT e.booked_on, e.opening,
+                    count(*) FILTER (WHERE o.id <> l.id AND o.amount > 0 AND a.rgs_code <> 'BSchBepBoo') = 0 AS alone,
+                    coalesce(sum(o.amount) FILTER (WHERE o.amount > 0 AND a.rgs_code = 'BSchBepBoo'), 0)::bigint AS btw
+               FROM journal_lines l
+               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+               JOIN journal_lines o ON o.vereniging_id = l.vereniging_id AND o.journal_entry_id = l.journal_entry_id
+               JOIN accounts a ON a.vereniging_id = o.vereniging_id AND a.id = o.account_id
+              WHERE l.vereniging_id = {vereniging} AND l.id = {line}
+              GROUP BY e.booked_on, e.opening"
+        )
+        .select_as::<LineBtw>()
+        .await?;
+        let LineBtw {
+            booked_on,
+            opening,
+            alone,
+            btw,
+        } = *found.first().or_abort(404)?;
+        let plichtig = if opening {
+            BtwStatus::query()
+                .filter(BtwStatus::vereniging_id.eq(vereniging) & BtwStatus::status.eq(BtwPlicht::BtwPlichtig))
+                .exists()
+                .await?
+        } else {
+            BtwStatus::plichtig_on(vereniging, booked_on).await?
+        };
+
+        Ok((plichtig, alone.then_some(btw)))
     }
 
     /// Decrypts the name.
@@ -326,6 +388,14 @@ impl Asset {
 
         AuditRecord::write(Some(actor.id), AuditAction::AssetSettingsSet, id.into(), None).await
     }
+}
+
+#[derive(Clone, Copy, db::FromRow)]
+struct LineBtw {
+    booked_on: Date,
+    opening: bool,
+    alone: bool,
+    btw: Cents,
 }
 
 #[derive(Clone, Copy, db::FromRow)]

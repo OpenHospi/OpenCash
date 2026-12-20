@@ -15,6 +15,10 @@ For an expense: a receipt, an invoice or a payment.
 2. On each line, enter the **Category** (the expense account), the **Cost centre** and the **Amount**. With **Add line** you split a receipt over more categories or cost centres.
 3. Enter the **Date** and the **Description** and choose **Book**.
 
+When you choose an asset account as the category, such as Inventaris, the booking also makes the fixed asset. Under the line you then see **Asset name**, with the description as the name, and **Years**, from the fixed asset settings. The line needs a cost centre. See [Fixed assets](./fixed-assets.md).
+
+With a capitalisation threshold set, a hint shows under the line: **Below the capitalisation threshold** for a small amount on an asset account, and **Above the capitalisation threshold** for a large amount on Kleine aanschaffingen. The button beside it moves the line to the other account. You may ignore the hint.
+
 ## Money in
 
 The same as Money out, for receipts. Under **Received in**, choose the cash or bank account, and an income account on each line.

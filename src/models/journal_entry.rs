@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use crate::encryption;
 use crate::models::btw_aangifte::is_aangegeven;
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, BoekjaarId, BookingKind, Draft, DraftLine, KostenplaatsId,
-    LedgerPolicy, McpGrantId, RelatieId, SubkostenplaatsId, User, UserId, VerenigingId, relatie,
+    Account, AccountId, Asset, AuditAction, AuditRecord, BoekjaarId, BookingKind, Draft, DraftLine, KostenplaatsId,
+    LedgerPolicy, McpGrantId, NewAsset, RelatieId, SubkostenplaatsId, User, UserId, VerenigingId, relatie,
 };
 
 super::id! {
@@ -88,6 +88,8 @@ pub struct NewEntry {
     opening: bool,
     /// The rule that posts the entry without a click.
     automatic: Option<Automatic>,
+    /// The fixed assets made with the entry, each of the line at its index.
+    assets: Vec<(usize, NewAsset)>,
 }
 
 /// The rule that posted an entry without a click, under the setting the penningmeester turned on;
@@ -135,6 +137,7 @@ impl NewEntry {
             reason: None,
             opening: false,
             automatic: None,
+            assets: Vec::new(),
         })
     }
 
@@ -208,6 +211,12 @@ impl NewEntry {
             line.relatie.get_or_insert(relatie);
         }
         self
+    }
+
+    /// Makes each asset of the line at its index when the entry posts, in the same transaction.
+    #[must_use]
+    pub fn making(self, assets: Vec<(usize, NewAsset)>) -> Self {
+        Self { assets, ..self }
     }
 
     /// Keeps the reason the booker gave for overriding a warning, such as a btw amount that
@@ -317,7 +326,15 @@ impl JournalEntry {
         }
         actor.authorize(LedgerPolicy::book, ()).await?;
 
-        Self::book(actor, source, entry, Link::None).await
+        if entry.assets.is_empty() {
+            return Self::book(actor, source, entry, Link::None).await;
+        }
+        // The entry and its assets are kept together or not at all; boxed, so the rarer path does
+        // not grow every caller's future.
+        Box::pin(db::transaction(async |_| {
+            Self::book(actor, source, entry, Link::None).await
+        }))
+        .await
     }
 
     /// Posts the entry that reverses `original`: the same lines on the other side, on
@@ -562,6 +579,19 @@ impl JournalEntry {
                 error
             }
         })?;
+        if !entry.assets.is_empty() {
+            let ids: Vec<i64> = JournalLine::query()
+                .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.eq(id))
+                .order_by(JournalLine::id)
+                .get()
+                .await?
+                .into_iter()
+                .map(|line| line.id)
+                .collect();
+            for (index, asset) in entry.assets {
+                Box::pin(Asset::make(actor, *ids.get(index).or_abort(500)?, asset)).await?;
+            }
+        }
         AuditRecord::write(Some(actor.id), action, id.into(), Some(source)).await?;
 
         Ok(posted)

@@ -230,6 +230,7 @@ impl CongressusCollection {
             let (debit, credit) = sides(if storno { part } else { part.negated() }, Side::Debit);
             lines.push(BookingLine {
                 relatie,
+                asset: None,
                 ..line(account, debit, credit, None, None, None)
             });
         }

@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::{journal_entries, recurring_bookings};
 use crate::models::Locale;
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankStatement, BankValues,
+    Account, AccountId, Asset, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankStatement, BankValues,
     BtwStatus, Collectable, Declaratie, ForeignLine, InvoiceProposal, LedgerPolicy, LineDetails, MollieConnection,
     MollieInvoice, MollieSettlement, MollieTransaction, Payouts, PontoAccount, PontoConnection, PontoConsent,
     RecurringBooking, UPLOAD, User, VerenigingId, receivables, relatie, today,
@@ -160,6 +160,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,
             subkostenplaatsen => journal_entries::subkostenplaatsen(vereniging).await?,
             relaties => journal_entries::relaties(vereniging).await?,
+            assetSettings => Asset::settings(vereniging).await?,
             pontoConsent => PontoConsent::banner(&user).await?,
         },
     ))
@@ -376,6 +377,8 @@ pub async fn ledger_accounts(vereniging: VerenigingId, english: bool) -> laravel
                 "kind": account.kind,
                 "parked": account.rgs_code == NOG_TE_VERWERKEN,
                 "openItems": relatie::holds_open_items(&account.rgs_code),
+                "asset": Asset::on_asset_account(&account.rgs_code),
+                "small": Asset::on_small_purchases(&account.rgs_code),
             })
         })
         .collect())

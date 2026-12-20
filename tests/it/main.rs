@@ -7,6 +7,7 @@ mod account_postings;
 mod accounts;
 mod admin;
 mod api;
+mod asset_bookings;
 mod asset_schedule;
 mod assets;
 mod audit;

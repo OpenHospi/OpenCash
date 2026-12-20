@@ -233,6 +233,7 @@ impl ForeignLine {
             rubriek: None,
             rgs_mutatie: None,
             relatie: None,
+            asset: None,
         };
         let money_in = !line.amount.starts_with('-');
         let booking = memoriaal(
