@@ -2,7 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
-import { ArrowRightLeftIcon, CircleAlertIcon, CircleCheckIcon, FileDownIcon, FileTextIcon, PackagePlusIcon, ScaleIcon } from 'lucide-react';
+import {
+    ArrowRightLeftIcon,
+    CircleAlertIcon,
+    CircleCheckIcon,
+    FileDownIcon,
+    FileTextIcon,
+    PackagePlusIcon,
+    ScaleIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { type AccountKind, AccountLink, KindBadge } from '@/components/account-link';
