@@ -13,7 +13,10 @@ const port = Number(process.env.E2E_PORT ?? 8123);
 // The journeys create verenigingen with the console command, whose links the server must accept:
 // both sign with this key, name this address and keep sessions in the database.
 process.env.APP_KEY ??= `base64:${randomBytes(32).toString('base64')}`;
-process.env.APP_URL = `http://localhost:${port}`;
+// The site and the app each on their own host, as in production; Chromium and Node resolve
+// *.localhost to the loopback address (RFC 6761 6.3).
+process.env.APP_URL = `http://app.opencash.localhost:${port}`;
+process.env.SITE_URL = `http://opencash.localhost:${port}`;
 process.env.APP_ENV = 'local';
 process.env.SESSION_DRIVER = 'database';
 // The synthetic environment the server shares with scripts/e2e/serve.sh, and the logo it serves itself.
@@ -23,7 +26,7 @@ for (const line of readFileSync('scripts/e2e/server.properties', 'utf8').split('
         process.env[key] = value;
     }
 }
-process.env.MAIL_LOGO_URL = `http://localhost:${port}/mail/opencash-lockup.png`;
+process.env.MAIL_LOGO_URL = `${process.env.APP_URL}/mail/opencash-lockup.png`;
 // Every worker's browser signs in from 127.0.0.1, so the server's limit per address (60 a minute)
 // would count a parallel run as one client and answer 429; each worker gets that limit, and the
 // limit per session stays as it is.
@@ -39,7 +42,7 @@ export default defineConfig({
     failOnFlakyTests: Boolean(process.env.CI),
     reporter: process.env.CI ? 'github' : 'list',
     // WebAuthn binds a passkey to a host name, never an IP address (WebAuthn Level 3, 5.1.3).
-    use: { baseURL: `http://localhost:${port}`, trace: 'on-first-retry' },
+    use: { baseURL: process.env.APP_URL, trace: 'on-first-retry' },
     projects: [
         { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
         { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },

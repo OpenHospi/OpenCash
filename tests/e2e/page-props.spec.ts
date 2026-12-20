@@ -72,7 +72,14 @@ function pageRoutes() {
     if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
     const run = spawnSync(binary, ['route:list', '--json', '-v'], { encoding: 'utf8' });
     expect(run.status, run.stderr).toBe(0);
-    const routes = JSON.parse(run.stdout) as { methods: string[]; uri: string; middleware: string[] }[];
+    const routes = JSON.parse(run.stdout) as {
+        methods: string[];
+        uri: string;
+        domain?: string | null;
+        middleware: string[];
+    }[];
+    // A route on a host of its own (the site, the app) is asked on that host, at the server's port.
+    const { protocol, port } = new URL(process.env.APP_URL ?? '');
 
     return routes
         .filter(
@@ -82,7 +89,7 @@ function pageRoutes() {
                 route.middleware.some((middleware) => middleware.endsWith('::HandleInertiaRequests')),
         )
         .map((route) => ({
-            uri: route.uri,
+            uri: route.domain ? `${protocol}//${route.domain}:${port}${route.uri}` : route.uri,
             signedIn: route.middleware.some((middleware) => middleware.endsWith('::Authenticate')),
         }));
 }

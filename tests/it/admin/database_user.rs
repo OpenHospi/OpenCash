@@ -236,6 +236,7 @@ fn a_server_needs_the_admin_users_own_url() {
                 "postgres://opencash_rekey@db.example.test/opencash?sslmode=verify-full",
             ),
             ("ADMIN_HOST", "admin.example.test"),
+            ("SITE_URL", "https://example.test"),
             ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
             ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
             ("OPENBAO_TOKEN", "t"),

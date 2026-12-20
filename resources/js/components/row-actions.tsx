@@ -8,7 +8,6 @@ import { Fragment, type ReactNode, type RefObject, useRef, useState } from 'reac
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
-    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -27,7 +26,7 @@ export interface RowDialog {
 }
 
 /**
- * One action of a row: a link, a dialog, a command or a switch; `destructive` ones go last.
+ * One action of a row: a link, a dialog or a command; `destructive` ones go last.
  */
 export type RowAction = {
     label: string;
@@ -36,12 +35,7 @@ export type RowAction = {
     disabled?: boolean;
     /** Why the action is off, read with it. */
     hint?: string;
-} & (
-    | { href: string }
-    | { dialog: (props: RowDialog) => ReactNode }
-    | { onSelect: () => void }
-    | { checked: boolean; onCheckedChange: (checked: boolean) => void }
-);
+} & ({ href: string } | { dialog: (props: RowDialog) => ReactNode } | { onSelect: () => void });
 
 /**
  * The actions of one table or list row behind a single ⋯ button, as shadcn's data-table does: the
@@ -56,18 +50,6 @@ export function RowActions({ name, actions }: { name: string; actions: RowAction
 
     const item = (action: RowAction) => {
         const Icon = action.icon;
-        if ('checked' in action) {
-            return (
-                <DropdownMenuCheckboxItem
-                    key={action.label}
-                    checked={action.checked}
-                    onCheckedChange={action.onCheckedChange}
-                    disabled={action.disabled}
-                >
-                    {action.label}
-                </DropdownMenuCheckboxItem>
-            );
-        }
         const common = {
             variant: action.destructive ? ('destructive' as const) : ('default' as const),
             disabled: action.disabled,

@@ -14,7 +14,7 @@ De penningmeester beheert ze bij **Instellingen**, **Kostenplaatsen**. Wie mag b
 
 ![Kostenplaatsen in de instellingen](/screenshots/nl/kostenplaatsen.webp)
 
-Via het menu **...** van een rij kun je een kostenplaats hernoemen, een ander nummer geven, als **Commissie** markeren of met **Actief** uit op inactief zetten. Commissies krijgen een eigen blok op het Overzicht; verder verandert dat vinkje niets. Een inactieve kostenplaats verdwijnt uit de keuzelijsten bij het boeken en blijft in de rapporten. Een kostenplaats die al in een boeking staat, kun je niet verwijderen, alleen op inactief zetten. Met **Tonen** kies je Alle, Actief of Inactief.
+Via het menu **...** van een rij kun je een kostenplaats hernoemen, een ander nummer geven, **Markeren als commissie** (of **Geen commissie meer**) en **Deactiveren** (of **Activeren**). De rij toont **Commissie** of **Inactief** als label. Commissies krijgen een eigen blok op het Overzicht; verder verandert die markering niets. Een inactieve kostenplaats verdwijnt uit de keuzelijsten bij het boeken en blijft in de rapporten. Een kostenplaats die al in een boeking staat, kun je niet verwijderen, alleen deactiveren. Met **Tonen** kies je Alle, Actief of Inactief.
 
 ## Eigen kas- of bankrekening
 

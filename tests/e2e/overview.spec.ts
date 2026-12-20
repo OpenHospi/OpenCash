@@ -20,8 +20,7 @@ test('the overview shows the figures, the commissies and the last entries the se
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link', { name: 'Kostenplaatsen' }).click();
     await page.getByRole('button', { name: 'Acties voor Algemeen' }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Commissie' }).click();
-    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', { name: 'Markeren als commissie' }).click();
     await expect(page.getByRole('rowheader', { name: 'Algemeen Commissie' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Boekingen' }).click();

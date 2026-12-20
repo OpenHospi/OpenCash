@@ -20,7 +20,7 @@ Je ziet vier cijfers. Klik op een cijfer om het rapport erachter te openen.
 - **Te ontvangen:** wat de vereniging nog krijgt. Het opent de Saldibalans met alleen de debiteuren.
 - **Lasten:** alle kosten van het boekjaar. Heeft het boekjaar een [begroting](./begroting.md), dan staat hier **Lasten t.o.v. begroting**: de geboekte lasten tegenover de begrote lasten van de laatste versie, en hoeveel kostenplaatsen bijna op of over budget zijn.
 
-Daaronder staan de **Commissies**: elke kostenplaats met het vinkje Commissie, met haar baten, lasten en saldo. Onder **Te doen** staat wat op je wacht: documenten om te koppelen en je concepten, en voor de penningmeester ook bankregels in Te verwerken en declaraties om te beoordelen. **Laatste boekingen** toont de nieuwste boekingen.
+Daaronder staan de **Commissies**: elke kostenplaats die als commissie is gemarkeerd, met haar baten, lasten en saldo. Onder **Te doen** staat wat op je wacht: documenten om te koppelen en je concepten, en voor de penningmeester ook bankregels in Te verwerken en declaraties om te beoordelen. **Laatste boekingen** toont de nieuwste boekingen.
 
 Heeft het boekjaar nog geen boekingen, dan staat hier de knop **Nieuwe boeking**; daarna vind je hem onder **Boekingen**.
 

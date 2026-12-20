@@ -6,7 +6,11 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
 import { screenshot } from './session';
+import { app } from './hosts';
 import { expectPrimary, withSignupsClosed } from './signups';
+
+// The public site's own host.
+test.use({ baseURL: process.env.SITE_URL });
 
 for (const width of [375, 768]) {
     test(`at ${width} px the site menu opens from a button, traps focus and closes`, async ({ page }, testInfo) => {
@@ -29,10 +33,10 @@ for (const width of [375, 768]) {
         await expect(menu.getByRole('link', { name: 'Veiligheid' })).toHaveAttribute('aria-current', 'page');
         await expect(menu.getByRole('link', { name: 'Functies' })).not.toHaveAttribute('aria-current');
         await expect(menu.getByRole('button', { name: /^Taal kiezen/ })).toBeVisible();
-        await expect(menu.getByRole('link', { name: 'Inloggen' })).toHaveAttribute('href', '/sign-in');
+        await expect(menu.getByRole('link', { name: 'Inloggen' })).toHaveAttribute('href', app('/sign-in'));
         // scripts/e2e/serve.sh opens the signup: the menu links to it as the one primary button.
         const signUp = menu.getByRole('link', { name: 'Vereniging aanmelden' });
-        await expect(signUp).toHaveAttribute('href', '/aanmelden');
+        await expect(signUp).toHaveAttribute('href', app('/aanmelden'));
         await expectPrimary(signUp, true);
         await expectPrimary(menu.getByRole('link', { name: 'Inloggen' }), false);
         expect(await frame.boundingBox()).toEqual(before);

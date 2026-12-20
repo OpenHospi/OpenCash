@@ -27,6 +27,6 @@ If your association signed up without a KvK number, the treasurer and every boar
 2. OpenCash looks the number up and shows the name and place it is registered under at the KVK, next to your association's name. If it is right, choose **Request**. Otherwise choose **Other number**.
 3. The OpenCash team approves or rejects the request. Until then the number shows as requested. The board and the general e-mail address get an e-mail at the request and at the decision.
 
-You cannot request a number the KVK does not know, or one another administration in OpenCash already has. If none of you has access to that administration any more, request a [takeover](https://opencash.nl/overname).
+You cannot request a number the KVK does not know, or one another administration in OpenCash already has. If none of you has access to that administration any more, request a [takeover](https://app.opencash.nl/overname).
 
 If the team rejects the request, you see the reason under **Settings**, **Association** and you request another number. A [certified KvK extract](./signing-up.md#approved-sooner-with-a-kvk-extract) of the requested number moves the request to the front of the queue; upload it through the card on the overview.

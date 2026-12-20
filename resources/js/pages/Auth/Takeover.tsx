@@ -7,6 +7,7 @@ import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { type DragEvent, type ReactNode, useEffect, useState } from 'react';
 
 import { AuthFrame } from '@/components/auth-frame';
+import { useHosts } from '@/components/host-link';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -89,6 +90,7 @@ function Footer({ back, label, processing }: { back: string; label?: string; pro
 /** The vereniging's KvK number, and the applicant's name, address and place in the bestuur. */
 function ApplicantStep({ applicant }: { applicant: Extract<Props, { page: 'applicant' }>['applicant'] }) {
     const t = useMessages();
+    const hosts = useHosts();
     const s = t.signup;
     const roles = (Object.keys(s.roles) as BoardRole[]).map((role) => ({ value: role, label: s.roles[role] }));
     const [role, setRole] = useState<BoardRole | null>(applicant?.board_role ?? null);
@@ -170,7 +172,7 @@ function ApplicantStep({ applicant }: { applicant: Extract<Props, { page: 'appli
                         <p className="mt-6 text-sm text-muted-foreground">
                             {s.privacy}{' '}
                             <a
-                                href="/juridisch/privacyverklaring"
+                                href={`${hosts.site}/juridisch/privacyverklaring`}
                                 className="text-foreground underline underline-offset-4"
                             >
                                 {s.privacyMore}
