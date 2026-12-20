@@ -1,2 +1,1 @@
 - Settings breadcrumbs now read from Instellingen down to the page, such as Instellingen › Koppelingen › Mollie.
-- On Rollen uit Congressus, the proposals table fits the screen, so every button shows whole on a phone and on a laptop.

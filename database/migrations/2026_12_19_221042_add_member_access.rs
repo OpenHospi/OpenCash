@@ -5,18 +5,31 @@ use laravel::db::{self, Transaction};
 
 // The member list is the access list (#995): the Congressus member sync makes a user without a
 // role for each member of the chosen statuses, who signs in through the vereniging's issuer while
-// the switch is on and until the member leaves those statuses.
+// the switch is on and until the member leaves those statuses. A proven domain with its own switch
+// lets the issuer's vouched accounts at that domain in the same way.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("users", |table| {
-            // How the user came in: an invitation, or the Congressus member sync.
+            // How the user came in: an invitation, the Congressus member sync, or a proven domain.
             table.text("admitted_by").default("invitation");
+            // The proven domain that let the user in; gone with the domain.
+            table
+                .foreign_id("sign_in_domain_id")
+                .nullable()
+                .references("sign_in_domains")
+                .null_on_delete();
             // When the member sync last found the member outside the chosen statuses.
             table.timestamp_tz("left_at").nullable();
             table.check(
                 "users_admitted_by_check",
-                db::raw!("admitted_by IN ('invitation', 'congressus')"),
+                db::raw!("admitted_by IN ('invitation', 'congressus', 'domain')"),
             );
+        })
+        .await?;
+    tx.schema()
+        .alter("sign_in_domains", |table| {
+            // "Iedereen met een @domein-account mag declaraties indienen".
+            table.boolean("members_sign_in").default(false);
         })
         .await?;
     tx.schema()

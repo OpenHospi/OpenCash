@@ -48,6 +48,7 @@ interface Domain {
     verified: boolean;
     recordName: string;
     recordValue: string;
+    membersSignIn: boolean;
 }
 
 interface Props {
@@ -70,7 +71,7 @@ export default function Inloggen({ issuer, domains, redirectUri, canEdit }: Prop
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
             <IssuerForm issuer={issuer} redirectUri={redirectUri} canEdit={canEdit} />
             {issuer?.kind === 'congressus' && <IbanPrefill on={issuer.prefillIban} canEdit={canEdit} />}
-            <Domains domains={domains} canEdit={canEdit} />
+            <Domains domains={domains} canEdit={canEdit} admits={issuer?.kind === 'generic'} />
         </SettingsLayout>
     );
 }
@@ -262,7 +263,7 @@ function Disconnect() {
     );
 }
 
-function Domains({ domains, canEdit }: { domains: Domain[]; canEdit: boolean }) {
+function Domains({ domains, canEdit, admits }: { domains: Domain[]; canEdit: boolean; admits: boolean }) {
     const t = useMessages();
     const l = t.inloggen;
     const id = useId();
@@ -282,7 +283,7 @@ function Domains({ domains, canEdit }: { domains: Domain[]; canEdit: boolean }) 
                     {domains.map((domain) => (
                         <Item key={domain.id} variant="outline" size="sm" className="flex-wrap">
                             <ItemContent className="min-w-0">
-                                <ItemTitle>{domain.domain}</ItemTitle>
+                                <ItemTitle className="break-all">{domain.domain}</ItemTitle>
                                 {!domain.verified && canEdit && (
                                     <ItemDescription className="line-clamp-none">
                                         {l.record}
@@ -340,12 +341,41 @@ function Domains({ domains, canEdit }: { domains: Domain[]; canEdit: boolean }) 
                                     </Button>
                                 )}
                             </ItemActions>
+                            {domain.verified && admits && <DomainMembers domain={domain} canEdit={canEdit} />}
                         </Item>
                     ))}
                 </ItemGroup>
             )}
             {canEdit && <AddDomain />}
         </section>
+    );
+}
+
+// A Google Workspace or Entra ID issuer vouches for its accounts at a proven domain (`email_verified`,
+// `hd` or `xms_edov`); with this on they sign in without an invitation (#995).
+function DomainMembers({ domain, canEdit }: { domain: Domain; canEdit: boolean }) {
+    const l = useMessages().inloggen;
+    const id = useId();
+
+    return (
+        <div className="flex basis-full items-center gap-3">
+            <Switch
+                checked={domain.membersSignIn}
+                disabled={!canEdit}
+                aria-labelledby={id}
+                onCheckedChange={(checked) =>
+                    router.put(
+                        `${SETTINGS}/domains/${domain.id}/members`,
+                        { sign_in: checked },
+                        { preserveScroll: true },
+                    )
+                }
+            />
+            <span id={id} className="text-sm">
+                {l.domainMembers(domain.domain)}
+            </span>
+            <Hint text={l.domainMembersHint} />
+        </div>
     );
 }
 

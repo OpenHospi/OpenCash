@@ -5,7 +5,6 @@
 //! 4.4, "Congressus-API").
 
 pub mod collection;
-pub mod groups;
 pub mod invoices;
 pub mod members;
 pub mod money;

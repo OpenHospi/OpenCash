@@ -59,9 +59,10 @@ pub struct BankLine {
     pub possible_duplicate_of: Option<BankLineId>,
     /// The penningmeester's decision on a possible duplicate.
     pub duplicate: Option<Duplicate>,
-    /// What the bank changed in a booked line read through Ponto, which keeps its own values.
+    /// [`BankValues`] the bank gives for a booked line read through Ponto that differ from the
+    /// line's own, which it keeps; encrypted as record `bank_lines/<id>/bank_changes`.
     #[default]
-    pub bank_changes: Option<db::Json<Vec<BankChange>>>,
+    pub bank_changes: Option<Vec<u8>>,
     /// Whether the penningmeester saw [`BankLine::bank_changes`].
     #[default]
     pub bank_changes_seen: bool,
@@ -77,6 +78,49 @@ pub enum BankChange {
     Counterparty,
     /// The texts, the transaction code or the payment references.
     Description,
+}
+
+/// The date, amount and details of a bank line.
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BankValues {
+    pub booked_on: Date,
+    pub cents: Cents,
+    pub details: LineDetails,
+}
+
+impl BankValues {
+    /// The parts in which `other` differs from these values.
+    #[must_use]
+    pub fn changes(&self, other: &Self) -> Vec<BankChange> {
+        let (old, new) = (&self.details, &other.details);
+        [
+            (self.booked_on != other.booked_on, BankChange::Date),
+            (self.cents != other.cents, BankChange::Amount),
+            (
+                (&old.counterparty, &old.iban) != (&new.counterparty, &new.iban),
+                BankChange::Counterparty,
+            ),
+            (
+                (
+                    &old.description,
+                    &old.code,
+                    &old.references,
+                    old.reversal,
+                    &old.return_reason,
+                ) != (
+                    &new.description,
+                    &new.code,
+                    &new.references,
+                    new.reversal,
+                    &new.return_reason,
+                ),
+                BankChange::Description,
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(changed, part)| changed.then_some(part))
+        .collect()
+    }
 }
 
 /// What the penningmeester decided about a possible duplicate.
@@ -558,7 +602,7 @@ impl BankLine {
     }
 
     /// Takes the values Ponto now gives for this line, read before: a waiting line takes them, with
-    /// an audit record; a booked line keeps its own and notes which parts the bank changed. Returns
+    /// an audit record; a booked line keeps its own and stores the bank's beside them. Returns
     /// whether the line changed, so a read of the same values changes nothing.
     ///
     /// # Errors
@@ -567,57 +611,28 @@ impl BankLine {
     // NOTE: Ponto Connect v2 API reference, "List Transactions": a transaction keeps its id and
     // shows its values as last synchronized (`updatedAt`); BW 2:10 lid 1: a booked line stays as
     // it was booked, and the penningmeester corrects with a new entry.
-    pub(super) async fn take_bank_values(
-        mut self,
-        booked_on: Date,
-        cents: Cents,
-        details: LineDetails,
-        source: &str,
-    ) -> laravel::Result<bool> {
-        let stored = self.decrypt_details().await?;
-        let changed = [
-            (self.booked_on != booked_on, BankChange::Date),
-            (self.cents != cents, BankChange::Amount),
-            (
-                (&stored.counterparty, &stored.iban) != (&details.counterparty, &details.iban),
-                BankChange::Counterparty,
-            ),
-            (
-                (
-                    &stored.description,
-                    &stored.code,
-                    &stored.references,
-                    stored.reversal,
-                    &stored.return_reason,
-                ) != (
-                    &details.description,
-                    &details.code,
-                    &details.references,
-                    details.reversal,
-                    &details.return_reason,
-                ),
-                BankChange::Description,
-            ),
-        ];
-        let changes: Vec<BankChange> = changed
-            .into_iter()
-            .filter_map(|(changed, part)| changed.then_some(part))
-            .collect();
+    pub(super) async fn take_bank_values(mut self, bank: BankValues, source: &str) -> laravel::Result<bool> {
+        let own = BankValues {
+            booked_on: self.booked_on,
+            cents: self.cents,
+            details: self.decrypt_details().await?,
+        };
+        let changed = own != bank;
         let id = self.id;
         let vereniging = self.vereniging_id;
 
         if self.journal_entry_id.is_none() {
-            if changes.is_empty() {
+            if !changed {
                 return Ok(false);
             }
-            let counterparty_index = match &details.iban {
+            let counterparty_index = match &bank.details.iban {
                 Some(iban) => Some(Self::index_of_counterparty(vereniging, iban).await?),
                 None => None,
             };
-            let sealed = details.seal(vereniging, id).await?;
+            let sealed = bank.details.seal(vereniging, id).await?;
             update!(self {
-                booked_on,
-                cents,
+                booked_on: bank.booked_on,
+                cents: bank.cents,
                 details: sealed,
                 counterparty_index,
             })
@@ -625,18 +640,50 @@ impl BankLine {
             AuditRecord::write(None, AuditAction::BankLineCorrectedByBank, id.into(), Some(source)).await?;
             return Ok(true);
         }
-        let noted = (!changes.is_empty()).then_some(changes);
-        if self.bank_changes.as_ref().map(|json| &json.0) == noted.as_ref() {
+        let noted = changed.then_some(bank);
+        if self.bank_values().await? == noted {
             return Ok(false);
         }
+        let bank_changes = match &noted {
+            Some(bank) => Some(
+                encryption::encrypt(
+                    vereniging,
+                    &encryption::record("bank_lines", id, "bank_changes"),
+                    &serde_json::to_vec(bank)?,
+                )
+                .await?,
+            ),
+            None => None,
+        };
         update!(self {
-            bank_changes: noted.map(db::Json),
+            bank_changes,
             bank_changes_seen: false,
         })
         .await?;
         AuditRecord::write(None, AuditAction::BankLineChangedByBank, id.into(), Some(source)).await?;
 
         Ok(true)
+    }
+
+    /// The values the bank now gives for this booked line where they differ from its own.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`].
+    pub async fn bank_values(&self) -> laravel::Result<Option<BankValues>> {
+        let Some(sealed) = &self.bank_changes else {
+            return Ok(None);
+        };
+        let plaintext = encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("bank_lines", self.id, "bank_changes"),
+            sealed,
+        )
+        .await?;
+
+        serde_json::from_slice(&plaintext)
+            .map(Some)
+            .map_err(|_| KeyError::Undecryptable.into())
     }
 
     /// Lists the booked lines of `vereniging` whose changes by the bank the penningmeester has not

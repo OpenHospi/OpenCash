@@ -4,6 +4,7 @@
 
 mod aan_de_slag;
 mod account;
+mod address_list;
 mod admin;
 pub mod agreement;
 pub mod asset;
@@ -21,8 +22,6 @@ mod congressus_invoice;
 mod congressus_key;
 pub mod congressus_member_sync;
 mod congressus_proposal;
-mod congressus_role;
-mod congressus_role_watch;
 mod congressus_webhook;
 pub mod decision;
 mod declaratie;
@@ -74,6 +73,7 @@ mod year_end;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
+pub use address_list::{AddressList, ListError};
 pub use admin::{
     Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminLogo, AdminNotice, AdminQuestion, AdminRole,
     AdminTakeoverRequest, AdminVereniging, RejectionReason,
@@ -87,8 +87,8 @@ pub use asset::{
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankChange, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement,
-    BankStatements, COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing,
-    Proposal, Registration, UPLOAD, typed_iban,
+    BankStatements, BankValues, COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO,
+    Processing, Proposal, Registration, UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
 pub use betaling_aan_persoon::{
@@ -112,11 +112,6 @@ pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
     Skipping, WriteOff, receivables,
 };
-pub use congressus_role::{
-    CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposalError, ProposalOutcome,
-    ProposedRole,
-};
-pub use congressus_role_watch::CongressusRoleWatch;
 pub use congressus_webhook::{CongressusWebhook, WebhookError};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratiePolicy, DeclaratieStatus, Payee,
@@ -184,7 +179,7 @@ pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
 pub use user::{
     Admission, CONGRESSUS_MEMBER_INDEX, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId,
-    Users,
+    Users, usable,
 };
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,

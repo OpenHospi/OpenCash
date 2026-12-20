@@ -85,7 +85,7 @@ OpenCash vraagt geen burgerservicenummer en geen bijzondere gegevens. Die kunnen
 - van de leden zelf (declaraties, hun account);
 - van het bestuur (boekingen, uitnodigingen, het register van betalingen aan personen);
 - uit de bankafschriften die de penningmeester uploadt;
-- als jullie die koppelingen aanzetten: uit Mollie (betalingen) en uit Congressus (leden om uit te nodigen, facturen, betalingen, groepen, en het rekeningnummer van een lid als de penningmeester dat aanzet).
+- als jullie die koppelingen aanzetten: uit Mollie (betalingen) en uit Congressus (leden om uit te nodigen, facturen, betalingen en het rekeningnummer van een lid als de penningmeester dat aanzet).
 
 ### 2.4 Wie de gegevens ziet
 

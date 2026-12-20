@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use std::sync::LazyLock;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use laravel::config::database::{ConnectionConfig, Source};
 use laravel::db::{self, AssertSqlSafe, DatabaseManager};
 use laravel::testing::prelude::*;
@@ -41,10 +45,20 @@ pub(crate) async fn check_now() -> laravel::Result<()> {
 ///
 /// Every numbered database copy counts its ids from the same start, so the keys of low ids are
 /// shared by the tests that run at the same time; a test that deletes a key takes its ids from here
-/// in a database of its own ([`with_own_database`]).
+/// in a database of its own ([`with_own_database`]). Each call takes the next block of 1,000 ids, so
+/// the verenigingen a test makes after setting its sequence to the id stay its own.
+// NOTE: the clock only places the first block, so a throwaway OpenBao that outlives a run holds no
+// key of the next run's ids. Two tests reading a clock with a resolution of a microsecond (macOS)
+// in the same microsecond got the same id, and the first to delete the key broke the other.
 pub(crate) fn unique_id() -> i64 {
-    let nanos = laravel::now().timestamp().as_nanosecond();
-    i64::try_from(nanos % 1_000_000_000_000).expect("fits") + 1_000_000_000_000
+    static NEXT: LazyLock<AtomicI64> = LazyLock::new(|| {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("the clock is past 1970")
+            .as_nanos();
+        AtomicI64::new(i64::try_from(nanos % 1_000_000_000_000).expect("fits") + 1_000_000_000_000)
+    });
+    NEXT.fetch_add(1_000, Ordering::Relaxed)
 }
 
 /// Runs `test` with an application on a pool of `connections` that commit, in a database of the test's own that
@@ -358,4 +372,17 @@ async fn migrate_status_marks_a_migration_of_a_newer_release(app: Application) -
         Ok(())
     })
     .await
+}
+
+#[test]
+fn two_calls_at_once_never_share_an_id() {
+    let ids: Vec<i64> = std::thread::scope(|scope| {
+        let calls: Vec<_> = (0..8).map(|_| scope.spawn(unique_id)).collect();
+        calls.into_iter().map(|call| call.join().expect("a call")).collect()
+    });
+    let mut sorted = ids.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted.len(), ids.len(), "{ids:?}");
+    assert!(sorted.windows(2).all(|pair| pair[1] - pair[0] >= 1_000), "{ids:?}");
 }

@@ -26,6 +26,10 @@ pub struct SignInDomain {
     pub verified_at: Option<Timestamp>,
     #[default]
     pub created_at: Timestamp,
+    /// "Iedereen met een @domein-account mag declaraties indienen": the issuer's vouched accounts at
+    /// the domain sign in without an invitation.
+    #[default]
+    pub members_sign_in: bool,
 }
 
 /// Why a domain cannot route.
@@ -214,9 +218,35 @@ impl SignInDomain {
             .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
             .first_or_fail()
             .await?;
+        User::end_domain_sessions(actor.vereniging_id, id).await?;
         domain.delete().await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::SignInDomainRemoved, id, None).await
+    }
+
+    /// Lets everyone the issuer vouches for at one of the actor's domains sign in without an
+    /// invitation, or stops it and ends the sessions of those without a role, with an audit record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a domain of another vereniging, and the database's error.
+    // NOTE: decision on #995 (owner, 2026-12-19): off by default; ASVS 5.0 7.4.2: switching it off
+    // ends the sessions it allowed.
+    pub async fn set_members(actor: &User, id: i64, on: bool) -> laravel::Result<()> {
+        let mut domain = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        if domain.members_sign_in == on {
+            return Ok(());
+        }
+        update!(domain { members_sign_in: on }).await?;
+        if !on {
+            User::end_domain_sessions(actor.vereniging_id, id).await?;
+        }
+
+        AuditRecord::write(Some(actor.id), AuditAction::DomainAccessChanged, id, None).await
     }
 
     /// Returns the vereniging whose verified domain the address is at, outside any vereniging's

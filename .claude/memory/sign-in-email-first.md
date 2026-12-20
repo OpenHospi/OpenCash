@@ -1,6 +1,6 @@
 ---
 name: sign-in-email-first
-description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's OIDC issuer; an account comes from an invitation or the synced Congressus member list, with no per-vereniging link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15, 2026-12-19)
+description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's OIDC issuer; an account comes from an invitation, the synced Congressus member list or a proven domain's switch, with no per-vereniging link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15, 2026-12-19, 2026-12-20)
 metadata:
   type: project
 ---
@@ -23,7 +23,16 @@ indienen" is on; that member signs in through the Congressus issuer, linked
 by the member id, which is the `sub`, never by the e-mail address. Leaving
 the statuses or switching it off ends that access; a role holder always
 signs in, and a role is given apart from the list with one passkey
-invitation. Otherwise a sign-in at an issuer creates no account. The address lookup finds
+invitation. Without an issuer, the penningmeester or a bestuurslid
+invites a pasted list or CSV of addresses, one invitation without a role
+each, within the vereniging's daily limit and refused whole when it does
+not fit (owner, 2026-12-20). A proven domain has its own switch,
+"Iedereen met een @domein-account mag declaraties indienen", off by
+default (owner, 2026-12-19 and 2026-12-20): on, a generic issuer's account
+at that domain gets a user without a role when the issuer vouches for the
+address (`email_verified`, Google's `hd` equal to the domain, or Entra's
+`xms_edov`); off, or the domain removed, ends those sessions. Otherwise a
+sign-in at an issuer creates no account. The address lookup finds
 gmail and university addresses too, so there is one sign-in screen and no
 link per vereniging; nothing lives under `/v/`. The invitation offers the
 vereniging's issuer next to the passkey, and that sign-in links the account

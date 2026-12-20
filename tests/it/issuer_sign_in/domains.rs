@@ -55,12 +55,12 @@ async fn a_generic_issuer_admits_only_an_invited_account_even_at_a_proven_domain
 
 /// TXT records a test sets.
 #[derive(Default)]
-struct FakeDns {
+pub(super) struct FakeDns {
     records: Mutex<HashMap<String, Vec<String>>>,
 }
 
 impl FakeDns {
-    fn set(&self, name: &str, value: &str) {
+    pub(super) fn set(&self, name: &str, value: &str) {
         self.records
             .lock()
             .expect("the records")

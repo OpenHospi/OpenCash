@@ -230,10 +230,6 @@ const en: Messages = {
     },
     validation: {
         relatie: 'Pick a relatie of the vereniging, only on a debtors or creditors account.',
-        source: 'Choose a group or folder from Congressus.',
-        mapped: 'This group or folder is already mapped.',
-        function: 'A function belongs to a board group only, of at most 255 characters.',
-        noEmail: 'This member has no e-mail address in Congressus; add it there.',
         agreementAccepted: 'Confirm that you are authorised and accept the processing agreement and the terms of use.',
         endsBeforeStart: 'Choose an end date that is not before the first booking.',
         recurringMismatch: 'This bank line does not match the recurring booking.',
@@ -496,6 +492,10 @@ const en: Messages = {
         emailTaken: 'This e-mail address belongs to someone in the vereniging already.',
         bestuurslid: 'A board member cannot be in the kascommissie.',
         accepted: 'They accepted the invitation already.',
+        addressLine: (line: string) => `Line ${line} has no valid e-mail address.`,
+        listTooLong: (room: string) =>
+            `${room} more invitations fit today. Shorten the list or send the rest tomorrow.`,
+        listLength: 'The list is too long.',
         tooManyInvitations: 'You sent many invitations. Try again later.',
         ingangsdatum: 'Choose a start date.',
         btwId: 'Enter the btw-id as NL, 9 digits, B and 2 digits, such as NL123456789B01.',
@@ -1555,8 +1555,10 @@ const en: Messages = {
     },
     teVerwerken: {
         changedByBank: 'Changed by the bank',
-        bankChanged: (parts: string[]) => `The bank changed this line after it was booked: ${parts.join(', ')}`,
-        bankChanges: { date: 'date', amount: 'amount', counterparty: 'counterparty', description: 'description' },
+        bankChanged: 'The bank changed this line after it was booked:',
+        bankChanges: { date: 'Date', amount: 'Amount', counterparty: 'Counterparty', description: 'Description' },
+        becomes: 'becomes',
+        none: 'none',
         entry: 'Entry',
         seen: 'Seen',
         newRelatie: (name: string) => `New relation: ${name}`,
@@ -1844,44 +1846,15 @@ const en: Messages = {
         kvk: 'KvK number',
         notices: 'Address for notices',
     },
-    congressusRoles: {
-        button: 'Roles from Congressus',
-        title: 'Roles from Congressus',
-        mappings: 'Mapped groups',
-        noMappings: 'No group mapped yet.',
-        group: 'Group',
-        folder: 'Folder (current year)',
-        source: 'Group or folder',
-        pick: 'Choose a group or folder',
-        kind: 'Proposes as',
-        function: "Treasurer's functions",
-        functionHint: 'A member with one of these functions in the group is proposed as penningmeester.',
-        pickFunctions: 'Choose functions',
-        from: 'from',
-        suggest: (name: string, label: string) => `Map ${name} instead of ${label}?`,
-        add: 'Map',
-        remove: 'Unmap',
-        sync: 'Fetch now',
-        confirmAll: 'Confirm all',
-        confirmedAll: (confirmed: number, open: number) =>
-            `${confirmed === 1 ? '1 proposal' : `${confirmed} proposals`} confirmed.` +
-            (open === 0
-                ? ''
-                : ` ${open === 1 ? '1 proposal' : `${open} proposals`} could not be confirmed at once; confirm ${open === 1 ? 'it' : 'them'} one by one.`),
-        proposed: (count: number) => (count === 1 ? '1 new proposal.' : `${count} new proposals.`),
-        proposals: 'Proposals',
-        noProposals: 'No open proposals.',
-        since: 'Since',
-        invite: 'Gets an invitation',
-        byEmail: 'Found by e-mail address',
-        confirm: 'Confirm',
-        dismiss: 'Dismiss',
-        appointedOn: 'Appointed by the ALV on',
-        ended: (name: string, role: string, date: string) =>
-            `${name} left the group in Congressus on ${date}. The ${role} role stays until you change it.`,
-        notConnected: 'Connect Congressus under Integrations first.',
-    },
     leden: {
+        inviteList: 'Invite a list',
+        inviteListButton: 'List or CSV',
+        inviteListSubmit: 'Send invitations',
+        addresses: 'E-mail addresses',
+        addressesHint:
+            'One person per line, with or without a name, or a CSV file. Each gets an invitation without a role; anyone who already has a role or a passkey is skipped.',
+        csvFile: 'Or choose a CSV file',
+        listSent: (count: number) => (count === 1 ? '1 invitation sent.' : `${count} invitations sent.`),
         hardwareKey: 'Hardware security key for every role',
         hardwareKeyWhy:
             'Every role then signs in with a hardware security key or another passkey without a backup. The board gets an e-mail.',
@@ -2078,6 +2051,9 @@ const en: Messages = {
         record: 'Add this TXT record to the DNS of the domain:',
         check: 'Check',
         domainHint: 'An e-mail address at a verified domain signs in through the issuer.',
+        domainMembers: (domain: string) => `Everyone with an @${domain} account may submit expense claims`,
+        domainMembersHint:
+            'Anyone your issuer confirms at this domain signs in without an invitation. Off ends their sessions; roles stay.',
     },
     pontoConsent: {
         endingTitle: "The bank's consent ends",
@@ -2116,7 +2092,7 @@ const en: Messages = {
         apiKeyHelp: {
             label: 'Where do I make the key?',
             href: 'https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api',
-            rights: 'In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view: Leden, Groepen, Groepsleden and the sales invoices.',
+            rights: 'In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view: Leden and the sales invoices.',
         },
         connected: 'Connected',
         notConnected: 'Not connected',

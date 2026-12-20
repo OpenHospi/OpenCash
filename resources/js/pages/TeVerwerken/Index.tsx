@@ -93,8 +93,12 @@ interface Props {
     changedByBank: ChangedLine[];
 }
 
-/** A part of a bank line the bank changed after OpenCash read it. */
-type BankChange = 'date' | 'amount' | 'counterparty' | 'description';
+/** A part of a bank line the bank changed after it was booked. */
+type ChangedPart =
+    | { part: 'date'; old: string; new: string }
+    | { part: 'amount'; old: number; new: number }
+    | { part: 'counterparty'; old: string | null; new: string | null }
+    | { part: 'description'; old: string; new: string };
 
 interface ChangedLine {
     id: number;
@@ -103,7 +107,8 @@ interface ChangedLine {
     counterparty: string | null;
     description: string;
     cents: number;
-    changes: BankChange[];
+    /** Each part the bank changed, as the line has it and as the bank now gives it. */
+    changes: ChangedPart[];
     /** The entry the line got. */
     entry: number;
 }
@@ -495,9 +500,25 @@ function ChangedByBank({ lines, canBook }: { lines: ChangedLine[]; canBook: bool
                                         {format.date(line.date)} ·{' '}
                                         <span className="whitespace-nowrap">{format.money(line.cents)}</span>
                                     </div>
-                                    <div className="text-sm">
-                                        {v.bankChanged(line.changes.map((change) => v.bankChanges[change]))}
-                                    </div>
+                                    <p className="mt-1 text-sm">{v.bankChanged}</p>
+                                    <ul className="text-sm">
+                                        {line.changes.map((change) => {
+                                            const shown = (value: ChangedPart['old']) =>
+                                                change.part === 'date'
+                                                    ? format.date(value as string)
+                                                    : change.part === 'amount'
+                                                      ? format.money(value as number)
+                                                      : ((value as string | null) ?? v.none);
+                                            return (
+                                                <li key={change.part} className="break-words">
+                                                    {v.bankChanges[change.part]}: {shown(change.old)}{' '}
+                                                    <span aria-hidden="true">→</span>
+                                                    <span className="sr-only">{v.becomes}</span>{' '}
+                                                    <span className="font-medium">{shown(change.new)}</span>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
                                 </div>
                                 <div className="flex gap-2">
                                     <Link
