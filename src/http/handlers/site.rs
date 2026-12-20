@@ -21,6 +21,7 @@ use crate::models::{Locale, Signup};
 #[derive(Clone, Copy)]
 enum SitePage {
     Features,
+    Pricing,
     Security,
     About,
     Contact,
@@ -42,12 +43,19 @@ pub enum LegalDocument {
 }
 
 impl SitePage {
-    const ALL: [Self; 4] = [Self::Features, Self::Security, Self::About, Self::Contact];
+    const ALL: [Self; 5] = [
+        Self::Features,
+        Self::Pricing,
+        Self::Security,
+        Self::About,
+        Self::Contact,
+    ];
 
     /// Returns the path, which is also the page's key in `lang/<locale>/site.json`.
     fn slug(self) -> &'static str {
         match self {
             Self::Features => "functies",
+            Self::Pricing => "prijzen",
             Self::Security => "veiligheid",
             Self::About => "over",
             Self::Contact => "contact",
@@ -57,6 +65,7 @@ impl SitePage {
     fn component(self) -> &'static str {
         match self {
             Self::Features => "Site/Features",
+            Self::Pricing => "Site/Pricing",
             Self::Security => "Site/Security",
             Self::About => "Site/About",
             Self::Contact => "Site/Contact",
@@ -201,6 +210,76 @@ pub async fn home(publisher: Section<Publisher>, request: Request) -> laravel::R
 /// Shows what OpenCash does and what is planned.
 pub async fn features(publisher: Section<Publisher>, request: Request) -> laravel::Result<Page> {
     SitePage::Features.render(&publisher, &request).await
+}
+
+/// The prices the pricing page names, in euro cents, as read on `checked` from each provider's own
+/// pricing page; the page cites the sources. The list prices exclude btw; what OpenCash itself
+/// costs is shown including it, because the stichting cannot reclaim btw.
+#[derive(Serialize)]
+struct Prices {
+    checked: &'static str,
+    hetzner_app: i64,
+    hetzner_vault: i64,
+    hetzner_storage: i64,
+    domain_now: i64,
+    domain_year: i64,
+    app: i64,
+    vault: i64,
+    storage: i64,
+    domain_year_incl: i64,
+    domain_month: i64,
+    total: i64,
+    mollie_ideal: i64,
+    congressus_start: i64,
+    congressus_plus: i64,
+    congressus_member: i64,
+}
+
+/// Adds 21% btw to an amount without it, rounded half up to whole cents.
+const fn with_btw(cents: i64) -> i64 {
+    (cents * 121 + 50) / 100
+}
+
+// NOTE: Hetzner's cost-optimized and Object Storage pages and Congressus's tarieven page list these
+// prices excl. 21% btw; the .nl renewal at Vimexx from 2027-01-01 is the stichting's own statement.
+// Btw is rounded half up per line (the domain per year, then its monthly share half up) and the total
+// is the sum of the lines, so the table adds up. Google Workspace and Sentry are sponsored.
+const HETZNER_APP: i64 = 1099;
+const HETZNER_VAULT: i64 = 649;
+const HETZNER_STORAGE: i64 = 649;
+const DOMAIN_YEAR: i64 = 699;
+const DOMAIN_MONTH: i64 = (with_btw(DOMAIN_YEAR) + 6) / 12;
+const PRICES: Prices = Prices {
+    checked: "2026-12-20",
+    hetzner_app: HETZNER_APP,
+    hetzner_vault: HETZNER_VAULT,
+    hetzner_storage: HETZNER_STORAGE,
+    domain_now: 657,
+    domain_year: DOMAIN_YEAR,
+    app: with_btw(HETZNER_APP),
+    vault: with_btw(HETZNER_VAULT),
+    storage: with_btw(HETZNER_STORAGE),
+    domain_year_incl: with_btw(DOMAIN_YEAR),
+    domain_month: DOMAIN_MONTH,
+    total: with_btw(HETZNER_APP) + with_btw(HETZNER_VAULT) + with_btw(HETZNER_STORAGE) + DOMAIN_MONTH,
+    mollie_ideal: 32,
+    congressus_start: 2900,
+    congressus_plus: 4400,
+    congressus_member: 10,
+};
+
+/// Shows that OpenCash costs nothing, what it costs to run, and what the integrations cost
+/// elsewhere.
+pub async fn pricing(publisher: Section<Publisher>, request: Request) -> laravel::Result<Page> {
+    describe(&request, SitePage::Pricing.slug())?;
+    Ok(inertia::render(
+        SitePage::Pricing.component(),
+        props! {
+            publisher => publisher.identity(),
+            signupsOpen => Signup::are_open().await?,
+            prices => PRICES,
+        },
+    ))
 }
 
 /// Shows how OpenCash protects a vereniging's bookkeeping.

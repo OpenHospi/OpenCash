@@ -4,11 +4,14 @@
 # The OpenBao half of the app server's monthly opencash-restore-test, which runs
 # it over SSH as restore-test with a key that can start nothing else. Stdin is
 # a tar of openbao.snap (the decrypted snapshot of the newest backup),
-# ciphertext (the canary encrypted under restore-canary) and token (the backup
-# token). It restores the snapshot into a throwaway OpenBao on 127.0.0.1:8210,
-# unsealed by this server's static key, which never leaves it, decrypts the
-# canary there with the backup token, whose policy reaches no vereniging key,
-# prints the plaintext and removes everything, also on a failure.
+# ciphertext (the canary encrypted under restore-canary), token (the backup
+# token), vereniging and wrapped (a vereniging's id and wrapped data key, both
+# empty without a document) and app-token (the app's token). It restores the
+# snapshot into a throwaway OpenBao on 127.0.0.1:8210, unsealed by this
+# server's static key, which never leaves it, decrypts the canary there with
+# the backup token, whose policy reaches no vereniging key, and unwraps the
+# data key with the app's token, the one token that may. It prints the canary
+# and the data key on two lines and removes everything, also on a failure.
 set -euo pipefail
 umask 077
 fail() {
@@ -27,9 +30,10 @@ cleanup() {
 trap cleanup EXIT
 chmod 711 "$work"
 install -d -m 700 "$work/in"
-# Only the three names, at most 1 GiB; GNU tar refuses a member name with ..
+# Only these names, at most 1 GiB; GNU tar refuses a member name with ..
 head -c $((1024 * 1024 * 1024)) |
-  tar -x -C "$work/in" --no-same-owner --no-same-permissions openbao.snap ciphertext token ||
+  tar -x -C "$work/in" --no-same-owner --no-same-permissions \
+    openbao.snap ciphertext token vereniging wrapped app-token ||
   fail "stdin is not the tar opencash-restore-test sends"
 
 install -d -m 700 -o openbao -g openbao "$work/bao"
@@ -74,3 +78,11 @@ up '.sealed == false' || fail "the restored OpenBao did not unseal with the stat
 BAO_TOKEN="$(<"$work/in/token")" bao write -field=plaintext transit/decrypt/restore-canary \
   ciphertext="$(<"$work/in/ciphertext")" | base64 -d ||
   fail "the restored OpenBao refused to decrypt the canary"
+echo
+vereniging="$(<"$work/in/vereniging")"
+if [[ -n $vereniging ]]; then
+  [[ $vereniging =~ ^[0-9]+$ ]] || fail "the vereniging is not an id"
+  BAO_TOKEN="$(<"$work/in/app-token")" bao write -field=plaintext "transit/decrypt/vereniging-$vereniging" \
+    ciphertext="$(<"$work/in/wrapped")" ||
+    fail "the restored OpenBao refused to unwrap the data key of vereniging $vereniging"
+fi

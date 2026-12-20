@@ -24,7 +24,7 @@ pub enum ErrorKind {
     /// The file is larger than the reader takes.
     #[error("the file is larger than {0} bytes")]
     TooLarge(usize),
-    /// The bytes are not in UTF-8 or ISO-8859-1, the two character sets XAF 4.0 allows.
+    /// The bytes are not in UTF-8 or ISO-8859-1, the two character sets XAF allows.
     #[error("the file is not UTF-8 or ISO-8859-1")]
     Encoding,
     /// The declaration names an XML version other than 1.0.
@@ -51,14 +51,15 @@ pub enum ErrorKind {
     /// A text longer than the reader takes.
     #[error("a text longer than {0} characters")]
     TooLong(usize),
-    /// The root is not the `auditfile` of XAF 4.0.
-    #[error("not an XML Auditfile Financieel 4.0")]
+    /// The root is not the `auditfile` of XAF 4.0 or 3.2.
+    #[error("not an XML Auditfile Financieel 4.0 or 3.2")]
     NotXaf,
-    /// An `auditfile` of an XAF version before 4.0, which the namespace of its root names.
-    #[error("an XML Auditfile Financieel {0}, older than 4.0")]
+    /// An `auditfile` in a namespace of an XAF version before 4.0 that the reader does not
+    /// read, which that namespace names.
+    #[error("an XML Auditfile Financieel {0}, which the reader does not read")]
     OlderVersion(String),
-    /// An element outside the XAF 4.0 namespace.
-    #[error("an element outside the XAF 4.0 namespace")]
+    /// An element outside the namespace of its `auditfile`.
+    #[error("an element outside the namespace of the auditfile")]
     Namespace,
     /// An attribute the XSD does not declare.
     #[error("the attribute {0}, which the XSD does not declare")]
@@ -96,6 +97,14 @@ pub enum ErrorKind {
     /// A transaction line carries more than one btw code, where OpenCash keeps one per line.
     #[error("a second btw code on one line")]
     SecondVatCode,
+    /// An account of `accTp` M (mixed) whose RGS code does not say whether it is a balans or a
+    /// result account.
+    #[error("a mixed account without an RGS code that names its side")]
+    MixedAccount,
+    /// An XAF 3.2 file that holds its opening balance both in `openingBalance` and as
+    /// transactions of period 0.
+    #[error("a second opening balance")]
+    SecondOpeningBalance,
     /// The administration is kept in another currency than the euro.
     #[error("an administration in another currency than EUR")]
     Currency,

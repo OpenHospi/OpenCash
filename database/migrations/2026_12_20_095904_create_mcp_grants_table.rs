@@ -7,6 +7,9 @@ use laravel::db::{self, Transaction};
 // names only a code or token, so two definer functions find its vereniging by the hash.
 // NOTE: PostgreSQL 18 documentation, CREATE FUNCTION (SECURITY DEFINER) and 5.9 "Row Security
 // Policies".
+// Whatever ends a user's sessions (a role change or revoked role, a passkey reset, "Overal
+// uitloggen", the end of the account) ends the user's grants in the same transaction, through the
+// trigger on `users.sessions_ended_at` (docs/ARCHITECTURE.md 4.15; ASVS 5.0 7.4.1).
 const RULES: &str = "
 ALTER TABLE mcp_grants ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON mcp_grants USING (vereniging_id = current_vereniging());
@@ -42,6 +45,22 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION mcp_token_vereniging(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mcp_token_vereniging(bytea) TO opencash;
+
+CREATE FUNCTION mcp_end_user_grants() RETURNS trigger
+    LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+    UPDATE mcp_tokens t SET revoked_at = NEW.sessions_ended_at
+      FROM mcp_grants g
+     WHERE t.grant_id = g.id AND g.vereniging_id = NEW.vereniging_id AND g.user_id = NEW.id
+       AND t.revoked_at IS NULL;
+    UPDATE mcp_grants SET revoked_at = NEW.sessions_ended_at
+     WHERE vereniging_id = NEW.vereniging_id AND user_id = NEW.id AND revoked_at IS NULL;
+    RETURN NULL;
+END $$;
+CREATE TRIGGER mcp_end_user_grants AFTER UPDATE OF sessions_ended_at ON users
+    FOR EACH ROW WHEN (NEW.sessions_ended_at IS DISTINCT FROM OLD.sessions_ended_at
+                       AND NEW.sessions_ended_at IS NOT NULL)
+    EXECUTE FUNCTION mcp_end_user_grants();
 ";
 
 const SCOPES: &str = "scopes ~ '^(declaraties|boekhouding:lezen|boekhouding:schrijven)( (declaraties|boekhouding:lezen|boekhouding:schrijven))*$'";

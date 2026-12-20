@@ -266,13 +266,22 @@ fn older(version: &str) -> String {
 }
 
 #[test]
-fn names_each_version_before_four() {
-    for version in ["3.2", "3.1", "2.0"] {
+fn names_each_version_before_four_but_3_2() {
+    for version in ["3.1", "2.0"] {
         let error = refusal(&older(version));
 
         assert_eq!(error.kind, ErrorKind::OlderVersion(version.into()), "{version}");
         assert_eq!(error.location.path, "auditfile");
     }
+}
+
+#[test]
+fn checks_a_root_in_the_namespace_of_3_2_against_the_structure_of_3_2() {
+    refused_at(
+        &older("3.2"),
+        ErrorKind::MissingElement("startDate".into()),
+        "auditfile/header",
+    );
 }
 
 #[test]

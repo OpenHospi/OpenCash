@@ -20,12 +20,14 @@ const en: Messages = {
             open: 'Open the menu',
             title: 'Menu',
             features: 'Features',
+            pricing: 'Pricing',
             security: 'Security',
             about: 'About',
             contact: 'Contact',
         },
         pages: {
             features: 'Features',
+            pricing: 'Pricing',
             security: 'Security and privacy',
             about: 'About OpenCash',
             contact: 'Contact',
@@ -49,9 +51,14 @@ const en: Messages = {
             kvk: 'KvK number',
             licence: 'Code under the MIT licence',
         },
+        shots: {
+            overzicht: 'The overview of an example association',
+            telefoon: "A member's own expense claims, on a phone",
+        },
         features: {
             title: 'What OpenCash does',
             more: 'All features',
+            also: 'And more',
             items: {
                 boekhouding: ['Double-entry bookkeeping', 'Entries in one general ledger, with the receipt attached.'],
                 kostenplaatsen: ['Cost centres', 'A cost centre per committee, with a budget per financial year.'],
@@ -101,7 +108,7 @@ const en: Messages = {
                         'Btw per line, at the rate of the booking date',
                         'Save drafts and book them later',
                         'Correct with a reversing entry: a posted entry never changes',
-                        'Switch from another package with an XAF 4.0 file',
+                        'Switch from another package with an XAF file (4.0 or 3.2)',
                     ],
                     image: 'A new Money out entry with its receipt beside it',
                 },
@@ -160,7 +167,7 @@ const en: Messages = {
                         'A proposal from the last line of the same counterparty',
                         'Bank balance next to the ledger balance',
                     ],
-                    image: 'The Te verwerken page with open bank lines',
+                    image: 'The Te verwerken page with Congressus invoices and the bank accounts',
                 },
                 koppelingen: {
                     title: 'Integrations',
@@ -176,6 +183,83 @@ const en: Messages = {
             planned: {
                 title: 'What is still to come',
                 items: ['Reading e-invoices (UBL) as purchase invoices', 'Sign up your association'],
+            },
+        },
+        pricingPage: {
+            lead: 'OpenCash is free, forever.',
+            forever: 'forever',
+            unlimited: 'Unlimited: users, bank and cash accounts, bookings and financial years.',
+            fileSize: 'Every receipt and invoice of the administration can be attached, up to 10 MB per file.',
+            points: [
+                'Every feature, for every association',
+                'No subscription, no paid version and no trial period',
+                'No ads, and we do not sell your data',
+            ],
+            funding: [
+                'Who pays for it',
+                'Volunteers of Stichting OpenHospi build and run OpenCash. The stichting pays the costs with donations; donating is voluntary.',
+            ],
+            own: {
+                title: 'What OpenCash itself costs',
+                caption: 'What OpenCash costs per month, for all associations together',
+                item: 'Item',
+                amount: 'Per month',
+                app: 'Server for the app',
+                vault: 'Server for the keys',
+                backups: 'Storage for the backups',
+                hetzner: 'Hetzner',
+                domain: 'Domain name opencash.nl',
+                perYear: (amount: string) => `Vimexx, ${amount} a year`,
+                mail: 'E-mail (Google Workspace)',
+                google: 'sponsored by Google',
+                errors: 'Error reports (Sentry)',
+                sentry: 'sponsored by Sentry',
+                total: 'Total, including VAT',
+            },
+            elsewhere: {
+                title: 'Costs elsewhere',
+                lead: 'An integration is a choice. What it costs, you pay to the provider, not to OpenCash.',
+                mollie: ['Mollie', 'Receiving payments costs a fee per successful payment.', 'Mollie pricing'],
+                ponto: [
+                    'Ponto',
+                    'Having your bank read costs a subscription per account, which your association takes out with Ponto itself. Uploading statements costs nothing.',
+                    'Ponto pricing',
+                ],
+                congressus: [
+                    'Congressus',
+                    'Only if your association uses Congressus. Sign-in and members work from the Start plan; reading invoices needs the financial module of Plus.',
+                    'Congressus pricing',
+                ],
+                bank: ['Your bank', 'The bank charges its own fees for the account.'],
+            },
+            faq: {
+                title: 'Questions',
+                donate: ['Do we have to donate?', 'No, donating is voluntary.'],
+                leave: [
+                    'Does leaving cost anything?',
+                    'No. Your association can leave at any time, without a reason and without costs, and takes a full export along.',
+                ],
+                stop: {
+                    question: 'What if the donations stop?',
+                    answer: (total: string) =>
+                        `OpenCash costs ${total} a month, so it can keep running without donations. If OpenCash has to stop after all, you hear it at least 3 months ahead and everything works until that day. After that you can view and export everything for 30 more days.`,
+                },
+                read: 'Read the verwerkersovereenkomst',
+            },
+            notes: {
+                title: 'Sources',
+                note: (n: number) => `Note ${n}`,
+                back: (n: number) => `Back to note ${n} in the text`,
+                hetzner: (app: string, vault: string, storage: string) =>
+                    `CAX21 ${app} and CAX11 ${vault} a month, each with an IPv4 address; Object Storage ${storage} a month, with 1 TB of storage. These are Hetzner's prices without VAT; this page adds 21% VAT, because the stichting cannot reclaim VAT.`,
+                domain: (year: string, now: string, withBtw: string, month: string) =>
+                    `Renewal at Vimexx: ${year} a year from 1 January 2027 (until then ${now}), without VAT. With 21% VAT that is ${withBtw} a year, ${month} a month, rounded. Stated by the stichting, 20 December 2026.`,
+                mollie: (ideal: string) =>
+                    `iDEAL and Wero: ${ideal} per successful payment. Other payment methods have their own rate.`,
+                ponto: 'Ponto names no amount on its site: a monthly subscription per linked account, the first 14 days free.',
+                congressus: (start: string, plus: string, member: string) =>
+                    `Start from ${start} a month, Plus from ${plus} a month, each plus ${member} per member; excluding 21% VAT, as Congressus lists them.`,
+                checked: (date: string) => `Last checked on ${date}.`,
             },
         },
         securityPage: {
@@ -419,14 +503,14 @@ const en: Messages = {
         xafSize: 'An XAF file is at most 32 MB.',
         xafInvalid: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
-            return `This is no valid XAF 4.0 file: line ${line}, ${path || 'the file'}.`;
+            return `This is no valid XAF file: line ${line}, ${path || 'the file'}.`;
         },
         xafUnbalanced: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
             return `Debit and credit differ: line ${line}, ${path}.`;
         },
         xafVersion: (version: string) =>
-            `This is an XAF ${version} file. Export it again as XAF 4.0 from your previous package.`,
+            `This is an XAF ${version} file. Export it again as XAF 4.0 or 3.2 from your previous package.`,
         xafYear: (date: string) => `The financial year in this file must end the day before ${date}.`,
         xafNumberLong: (number: string) => `Account ${number} has more than 6 digits.`,
         xafNumberDigits: (number: string) => `Account ${number} is no number of digits only.`,
@@ -1653,6 +1737,7 @@ const en: Messages = {
         mollieHandled: 'Handled',
         mollieRemember: 'Remember',
         mollieFixed: "On the payment's account",
+        mollieCongressusFixed: 'Pays a Congressus invoice',
         mollieKinds: {
             payment: 'Payment',
             refund: 'Refund',
@@ -1894,6 +1979,7 @@ const en: Messages = {
                 herstelcodes: 'Recovery codes',
                 weergave: 'Appearance',
                 sessies: 'Sessions',
+                apps: 'Connected apps',
             },
         },
         sectionsLabel: 'Sections',
@@ -2150,12 +2236,13 @@ const en: Messages = {
         since: (date: string) => ` Last read on ${date}.`,
     },
     koppelingen: {
-        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },
-        kinds: { betalingen: 'Payments', bank: 'Bank', leden: 'Members' },
+        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus', mcp: 'MCP connection' },
+        kinds: { betalingen: 'Payments', bank: 'Bank', leden: 'Members', assistenten: 'AI assistants' },
         lines: {
             mollie: 'Payments and settlements of your Mollie account.',
             ponto: 'Bank transactions straight from the bank.',
             congressus: 'Sale invoices and payments from Congressus.',
+            mcp: 'Let Claude or another AI assistant work within the rights of its user.',
         },
         unavailable: 'Not set up on this server.',
         attention: 'Action needed',
@@ -2269,7 +2356,20 @@ const en: Messages = {
             disconnectConfirm:
                 'OpenCash ends the connection at Ponto, so Ponto no longer charges for it, and reads no more transactions. What was read stays.',
         },
+        mcp: {
+            switch: 'MCP connection',
+            switchHint:
+                'With the MCP connection every user can connect Claude or another AI assistant, within their own rights. Switching it off disconnects every assistant at once. The board gets an e-mail on every change.',
+            offTitle: 'Switch the MCP connection off?',
+            offLine: 'Every connected AI assistant is disconnected at once.',
+            off: 'Switch off',
+            on: 'On',
+            isOff: 'Off',
+            connections: 'Connected apps',
+            none: 'No connected apps yet.',
+        },
         outcomes: {
+            mcp: {} as Record<string, string>,
             mollie: {
                 connected: 'Mollie is connected.',
                 denied: 'The connection was declined at Mollie.',
@@ -2354,6 +2454,18 @@ const en: Messages = {
         handoverWhy: 'For whoever takes over your role; you sign in no more after it.',
         handoverButton: 'Hand over',
         endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
+        apps: {
+            caption: 'Connected apps',
+            none: 'You have no connected apps.',
+            hint: (address: string) =>
+                `You connect an app such as Claude from the app itself, with the address ${address}.`,
+            by: (user: string) => `For ${user}`,
+            connected: (date: string) => `Connected ${date}`,
+            used: (moment: string) => `Last used ${moment}`,
+            revoke: 'Revoke',
+            revokeTitle: 'Revoke the connection?',
+            revokeLine: (client: string) => `${client} can then do nothing more in OpenCash.`,
+        },
     },
     amount: {
         invalid: 'Enter an amount in euros, such as 12.50 or 1,250.00.',

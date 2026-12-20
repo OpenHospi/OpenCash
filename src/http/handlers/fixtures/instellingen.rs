@@ -44,6 +44,7 @@ pub async fn vereniging(
         "koppelingen" => koppelingen(&variant),
         "ponto" => ponto(&variant),
         "congressus" => congressus(&variant),
+        "mcp" => mcp(&variant),
         "export" => export(&variant),
         _ => return Err(laravel::abort(404)),
     })
@@ -216,6 +217,7 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
         "herstelcodes" => Ok(herstelcodes(&variant)),
         "weergave" => Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
         "sessies" => Ok(sessies(&variant)),
+        "apps" => Ok(apps(&variant)),
         "e-mail" => Ok(email_confirmation(&variant)),
         _ => Err(laravel::abort(404)),
     }
@@ -484,6 +486,7 @@ fn koppelingen(variant: &Variant) -> Page {
                 card("mollie", "betalingen", "redirect", "connected"),
                 card("ponto", "bank", "redirect", "attention"),
                 card("congressus", "leden", "apiKey", "notConnected"),
+                card("mcp", "assistenten", "switch", "connected"),
             ]),
             canEdit => writes(&variant.role),
         },
@@ -573,6 +576,63 @@ fn congressus(variant: &Variant) -> Page {
             details,
             canEdit => writes(&variant.role),
         },
+    )
+}
+
+/// Synthetic MCP connections as `McpConnection` sends them, with the user's name or without.
+fn mcp_connections(named: bool) -> Value {
+    let connection = |id: u32, user: &str, client: &str, host: &str, scopes: &[&str], last: &str| {
+        json!({
+            "id": id, "user": named.then_some(user), "client": client, "host": host, "scopes": scopes,
+            "connectedAt": "2026-12-01T10:00:00Z", "lastUsedAt": last,
+        })
+    };
+    json!([
+        connection(
+            1,
+            "Sam de Penningmeester",
+            "Claude",
+            "claude.ai",
+            &["declaraties", "boekhouding:lezen", "boekhouding:schrijven"],
+            "2026-12-20T12:58:00Z"
+        ),
+        connection(
+            2,
+            "Kim van de Kascommissie",
+            "Synthetische Assistent met een lange naam",
+            "assistent.example.org",
+            &["boekhouding:lezen"],
+            "2026-12-18T09:10:00Z"
+        ),
+    ])
+}
+
+/// The real MCP page of Koppelingen: on with two connections; `?state=leeg` off.
+fn mcp(variant: &Variant) -> Page {
+    let on = variant.state != "leeg";
+    let details = (on && writes(&variant.role)).then(|| json!({ "connections": mcp_connections(true) }));
+
+    inertia::render(
+        "Settings/Koppelingen/Mcp",
+        props! {
+            shell => shell(variant),
+            integration => integration("mcp", "switch", if on { "connected" } else { "notConnected" }),
+            details,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Gekoppelde apps of Mijn account: two connections, none with `?state=leeg`.
+fn apps(variant: &Variant) -> Page {
+    let connections = if variant.state == "leeg" {
+        json!([])
+    } else {
+        mcp_connections(false)
+    };
+    inertia::render(
+        "Account/Apps",
+        props! { shell => shell(variant), connections, endpoint => "https://opencash.nl/mcp" },
     )
 }
 

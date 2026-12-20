@@ -327,5 +327,17 @@
         "body": "Op :date loopt de toestemming af waarmee Ponto de bankrekeningen van :vereniging leest. Vernieuw haar daarvoor, dan blijft OpenCash de bankregels inlezen.",
         "renew": "Toestemming vernieuwen",
         "why": "Je krijgt deze e-mail omdat je penningmeester bent van :vereniging."
+    },
+    "mcp_on": {
+        "subject": "De MCP-koppeling van :vereniging staat aan",
+        "title": "MCP-koppeling aangezet",
+        "body": ":actor heeft de MCP-koppeling van :vereniging aangezet. AI-assistenten zoals Claude kunnen nu koppelen, elk binnen de rechten van de gebruiker die toestemming geeft.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+    },
+    "mcp_off": {
+        "subject": "De MCP-koppeling van :vereniging staat uit",
+        "title": "MCP-koppeling uitgezet",
+        "body": ":actor heeft de MCP-koppeling van :vereniging uitgezet. Elke gekoppelde AI-assistent is ontkoppeld.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
     }
 }
