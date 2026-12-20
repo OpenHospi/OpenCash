@@ -255,6 +255,7 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
     const path = url.split(/[?#]/)[0];
     const menu = [
         { href: '/functies', label: t.site.nav.features },
+        { href: '/prijzen', label: t.site.nav.pricing },
         { href: '/veiligheid', label: t.site.nav.security },
         { href: '/over', label: t.site.nav.about },
         { href: '/contact', label: t.site.nav.contact },
@@ -349,6 +350,7 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                                 title={t.site.footer.columns.product}
                                 links={[
                                     { href: '/functies', label: t.site.pages.features },
+                                    { href: '/prijzen', label: t.site.pages.pricing },
                                     { href: '/veiligheid', label: t.site.pages.security },
                                     { href: '/sign-in', label: t.site.signIn },
                                 ]}
