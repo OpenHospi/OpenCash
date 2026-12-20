@@ -585,7 +585,7 @@ async fn congressus_live_syncs_the_members_as_relaties(app: Application) -> lara
     let Some(api) = api() else {
         return Ok(());
     };
-    let (_, _, ids) = seeded(&api).await?;
+    let (_, ids) = seeded(&api).await?;
     let (vereniging, pen) = crate::verenigingen::vereniging(&app, "Live").await?;
     crate::roles::as_user(
         app.post("/integrations/congressus").json(json!({ "key": key })),
