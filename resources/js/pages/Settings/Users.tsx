@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     ArrowRightLeftIcon,
     CircleAlertIcon,
@@ -36,7 +36,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -102,16 +102,7 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({
-    people,
-    invites,
-    me,
-    can,
-    hardwareKey,
-    startSkipped,
-    tooFew,
-    errors,
-}: Props) {
+export default function Users({ people, invites, me, can, hardwareKey, startSkipped, tooFew, errors }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -221,9 +212,7 @@ export default function Users({
             title={t.settings.vereniging.title}
             sections={sections}
             current={users}
-            action={
-                invites.length > 0 && <Invite invites={invites} />
-            }
+            action={invites.length > 0 && <Invite invites={invites} />}
         >
             {tooFew && (
                 <Alert>
