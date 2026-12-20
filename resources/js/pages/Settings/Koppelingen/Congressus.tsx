@@ -199,7 +199,7 @@ function MemberSync({ members, canEdit, error }: { members: Members; canEdit: bo
             {members.syncedAt && (
                 <p className="text-sm">{m.read(members.relaties, members.users, format.dateTime(members.syncedAt))}</p>
             )}
-            {members.outcome !== null && members.outcome !== 'synced' && (
+            {members.outcome !== null && members.outcome !== 'synced' && members.statusesError === null && (
                 <Alert variant="destructive">
                     <AlertDescription>{k.syncOutcomes[members.outcome]}</AlertDescription>
                 </Alert>
