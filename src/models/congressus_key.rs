@@ -35,6 +35,9 @@ pub struct CongressusKey {
     /// When a sync last ended, however it ended.
     #[default]
     pub sync_attempted_at: Option<Timestamp>,
+    /// When a sync last read every invoice of the open boekjaren.
+    #[default]
+    pub swept_at: Option<Timestamp>,
     /// The invoices the last sync refused, by Congressus id and field.
     #[default]
     pub refused: Json<Vec<RefusedInvoice>>,
@@ -217,7 +220,8 @@ impl CongressusKey {
         Ok(Congressus::new(self.vereniging_id, key))
     }
 
-    /// Records how a sync of `vereniging` ended; `refused` is none when the sync read no page.
+    /// Records how a sync of `vereniging` ended; `refused` is none when the sync read no page, and
+    /// `swept` says whether it read every invoice rather than only the changed ones.
     ///
     /// # Errors
     ///
@@ -226,6 +230,7 @@ impl CongressusKey {
         vereniging: VerenigingId,
         outcome: SyncOutcome,
         refused: Option<Vec<RefusedInvoice>>,
+        swept: bool,
     ) -> laravel::Result<()> {
         let Some(mut key) = Self::query()
             .filter(Self::vereniging_id.eq(vereniging))
@@ -241,11 +246,28 @@ impl CongressusKey {
         } else {
             key.synced_at
         };
-        let refused = refused.map_or_else(|| std::mem::take(&mut key.refused), Json);
+        let swept_at = if outcome == SyncOutcome::Synced && swept {
+            Some(now)
+        } else {
+            key.swept_at
+        };
+        let mut kept = std::mem::take(&mut key.refused).0;
+        let refused = Json(match refused {
+            // A read of changed invoices refuses only what it read; a sweep says it all again.
+            Some(refused) if !swept => {
+                kept.extend(refused);
+                kept.sort_by(|a, b| (a.id, &a.field).cmp(&(b.id, &b.field)));
+                kept.dedup();
+                kept
+            }
+            Some(refused) => refused,
+            None => kept,
+        });
         update!(key {
             sync_outcome: Some(outcome),
             synced_at,
             sync_attempted_at: Some(now),
+            swept_at,
             refused,
         })
         .await

@@ -72,6 +72,8 @@ pub struct Page {
 #[derive(Debug)]
 pub struct SaleInvoice {
     pub id: i64,
+    /// When Congressus last changed the invoice, as it states it.
+    pub modified: Option<String>,
     pub invoice_date: Option<Date>,
     pub status: InvoiceStatus,
     pub details: Details,
@@ -130,6 +132,7 @@ pub struct Refused {
 #[derive(Deserialize)]
 struct Wire {
     id: i64,
+    modified: Option<String>,
     invoice_date: Option<Date>,
     invoice_status: String,
     invoice_number: Option<String>,
@@ -239,6 +242,7 @@ impl SaleInvoice {
 
         Ok(Some(Self {
             id,
+            modified: wire.modified,
             invoice_date: wire.invoice_date,
             status,
             details: Details {
@@ -264,14 +268,40 @@ struct Id {
     id: i64,
 }
 
+impl Page {
+    /// The day of the oldest `modified` on the page, read from its first ten characters so the
+    /// zone Congressus writes it in does not matter; `None` for a page without one.
+    #[must_use]
+    pub fn oldest_modified(&self) -> Option<Date> {
+        #[derive(Deserialize)]
+        struct Modified {
+            modified: Option<String>,
+        }
+        self.data
+            .iter()
+            .filter_map(|raw| serde_json::from_str::<Modified>(raw.get()).ok()?.modified)
+            .filter_map(|modified| modified.get(..10)?.parse::<Date>().ok())
+            .min()
+    }
+}
+
+/// Which sale invoices a read asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    /// Every invoice, in Congressus' own order: the weekly sweep.
+    All,
+    /// The most recently changed first, so a read stops once it reaches what it read before.
+    ChangedFirst,
+}
+
 impl Congressus {
-    /// Returns one page of the issued sale invoices dated from `from` to `to`.
+    /// Returns one page of the issued sale invoices dated from `from` to `to`, in `order`.
     ///
     /// # Errors
     ///
     /// Returns a [`CongressusError`] when Congressus refuses or does not answer, and
     /// [`CongressusError::Unreadable`] when the page itself is no page.
-    pub async fn sale_invoices(&self, from: Date, to: Date, page: u32) -> Result<Page, CongressusError> {
+    pub async fn sale_invoices(&self, from: Date, to: Date, order: Order, page: u32) -> Result<Page, CongressusError> {
         // NOTE: Congressus API v30, "Filtering on period": an absolute period `YYYYMMDD..YYYYMMDD`.
         let period = format!("{}..{}", from.strftime("%Y%m%d"), to.strftime("%Y%m%d"));
         let mut query = vec![
@@ -283,6 +313,11 @@ impl Congressus {
             READ.iter()
                 .map(|status| ("invoice_status".to_owned(), (*status).to_owned())),
         );
+        // NOTE: Congressus API v30, `GET /v30/sale-invoices`, parameter `order`; the live check of
+        // #1054 (2026-12-20) found every invoice with `modified` and `modified:desc` newest first.
+        if order == Order::ChangedFirst {
+            query.push(("order".to_owned(), "modified:desc".to_owned()));
+        }
         let response = self.send(self.api().get("/sale-invoices").query(&query)).await?;
 
         serde_json::from_str(&response.text()).map_err(|_| CongressusError::Unreadable)
