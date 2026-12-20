@@ -2246,7 +2246,7 @@ const nl = {
             generic: 'Maak bij je uitgever een vertrouwelijke client voor de code flow.',
         },
         stepDetails: 'Vul de gegevens van die app in.',
-        stepTest: 'Test door zelf in te loggen. Zo koppel je ook je eigen account.',
+        stepTest: 'Sla op en kies daarna Testen: je logt zelf in en koppelt zo ook je eigen account.',
         address: {
             congressus: 'Adres van je Congressus-website',
             microsoft: 'Directory-ID (tenant)',
@@ -2258,7 +2258,7 @@ const nl = {
         redirectUri: 'Redirect-URI',
         redirectUriHint: 'Zet dit adres bij de redirect-URI’s van je app bij de uitgever.',
         copy: 'Kopiëren',
-        saveAndTest: 'Opslaan en testen',
+        save: 'Opslaan',
         test: 'Testen',
         works: 'Werkt',
         untested: 'Nog niet getest',

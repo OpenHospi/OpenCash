@@ -46,7 +46,7 @@ test('the penningmeester chooses how members sign in and sees only the steps of 
     await page.getByRole('textbox', { name: 'Issuer-URL' }).fill('https://leden.example.invalid');
     await page.getByLabel('Client ID').fill('opencash-app');
     await page.getByLabel('Client secret').fill('synthetic-secret');
-    await page.getByRole('button', { name: 'Opslaan en testen' }).click();
+    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
     await expect(page.getByText('De uitgever is niet bereikbaar')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'inloggen-onbereikbaar');

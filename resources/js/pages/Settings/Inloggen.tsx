@@ -441,7 +441,7 @@ function Connect({
                     </Step>
                     <Step n={3} title={l.stepTest}>
                         <Button type="submit" className="self-start" disabled={form.processing}>
-                            {l.saveAndTest}
+                            {l.save}
                         </Button>
                     </Step>
                 </ol>

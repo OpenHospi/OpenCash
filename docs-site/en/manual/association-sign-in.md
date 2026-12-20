@@ -18,7 +18,7 @@ Choose your kind under **How do members sign in?**. The page then shows only the
 
 1. Make an app for OpenCash in Congressus Manager, see [below](#an-app-in-congressus). Put the **Redirect URI** OpenCash shows in it.
 2. Enter the **Address of your Congressus website**, where members sign in, and the **Client ID** and **Client secret** of the app.
-3. Choose **Save and test**. You confirm with your passkey and sign in through Congressus. This also links your own account.
+3. Choose **Save**, then **Test**. You confirm with your passkey and sign in through Congressus. This also links your own account.
 4. Under [Congressus](./congressus.md) in **Integrations**, save the API key and leave **Members may sign in and submit expense claims** on. OpenCash then reads the members at once. Only then can members sign in.
 
 ![Sign-in with Congressus](/screenshots/en/inloggen-congressus.webp)
@@ -43,7 +43,7 @@ Switch on **Prefill the IBAN from Congressus** to put a member's IBAN and name i
 
 1. Make an app for OpenCash at your issuer, see below. Put the **Redirect URI** OpenCash shows in it.
 2. Enter the details of the app: for Microsoft the **Directory (tenant) ID**, for another issuer the **Issuer URL**, and always the **Client ID** and **Client secret**. Google needs no address.
-3. Choose **Save and test**. You confirm with your passkey and sign in at your issuer. This also links your own account.
+3. Choose **Save**, then **Test**. You confirm with your passkey and sign in at your issuer. This also links your own account.
 4. Under **Domains**, add your association's domain and verify it, see [Domains](#domains).
 
 ![Sign-in with Microsoft 365](/screenshots/en/inloggen-microsoft.webp)

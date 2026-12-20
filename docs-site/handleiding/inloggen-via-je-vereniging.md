@@ -18,7 +18,7 @@ Kies bij **Hoe loggen leden in?** je soort. De pagina toont daarna alleen de sta
 
 1. Maak in Congressus Manager een app voor OpenCash, zie [hieronder](#een-app-in-congressus). Zet daarin de **Redirect-URI** die OpenCash toont.
 2. Vul het **Adres van je Congressus-website** in, waarop leden inloggen, en de **Client ID** en het **Client secret** van de app.
-3. Kies **Opslaan en testen**. Je bevestigt met je passkey en logt in via Congressus. Daarmee koppel je ook je eigen account.
+3. Kies **Opslaan** en daarna **Testen**. Je bevestigt met je passkey en logt in via Congressus. Daarmee koppel je ook je eigen account.
 4. Sla bij [Congressus](./congressus.md) onder **Koppelingen** de API-sleutel op, en laat **Leden mogen inloggen en declaraties indienen** aan. OpenCash leest dan de leden meteen in. Pas daarna kunnen leden inloggen.
 
 ![Inloggen met Congressus](/screenshots/nl/inloggen-congressus.webp)
@@ -43,7 +43,7 @@ Zet **IBAN uit Congressus invullen** aan om het IBAN en de naam van een lid al i
 
 1. Maak bij je uitgever een app voor OpenCash, zie hieronder. Zet daarin de **Redirect-URI** die OpenCash toont.
 2. Vul de gegevens van de app in: bij Microsoft de **Directory-ID (tenant)**, bij een andere uitgever de **Issuer-URL**, en altijd de **Client ID** en het **Client secret**. Bij Google is er geen adres nodig.
-3. Kies **Opslaan en testen**. Je bevestigt met je passkey en logt in bij je uitgever. Daarmee koppel je ook je eigen account.
+3. Kies **Opslaan** en daarna **Testen**. Je bevestigt met je passkey en logt in bij je uitgever. Daarmee koppel je ook je eigen account.
 4. Voeg onder **Domeinen** het domein van je vereniging toe en verifieer het, zie [Domeinen](#domeinen).
 
 ![Inloggen met Microsoft 365](/screenshots/nl/inloggen-microsoft.webp)

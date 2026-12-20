@@ -2256,7 +2256,7 @@ const en: Messages = {
             generic: 'Make a confidential client for the code flow at your issuer.',
         },
         stepDetails: 'Enter the details of that app.',
-        stepTest: 'Test by signing in yourself. This also links your own account.',
+        stepTest: 'Save, then choose Test: you sign in yourself, which also links your own account.',
         address: {
             congressus: 'Address of your Congressus website',
             microsoft: 'Directory (tenant) ID',
@@ -2268,7 +2268,7 @@ const en: Messages = {
         redirectUri: 'Redirect URI',
         redirectUriHint: 'Add this address to the redirect URIs of your app at the issuer.',
         copy: 'Copy',
-        saveAndTest: 'Save and test',
+        save: 'Save',
         test: 'Test',
         works: 'Works',
         untested: 'Not tested yet',
