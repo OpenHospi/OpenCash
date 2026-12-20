@@ -26,24 +26,27 @@ import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/comp
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
+import { type Messages } from '@/lang/nl';
 import { useVerenigingSections } from '@/lib/settings-sections';
 
 export const KOPPELINGEN = '/settings/koppelingen';
 
 /** An integration as `src/integrations.rs` lists it and the handler states it. */
 export interface Integration {
-    slug: 'mollie' | 'ponto' | 'congressus' | 'mcp';
+    slug: 'mollie' | 'ponto' | 'congressus' | 'recommand' | 'mcp';
     connect: 'redirect' | 'apiKey' | 'switch';
     /** Where Koppelen posts: the start of the provider's consent, the API key, or the switch. */
     action: string;
     status: 'notConnected' | 'connected' | 'attention';
     /** Whether this server has the integration set up; without it there is nothing to connect. */
     available: boolean;
+    /** Whether the vereniging may connect it: Peppol needs a KvK number or btw-id. */
+    eligible: boolean;
 }
 
 /** An integration on the catalogue, with its group and its page. */
 export interface CatalogueEntry extends Integration {
-    kind: 'betalingen' | 'bank' | 'leden' | 'assistenten';
+    kind: 'betalingen' | 'bank' | 'leden' | 'facturen' | 'assistenten';
     href: string;
 }
 
@@ -61,9 +64,7 @@ export function IntegrationCard({ integration, canEdit }: { integration: Catalog
                         {k.names[integration.slug]}
                     </Link>
                 </CardTitle>
-                <CardDescription>
-                    {integration.available || connected ? k.lines[integration.slug] : k.unavailable}
-                </CardDescription>
+                <CardDescription>{describe(k, integration, connected)}</CardDescription>
                 <CardAction className="relative flex items-center gap-2">
                     {connected || integration.connect === 'switch' ? (
                         <>
@@ -71,12 +72,25 @@ export function IntegrationCard({ integration, canEdit }: { integration: Catalog
                             <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
                         </>
                     ) : (
-                        canEdit && integration.available && <Connect integration={integration} size="sm" />
+                        canEdit &&
+                        integration.available &&
+                        integration.eligible && <Connect integration={integration} size="sm" />
                     )}
                 </CardAction>
             </CardHeader>
         </Card>
     );
+}
+
+/** The line under the name: what the integration does, or why it cannot be connected here. */
+function describe(k: Messages['koppelingen'], integration: Integration, connected: boolean): string {
+    if (connected) {
+        return k.lines[integration.slug];
+    }
+    if (!integration.available) {
+        return k.unavailable;
+    }
+    return integration.eligible ? k.lines[integration.slug] : k.ineligible;
 }
 
 /** Gekoppeld, or Actie nodig while a connected integration waits on the penningmeester; Aan or Uit for a switch. */
@@ -272,14 +286,13 @@ export function IntegrationPage({
                     {name}
                     <StatusBadge integration={integration} />
                 </h3>
-                <p className="text-sm text-muted-foreground">
-                    {line ?? (integration.available || connected ? k.lines[integration.slug] : k.unavailable)}
-                </p>
+                <p className="text-sm text-muted-foreground">{line ?? describe(k, integration, connected)}</p>
             </div>
             {outcome && (
                 <Alert
                     variant={
-                        typeof flash === 'string' && ['connected', 'reading', 'queued', 'webhook'].includes(flash)
+                        typeof flash === 'string' &&
+                        ['connected', 'reading', 'queued', 'webhook', 'fetching'].includes(flash)
                             ? 'default'
                             : 'destructive'
                     }
@@ -288,11 +301,13 @@ export function IntegrationPage({
                 </Alert>
             )}
             {children}
-            {canEdit && integration.connect !== 'switch' && (integration.available || connected) && (
-                <div className="flex flex-wrap gap-2">
-                    {connected ? actions : <Connect integration={integration} />}
-                </div>
-            )}
+            {canEdit &&
+                integration.connect !== 'switch' &&
+                (connected || (integration.available && integration.eligible)) && (
+                    <div className="flex flex-wrap gap-2">
+                        {connected ? actions : <Connect integration={integration} />}
+                    </div>
+                )}
         </SettingsLayout>
     );
 }

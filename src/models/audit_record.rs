@@ -329,6 +329,14 @@ pub enum AuditAction {
     /// The penningmeester moved the first day OpenCash reads an account through Ponto; the subject
     /// is the Ponto account.
     PontoStartChanged,
+    /// The penningmeester linked the vereniging's Recommand team for Peppol, or linked it again;
+    /// the subject is the connection.
+    RecommandConnected,
+    /// The Recommand link ended and its grant was revoked: by the penningmeester, or because the
+    /// vereniging left; the subject is the connection.
+    RecommandDisconnected,
+    /// OpenCash fetched the vereniging's Peppol inbox at Recommand; the subject is the connection.
+    RecommandFetched,
     /// The penningmeester saved the vereniging's Congressus API key, or replaced it; the subject is
     /// the key's row.
     CongressusKeySaved,

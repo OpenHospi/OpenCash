@@ -174,11 +174,12 @@ const nl = {
                 },
                 koppelingen: {
                     title: 'Koppelingen',
-                    body: 'Congressus, Mollie en Ponto, elk met een eigen kaart onder Koppelingen.',
+                    body: 'Congressus, Mollie, Ponto en Recommand, elk met een eigen kaart onder Koppelingen.',
                     points: [
                         'Congressus: inloggen, leden en facturen',
                         'Mollie: betalingen komen in Te verwerken, of worden automatisch geboekt als je dat aanzet',
                         'Ponto: je bankrekeningen vier keer per dag ingelezen; Ponto sluit en betaalt je vereniging zelf af',
+                        'Recommand: e-facturen via Peppol rechtstreeks in Te verwerken; Recommand sluit en betaalt je vereniging zelf af',
                     ],
                     image: 'De pagina Koppelingen met een kaart per koppeling',
                 },
@@ -2224,15 +2225,29 @@ const nl = {
         since: (date: string) => ` Laatst ingelezen op ${date}.`,
     },
     koppelingen: {
-        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus', mcp: 'MCP-koppeling' },
-        kinds: { betalingen: 'Betalingen', bank: 'Bank', leden: 'Leden', assistenten: 'AI-assistenten' },
+        names: {
+            mollie: 'Mollie',
+            ponto: 'Ponto',
+            congressus: 'Congressus',
+            recommand: 'Recommand (Peppol)',
+            mcp: 'MCP-koppeling',
+        },
+        kinds: {
+            betalingen: 'Betalingen',
+            bank: 'Bank',
+            leden: 'Leden',
+            facturen: 'Facturen',
+            assistenten: 'AI-assistenten',
+        },
         lines: {
             mollie: 'Betalingen en uitbetalingen van jullie Mollie-account.',
             ponto: 'Bankmutaties rechtstreeks van de bank.',
             congressus: 'Verkoopfacturen en betalingen uit Congressus.',
+            recommand: 'E-facturen via Peppol, rechtstreeks in Te verwerken.',
             mcp: 'Laat Claude of een andere AI-assistent werken binnen de rechten van de gebruiker.',
         },
         unavailable: 'Niet ingesteld op deze server.',
+        ineligible: 'Peppol vraagt een KvK-nummer of btw-id. Upload je e-facturen bij Documenten.',
         attention: 'Actie nodig',
         connectTo: (name: string) => `Koppelen met ${name}`,
         apiKey: 'API-sleutel',
@@ -2346,6 +2361,34 @@ const nl = {
             disconnectConfirm:
                 'OpenCash beëindigt de koppeling bij Ponto, zodat Ponto er niets meer voor rekent, en leest daarna geen mutaties meer. Wat al ingelezen is, blijft staan.',
         },
+        recommand: {
+            pays: 'De vereniging sluit Recommand zelf af en betaalt het zelf.',
+            pricing: 'Prijzen van Recommand',
+            roleAddress:
+                'Maak het Recommand-account aan op het algemene of bestuursadres van de vereniging, zodat een bestuurswissel de koppeling niet raakt.',
+            peppolId: (id: string) => `Ontvangt op ${id}`,
+            noPeppolId: 'Nog geen document ontvangen.',
+            fetchedAt: (at: string) => `Laatst opgehaald ${at}`,
+            fetchingNow: 'Bezig met ophalen…',
+            fetch: 'Nu ophalen',
+            relink: 'Opnieuw koppelen',
+            relinkWhy:
+                'Recommand weigert de toegang: ingetrokken, 30 dagen niet gebruikt, of de gebruiker zit niet meer in het team. Koppel opnieuw om verder op te halen.',
+            failed: {
+                unreachable: 'Recommand was bij de laatste ophaalronde niet bereikbaar.',
+                unreadable: 'Recommand gaf bij de laatste ophaalronde een antwoord dat OpenCash niet leest.',
+                refused: 'Recommand weigerde de laatste ophaalronde.',
+            } as Record<string, string>,
+            refused: 'Niet ingelezen',
+            unknownSender: 'Onbekende afzender',
+            webhook: 'Webhook',
+            webhookWhy:
+                'Maak in Recommand bij Webhooks een webhook met dit adres en deze sleutel, dan haalt OpenCash een nieuwe factuur direct op. Zonder webhook haalt OpenCash elke dag op.',
+            webhookUrl: 'Adres',
+            webhookSecret: 'Sleutel',
+            disconnectConfirm:
+                'OpenCash trekt zijn toegang tot het team bij Recommand in en haalt daarna geen facturen meer op. Wat al ingelezen is, blijft staan.',
+        },
         mcp: {
             switch: 'MCP-koppeling',
             switchHint:
@@ -2381,6 +2424,17 @@ const nl = {
                 unreachable: 'Ponto is niet bereikbaar. Probeer het later opnieuw.',
             } as Record<string, string>,
             congressus: { queued: 'OpenCash haalt de facturen uit Congressus op.' } as Record<string, string>,
+            recommand: {
+                connected: 'Recommand is gekoppeld. OpenCash haalt de facturen op.',
+                fetching: 'OpenCash haalt de facturen nu op.',
+                denied: 'De koppeling is bij Recommand geweigerd.',
+                invalid: 'Dit antwoord van Recommand hoort bij geen koppeling van deze sessie. Probeer het opnieuw.',
+                scopes: 'Recommand gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en sta lezen en als gelezen markeren toe.',
+                teams: 'Kies bij Recommand één team: dat van de vereniging.',
+                taken: 'Dit Recommand-team is al aan een andere administratie gekoppeld.',
+                refused: 'Recommand weigerde de koppeling. Probeer het opnieuw.',
+                unreachable: 'Recommand is niet bereikbaar. Probeer het later opnieuw.',
+            } as Record<string, string>,
         },
     },
 

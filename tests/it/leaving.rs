@@ -652,6 +652,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/integrations/mollie",
         // The Ponto link, whose token and account list are no bookkeeping.
         "/integrations/ponto",
+        // The Recommand link, whose token is no bookkeeping; the documents it read stay.
+        "/integrations/recommand",
         "/kostenplaatsen/{kostenplaats}",
         // Ends a connected MCP client, whose grant and tokens are no bookkeeping.
         "/mcp-grants/{grant}",

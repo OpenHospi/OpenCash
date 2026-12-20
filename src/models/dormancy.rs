@@ -12,7 +12,7 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 
 use crate::mail::DormancyMailing;
-use crate::models::{MollieConnection, PontoConnection, Vereniging, VerenigingId, today};
+use crate::models::{MollieConnection, PontoConnection, RecommandConnection, Vereniging, VerenigingId, today};
 
 /// The months without a role holder's sign-in after which the vereniging is dormant.
 const DORMANT: i32 = 24;
@@ -62,6 +62,7 @@ async fn fall_asleep(vereniging: VerenigingId) -> laravel::Result<()> {
     let since = Vereniging::find_or_fail(vereniging).await?.role_signed_in_on;
     MollieConnection::end_unattended(vereniging, "dormancy").await?;
     PontoConnection::end_unattended(vereniging, "dormancy").await?;
+    RecommandConnection::end_unattended(vereniging, "dormancy").await?;
     let sent = DormancyNotice::query()
         .filter(DormancyNotice::vereniging_id.eq(vereniging))
         .filter(DormancyNotice::since.eq(since))

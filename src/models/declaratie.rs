@@ -262,7 +262,7 @@ impl Declaratie {
         } else {
             None
         };
-        let document = Document::keep(actor, &read, None).await?;
+        let document = Document::keep(actor.vereniging_id, actor.id, Some(actor.id), None, &read, None).await?;
 
         let iban_index = BankLine::index_of_counterparty(vereniging, &payee.iban).await?;
         // NOTE: ARCHITECTURE 4.5: the member's own IBAN in Congressus, the vereniging's member
