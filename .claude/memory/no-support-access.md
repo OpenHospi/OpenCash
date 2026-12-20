@@ -14,6 +14,6 @@ built. For support the penningmeester shares their own screen.
 **Why:** owner, 2026-12-15: simpler, and a promise without an exception.
 
 **How to apply:** never design or build impersonation, a "view as" mode, a
-support token or a consent flow (`docs/ARCHITECTURE.md` 4.1). The break-glass
-text in `docs/research/tenant-data-protection.md` is superseded. Related:
+support token or a consent flow (`docs/ARCHITECTURE.md` 4.1). Break-glass is
+not built (`docs/research/tenant-data-protection.md`). Related:
 [[admin-never-reads-ledger]].

@@ -309,8 +309,7 @@ made since that backup are lost, so first export or note them:
 
 ## Owner steps
 
-These build both servers from nothing. `docs/operations/openbao-move.md` is
-the one-time move of OpenBao off the app server, on 2026-12-19.
+These build both servers from nothing.
 
 ### Before the servers
 
@@ -957,5 +956,5 @@ reopening it, systemd starting the units and timers and their sandboxing,
 certbot against Let's Encrypt, an upload to Hetzner Object Storage, the
 lifecycle rule on the bucket, a real alert mail, clamd and freshclam with
 their debconf answers and `opencash-clamd-check`, and the Uptime workflow
-against the live site. `docs/operations/openbao-move.md` runs most of them
-on production.
+against the live site. The move of OpenBao to its own server ran most of them
+on production on 2026-12-20 (#367); a rebuild drill is #1242.

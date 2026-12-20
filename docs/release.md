@@ -30,8 +30,8 @@ bash scripts/release/changelog.sh --check-preview
 
 The last run on `main`'s head concluded `success`, the pins match
 `docs/VERSIONS.md`, and the fragments under `changelog.d/` fold into a valid
-section. Every `security` fragment names its advisory, and the fragments
-claim nothing that no test shows.
+section. Every `security` fragment names its advisory, and no fragment
+claims what no test shows.
 
 ## 3. The changelog and the version bump
 
@@ -66,25 +66,26 @@ next patch version (`.claude/memory/never-delete-tags.md`).
 
 The tag starts `.github/workflows/release.yml`. It refuses a tag whose
 version differs from `Cargo.toml`, that is not on `main`, that has no
-`CHANGELOG.md` section, or whose milestone is missing or not empty. Then it builds the assets and the binary with
-`--locked` and no cache for two targets, each on a native runner, and packs
-`opencash-X.Y.Z-<target>.tar.gz` (the binary, `public/`,
-`resources/views/`, `LICENSE`, `NOTICE`, `CHANGELOG.md` and
-`migrations.sha256`, the sha256 of each migration source). The deploy
-rebuilds an empty production database when a migration it ran changed and
-refuses the release when the database holds data
-(`deploy/hetzner/README.md`, "Deploying and going back"). The production
-server is Arm (a Hetzner CAX), so it runs
-`aarch64-unknown-linux-gnu`; `x86_64-unknown-linux-gnu` is built too,
-because the runners of a public repository cost nothing. It writes the SPDX
-SBOM `opencash-X.Y.Z.spdx.json` and `SHA256SUMS`, attests build provenance
-and the SBOM with `actions/attest`, creates the release with the
-`CHANGELOG.md` section as its notes, closes the milestone and starts the
-Deploy workflow for the tag, which waits for its reviewer in the environment
-`production`. Release immutability is on for the
-repository, so the published tag and assets cannot change. Both binaries
-need glibc 2.39 or newer (Ubuntu 24.04, the build image on both
-architectures).
+`CHANGELOG.md` section, or whose milestone is missing or not empty. On a
+native Ubuntu 24.04 runner per target it builds the assets, the SSR bundle
+and the binary with `--locked` and no cache, and packs
+`opencash-X.Y.Z-<target>.tar.gz`: the binary, `public/`,
+`resources/views/`, `bootstrap/ssr/`, `LICENSE`, `NOTICE`, `CHANGELOG.md`
+and `migrations.sha256` (the sha256 of each migration source and of
+`database/rgs/`). The targets are `aarch64-unknown-linux-gnu` for the Arm
+production server (a Hetzner CAX) and `x86_64-unknown-linux-gnu`, free on a
+public repository's runners; both need glibc 2.39 or newer.
+
+It then writes the SPDX SBOM `opencash-X.Y.Z.spdx.json` and `SHA256SUMS`,
+attests build provenance and the SBOM with `actions/attest`, uploads all of
+it to a draft release with the `CHANGELOG.md` section as its notes, checks
+the draft against `SHA256SUMS` and publishes it. Release immutability is
+on, so the published tag and assets cannot change. Last, it closes the
+milestone and starts the Deploy workflow for the tag, which waits for its
+reviewer in the environment `production`. The deploy rebuilds an empty
+production database when a migration it ran changed, and refuses the
+release when the database holds data (`deploy/hetzner/README.md`,
+"Deploying and going back").
 
 ```sh
 gh run watch "$(gh run list --workflow release.yml -L 1 --json databaseId --jq '.[0].databaseId')"
@@ -112,9 +113,10 @@ gh api 'repos/OpenHospi/OpenCash/milestones?state=all' \
 ```
 
 The workflow closed it once the release was published
-(`.claude/memory/release-closes-milestone.md`); if a step after the release
-failed, close it with `gh api -X PATCH .../milestones/<number> -f
-state=closed`. The next milestone is open with a due date
+(`.claude/memory/release-closes-milestone.md`). If a step after the release
+failed, close it with
+`gh api -X PATCH .../milestones/<number> -f state=closed`. The next
+milestone is open with a due date
 (`.claude/memory/next-milestone-always.md`).
 
 This checklist ends at a verified, published release. Its Deploy run waits

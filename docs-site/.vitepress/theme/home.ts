@@ -93,7 +93,7 @@ export const home: Record<'nl' | 'en', Home> = {
             { icon: 'Plug', title: 'Koppelingen', text: 'Ponto, Mollie en Congressus', link: '/handleiding/ponto' },
         ],
         technical: 'Technische documentatie voor ontwikkelaars',
-        technicalLink: '/docs/ARCHITECTURE',
+        technicalLink: '/docs/README',
     },
     en: {
         heading: 'How can we help?',
@@ -145,6 +145,6 @@ export const home: Record<'nl' | 'en', Home> = {
             { icon: 'Plug', title: 'Integrations', text: 'Ponto, Mollie and Congressus', link: '/en/manual/ponto' },
         ],
         technical: 'Technical documentation for developers',
-        technicalLink: '/docs/ARCHITECTURE',
+        technicalLink: '/docs/README',
     },
 };
