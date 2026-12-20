@@ -9,7 +9,7 @@
 # which fetches the aarch64 release, checks its sha256 and its build provenance
 # with gh (the job's token reaches it on stdin and expires with the job),
 # migrates, swaps the release and restarts the units. The action then fetches
-# https://opencash.nl/api/version from the runner and requires the deployed
+# https://app.opencash.nl/api/version from the runner and requires the deployed
 # version there, and the last step requires the landing page's motto in the
 # server-rendered HTML. Run it by hand with an earlier version to go back to it; the
 # script refuses one older than a migration the database ran.
@@ -60,7 +60,7 @@ jobs:
             exit 1
           fi
           echo "version=${TAG#v}" >>"$GITHUB_OUTPUT"
-      - name: Deploy and require the version at https://opencash.nl/api/version
+      - name: Deploy and require the version at https://app.opencash.nl/api/version
         uses: Vernum-Projecten/hetzner-deploy-action@aae53d2aa7d2b1e99734798ab716a57cff07c3e5 # v1.1.0
         with:
           host: opencash.nl
@@ -70,7 +70,7 @@ jobs:
           remote-command: deploy ${{ steps.version.outputs.version }}
           registry-user: x-access-token
           registry-token: ${{ github.token }}
-          verify-url: https://opencash.nl/api/version
+          verify-url: https://app.opencash.nl/api/version
           verify-contains: '{"version":"${{ steps.version.outputs.version }}"}'
           verify-timeout: "180"
       # Without the SSR server the app still answers, rendering on the client, so this fails the run

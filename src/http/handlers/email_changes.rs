@@ -8,7 +8,7 @@ use laravel::container::Inject;
 use laravel::http::RequestId;
 use laravel::inertia::Inertia;
 use laravel::prelude::*;
-use laravel::time::{SignedDuration, Timestamp};
+use laravel::time::Timestamp;
 use laravel::validation::{Validate, invalid};
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, Webauthn};
@@ -19,13 +19,6 @@ use crate::http::handlers::{issuer_sign_in, profiles};
 use crate::models::{Passkey, ProfileError, User};
 
 const CEREMONY: &str = "email_change";
-
-/// The session key that sends the issuer's re-authentication back to Profiel.
-pub(crate) const ASKED: &str = "email_change_reauthentication";
-
-// NOTE: OIDC Core 1.0 section 3.1.2.1 (`max_age`) and the decision on #902: the issuer's sign-in
-// counts for 5 minutes after its `auth_time`, as for a handover.
-pub(crate) const FRESH: SignedDuration = SignedDuration::from_mins(5);
 
 /// The challenge of the fresh passkey sign-in a new address asks.
 #[derive(Serialize, Deserialize)]
@@ -91,7 +84,7 @@ pub async fn store(
         invalid!(email => "emailUnchanged");
     }
     if Passkey::of(&user).await?.is_empty() {
-        if !issuer_sign_in::reauthenticated(&session, user.id, FRESH) {
+        if !issuer_sign_in::reauthenticated(&session, user.id, issuer_sign_in::FRESH) {
             tracing::info!(
                 user = %user.id,
                 vereniging = %user.vereniging_id,

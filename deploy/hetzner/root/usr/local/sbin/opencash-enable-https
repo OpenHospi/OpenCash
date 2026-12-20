@@ -2,14 +2,14 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
 # Gets the Let's Encrypt certificate of opencash.nl, www.opencash.nl
-# (which redirects to the apex) and admin.opencash.nl, turns on port 443 and
+# (which redirects to the apex), app.opencash.nl and admin.opencash.nl, turns on port 443 and
 # checks that a client offering X25519MLKEM768 gets it.
 # Usage: opencash-enable-https [e-mail address for Let's Encrypt]
 set -euo pipefail
 domain=opencash.nl
 email="${1:-support@opencash.nl}"
 certbot certonly --non-interactive --agree-tos --no-eff-email --email "$email" \
-  --webroot -w /var/www/acme -d "$domain" -d "www.$domain" -d "admin.$domain" --key-type ecdsa \
+  --webroot -w /var/www/acme -d "$domain" -d "www.$domain" -d "app.$domain" -d "admin.$domain" --key-type ecdsa \
   --deploy-hook "systemctl reload nginx"
 ln -sf /etc/opencash/nginx/https.conf /etc/nginx/opencash-https/opencash.conf
 nginx -t

@@ -342,6 +342,7 @@ fn production_refuses_mail_ca_file() {
             ("DB_REKEY_URL", DATABASE),
             ("DB_ADMIN_URL", DATABASE),
             ("ADMIN_HOST", "admin.example.test"),
+            ("SITE_URL", "https://example.test"),
             ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
             ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
             ("OPENBAO_TOKEN", "t"),

@@ -12,8 +12,8 @@ holds for the people who build OpenCash.
 This document says what OpenCash aims for, what contributors check, how to
 report a barrier and what happens after you do.
 
-OpenCash runs at <https://opencash.nl>: the public site and the application
-for the penningmeester (booking, kostenplaatsen and begroting, bank
+OpenCash runs the public site at <https://opencash.nl> and the application
+at <https://app.opencash.nl> for the penningmeester (booking, kostenplaatsen and begroting, bank
 statements, documents, reports, users and roles). Every screen is built to the
 rules below and checked by the automated tests this document describes. No
 evaluation by a person outside the project has been done.

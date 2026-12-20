@@ -3,7 +3,7 @@
 
 # Signing up
 
-A board member signs the association up at [opencash.nl/aanmelden](https://opencash.nl/aanmelden). OpenCash is for associations (verenigingen) in the Netherlands. There is one administration per KvK number.
+A board member signs the association up at [app.opencash.nl/aanmelden](https://app.opencash.nl/aanmelden). OpenCash is for associations (verenigingen) in the Netherlands. There is one administration per KvK number.
 
 ## Sign up your association
 
@@ -33,7 +33,7 @@ Order the extract from the KVK as a PDF. Upload the original file: a printed or 
 
 ## A new board without access
 
-When a new board can reach nobody who has access, request the administration at [opencash.nl/overname](https://opencash.nl/overname).
+When a new board can reach nobody who has access, request the administration at [app.opencash.nl/overname](https://app.opencash.nl/overname).
 
 1. Fill in the details of your association and yourself.
 2. Enter the code from the e-mail.

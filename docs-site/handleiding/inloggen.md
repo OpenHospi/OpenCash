@@ -3,7 +3,7 @@
 
 # Inloggen
 
-Je logt in op [opencash.nl/sign-in](https://opencash.nl/sign-in). Er is geen wachtwoord: je logt in met een passkey, of via de inlog van je vereniging, zoals Congressus, Google Workspace of Microsoft Entra ID.
+Je logt in op [app.opencash.nl/sign-in](https://app.opencash.nl/sign-in). Er is geen wachtwoord: je logt in met een passkey, of via de inlog van je vereniging, zoals Congressus, Google Workspace of Microsoft Entra ID.
 
 ## Met een passkey
 
@@ -29,7 +29,7 @@ Heb je met hetzelfde e-mailadres een account bij meer verenigingen, dan wissel j
 
 Ben je al je passkeys kwijt, herstel je account dan met een van je herstelcodes.
 
-1. Kies **Passkey kwijt?** onder het inlogscherm van [opencash.nl/sign-in](https://opencash.nl/sign-in).
+1. Kies **Passkey kwijt?** onder het inlogscherm van [app.opencash.nl/sign-in](https://app.opencash.nl/sign-in).
 2. Vul je **E-mailadres** en een **Herstelcode** in en kies **Verder**.
 3. Vul de **Code uit de e-mail** in. Die code is 10 minuten geldig.
 4. Maak een nieuwe passkey aan.

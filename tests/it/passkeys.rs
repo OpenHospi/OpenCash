@@ -416,12 +416,16 @@ async fn after_a_change_the_user_ends_the_other_sessions_and_stays(app: Applicat
     assert_eq!(listed.assert_inertia().page().flash["changed"], true);
 
     app.travel(1.seconds());
+    let sessies = app.get("/account/sessies").with_cookies_from(&added).await;
+    let confirm = sessies.assert_inertia().prop("confirm").cloned().expect("confirm");
+    first.counter = 4;
     let ended = app
         .delete("/sessions/others")
-        .with_cookies_from(&added)
-        .from("/account/passkeys")
+        .with_cookies_from(&sessies)
+        .from("/account/sessies")
+        .json(json!({ "confirmation": first.get(&confirm, UP | UV) }))
         .await;
-    ended.assert_redirect_to("/account/passkeys").assert_authenticated();
+    ended.assert_redirect_to("/account/sessies").assert_authenticated();
     app.get("/home").with_cookies_from(&ended).await.assert_ok();
     app.get("/home")
         .with_cookies_from(&phone)

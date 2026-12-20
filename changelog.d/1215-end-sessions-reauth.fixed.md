@@ -1,0 +1,1 @@
+- Ending your other sessions under Mijn account, Sessies asks you to sign in again first, with your passkey or through your vereniging, so a stolen session cannot sign you out everywhere else. After a change to your passkeys, **Andere sessies beëindigen** takes you to Sessies.

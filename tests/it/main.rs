@@ -52,6 +52,7 @@ mod fiscal_status;
 mod fixtures;
 mod hardware_key;
 mod herziening;
+mod hosts;
 mod invitation_lists;
 mod invitations;
 mod issuer_iban;

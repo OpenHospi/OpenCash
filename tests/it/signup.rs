@@ -903,6 +903,7 @@ fn production_with(notify: Option<&str>) {
         ("DB_REKEY_URL", url),
         ("DB_ADMIN_URL", url),
         ("ADMIN_HOST", "admin.example.test"),
+        ("SITE_URL", "https://example.test"),
         ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
         ("OPENBAO_TOKEN", "t"),
     ];
