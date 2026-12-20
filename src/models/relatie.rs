@@ -22,8 +22,8 @@ use crate::encryption;
 use crate::models::declaratie::TE_BETALEN_DECLARATIES;
 use crate::models::report::RECEIVABLE;
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, BankLine, JournalEntryId, Leaving, LedgerPolicy, REDACTED, User, UserId,
-    VerenigingId, XafLineId, typed_iban,
+    AccountId, AuditAction, AuditRecord, BankLine, BoekjaarId, JournalEntryId, Leaving, LedgerPolicy, REDACTED, User,
+    UserId, VerenigingId, XafLineId, typed_iban,
 };
 
 super::id! {
@@ -120,11 +120,14 @@ pub struct HistoryLine {
     /// `None` for a line of the boekjaar before the switch date, which the XAF holds.
     pub entry: Option<JournalEntryId>,
     pub number: Option<i64>,
+    pub boekjaar: BoekjaarId,
     pub booked_on: Date,
     pub description: String,
     pub account: AccountId,
     /// Cents, debit positive and credit negative.
     pub cents: i64,
+    /// The ids of the documents of its entry, the first uploaded first.
+    pub documents: Vec<i64>,
 }
 
 #[derive(db::FromRow)]
@@ -139,10 +142,13 @@ struct HistoryRow {
     entry: Option<JournalEntryId>,
     xaf_line: Option<XafLineId>,
     number: Option<i64>,
+    boekjaar: BoekjaarId,
     booked_on: Date,
     description: Vec<u8>,
     account: AccountId,
     cents: i64,
+    #[db(json)]
+    documents: Vec<i64>,
 }
 
 impl Relatie {
@@ -451,7 +457,7 @@ impl Relatie {
     }
 
     /// Lists the lines of the relatie, the posted ones and those of the XAF up to the switch date,
-    /// the oldest first.
+    /// the oldest first, each with the documents of its entry.
     ///
     /// # Errors
     ///
@@ -459,8 +465,12 @@ impl Relatie {
     pub async fn history(&self) -> laravel::Result<Vec<HistoryLine>> {
         let (vereniging, id) = (self.vereniging_id, self.id);
         let rows = db::query!(
-            "SELECT l.journal_entry_id AS entry, l.xaf_line_id AS xaf_line, l.number, l.booked_on,
-                    coalesce(e.description, x.description) AS description, l.account_id AS account, l.amount AS cents
+            "SELECT l.journal_entry_id AS entry, l.xaf_line_id AS xaf_line, l.number, l.boekjaar_id AS boekjaar,
+                    l.booked_on, coalesce(e.description, x.description) AS description, l.account_id AS account,
+                    l.amount AS cents,
+                    (SELECT coalesce(jsonb_agg(d.id ORDER BY d.id), '[]') FROM documents d
+                      WHERE d.vereniging_id = l.vereniging_id AND d.journal_entry_id = l.journal_entry_id)
+                        AS documents
                FROM ledger_lines l
                LEFT JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
                LEFT JOIN xaf_lines x ON x.vereniging_id = l.vereniging_id AND x.id = l.xaf_line_id
@@ -479,10 +489,12 @@ impl Relatie {
             lines.push(HistoryLine {
                 entry: row.entry,
                 number: row.number,
+                boekjaar: row.boekjaar,
                 booked_on: row.booked_on,
                 description: encryption::decrypt_text(vereniging, &record, &row.description).await?,
                 account: row.account,
                 cents: row.cents,
+                documents: row.documents,
             });
         }
 
