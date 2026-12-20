@@ -371,7 +371,12 @@ async fn each_role_reaches_only_what_it_may(app: Application) -> laravel::Result
         shown.assert_ok();
         assert!(prop(&shown, "declaratie").to_string().contains(&iban(7)[..4]));
         get(&app, a, reader, &receipt).await.assert_ok();
-        get(&app, a, reader, "/declaraties/beoordelen").await.assert_ok();
+        let queue = get(&app, a, reader, "/declaraties/beoordelen").await;
+        queue.assert_ok();
+        // Only the penningmeester gets what a review chooses from.
+        let books = reader.id == cast.pen.id;
+        assert_eq!(!prop(&queue, "choices").is_null(), books);
+        assert_eq!(!prop(&queue, "queue")[0]["assessment"].is_null(), books);
     }
     // Another member and the bestuur, who holds no IBAN right, do not.
     let other = a.scope(async || super::verenigingen::member("ander").await).await?;
@@ -444,7 +449,7 @@ async fn approval_books_the_cost_against_te_betalen_declaraties_with_the_receipt
     let (cost, payable) = (account(a, "4010").await?, account(a, "1410").await?);
 
     let review = get(&app, a, &cast.pen, &page).await;
-    assert_eq!(prop(&review, "review")["simplified"], true);
+    assert_eq!(prop(&review, "review")["assessment"]["simplified"], true);
     // A tariff without the invoice ticked books the whole amount as cost.
     post(
         &app,
@@ -548,6 +553,9 @@ async fn nobody_decides_on_their_own_declaratie(app: Application) -> laravel::Re
     let cost = account(a, "4010").await?;
 
     assert!(prop(&get(&app, a, &pen, &page).await, "review").is_null());
+    let queue = get(&app, a, &pen, "/declaraties/beoordelen").await;
+    assert_eq!(prop(&queue, "queue")[0]["own"], true);
+    assert!(prop(&queue, "queue")[0]["assessment"].is_null());
     post(&app, a, &pen, &format!("{page}/goedkeuring"), approval(cost))
         .await
         .assert_forbidden();
@@ -573,6 +581,38 @@ async fn nobody_decides_on_their_own_declaratie(app: Application) -> laravel::Re
         })
         .await;
     assert!(refused.is_err(), "the check refuses a decision by the submitter");
+    Ok(())
+}
+
+// NOTE: owner, 2026-12-20 (#1287): Goedkeuren starts from the member's last approved declaratie.
+#[laravel::test]
+async fn the_review_proposes_the_choices_of_the_members_last_approval(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    let first = last(a).await?;
+    let queue = get(&app, a, &cast.pen, "/declaraties/beoordelen").await;
+    assert!(prop(&queue, "queue")[0]["assessment"]["proposal"].is_null());
+    let kostenplaats = prop(&queue, "choices")["kostenplaatsen"][0]["value"].clone();
+    let cost = account(a, "4010").await?;
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{DECLARATIES}/{}/goedkeuring", first.id),
+        json!({ "account": cost, "kind": "eigen_kosten", "kostenplaats": kostenplaats }),
+    )
+    .await
+    .assert_redirect();
+
+    submit(&app, a, &cast.lid, 1200, 7).await.assert_redirect();
+    let queue = get(&app, a, &cast.pen, "/declaraties/beoordelen").await;
+    assert_eq!(
+        prop(&queue, "queue")[0]["assessment"]["proposal"],
+        json!({ "kind": "eigen_kosten", "account": "4010", "kostenplaats": kostenplaats, "subkostenplaats": null })
+    );
     Ok(())
 }
 

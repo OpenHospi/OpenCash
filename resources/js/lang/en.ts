@@ -1885,6 +1885,13 @@ const en: Messages = {
         approveSubmit: 'Approve and book',
         amount: 'Amount',
         reject: 'Reject',
+        book: 'Book',
+        rejectConfirm: 'Confirm rejection',
+        backToQueue: 'Back to the queue',
+        shortcuts: 'Keyboard shortcuts',
+        shortcutsLine:
+            'G approve, A reject, Enter (Ctrl+Enter in a field) book or confirm the rejection, ↑ and ↓ previous and next claim, Esc back.',
+        showing: (description: string, person: string) => `${description} from ${person}`,
         rejectTitle: 'Reject expense claim',
         reason: 'Reason',
         receiptOf: (description: string) => `Receipt: ${description}`,

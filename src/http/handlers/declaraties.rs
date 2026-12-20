@@ -14,7 +14,7 @@ use crate::http::handlers::{journal_entries, te_verwerken};
 use crate::models::Locale;
 use crate::models::{
     Account, Boekjaar, BtwStatus, Declaratie, DeclaratieId, DeclaratiePolicy, DeclaratieStatus, JournalEntry,
-    JournalLine, Kostenplaats, LedgerPolicy, SIMPLIFIED_INVOICE_CENTS, Submission, User, Vereniging,
+    JournalLine, Kostenplaats, LedgerPolicy, SIMPLIFIED_INVOICE_CENTS, Submission, User, Vereniging, VerenigingId,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -134,37 +134,9 @@ pub async fn show(
         && declaratie.submitted_by != user.id
         && user.can(LedgerPolicy::configure, ()).await?
     {
-        let vereniging = user.vereniging_id;
-        let spent_on = declaratie.spent_on;
-        let percent = |kind| BtwTarief::on(kind, spent_on).map(|tarief| tarief.percent);
-        // The cost lands in the boekjaar of the expense, so its budget is the one to warn about.
-        let boekjaar = Boekjaar::query()
-            .filter(
-                Boekjaar::vereniging_id.eq(vereniging)
-                    & Boekjaar::starts_on.le(spent_on)
-                    & Boekjaar::ends_on.ge(spent_on),
-            )
-            .first()
-            .await?;
-        let budgets = match &boekjaar {
-            Some(boekjaar) => journal_entries::budgets(boekjaar).await?,
-            None => json!({}),
-        };
-        let accounts: Vec<Value> = te_verwerken::ledger_accounts(vereniging, english)
-            .await?
-            .into_iter()
-            .filter(|account| account["kind"] == "lasten")
-            .collect();
-        json!({
-            "accounts": accounts,
-            "kostenplaatsen": journal_entries::kostenplaatsen(vereniging).await?,
-            "subkostenplaatsen": journal_entries::subkostenplaatsen(vereniging).await?,
-            "btw": BtwStatus::plichtig_on(vereniging, spent_on).await?,
-            "tarieven": { "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) },
-            "budgets": budgets,
-            "simplified": declaratie.cents.get() <= SIMPLIFIED_INVOICE_CENTS,
-            "vereniging": Vereniging::find_or_fail(vereniging).await?.name,
-        })
+        let mut review = choices(user.vereniging_id, english).await?;
+        review["assessment"] = assessment(&declaratie).await?;
+        review
     } else {
         Value::Null
     };
@@ -191,6 +163,97 @@ pub async fn show(
             }),
         },
     ))
+}
+
+/// What every review of a declaratie chooses from: the lasten accounts, the kostenplaatsen with
+/// their subkostenplaatsen, and the vereniging's name for the invoice note.
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when a name does not decrypt.
+pub(crate) async fn choices(vereniging: VerenigingId, english: bool) -> laravel::Result<Value> {
+    let accounts: Vec<Value> = te_verwerken::ledger_accounts(vereniging, english)
+        .await?
+        .into_iter()
+        .filter(|account| account["kind"] == "lasten")
+        .collect();
+    Ok(json!({
+        "accounts": accounts,
+        "kostenplaatsen": journal_entries::kostenplaatsen(vereniging).await?,
+        "subkostenplaatsen": journal_entries::subkostenplaatsen(vereniging).await?,
+        "vereniging": Vereniging::find_or_fail(vereniging).await?.name,
+    }))
+}
+
+/// What the review of one declaratie needs on the date of its expense: whether btw applies and its
+/// tariffs, the budget room of the boekjaar, whether a simplified invoice will do, and the proposal
+/// from the member's last approved declaratie.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(crate) async fn assessment(declaratie: &Declaratie) -> laravel::Result<Value> {
+    let vereniging = declaratie.vereniging_id;
+    let spent_on = declaratie.spent_on;
+    let percent = |kind| BtwTarief::on(kind, spent_on).map(|tarief| tarief.percent);
+    // The cost lands in the boekjaar of the expense, so its budget is the one to warn about.
+    let boekjaar = Boekjaar::query()
+        .filter(Boekjaar::vereniging_id.eq(vereniging) & Boekjaar::starts_on.le(spent_on) & Boekjaar::ends_on.ge(spent_on))
+        .first()
+        .await?;
+    let budgets = match &boekjaar {
+        Some(boekjaar) => journal_entries::budgets(boekjaar).await?,
+        None => json!({}),
+    };
+    Ok(json!({
+        "btw": BtwStatus::plichtig_on(vereniging, spent_on).await?,
+        "tarieven": { "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) },
+        "budgets": budgets,
+        "simplified": declaratie.cents.get() <= SIMPLIFIED_INVOICE_CENTS,
+        "proposal": proposal(declaratie).await?,
+    }))
+}
+
+/// The kind, account, kostenplaats and subkostenplaats of the member's last approved declaratie,
+/// or null for a member without one.
+async fn proposal(declaratie: &Declaratie) -> laravel::Result<Value> {
+    let vereniging = declaratie.vereniging_id;
+    let Some(earlier) = Declaratie::query()
+        .filter(
+            Declaratie::vereniging_id.eq(vereniging)
+                & Declaratie::submitted_by.eq(declaratie.submitted_by)
+                & Declaratie::journal_entry_id.is_not_null(),
+        )
+        .order_by(Declaratie::decided_at.desc())
+        .first()
+        .await?
+    else {
+        return Ok(Value::Null);
+    };
+    let entry = earlier.journal_entry_id.or_abort(500)?;
+    // The cost is the largest debit; the deducted btw, when there is any, is a smaller one.
+    let Some(cost) = JournalLine::query()
+        .filter(
+            JournalLine::vereniging_id.eq(vereniging)
+                & JournalLine::journal_entry_id.eq(entry)
+                & JournalLine::amount.gt(Cents::ZERO),
+        )
+        .order_by(JournalLine::amount.desc())
+        .first()
+        .await?
+    else {
+        return Ok(Value::Null);
+    };
+    let account = Account::query()
+        .filter(Account::vereniging_id.eq(vereniging) & Account::id.eq(cost.account_id))
+        .first_or_fail()
+        .await?;
+    Ok(json!({
+        "kind": earlier.kind,
+        "account": account.number,
+        "kostenplaats": cost.kostenplaats_id.map(|id| id.to_string()),
+        "subkostenplaats": cost.subkostenplaats_id.map(|id| id.to_string()),
+    }))
 }
 
 /// The cost and btw lines the approval booked, with their account and kostenplaats.

@@ -330,19 +330,39 @@ test('without subkostenplaatsen the lines have no subkostenplaats', async ({ pag
 
 test('the penningmeester sets the account and kostenplaats when approving', async ({ page }) => {
     await page.goto('/_fixtures/declaraties/19');
-    await page.getByRole('button', { name: 'Goedkeuren' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('combobox', { name: 'Categorie' })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveCount(0);
-    await dialog.getByRole('combobox', { name: 'Kostenplaats', exact: true }).fill('310');
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    const approve = page.getByRole('form', { name: 'Goedkeuren en boeken' });
+    await expect(approve.getByRole('combobox', { name: 'Rekening' })).toBeVisible();
+    await expect(approve.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toBeVisible();
+    await expect(approve.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveCount(0);
+    await approve.getByRole('combobox', { name: 'Kostenplaats', exact: true }).fill('310');
     await page.getByRole('option', { name: '310 Activiteitencommissie' }).click();
-    await expect(dialog.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveValue('');
+    await expect(approve.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveValue('');
     await page.goto('/_fixtures/declaraties');
     await page.getByRole('button', { name: 'Nieuwe declaratie' }).click();
     const form = page.getByRole('dialog');
     await expect(form.getByLabel('Naam rekeninghouder')).toBeVisible();
     await expect(form.getByRole('combobox')).toHaveCount(0);
+});
+
+test('the queue decides first, starts from the last approval and leaves the own declaratie alone', async ({ page }) => {
+    await page.goto('/_fixtures/declaraties/beoordelen');
+    await expect(page.getByRole('form')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    const form = page.getByRole('form', { name: 'Goedkeuren en boeken' });
+    await expect(form.getByRole('combobox', { name: 'Rekening' })).toHaveValue(/^4040/);
+    await expect(form.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toHaveValue(
+        /Activiteitencommissie/,
+    );
+    await expect(form.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveValue(/Gala/);
+    await expect(form.getByRole('radio', { name: 'Aankoop voor de vereniging' })).toBeChecked();
+    await page.getByRole('button', { name: 'Afwijzen', exact: true }).click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Reden' })).toBeFocused();
+    await page.getByRole('button', { name: /Postzegels uitnodigingen/ }).click();
+    await expect(page.getByText('Een eigen declaratie keurt een tweede persoon goed.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Goedkeuren', exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
 });
 
 test('only the penningmeester manages the kostenplaatsen', async ({ page }) => {

@@ -21,14 +21,28 @@ Dien je een declaratie in na de termijn van je vereniging, of voor een uitgave i
 
 ## Beoordelen
 
-De penningmeester ziet de ingediende declaraties onder **Declaraties**, **Beoordelen**. Open een declaratie om de bon te bekijken.
+Onder **Declaraties**, **Beoordelen** staat links de wachtrij en rechts de gekozen declaratie, met de bon, wie haar indiende, de datum, het bedrag en het IBAN. OpenCash waarschuwt bij **Nieuw IBAN** (het lid gebruikte dit IBAN nog niet) en bij **Te laat ingediend**.
 
 ![Declaraties beoordelen](/screenshots/nl/declaraties-beoordelen.webp)
 
-- **Goedkeuren:** kies de **Soort** (Aankoop voor de vereniging of Eigen kosten), de rekening, de kostenplaats en eventueel de subkostenplaats. Is de vereniging btw-plichtig en is de bon een factuur, kies dan ook de **Btw op de bon** en vink aan dat de btw af te trekken is. Kies **Goedkeuren en boeken**. OpenCash boekt de kosten tegen Te betalen declaraties, met de bon erbij.
-- **Afwijzen:** vul een **Reden** in. Het lid krijgt een e-mail.
+Kies eerst **Goedkeuren** of **Afwijzen**. Na elke beslissing kiest OpenCash de volgende declaratie uit de wachtrij.
 
-OpenCash waarschuwt bij **Nieuw IBAN** (het lid gebruikte dit IBAN nog niet), bij **Te laat ingediend** en als de kostenplaats over haar budget gaat. Je eigen declaratie keur je niet zelf goed; dat doet een tweede persoon.
+**Goedkeuren** opent de velden om te boeken. OpenCash vult ze in zoals bij de vorige goedgekeurde declaratie van hetzelfde lid.
+
+1. Kies de **Soort**: Aankoop voor de vereniging of Eigen kosten.
+2. Kies de **Rekening**, de **Kostenplaats** en, als die kostenplaats ze heeft, de subkostenplaats.
+3. Is de vereniging btw-plichtig, kies dan de **Btw op de bon**, controleer het **Btw-bedrag** en vink aan als de bon een factuur is waarop de btw af te trekken is.
+4. Kies **Boeken**. OpenCash boekt de kosten tegen Te betalen declaraties, met de bon erbij.
+
+OpenCash waarschuwt als de kostenplaats met deze boeking over haar budget gaat; boeken kan wel.
+
+![Goedkeuren en boeken](/screenshots/nl/declaraties-goedkeuren.webp)
+
+**Afwijzen** vraagt een **Reden**. Kies **Afwijzen bevestigen**; het lid krijgt een e-mail met de reden.
+
+![Afwijzen met een reden](/screenshots/nl/declaraties-afwijzen.webp)
+
+Je eigen declaratie keur je niet zelf goed; dat doet een tweede persoon. Op een telefoon open je een declaratie door erop te tikken. Achter het info-icoon staan de sneltoetsen.
 
 Onder **Alle declaraties** zien de penningmeester, de aspirant-penningmeester en de kascommissie alle declaraties van het boekjaar, te filteren op status.
 
