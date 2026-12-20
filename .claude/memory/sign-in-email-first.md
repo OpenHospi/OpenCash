@@ -23,7 +23,10 @@ indienen" is on; that member signs in through the Congressus issuer, linked
 by the member id, which is the `sub`, never by the e-mail address. Leaving
 the statuses or switching it off ends that access; a role holder always
 signs in, and a role is given apart from the list with one passkey
-invitation. Otherwise a sign-in at an issuer creates no account. The address lookup finds
+invitation. Without an issuer, the penningmeester or a bestuurslid
+invites a pasted list or CSV of addresses, one invitation without a role
+each, within the vereniging's daily limit and refused whole when it does
+not fit (owner, 2026-12-20). Otherwise a sign-in at an issuer creates no account. The address lookup finds
 gmail and university addresses too, so there is one sign-in screen and no
 link per vereniging; nothing lives under `/v/`. The invitation offers the
 vereniging's issuer next to the passkey, and that sign-in links the account

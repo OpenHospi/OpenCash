@@ -46,10 +46,9 @@ canary="opencash restore canary $stamp"
 ciphertext="$(jq -n --arg plaintext "$(printf '%s' "$canary" | base64 -w0)" '{$plaintext}' |
   openbao POST transit/encrypt/restore-canary -d @- | jq -er .data.ciphertext)"
 printf '%s\n%s\n' "$canary" "$ciphertext" >"$work/canary.txt"
-# The verenigingen before the snapshot. The app makes a vereniging's Transit key before it stores
-# the vereniging, so each of these has its key in the snapshot; a newer one starts another run.
-runuser -u postgres -- psql -X -A -t -q -v ON_ERROR_STOP=1 -d opencash \
-  -c 'SELECT id FROM verenigingen' | LC_ALL=C sort >"$work/verenigingen"
+# The verenigingen and their Transit key versions before the snapshot, so the snapshot holds each
+# of them; a newer one, or a rotated key, starts another run (opencash-backup-new-key).
+/usr/local/sbin/opencash-key-versions >"$work/key-versions"
 openbao GET sys/storage/raft/snapshot -o "$work/openbao.snap"
 encrypt "$work/openbao.snap.gpg" <"$work/openbao.snap"
 rm -f "$work/openbao.snap"
@@ -59,7 +58,7 @@ for file in opencash.dump.gpg openbao.snap.gpg canary.txt SHA256SUMS; do
   aws s3api put-object --bucket "$BACKUP_BUCKET" --key "opencash/$stamp/$file" \
     --body "$work/$file" --content-md5 "$(openssl md5 -binary "$work/$file" | base64)" >/dev/null
 done
-mv "$work/verenigingen" "$state/verenigingen"
+mv "$work/key-versions" "$state/key-versions"
 mv -T "$work" "$root/$stamp"
 # The bucket keeps 35 days; this disk keeps the newest set only, for a fast restore.
 find "$root" -mindepth 1 -maxdepth 1 -type d -name '20*' ! -name "$stamp" -exec rm -r -f {} +

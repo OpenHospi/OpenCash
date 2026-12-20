@@ -4,6 +4,7 @@
 
 mod aan_de_slag;
 mod account;
+mod address_list;
 mod admin;
 pub mod agreement;
 pub mod asset;
@@ -72,6 +73,7 @@ mod year_end;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
+pub use address_list::{AddressList, ListError};
 pub use admin::{
     Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminLogo, AdminNotice, AdminQuestion, AdminRole,
     AdminTakeoverRequest, AdminVereniging, RejectionReason,
@@ -177,7 +179,7 @@ pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
 pub use user::{
     Admission, CONGRESSUS_MEMBER_INDEX, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId,
-    Users,
+    Users, usable,
 };
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,

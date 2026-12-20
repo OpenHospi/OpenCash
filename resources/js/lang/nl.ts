@@ -497,6 +497,10 @@ const nl = {
         emailTaken: 'Dit e-mailadres hoort al bij iemand van de vereniging.',
         bestuurslid: 'Een bestuurslid kan niet in de kascommissie.',
         accepted: 'Diegene heeft de uitnodiging al aangenomen.',
+        addressLine: (line: string) => `Regel ${line} heeft geen geldig e-mailadres.`,
+        listTooLong: (room: string) =>
+            `Vandaag passen nog ${room} uitnodigingen. Maak de lijst korter of stuur de rest morgen.`,
+        listLength: 'De lijst is te lang.',
         tooManyInvitations: 'Je hebt veel uitnodigingen verstuurd. Probeer het later opnieuw.',
         ingangsdatum: 'Kies een ingangsdatum.',
         btwId: 'Vul het btw-id in als NL, 9 cijfers, B en 2 cijfers, zoals NL123456789B01.',
@@ -1829,6 +1833,14 @@ const nl = {
         notices: 'Adres voor meldingen',
     },
     leden: {
+        inviteList: 'Lijst uitnodigen',
+        inviteListButton: 'Lijst of CSV',
+        inviteListSubmit: 'Uitnodigingen sturen',
+        addresses: 'E-mailadressen',
+        addressesHint:
+            'Eén persoon per regel, met of zonder naam, of een CSV-bestand. Ieder krijgt een uitnodiging zonder rol; wie al een rol of passkey heeft, slaan we over.',
+        csvFile: 'Of kies een CSV-bestand',
+        listSent: (count: number) => (count === 1 ? '1 uitnodiging verstuurd.' : `${count} uitnodigingen verstuurd.`),
         hardwareKey: 'Hardwaresleutel voor elke rol',
         hardwareKeyWhy:
             'Elke rol logt dan in met een hardwaresleutel of een andere passkey zonder back-up. Het bestuur krijgt een e-mail.',

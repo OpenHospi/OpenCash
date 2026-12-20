@@ -1,0 +1,14 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Prints each vereniging with the Transit key version its data key is wrapped
+# under, one "<id> v<n>" per line, sorted. opencash-backup records it before
+# its snapshot and opencash-backup-new-key compares against that record, so
+# a new vereniging and a rotated Transit key (keys:rotate) both start a
+# backup within minutes. The data key's wrapping is OpenBao Transit
+# ciphertext, "vault:v<n>:...", whose second field names the key version.
+set -euo pipefail
+runuser -u postgres -- psql -X -A -t -q -v ON_ERROR_STOP=1 -d opencash -f - <<'SQL' | LC_ALL=C sort
+SELECT v.id || ' ' || coalesce(split_part(k.wrapped, ':', 2), '-')
+FROM verenigingen v LEFT JOIN data_keys k ON k.vereniging_id = v.id;
+SQL

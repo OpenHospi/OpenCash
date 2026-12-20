@@ -492,6 +492,10 @@ const en: Messages = {
         emailTaken: 'This e-mail address belongs to someone in the vereniging already.',
         bestuurslid: 'A board member cannot be in the kascommissie.',
         accepted: 'They accepted the invitation already.',
+        addressLine: (line: string) => `Line ${line} has no valid e-mail address.`,
+        listTooLong: (room: string) =>
+            `${room} more invitations fit today. Shorten the list or send the rest tomorrow.`,
+        listLength: 'The list is too long.',
         tooManyInvitations: 'You sent many invitations. Try again later.',
         ingangsdatum: 'Choose a start date.',
         btwId: 'Enter the btw-id as NL, 9 digits, B and 2 digits, such as NL123456789B01.',
@@ -1841,6 +1845,14 @@ const en: Messages = {
         notices: 'Address for notices',
     },
     leden: {
+        inviteList: 'Invite a list',
+        inviteListButton: 'List or CSV',
+        inviteListSubmit: 'Send invitations',
+        addresses: 'E-mail addresses',
+        addressesHint:
+            'One person per line, with or without a name, or a CSV file. Each gets an invitation without a role; anyone who already has a role or a passkey is skipped.',
+        csvFile: 'Or choose a CSV file',
+        listSent: (count: number) => (count === 1 ? '1 invitation sent.' : `${count} invitations sent.`),
         hardwareKey: 'Hardware security key for every role',
         hardwareKeyWhy:
             'Every role then signs in with a hardware security key or another passkey without a backup. The board gets an e-mail.',

@@ -696,6 +696,7 @@ test('a stopped read through Ponto shows why on Bankrekeningen, Te verwerken and
     await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
     await page.goto('/_fixtures/instellingen/ponto?state=geblokkeerd');
     await expect(page.getByText('Ponto heeft jullie organisatie geblokkeerd')).toBeVisible();
+    await expect(page.getByText(/Laatst ingelezen/)).toHaveCount(1);
     await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-weg');
     await expect(page.getByText('Niet meer via Ponto')).toBeVisible();
 });

@@ -98,6 +98,7 @@ fn users(variant: &Variant) -> Page {
             can => json!({ "change": books, "propose": books || bestuur, "book": books, "configure": books }),
             hardwareKey => false,
             startSkipped => false,
+            list => !invites.is_empty() && variant.state == "zonder-uitgever",
             tooFew => false,
         },
     )
