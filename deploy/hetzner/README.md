@@ -180,6 +180,41 @@ bucket. Someone with root on the app server can therefore remove the
 off-host copy. Object Lock is left off because a stolen key could then lock
 large uploads for a long time at the owner's cost.
 
+## Disk sizing
+
+Measured on 2026-12-20 with the opt-in test `sizing::one_busy_vereniging_year`
+(`scripts/dev/with-scratch-services.sh <scratch> -- cargo test one_busy_vereniging_year
+-- --ignored --nocapture`). It seeds one synthetic vereniging with a busy boekjaar through
+the real models and routes, so the encryption, the blind indexes and the audit chain are
+the real ones: 15,066 journal lines in 5,100 entries, 3,000 bank lines from 50 weekly
+camt.053 files, 300 declaraties, 560 relaties, 7,663 audit records and 1,000 documents
+(600 phone photos of 2.7 MB, encoded again, and 400 invoice PDFs of one or two pages). One
+vereniging-year takes:
+
+| What | Size | Where |
+|---|---|---|
+| Database, `pg_total_relation_size` growth of every table | 9.3 MB | the app server's disk |
+| `pg_dump --format=custom`, as the nightly backup takes it | 2.6 MB | the server's disk (last night only) and 35 nights in the backup bucket |
+| Documents and kept bank files | 398 MB | Object Storage |
+
+Of the database, `journal_lines` takes 2.5 MB, `bank_lines` 1.9 MB, `audit_records`
+1.6 MB and `journal_entries` 1.4 MB. Of the documents, the kept pages take 394 MB (the
+photos and the drawn PDF pages), the PDF originals 2.3 MB and the bank files 1.6 MB. Real
+supplier PDFs carry fonts and logos, so their originals weigh more than the synthetic ones.
+
+What fits, with 3 boekjaren per vereniging and with 8 (the 7 years of the bewaarplicht
+plus one, `docs/ARCHITECTURE.md` 4.11):
+
+- **The app server's 80 GB disk:** the 70% alert leaves 56 GB; with 6 GB kept for the
+  system, the releases and the logs, 50 GB holds the database plus last night's dump at
+  11.9 MB per vereniging-year: 4,200 vereniging-years, so about 1,400 verenigingen with
+  3 years and 525 with 8.
+- **1 TB of Object Storage:** 398 MB of documents plus 35 nightly dumps of 2.6 MB, 489 MB
+  per vereniging-year: 2,045 vereniging-years, so about 680 verenigingen with 3 years and
+  255 with 8.
+
+The documents fill the bucket long before the database fills the disk.
+
 ## Deploying and going back
 
 The release workflow starts Deploy for every new release, and the
