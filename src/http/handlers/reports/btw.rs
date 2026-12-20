@@ -36,24 +36,8 @@ pub async fn show(
     request: Request,
 ) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
-    let since = BtwStatus::plichtig_since(user.vereniging_id).await?.or_abort(404)?;
     let boekjaren = Boekjaren::of(user.vereniging_id, None).await?;
-    let last = boekjaren
-        .all
-        .iter()
-        .map(|boekjaar| boekjaar.ends_on)
-        .max()
-        .or_abort(404)?;
-    let mut tijdvakken = report::btw_tijdvakken(since, last.max(since)).await?;
-    tijdvakken.reverse();
-    let today = today()?;
-    let (from, to) = query
-        .tijdvak
-        .and_then(|asked| tijdvakken.iter().find(|(from, _)| *from == asked))
-        .or_else(|| tijdvakken.iter().find(|(from, to)| *from <= today && today <= *to))
-        .or_else(|| tijdvakken.first())
-        .copied()
-        .or_abort(404)?;
+    let (tijdvakken, (from, to)) = tijdvakken(user.vereniging_id, &boekjaren, query.tijdvak).await?;
     let locale = Locale::of(&request);
     if let Some(format) = query.formaat {
         return Ok(table(user.vereniging_id, (from, to), locale)
@@ -184,6 +168,38 @@ impl Overview {
     fn total(&self) -> laravel::Result<Cents> {
         Ok(self.owed.checked_sub(self.voorbelasting)?)
     }
+}
+
+/// Lists the btw tijdvakken of `vereniging`, the newest first, from the one it became btw-plichtig
+/// in to the end of the last of its `boekjaren`, and picks `asked` by its first day, else the one that holds
+/// today, else the latest.
+///
+/// # Errors
+///
+/// Returns a `404` for a vereniging that never was btw-plichtig, and the database's error.
+pub(crate) async fn tijdvakken(
+    vereniging: VerenigingId,
+    boekjaren: &Boekjaren,
+    asked: Option<Date>,
+) -> laravel::Result<(Vec<(Date, Date)>, (Date, Date))> {
+    let since = BtwStatus::plichtig_since(vereniging).await?.or_abort(404)?;
+    let last = boekjaren
+        .all
+        .iter()
+        .map(|boekjaar| boekjaar.ends_on)
+        .max()
+        .or_abort(404)?;
+    let mut tijdvakken = report::btw_tijdvakken(since, last.max(since)).await?;
+    tijdvakken.reverse();
+    let today = today()?;
+    let picked = asked
+        .and_then(|asked| tijdvakken.iter().find(|(from, _)| *from == asked))
+        .or_else(|| tijdvakken.iter().find(|(from, to)| *from <= today && today <= *to))
+        .or_else(|| tijdvakken.first())
+        .copied()
+        .or_abort(404)?;
+
+    Ok((tijdvakken, picked))
 }
 
 /// Writes the btw overview of the tijdvak from `from` to `to` as a table to export, the btw-id on
