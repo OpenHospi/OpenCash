@@ -69,3 +69,12 @@ test('Mijn account › Weergave chooses the language from the same list', async 
     ).toBeChecked();
     await expectNoAxeViolations(page);
 });
+
+test('the language switch lights up under the pointer on the muted signup frame too', async ({ page }) => {
+    await page.goto('/aanmelden');
+    const trigger = page.getByRole('button', { name: 'Taal kiezen, Nederlands' });
+    const fill = () => trigger.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const resting = await fill();
+    await trigger.hover();
+    await expect.poll(fill).not.toBe(resting);
+});
