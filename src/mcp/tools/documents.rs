@@ -39,8 +39,13 @@ pub struct SentFile {
 
 impl SentFile {
     /// Decodes and reads the file in the request's task, before any database work, as the app
-    /// reads an upload before its handler; a receipt takes only the kinds the declaratie form takes.
-    async fn read(self, caller: &Caller, receipt: bool) -> Result<Result<Arc<ReadUpload>, DocumentError>, String> {
+    /// reads an upload before its handler; a kind detected from its bytes that `takes` refuses is
+    /// [`DocumentError::Kind`].
+    async fn read(
+        self,
+        caller: &Caller,
+        takes: fn(Option<&str>) -> bool,
+    ) -> Result<Result<Arc<ReadUpload>, DocumentError>, String> {
         caller
             .unscoped(move |_| async move {
                 let invalid = |message: &str| InvalidInput::new().with("file.content", message);
@@ -54,8 +59,7 @@ impl SentFile {
                 if bytes.len() as u64 > MAX_KILOBYTES * 1024 {
                     return Err(invalid("documentSize").into());
                 }
-                let kind = infer::get(&bytes).map(|kind| kind.mime_type());
-                if receipt && !kind.is_some_and(|kind| RECEIPT_KINDS.contains(&kind)) {
+                if !takes(infer::get(&bytes).map(|kind| kind.mime_type())) {
                     return Ok(Err(DocumentError::Kind));
                 }
                 Ok(Document::read_sent(name.to_owned(), bytes).await.map(Arc::new))
@@ -158,7 +162,9 @@ impl McpServer {
             receipt,
         } = arguments;
         let caller = caller(&parts)?;
-        let read = receipt.read(caller, true).await?;
+        let read = receipt
+            .read(caller, |kind| kind.is_some_and(|kind| RECEIPT_KINDS.contains(&kind)))
+            .await?;
         once(caller, idempotency_key, "submit_declaratie", |user| async move {
             declaratie.validate().await?;
             let submitted = Declaratie::hand_in(&user, declaratie, async move || Some(read)).await?;
@@ -193,7 +199,8 @@ impl McpServer {
             entry,
         } = arguments;
         let caller = caller(&parts)?;
-        let read = file.read(caller, false).await?;
+        // The decoder refuses what it does not keep, an e-invoice included.
+        let read = file.read(caller, |_| true).await?;
         once(caller, idempotency_key, "upload_document", move |user| async move {
             let read = read.map_err(refused)?;
             let kept = Document::upload_read(&user, &read, entry).await.map_err(refused)?;
