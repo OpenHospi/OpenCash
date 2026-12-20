@@ -419,6 +419,29 @@ impl MollieConnection {
         let id = connection.id;
         let vereniging = connection.vereniging_id;
         let marking = connection.congressus_profile.is_none() && profile.is_some();
+        // NOTE: owner decision of 2026-12-20 on #1171: a payment through the profile books on
+        // Debiteuren only, so marking turns the lowest-numbered Debiteuren on when none is.
+        if profile.is_some() {
+            let debiteuren = db::query!(
+                "SELECT id, enabled FROM accounts
+                  WHERE vereniging_id = {vereniging} AND rgs_code = 'BVorDebHad'
+                  ORDER BY enabled DESC, number LIMIT 1"
+            )
+            .select_as::<(i64, bool)>()
+            .await?;
+            match debiteuren.first() {
+                None => invalid!(profile => "mollieProfileDebiteuren"),
+                Some(&(account, false)) => {
+                    db::query!(
+                        "UPDATE accounts SET enabled = true WHERE vereniging_id = {vereniging} AND id = {account}"
+                    )
+                    .statement()
+                    .await?;
+                    AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account, Some(source)).await?;
+                }
+                Some(_) => {}
+            }
+        }
         update!(connection {
             congressus_profile: profile
         })
