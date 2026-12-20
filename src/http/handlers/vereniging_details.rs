@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The settings section Vereniging: the name and the address for notices the bestuur changes, and
+//! The settings section Vereniging: the name and the general e-mail address the bestuur changes, and
 //! the KvK number, which the bestuur asks for once and the OpenCash team approves.
 
 use laravel::auth::{Authenticated, Authorizable};
@@ -66,7 +66,7 @@ pub async fn index(session: Session, Authenticated(user): Authenticated<User>) -
     ))
 }
 
-/// Changes the name and the address for notices; every bestuurslid hears of it.
+/// Changes the name and the general e-mail address; every bestuurslid hears of it.
 pub async fn update(
     Authenticated(user): Authenticated<User>,
     inertia: Inertia,

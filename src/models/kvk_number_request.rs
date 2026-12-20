@@ -135,7 +135,7 @@ impl KvkNumberRequest {
     }
 
     /// Asks the team for `number` as `actor`'s vereniging's KvK number, with what the lookup said
-    /// of it, an audit record and a mail to the bestuur and the address for notices.
+    /// of it, an audit record and a mail to the bestuur and the general e-mail address.
     ///
     /// # Errors
     ///
