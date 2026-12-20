@@ -43,13 +43,44 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await page.getByRole('button', { name: 'Boeken' }).click();
     await expect(page.getByRole('cell', { name: /Sponsorcontract/ })).toBeVisible();
 
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/relaties');
+    await page.getByRole('searchbox', { name: 'Relaties zoeken' }).fill('fiets');
+    await page.getByRole('searchbox', { name: 'Relaties zoeken' }).press('Enter');
+    await expect(page).toHaveURL(/zoek=fiets/);
+    await page.getByRole('button', { name: 'Openstaand' }).click();
+    await expect(page).toHaveURL(/filter=openstaand/);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Openstaand' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('searchbox', { name: 'Relaties zoeken' })).toHaveValue('fiets');
     const row = page.getByRole('row', { name: /Sponsor Fietsenmaker/ });
     await expect(row.getByRole('cell', { name: '€ 500,00' })).toBeVisible();
-    await screenshot(page, testInfo, 'relaties');
-    await row.getByRole('link', { name: 'Sponsor Fietsenmaker' }).click();
-    await expect(page.getByRole('link', { name: 'Sponsorcontract' })).toBeVisible();
     await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'relaties');
+    await page.getByRole('button', { name: 'Leden', exact: true }).click();
+    await expect(page.getByText('Geen relaties gevonden')).toBeVisible();
+    await page.goBack();
+    await expect(row).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoAxeViolations(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await row.getByRole('link', { name: 'Sponsor Fietsenmaker' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('link', { name: 'Sponsorcontract' })).toBeVisible();
+    await page.goBack();
+    // A click beside the name, on the amounts, opens the relatie too.
+    const box = await row.boundingBox();
+    await row.click({ position: { x: (box?.width ?? 0) - 20, y: (box?.height ?? 0) / 2 } });
+    await expect(page.getByRole('heading', { level: 1, name: 'Sponsor Fietsenmaker' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Totaal/ })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('combobox', { name: 'Boekjaar' }).click();
+    await page.getByRole('option', { name: /^20/ }).first().click();
+    await expect(page).toHaveURL(/boekjaar=/);
+    await expect(page.getByRole('link', { name: 'Sponsorcontract' })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoAxeViolations(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await screenshot(page, testInfo, 'relatie');
 
     await page.goto('/rapporten/openstaande-posten');

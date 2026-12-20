@@ -92,6 +92,11 @@ export const screens: Screen[] = [
     { slug: 'declaratie-goedgekeurd', path: '/_fixtures/declaraties/17' },
     { slug: 'declaratie-afgewezen', path: '/_fixtures/declaraties/12' },
     { slug: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
+    { slug: 'relaties', path: '/_fixtures/relaties' },
+    { slug: 'relaties-zoeken', path: '/_fixtures/relaties?zoek=de&filter=openstaand' },
+    { slug: 'relaties-leden-op-bedrag', path: '/_fixtures/relaties?filter=leden&inactief=true&sorteer=open' },
+    { slug: 'relatie', path: '/_fixtures/relaties/1' },
+    { slug: 'relatie-boekjaar', path: '/_fixtures/relaties/1?boekjaar=3' },
     ...['grootboek', 'saldibalans', 'balans', 'resultaat', 'kostenplaatsen', 'btw'].map((report) => ({
         slug: `rapport-${report}`,
         path: `/_fixtures/rapporten/${report}`,

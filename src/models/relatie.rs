@@ -22,8 +22,8 @@ use crate::encryption;
 use crate::models::declaratie::TE_BETALEN_DECLARATIES;
 use crate::models::report::RECEIVABLE;
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, BankLine, BoekjaarId, JournalEntryId, Leaving, LedgerPolicy, REDACTED, User, UserId,
-    VerenigingId, XafLineId, typed_iban,
+    AccountId, AuditAction, AuditRecord, BankLine, BoekjaarId, JournalEntryId, Leaving, LedgerPolicy, REDACTED, User,
+    UserId, VerenigingId, XafLineId, typed_iban,
 };
 
 super::id! {

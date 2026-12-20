@@ -36,6 +36,8 @@ for (const path of [
     '/_fixtures/rapporten/saldibalans',
     '/_fixtures/rapporten/btw',
     '/_fixtures/rapporten/reserves',
+    '/_fixtures/relaties',
+    '/_fixtures/relaties/1',
 ]) {
     test(`every amount on ${path} is whole on a 390 px phone`, async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });

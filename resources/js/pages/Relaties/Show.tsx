@@ -85,7 +85,7 @@ export default function Show({ relatie, open, lines, totals, years, query, canCo
                 .join(' · ')}
             action={
                 canConfigure && (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <RelatieDialog
                             relatie={relatie}
                             trigger={
@@ -116,12 +116,14 @@ export default function Show({ relatie, open, lines, totals, years, query, canCo
                     {r.inactive}
                 </Badge>
             )}
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {figures.map((figure) => (
                     <Card key={figure.label} size="sm">
                         <CardHeader>
                             <CardDescription>{figure.label}</CardDescription>
-                            <CardTitle className="text-2xl font-semibold tabular-nums">{figure.value}</CardTitle>
+                            <CardTitle className="text-base font-semibold tabular-nums sm:text-2xl">
+                                {figure.value}
+                            </CardTitle>
                         </CardHeader>
                     </Card>
                 ))}

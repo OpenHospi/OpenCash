@@ -14,8 +14,8 @@ use serde_json::json;
 
 use crate::models::relatie::open_items;
 use crate::models::{
-    Account, BankLine, BoekjaarId, Boekjaren, LedgerPolicy, Locale, Open, Relatie, RelatieForm, RelatieId,
-    RelatieKind, User, UserId, today, typed_iban,
+    Account, BankLine, BoekjaarId, Boekjaren, LedgerPolicy, Locale, Open, Relatie, RelatieForm, RelatieId, RelatieKind,
+    User, UserId, today, typed_iban,
 };
 
 // NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message is a key of
@@ -82,11 +82,11 @@ pub enum Sort {
 #[laravel::query]
 pub struct ListQuery {
     #[validate(max_length(200))]
-    zoek: Option<String>,
-    filter: Option<Filter>,
+    pub zoek: Option<String>,
+    pub filter: Option<Filter>,
     /// Shows the inactive relaties with nothing open too.
-    inactief: Option<bool>,
-    sorteer: Option<Sort>,
+    pub inactief: Option<bool>,
+    pub sorteer: Option<Sort>,
 }
 
 /// A relatie the list shows.
@@ -185,9 +185,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
         .collect();
     let page = Paginator::new(listed, total, PER_PAGE, page);
     let last = page.current_page() >= page.last_page();
-    let overig = open
-        .remove(&None)
-        .filter(|owed| last && search.is_none() && matches!(filter, Filter::Alle | Filter::Openstaand) && !owed.settled());
+    let overig = open.remove(&None).filter(|owed| {
+        last && search.is_none() && matches!(filter, Filter::Alle | Filter::Openstaand) && !owed.settled()
+    });
 
     Ok(inertia::render(
         "Relaties/Index",
@@ -205,9 +205,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
 /// descriptions.
 #[laravel::query]
 pub struct ShowQuery {
-    boekjaar: Option<BoekjaarId>,
+    pub boekjaar: Option<BoekjaarId>,
     #[validate(max_length(200))]
-    zoek: Option<String>,
+    pub zoek: Option<String>,
 }
 
 /// Shows a relatie with its open items today and its lines, of one boekjaar or all, each with the
