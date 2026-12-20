@@ -29,7 +29,7 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -210,14 +210,12 @@ function Overview({ issuer, members, domains }: { issuer: Issuer; members: Membe
                                 </ItemDescription>
                             </ItemContent>
                             <ItemActions>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    render={<Link href="/settings/koppelingen/congressus" />}
-                                    nativeButton={false}
+                                <Link
+                                    href="/settings/koppelingen/congressus"
+                                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
                                 >
                                     {l.membersOpen}
-                                </Button>
+                                </Link>
                             </ItemActions>
                         </Item>
                     )}
@@ -235,15 +233,10 @@ function Overview({ issuer, members, domains }: { issuer: Issuer; members: Membe
                             <ItemDescription>{l.invitedVia(name)}</ItemDescription>
                         </ItemContent>
                         <ItemActions>
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                render={<Link href="/settings/users" />}
-                                nativeButton={false}
-                            >
+                            <Link href="/settings/users" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                                 <UsersIcon data-icon="inline-start" />
                                 {l.users}
-                            </Button>
+                            </Link>
                         </ItemActions>
                     </Item>
                 </ItemGroup>
@@ -367,15 +360,15 @@ function Connect({
                 <h3 id={`${id}-title`} className="font-medium">
                     {l.connect}
                 </h3>
-                <Button
-                    variant="link"
-                    size="sm"
-                    render={<a href={MANUAL} target="_blank" rel="noreferrer" />}
-                    nativeButton={false}
+                <a
+                    href={MANUAL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonVariants({ variant: 'link', size: 'sm' })}
                 >
                     {l.manual}
                     <ExternalLinkIcon data-icon="inline-end" />
-                </Button>
+                </a>
             </div>
             <form
                 onSubmit={(event) => {
