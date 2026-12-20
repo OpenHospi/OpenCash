@@ -285,7 +285,7 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
     // penningmeester sets them, and the subkostenplaats, when approving.
     let review = if writes(&variant.role) && declaratie["status"] == "ingediend" {
         let mut review = choices(&variant)?;
-        review["assessment"] = assessment(declaratie["total"].as_i64().unwrap_or_default(), Value::Null);
+        review["assessment"] = assessment(declaratie["total"].as_i64().unwrap_or_default(), true);
         review
     } else {
         Value::Null
@@ -314,15 +314,13 @@ fn choices(variant: &Variant) -> laravel::Result<Value> {
     }))
 }
 
-/// The btw, budget room and proposal of one declaratie's review; Activiteitencommissie is near
-/// its budget.
-fn assessment(cents: i64, proposal: Value) -> Value {
+/// The btw and budget room of one declaratie's review; Activiteitencommissie is near its budget.
+fn assessment(cents: i64, btw: bool) -> Value {
     json!({
-        "btw": true,
+        "btw": btw,
         "tarieven": { "hoog": 21, "laag": 9 },
         "budgets": { "Activiteitencommissie": { "near": 1500, "over": 0 } },
         "simplified": cents <= 10_000,
-        "proposal": proposal,
     })
 }
 
@@ -330,18 +328,18 @@ fn assessment(cents: i64, proposal: Value) -> Value {
 /// `?state=goedkeuren` the first opens on its booking fields and with `?state=afwijzen` on its
 /// reason.
 pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    // Prijzen pubquiz came in late, Parkeren studiereis goes to a new IBAN without a receipt, and
-    // the penningmeester's own waits for a second person.
+    // Prijzen pubquiz came in late, from before the vereniging was btw-plichtig, Parkeren studiereis
+    // goes to a new IBAN without a receipt, and the penningmeester's own waits for a second person.
     let queue = json!([
         { "id": 19, "href": "/_fixtures/declaraties/19", "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299,
           "iban": "NL13 TEST 0123 4567 89", "newIban": false, "late": false, "own": false, "receipt": "/_fixtures/bon/papierhandel",
-          "assessment": assessment(1299, json!({ "kind": "aankoop", "account": "4040", "kostenplaats": "Activiteitencommissie", "subkostenplaats": "Gala" })) },
+          "assessment": assessment(1299, true) },
         { "id": 20, "href": "/_fixtures/declaraties/20", "date": "2026-07-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750,
           "iban": "NL62 TEST 0123 4567 80", "newIban": false, "late": true, "own": false, "receipt": "/_fixtures/bon/papierhandel",
-          "assessment": assessment(2750, Value::Null) },
+          "assessment": assessment(2750, false) },
         { "id": 21, "href": "/_fixtures/declaraties/21", "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500,
           "iban": "NL30 TEST 0002 4455 88", "newIban": true, "late": false, "own": false, "receipt": null,
-          "assessment": assessment(1500, Value::Null) },
+          "assessment": assessment(1500, true) },
         { "id": 22, "href": "/_fixtures/declaraties/22", "date": "2026-10-03", "person": "Sam de Penningmeester", "description": "Postzegels uitnodigingen", "cents": 980,
           "iban": "NL44 TEST 0987 6543 21", "newIban": false, "late": false, "own": true, "receipt": "/_fixtures/bon/supermarkt",
           "assessment": null },

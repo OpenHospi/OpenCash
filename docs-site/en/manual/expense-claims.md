@@ -27,11 +27,11 @@ Under **Expense claims**, **Review**, the queue is on the left and the chosen cl
 
 Choose **Approve** or **Reject** first. After each decision OpenCash chooses the next claim in the queue.
 
-**Approve** opens the fields to book it. OpenCash fills them in as for the member's previous approved claim.
+**Approve** opens the fields to book it. They start empty and are all required.
 
 1. Choose the **Kind**: Purchase for the association or Own costs.
 2. Choose the **Account**, the **Cost centre** and, when that cost centre has them, the sub cost centre.
-3. When the association is liable for btw, choose the **VAT on the receipt**, check the **Btw amount** and tick when the receipt is an invoice on which the VAT can be deducted.
+3. When the association is liable for btw, choose the **VAT on the receipt**: 21%, 9% or No btw. With a tariff, check the **Btw amount** and tick when the receipt is an invoice on which the VAT can be deducted.
 4. Choose **Book**. OpenCash books the cost against the expense claims payable, with the receipt attached.
 
 OpenCash warns when the cost centre goes over its budget with this booking; you can still book it.

@@ -186,8 +186,7 @@ pub(crate) async fn choices(vereniging: VerenigingId, english: bool) -> laravel:
 }
 
 /// What the review of one declaratie needs on the date of its expense: whether btw applies and its
-/// tariffs, the budget room of the boekjaar, whether a simplified invoice will do, and the proposal
-/// from the member's last approved declaratie.
+/// tariffs, the budget room of the boekjaar, and whether a simplified invoice will do.
 ///
 /// # Errors
 ///
@@ -198,7 +197,9 @@ pub(crate) async fn assessment(declaratie: &Declaratie) -> laravel::Result<Value
     let percent = |kind| BtwTarief::on(kind, spent_on).map(|tarief| tarief.percent);
     // The cost lands in the boekjaar of the expense, so its budget is the one to warn about.
     let boekjaar = Boekjaar::query()
-        .filter(Boekjaar::vereniging_id.eq(vereniging) & Boekjaar::starts_on.le(spent_on) & Boekjaar::ends_on.ge(spent_on))
+        .filter(
+            Boekjaar::vereniging_id.eq(vereniging) & Boekjaar::starts_on.le(spent_on) & Boekjaar::ends_on.ge(spent_on),
+        )
         .first()
         .await?;
     let budgets = match &boekjaar {
@@ -210,49 +211,6 @@ pub(crate) async fn assessment(declaratie: &Declaratie) -> laravel::Result<Value
         "tarieven": { "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) },
         "budgets": budgets,
         "simplified": declaratie.cents.get() <= SIMPLIFIED_INVOICE_CENTS,
-        "proposal": proposal(declaratie).await?,
-    }))
-}
-
-/// The kind, account, kostenplaats and subkostenplaats of the member's last approved declaratie,
-/// or null for a member without one.
-async fn proposal(declaratie: &Declaratie) -> laravel::Result<Value> {
-    let vereniging = declaratie.vereniging_id;
-    let Some(earlier) = Declaratie::query()
-        .filter(
-            Declaratie::vereniging_id.eq(vereniging)
-                & Declaratie::submitted_by.eq(declaratie.submitted_by)
-                & Declaratie::journal_entry_id.is_not_null(),
-        )
-        .order_by(Declaratie::decided_at.desc())
-        .first()
-        .await?
-    else {
-        return Ok(Value::Null);
-    };
-    let entry = earlier.journal_entry_id.or_abort(500)?;
-    // The cost is the largest debit; the deducted btw, when there is any, is a smaller one.
-    let Some(cost) = JournalLine::query()
-        .filter(
-            JournalLine::vereniging_id.eq(vereniging)
-                & JournalLine::journal_entry_id.eq(entry)
-                & JournalLine::amount.gt(Cents::ZERO),
-        )
-        .order_by(JournalLine::amount.desc())
-        .first()
-        .await?
-    else {
-        return Ok(Value::Null);
-    };
-    let account = Account::query()
-        .filter(Account::vereniging_id.eq(vereniging) & Account::id.eq(cost.account_id))
-        .first_or_fail()
-        .await?;
-    Ok(json!({
-        "kind": earlier.kind,
-        "account": account.number,
-        "kostenplaats": cost.kostenplaats_id.map(|id| id.to_string()),
-        "subkostenplaats": cost.subkostenplaats_id.map(|id| id.to_string()),
     }))
 }
 

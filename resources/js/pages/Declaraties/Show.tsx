@@ -115,12 +115,14 @@ export default function DeclaratiePage({ review, declaratie }: { review: Review 
                                 <dt className="text-sm text-muted-foreground">{d.iban}</dt>
                                 {'holder' in iban ? (
                                     <dd className="tabular-nums">
-                                        {iban.shown}
+                                        <span className="whitespace-nowrap">{iban.shown}</span>
                                         <div className="text-muted-foreground">{iban.holder}</div>
                                     </dd>
                                 ) : (
                                     <dd className="tabular-nums">
-                                        <span aria-hidden>{iban.shown}</span>
+                                        <span aria-hidden className="whitespace-nowrap">
+                                            {iban.shown}
+                                        </span>
                                         <span className="sr-only">{d.ibanEnding(iban.end)}</span>
                                     </dd>
                                 )}

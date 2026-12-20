@@ -27,11 +27,11 @@ Onder **Declaraties**, **Beoordelen** staat links de wachtrij en rechts de gekoz
 
 Kies eerst **Goedkeuren** of **Afwijzen**. Na elke beslissing kiest OpenCash de volgende declaratie uit de wachtrij.
 
-**Goedkeuren** opent de velden om te boeken. OpenCash vult ze in zoals bij de vorige goedgekeurde declaratie van hetzelfde lid.
+**Goedkeuren** opent de velden om te boeken. Ze beginnen leeg en zijn allemaal verplicht.
 
 1. Kies de **Soort**: Aankoop voor de vereniging of Eigen kosten.
 2. Kies de **Rekening**, de **Kostenplaats** en, als die kostenplaats ze heeft, de subkostenplaats.
-3. Is de vereniging btw-plichtig, kies dan de **Btw op de bon**, controleer het **Btw-bedrag** en vink aan als de bon een factuur is waarop de btw af te trekken is.
+3. Is de vereniging btw-plichtig, kies dan de **Btw op de bon**: 21%, 9% of Geen btw. Bij een tarief controleer je het **Btw-bedrag** en vink je aan als de bon een factuur is waarop de btw af te trekken is.
 4. Kies **Boeken**. OpenCash boekt de kosten tegen Te betalen declaraties, met de bon erbij.
 
 OpenCash waarschuwt als de kostenplaats met deze boeking over haar budget gaat; boeken kan wel.

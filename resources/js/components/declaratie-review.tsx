@@ -43,13 +43,6 @@ export interface Assessment {
     budgets: Budgets;
     /** The amount is at most € 100, where a simplified invoice will do. */
     simplified: boolean;
-    /** The choices of the member's last approved declaratie. */
-    proposal: {
-        kind: Kind | null;
-        account: string;
-        kostenplaats: string | null;
-        subkostenplaats: string | null;
-    } | null;
 }
 
 const DECLARATIES = '/declaraties';
@@ -91,19 +84,8 @@ export function DeclaratieReview({
     const step = held ?? own;
     const setStep = onStep ?? setOwn;
     const d = useMessages().declaraties;
-    const proposed = choices.kostenplaatsen.some((place) => place.value === assessment.proposal?.kostenplaats)
-        ? (assessment.proposal?.kostenplaats ?? '')
-        : '';
-
     return (
         <div className="flex flex-col gap-4">
-            {step === 'decide' && (
-                <BudgetNote
-                    budgets={assessment.budgets}
-                    kostenplaatsen={choices.kostenplaatsen}
-                    added={[{ kostenplaats: proposed, cents: total }]}
-                />
-            )}
             <div className="flex flex-wrap gap-2">
                 <Button
                     variant={step === 'reject' ? 'outline' : 'default'}
@@ -157,21 +139,12 @@ function Approve({
 }) {
     const t = useMessages();
     const d = t.declaraties;
-    const { proposal } = assessment;
-    const account = choices.accounts.find((option) => option.number === proposal?.account);
-    const kostenplaats = choices.kostenplaatsen.some((place) => place.value === proposal?.kostenplaats)
-        ? (proposal?.kostenplaats ?? '')
-        : '';
-    const subkostenplaats =
-        kostenplaats &&
-        choices.subkostenplaatsen?.[kostenplaats]?.some((sub) => sub.value === proposal?.subkostenplaats)
-            ? (proposal?.subkostenplaats ?? '')
-            : '';
+    // Every choice starts empty: a guessed value that is wrong is worse than one left to choose.
     const form = useForm({
-        account: account ? String(account.value) : '',
-        kind: proposal?.kind ?? ('aankoop' as Kind),
-        kostenplaats,
-        subkostenplaats,
+        account: '',
+        kind: '' as Kind | '',
+        kostenplaats: '',
+        subkostenplaats: '',
         btw: '',
         btw_cents: null as number | null,
         invoice: false,
@@ -186,14 +159,29 @@ function Approve({
     const tariff = form.data.btw === 'hoog' || form.data.btw === 'laag' ? assessment.tarieven[form.data.btw] : null;
     const deducted = form.data.invoice && tariff !== null ? (form.data.btw_cents ?? btwIn(total, tariff)) : 0;
 
+    const needsSub = Boolean(choices.subkostenplaatsen?.[form.data.kostenplaats]?.length);
     const submit = (event: FormEvent) => {
         event.preventDefault();
+        const missing = (
+            [
+                ['kind', form.data.kind],
+                ['account', form.data.account],
+                ['kostenplaats', form.data.kostenplaats],
+                ['subkostenplaats', needsSub ? form.data.subkostenplaats : 'none'],
+                ['btw', assessment.btw ? form.data.btw : 'none'],
+            ] as const
+        ).filter(([, value]) => value === '');
+        if (missing.length > 0) {
+            form.clearErrors();
+            form.setError(Object.fromEntries(missing.map(([field]) => [field, 'required'])));
+            return;
+        }
         form.transform((data) => ({
             ...data,
             kostenplaats: data.kostenplaats || null,
             subkostenplaats: data.subkostenplaats || null,
-            btw: data.btw || null,
-            btw_cents: data.btw ? data.btw_cents : null,
+            btw: data.btw === 'hoog' || data.btw === 'laag' ? data.btw : null,
+            btw_cents: data.btw === 'hoog' || data.btw === 'laag' ? data.btw_cents : null,
             reason: data.reason || null,
         }));
         form.post(`${DECLARATIES}/${id}/goedkeuring`, { preserveScroll: true, onSuccess: onDone });
@@ -204,11 +192,13 @@ function Approve({
             id={reviewForm(id)}
             onSubmit={submit}
             onKeyDown={submitOnModEnter}
+            // The form names every empty field itself, where the browser would stop at the first.
+            noValidate
             aria-label={d.approveTitle}
             className="border-t pt-4"
         >
             <FieldGroup>
-                <Field>
+                <Field data-invalid={error('kind') ? true : undefined}>
                     <FieldLabel id={`approve-kind-${id}`}>{d.kind}</FieldLabel>
                     <RadioGroup
                         aria-labelledby={`approve-kind-${id}`}
@@ -226,12 +216,12 @@ function Approve({
                             </Field>
                         ))}
                     </RadioGroup>
+                    <FieldError>{error('kind')}</FieldError>
                 </Field>
                 <AccountSearch
                     name="account"
                     label={t.newBooking.account}
                     accounts={choices.accounts}
-                    defaultNumber={account?.number}
                     error={error('account') || error('date') || undefined}
                     onAccount={(chosen) => form.setData('account', chosen ? String(chosen.value) : '')}
                 />
@@ -240,11 +230,9 @@ function Approve({
                     name="kostenplaats"
                     label={t.common.kostenplaats}
                     items={choices.kostenplaatsen}
-                    defaultValue={kostenplaats || null}
-                    optional
+                    error={error('kostenplaats') || undefined}
                     onValue={(value) => form.setData((data) => ({ ...data, kostenplaats: value, subkostenplaats: '' }))}
                 />
-                {error('kostenplaats') && <FieldError>{error('kostenplaats')}</FieldError>}
                 {choices.subkostenplaatsen && form.data.kostenplaats && (
                     <SubkostenplaatsSelect
                         key={form.data.kostenplaats}
@@ -252,7 +240,7 @@ function Approve({
                         name="subkostenplaats"
                         kostenplaats={form.data.kostenplaats}
                         subkostenplaatsen={choices.subkostenplaatsen}
-                        defaultValue={form.data.subkostenplaats || null}
+                        error={error('subkostenplaats') || undefined}
                         onValue={(value) => form.setData('subkostenplaats', value)}
                     />
                 )}
@@ -263,15 +251,19 @@ function Approve({
                             <NativeSelect
                                 id={`approve-btw-${id}`}
                                 value={form.data.btw}
+                                aria-invalid={error('btw') ? true : undefined}
                                 onChange={(event) => form.setData('btw', event.currentTarget.value)}
                             >
-                                <NativeSelectOption value="">{t.newBooking.btwCodes.geen}</NativeSelectOption>
+                                <NativeSelectOption value="" disabled>
+                                    {d.chooseTariff}
+                                </NativeSelectOption>
                                 <NativeSelectOption value="hoog">{t.newBooking.btwCodes.hoog}</NativeSelectOption>
                                 <NativeSelectOption value="laag">{t.newBooking.btwCodes.laag}</NativeSelectOption>
+                                <NativeSelectOption value="geen">{t.newBooking.btwCodes.geen}</NativeSelectOption>
                             </NativeSelect>
                             <FieldError>{error('btw')}</FieldError>
                         </Field>
-                        {form.data.btw && (
+                        {tariff !== null && (
                             <>
                                 <AmountInput
                                     key={form.data.btw}

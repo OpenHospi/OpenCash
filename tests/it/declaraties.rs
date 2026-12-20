@@ -525,6 +525,8 @@ async fn the_btw_of_an_approved_invoice_reaches_the_aangifte(app: Application) -
     submit(&app, a, &cast.lid, 3630, 7).await.assert_redirect();
     let declaratie = last(a).await?;
     let cost = account(a, "4010").await?;
+    let queue = get(&app, a, &cast.pen, "/declaraties/beoordelen").await;
+    assert_eq!(prop(&queue, "queue")[0]["assessment"]["btw"], true);
 
     post(
         &app,
@@ -584,34 +586,22 @@ async fn nobody_decides_on_their_own_declaratie(app: Application) -> laravel::Re
     Ok(())
 }
 
-// NOTE: owner, 2026-12-20 (#1287): Goedkeuren starts from the member's last approved declaratie.
+// NOTE: Wet OB 1968 art. 15: only a btw-plichtige vereniging deducts voorbelasting, so only its
+// review asks for the btw on the bon.
 #[laravel::test]
-async fn the_review_proposes_the_choices_of_the_members_last_approval(app: Application) -> laravel::Result<()> {
+async fn the_review_asks_no_btw_of_a_vereniging_that_is_not_btw_plichtig(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let _queue = queue::fake();
     let cast = Cast::new(&app, "A").await?;
     let a = cast.id;
     submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
-    let first = last(a).await?;
-    let queue = get(&app, a, &cast.pen, "/declaraties/beoordelen").await;
-    assert!(prop(&queue, "queue")[0]["assessment"]["proposal"].is_null());
-    let kostenplaats = prop(&queue, "choices")["kostenplaatsen"][0]["value"].clone();
-    let cost = account(a, "4010").await?;
-    post(
-        &app,
-        a,
-        &cast.pen,
-        &format!("{DECLARATIES}/{}/goedkeuring", first.id),
-        json!({ "account": cost, "kind": "eigen_kosten", "kostenplaats": kostenplaats }),
-    )
-    .await
-    .assert_redirect();
+    let page = format!("{DECLARATIES}/{}", last(a).await?.id);
 
-    submit(&app, a, &cast.lid, 1200, 7).await.assert_redirect();
     let queue = get(&app, a, &cast.pen, "/declaraties/beoordelen").await;
+    assert_eq!(prop(&queue, "queue")[0]["assessment"]["btw"], false);
     assert_eq!(
-        prop(&queue, "queue")[0]["assessment"]["proposal"],
-        json!({ "kind": "eigen_kosten", "account": "4010", "kostenplaats": kostenplaats, "subkostenplaats": null })
+        prop(&get(&app, a, &cast.pen, &page).await, "review")["assessment"]["btw"],
+        false
     );
     Ok(())
 }

@@ -345,24 +345,34 @@ test('the penningmeester sets the account and kostenplaats when approving', asyn
     await expect(form.getByRole('combobox')).toHaveCount(0);
 });
 
-test('the queue decides first, starts from the last approval and leaves the own declaratie alone', async ({ page }) => {
+test('the queue decides first, leaves every choice empty and the own declaratie alone', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/_fixtures/declaraties/beoordelen');
     await expect(page.getByRole('form')).toHaveCount(0);
     await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
     const form = page.getByRole('form', { name: 'Goedkeuren en boeken' });
-    await expect(form.getByRole('combobox', { name: 'Rekening' })).toHaveValue(/^4040/);
-    await expect(form.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toHaveValue(
-        /Activiteitencommissie/,
-    );
-    await expect(form.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveValue(/Gala/);
-    await expect(form.getByRole('radio', { name: 'Aankoop voor de vereniging' })).toBeChecked();
+    await expect(form.getByRole('combobox', { name: 'Rekening' })).toHaveValue('');
+    await expect(form.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toHaveValue('');
+    await expect(form.getByRole('radio', { name: 'Aankoop voor de vereniging' })).not.toBeChecked();
+    await expect(form.getByRole('combobox', { name: 'Btw op de bon' })).toHaveValue('');
+    // Boeken with nothing chosen names every field that is still empty.
+    await form.getByRole('button', { name: 'Boeken' }).click();
+    await expect(form.getByText('Vul dit veld in.')).toHaveCount(4);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'declaraties-goedkeuren-fout');
     await page.getByRole('button', { name: 'Afwijzen', exact: true }).click();
     await expect(form).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Reden' })).toBeFocused();
+
+    // A declaratie from before the vereniging was btw-plichtig asks no btw.
+    await page.getByRole('button', { name: /Prijzen pubquiz/ }).click();
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    await expect(form.getByRole('combobox', { name: 'Rekening' })).toBeVisible();
+    await expect(form.getByRole('combobox', { name: 'Btw op de bon' })).toHaveCount(0);
+
     await page.getByRole('button', { name: /Postzegels uitnodigingen/ }).click();
     await expect(page.getByText('Een eigen declaratie keurt een tweede persoon goed.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Goedkeuren', exact: true })).toHaveCount(0);
-    await expectNoAxeViolations(page);
 });
 
 test('only the penningmeester manages the kostenplaatsen', async ({ page }) => {

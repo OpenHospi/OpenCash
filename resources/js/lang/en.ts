@@ -1913,6 +1913,7 @@ const en: Messages = {
         holderOf: (holder: string) => `In the name of ${holder}`,
         kind: 'Kind',
         kinds: { aankoop: 'Purchase for the association', eigen_kosten: 'Own costs (travel)' },
+        chooseTariff: 'Choose the tariff',
         btwTariff: 'VAT on the receipt',
         invoice: 'The receipt is an invoice that allows deducting the VAT',
         simplified: 'Up to € 100 a simplified invoice will do: date, supplier, description and VAT amount.',

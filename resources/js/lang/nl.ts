@@ -1922,6 +1922,7 @@ const nl = {
         holderOf: (holder: string) => `Op naam van ${holder}`,
         kind: 'Soort',
         kinds: { aankoop: 'Aankoop voor de vereniging', eigen_kosten: 'Eigen kosten (reiskosten)' },
+        chooseTariff: 'Kies het tarief',
         btwTariff: 'Btw op de bon',
         invoice: 'De bon is een factuur waarop de btw af te trekken is',
         simplified:

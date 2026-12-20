@@ -225,9 +225,10 @@ export default function Beoordelen({
                                         [t.common.amount, format.money(chosen.cents)],
                                         [d.iban, chosen.iban ?? ''],
                                     ].map(([term, value]) => (
-                                        <div key={term}>
+                                        // An IBAN never breaks, so it takes a row of its own.
+                                        <div key={term} className={term === d.iban ? 'col-span-2' : undefined}>
                                             <dt className="text-muted-foreground">{term}</dt>
-                                            <dd className="font-medium tabular-nums">{value}</dd>
+                                            <dd className="font-medium whitespace-nowrap tabular-nums">{value}</dd>
                                         </div>
                                     ))}
                                 </dl>

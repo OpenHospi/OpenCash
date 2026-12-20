@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { deflateSync } from 'node:zlib';
-
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
@@ -19,38 +17,19 @@ function iban(number: number, code = 'TEST') {
     return `NL${String(98 - remainder).padStart(2, '0')}${bban}`;
 }
 
-/** A small synthetic photo of a receipt: a grey PNG. */
-function receipt() {
-    const crc = (bytes: Buffer) => {
-        let c = ~0;
-        for (const byte of bytes) {
-            c ^= byte;
-            for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
-        }
-        return ~c >>> 0;
-    };
-    const chunk = (type: string, data: Buffer) => {
-        const body = Buffer.concat([Buffer.from(type), data]);
-        const length = Buffer.alloc(4);
-        length.writeUInt32BE(data.length);
-        const sum = Buffer.alloc(4);
-        sum.writeUInt32BE(crc(body));
-        return Buffer.concat([length, body, sum]);
-    };
-    const [width, height] = [120, 180];
-    const header = Buffer.alloc(13);
-    header.writeUInt32BE(width, 0);
-    header.writeUInt32BE(height, 4);
-    header.writeUInt8(8, 8);
-    header.writeUInt8(0, 9);
-    const rows = Buffer.alloc((width + 1) * height, 200);
-    for (let y = 0; y < height; y++) rows[y * (width + 1)] = 0;
-    return Buffer.concat([
-        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-        chunk('IHDR', header),
-        chunk('IDAT', deflateSync(rows)),
-        chunk('IEND', Buffer.alloc(0)),
-    ]);
+/** The synthetic receipt `name` of the fixture pages as a PNG, drawn by the browser. */
+async function fixtureReceipt(page: Page, name: string) {
+    const encoded = await page.evaluate(async (source) => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth * 2;
+        canvas.height = image.naturalHeight * 2;
+        canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/png').split(',')[1] ?? '';
+    }, `/_fixtures/bon/${name}`);
+    return Buffer.from(encoded, 'base64');
 }
 
 /** Signs in through an invitation link in a new browser context of the project's colour scheme. */
@@ -86,7 +65,9 @@ test('a member hands in a declaratie and the penningmeester approves and books i
 
     await lid.getByRole('button', { name: 'Nieuwe declaratie' }).click();
     const dialog = lid.getByRole('dialog');
-    await dialog.getByLabel('Bon').setInputFiles({ name: 'bon.png', mimeType: 'image/png', buffer: receipt() });
+    await dialog
+        .getByLabel('Bon')
+        .setInputFiles({ name: 'bon.png', mimeType: 'image/png', buffer: await fixtureReceipt(lid, 'supermarkt') });
     await dialog.getByLabel('Datum van de uitgave').fill('2026-10-05');
     await dialog.getByRole('textbox', { name: /Bedrag/ }).fill('34,95');
     await dialog.getByLabel('Omschrijving').fill('Boodschappen borrel');
@@ -109,7 +90,9 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await lid.goto('/declaraties');
     await lid.getByRole('button', { name: 'Nieuwe declaratie' }).click();
     const second = lid.getByRole('dialog');
-    await second.getByLabel('Bon').setInputFiles({ name: 'taxi.png', mimeType: 'image/png', buffer: receipt() });
+    await second
+        .getByLabel('Bon')
+        .setInputFiles({ name: 'taxi.png', mimeType: 'image/png', buffer: await fixtureReceipt(lid, 'papierhandel') });
     await second.getByLabel('Datum van de uitgave').fill('2026-10-05');
     await second.getByRole('textbox', { name: /Bedrag/ }).fill('45');
     await second.getByLabel('Omschrijving').fill('Taxi na feest');
@@ -193,6 +176,7 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await pen.keyboard.press('Escape');
     await expect(approve).toHaveCount(0);
     await pen.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    await approve.getByRole('radio', { name: 'Eigen kosten (reiskosten)' }).click();
     await approve.getByRole('combobox', { name: /Rekening/ }).fill('4010');
     await pen.getByRole('option', { name: /4010/ }).click();
     await approve.getByRole('combobox', { name: 'Kostenplaats' }).click();
