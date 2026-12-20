@@ -18,7 +18,7 @@ const STREAM_STRUCTURE: [&[u8]; 3] = [b"ObjStm", b"XRef", b"XRefStm"];
 // NOTE: OWASP ASVS 5.0 5.2.3: the uncompressed size of an upload is bounded before it is expanded;
 // the check over-refuses rather than miss a stream lopdf would decode.
 pub(crate) fn uses_stream_structure(pdf: &[u8]) -> bool {
-    // lopdf counts offsets from the header, as ISO 32000-1 7.5.2 allows bytes before it.
+    // lopdf counts offsets from the header wherever it finds it; ISO 32000-1 7.5.2 puts it first.
     let start = find(pdf, b"%PDF-", 0).unwrap_or(0);
     let Some(body) = pdf.get(start..) else {
         return true;
@@ -112,7 +112,7 @@ fn integer(body: &[u8], from: usize) -> (Option<usize>, usize) {
     (value, end)
 }
 
-/// Skips white-space and comments (ISO 32000-1 7.2.2 and 7.2.4) from `from`.
+/// Skips white-space and comments (ISO 32000-1 7.2.2 and 7.2.3) from `from`.
 fn skip_space(body: &[u8], from: usize) -> usize {
     let mut at = from;
     while let Some(&byte) = body.get(at) {
