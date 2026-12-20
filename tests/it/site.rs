@@ -5,8 +5,9 @@
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 
-const PAGES: [(&str, &str, &str); 13] = [
+const PAGES: [(&str, &str, &str); 14] = [
     ("/functies", "Site/Features", "Functies"),
+    ("/prijzen", "Site/Pricing", "Prijzen"),
     ("/veiligheid", "Site/Security", "Veiligheid en privacy"),
     ("/over", "Site/About", "Over OpenCash"),
     ("/contact", "Site/Contact", "Contact"),
@@ -232,4 +233,16 @@ async fn security_txt_follows_rfc_9116(app: Application) {
     let now = laravel::now().timestamp();
     assert!(expires > now);
     assert!(expires < now + laravel::time::SignedDuration::from_hours(365 * 24));
+}
+
+#[laravel::test]
+async fn the_pricing_page_gets_its_prices_in_cents_with_the_monthly_total(app: Application) {
+    // NOTE: the domain's 699 cents a year is 58.25 a month, rounded half up to 58.
+    app.get("/prijzen")
+        .await
+        .assert_inertia()
+        .component("Site/Pricing")
+        .equals("prices.checked", "2026-12-20")
+        .equals("prices.domain_month", 58)
+        .equals("prices.total", 1099 + 649 + 649 + 58);
 }

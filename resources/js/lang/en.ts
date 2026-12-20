@@ -18,12 +18,14 @@ const en: Messages = {
             open: 'Open the menu',
             title: 'Menu',
             features: 'Features',
+            pricing: 'Pricing',
             security: 'Security',
             about: 'About',
             contact: 'Contact',
         },
         pages: {
             features: 'Features',
+            pricing: 'Pricing',
             security: 'Security and privacy',
             about: 'About OpenCash',
             contact: 'Contact',
@@ -173,6 +175,83 @@ const en: Messages = {
             planned: {
                 title: 'What is still to come',
                 items: ['Reading e-invoices (UBL) as purchase invoices', 'Sign up your association'],
+            },
+        },
+        pricingPage: {
+            lead: 'OpenCash is free, forever.',
+            forever: 'forever',
+            unlimited: 'Unlimited: users, bank and cash accounts, bookings and financial years.',
+            fileSize: 'Every receipt and invoice of the administration can be attached, up to 10 MB per file.',
+            points: [
+                'Every feature, for every association',
+                'No subscription, no paid version and no trial period',
+                'No ads, and we do not sell your data',
+            ],
+            funding: [
+                'Who pays for it',
+                'Volunteers of Stichting OpenHospi build and run OpenCash. The stichting pays the costs with donations; donating is voluntary.',
+            ],
+            own: {
+                title: 'What OpenCash itself costs',
+                caption: 'What OpenCash costs per month, for all associations together',
+                item: 'Item',
+                amount: 'Per month',
+                app: 'Server for the app',
+                vault: 'Server for the keys',
+                backups: 'Storage for the backups',
+                hetzner: 'Hetzner',
+                domain: 'Domain name opencash.nl',
+                perYear: (amount: string) => `Vimexx, ${amount} a year`,
+                mail: 'E-mail (Google Workspace)',
+                google: 'sponsored by Google',
+                errors: 'Error reports (Sentry)',
+                sentry: 'sponsored by Sentry',
+                total: 'Total, excluding VAT, rounded',
+            },
+            elsewhere: {
+                title: 'Costs elsewhere',
+                lead: 'An integration is a choice. What it costs, you pay to the provider, not to OpenCash.',
+                mollie: ['Mollie', 'Receiving payments costs a fee per successful payment.', 'Mollie pricing'],
+                ponto: [
+                    'Ponto',
+                    'Having your bank read costs a subscription per account, which your association takes out with Ponto itself. Uploading statements costs nothing.',
+                    'Ponto pricing',
+                ],
+                congressus: [
+                    'Congressus',
+                    'Only if your association uses Congressus: its own subscription.',
+                    'Congressus pricing',
+                ],
+                bank: ['Your bank', 'The bank charges its own fees for the account.'],
+            },
+            faq: {
+                title: 'Questions',
+                donate: ['Do we have to donate?', 'No, donating is voluntary.'],
+                leave: [
+                    'Does leaving cost anything?',
+                    'No. Your association can leave at any time, without a reason and without costs, and takes a full export along.',
+                ],
+                stop: {
+                    question: 'What if the donations stop?',
+                    answer: (total: string) =>
+                        `OpenCash costs ${total} a month, so it can keep running without donations. If OpenCash has to stop after all, you hear it at least 3 months ahead and everything works until that day. After that you can view and export everything for 30 more days.`,
+                },
+                read: 'Read the verwerkersovereenkomst',
+            },
+            notes: {
+                title: 'Sources',
+                note: (n: number) => `Note ${n}`,
+                back: (n: number) => `Back to note ${n} in the text`,
+                hetzner: (app: string, vault: string, storage: string) =>
+                    `CAX21 ${app} and CAX11 ${vault} a month, each with an IPv4 address; Object Storage ${storage} a month, with 1 TB of storage. Amounts excluding 21% VAT.`,
+                domain: (year: string, now: string, month: string) =>
+                    `Renewal at Vimexx: ${year} a year from 1 January 2027 (until then ${now}), excluding 21% VAT; ${month} a month, rounded. Stated by the stichting, 20 December 2026.`,
+                mollie: (ideal: string) =>
+                    `iDEAL and Wero: ${ideal} per successful payment. Other payment methods have their own rate.`,
+                ponto: 'Ponto names no amount on its site: a monthly subscription per linked account, the first 14 days free.',
+                congressus: (base: string, member: string) =>
+                    `From ${base} a month plus ${member} per member (Start plan), excluding 21% VAT.`,
+                checked: (date: string) => `Last checked on ${date}.`,
             },
         },
         securityPage: {
