@@ -80,6 +80,7 @@ test('after "Uitloggen" the back button shows no page of the session', async ({ 
     test.setTimeout(120_000);
     await enrol(page, testInfo);
     await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Gebruikers en rollen' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Gebruikers en rollen' })).toBeVisible();
 
     await page.getByRole('button', { name: /Sam Proef sam\.proef-/ }).click();
