@@ -47,7 +47,9 @@ PostgreSQL service, `cargo deny check`, `npm ci`, `npm run types:check`,
 Playwright journeys with the axe scan once they exist. The toolchain in CI
 comes from `rust-toolchain.toml` and `.node-version`, never a floating
 `stable` or a different Node major. A changelog guard fails a PR with no
-`changelog.d/` fragment unless it carries `no-changelog`.
+`changelog.d/` fragment unless it carries `no-changelog`, and
+`scripts/release/changelog.sh --check` refuses a fragment that is not one
+Markdown list item.
 
 Pull requests merge with auto-merge armed (`gh pr merge <n> --auto`) once
 the required checks pass; `--admin` is refused by
