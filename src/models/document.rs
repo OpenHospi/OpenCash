@@ -157,9 +157,7 @@ fn invoice_message(kind: &opencash_ubl::ErrorKind) -> String {
         ErrorKind::Unreadable(term) => named("invoiceUnreadable", term),
         ErrorKind::Currency(_) => "invoiceCurrency".to_owned(),
         ErrorKind::TooLarge(_) => "documentSize".to_owned(),
-        ErrorKind::TooMuchMarkup(_) | ErrorKind::Xml(_) | ErrorKind::NotUbl | ErrorKind::NotEn16931 => {
-            "invoiceKind".to_owned()
-        }
+        ErrorKind::Xml(_) | ErrorKind::NotUbl | ErrorKind::NotEn16931 => "invoiceKind".to_owned(),
     }
 }
 
