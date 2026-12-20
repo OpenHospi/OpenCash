@@ -107,7 +107,7 @@ pub(crate) fn long_pdf(count: usize) -> Vec<u8> {
 }
 
 /// A synthetic PDF whose one page is locked with a password, as the standard security handler of
-/// revision 2 does (ISO 32000-2, 7.6.4): the empty password does not open it.
+/// revision 2 does (ISO 32000-1 7.6.3, Algorithm 6): the empty password does not open it.
 pub(crate) fn locked_pdf() -> Vec<u8> {
     let objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),

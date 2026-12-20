@@ -22,6 +22,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `eur-lex` | EU legal acts (Official Journal, Dutch) |
 | `fido-ctap` | FIDO Client to Authenticator Protocol 2.2 (cache only) |
 | `iban-registry` | SWIFT IBAN Registry (supplied by the owner, cache only) |
+| `iso-32000` | ISO 32000-1:2008 (PDF 1.7), Adobe's copy (cache only) |
 | `kvk-api` | KVK API (Zoeken, Basisprofiel, Vestigingsprofiel) and its terms |
 | `laravel-rust-docs` | Laravel for Rust 0.4.0 documentation (crate `laravel-rust`) |
 | `mollie-api` | Mollie API OpenAPI document |
