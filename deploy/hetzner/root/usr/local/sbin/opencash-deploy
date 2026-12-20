@@ -5,9 +5,10 @@
 # through sudo). SSH_ORIGINAL_COMMAND is "deploy <version>"; stdin holds two
 # lines, a user name and the calling job's GitHub token, which gh needs to
 # read the release's attestation. Fetches the aarch64 release, checks its
-# sha256 and its build provenance, refuses a release that does not know every
-# migration the database ran, migrates, swaps the release atomically, restarts
-# the units and checks the version; an earlier version rolls back. sudo
+# sha256 and its build provenance, rebuilds an empty database whose migrations
+# this release does not carry unchanged and refuses that for one with data,
+# migrates, swaps the release atomically, restarts the units and checks the
+# version; an earlier version rolls back. sudo
 # resets the environment but SSH_ORIGINAL_COMMAND, so only
 # scripts/checks/deploy.sh sets DEPLOY_ROOT and DEPLOY_LOCK.
 set -euo pipefail
@@ -63,22 +64,53 @@ opencash() {
     -p EnvironmentFile=/etc/opencash/app.env -p EnvironmentFile=/etc/opencash/migrate.env \
     -p WorkingDirectory="$release" "$release/opencash" "$@"
 }
-# NOTE: laravel-rust 0.4 migrations.md, "Checking which migrations have run": `ran, not
-# registered` marks a migration the database ran that this release does not have. Migrations are
-# forward only (same, "Changing a migration that has run"), so going back past one means restoring a backup.
-unknown="$(opencash migrate:status --database migrations | awk '/ ran, not registered$/ { print $1 }')" ||
-  fail "cannot read the database's migrations; the running version is unchanged"
-[[ -z $unknown ]] ||
-  fail "the database ran migrations v$version does not have: $(paste -sd' ' - <<<"$unknown"); going back past a migration means restoring a backup (deploy/hetzner/README.md, Restore); the running version is unchanged"
-opencash migrate --force --database migrations ||
-  fail "the migration failed; the running version is unchanged"
+# NOTE: laravel-rust 0.4 migrations.md, "Checking which migrations have run" and "Changing a
+# migration that has run": migrate tracks a migration by name only, `ran, not registered` marks
+# one the database ran that this release lacks, and going back past one means restoring a backup.
+# Until the first vereniging, migrations are edited in place, so schema.sha256 records the sha256
+# of each migration source the database ran; a release that carries one of them changed, or a
+# server without the record, rebuilds the schema when the database holds nothing to lose.
+manifest="$release/migrations.sha256"
+record="$root/schema.sha256"
+[[ -s $manifest ]] || fail "v$version carries no migrations.sha256"
+edited="no record of the schema's migrations"
+if [[ -s $record ]]; then
+  edited="$(awk 'NR == FNR { ran[$2] = $1; next } $2 in ran && ran[$2] != $1 { print $2 }' "$record" "$manifest" |
+    paste -sd' ' -)"
+fi
+unknown="$(opencash migrate:status --database migrations | awk '/ ran, not registered$/ { print $1 }' |
+  paste -sd' ' -)" || fail "cannot read the database's migrations; the running version is unchanged"
+units=(opencash-ssr.service opencash-web.service opencash-queue.service opencash-congressus.service)
+if [[ -n $edited$unknown ]]; then
+  # As the superuser, which row-level security does not hide rows from.
+  filled="$(runuser -u postgres -- psql -X -q -At -v ON_ERROR_STOP=1 -d opencash <<'SQL'
+SELECT string_agg(t, ' ') FROM unnest(ARRAY['verenigingen', 'users', 'journal_entries', 'documents', 'signups']) t
+WHERE CASE WHEN to_regclass(t) IS NULL THEN false ELSE (xpath('/row/n/text()',
+  query_to_xml(format('SELECT EXISTS (SELECT FROM %I) AS n', t), false, true, '')))[1]::text = 'true' END;
+SQL
+  )" || fail "cannot read whether the database holds data; the running version is unchanged"
+  if [[ -n $filled ]]; then
+    [[ -z $unknown ]] ||
+      fail "the database ran migrations v$version does not have: $unknown; going back past a migration means restoring a backup (deploy/hetzner/README.md, Restore); the running version is unchanged"
+    fail "v$version changes migrations the database ran ($edited) and $filled hold rows, so the schema is not rebuilt; the running version is unchanged"
+  fi
+  systemctl stop "${units[@]}"
+  if ! opencash migrate:fresh --force --database migrations; then
+    systemctl start "${units[@]}"
+    fail "rebuilding the empty database failed; the running version starts again on it"
+  fi
+else
+  opencash migrate --force --database migrations ||
+    fail "the migration failed; the running version is unchanged"
+fi
+cp "$manifest" "$record.new"
+mv -T "$record.new" "$record"
 
 previous="$(readlink "$root/current" || true)"
 swap() {
   ln -sfn "$1" "$root/current.new"
   mv -T "$root/current.new" "$root/current"
-  systemctl restart opencash-ssr.service opencash-web.service opencash-queue.service \
-    opencash-congressus.service
+  systemctl restart "${units[@]}"
 }
 serves() {
   local answer
