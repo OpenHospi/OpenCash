@@ -149,6 +149,7 @@ export default function TeVerwerken({
     const refused = errors.line ?? errors.invoices;
     const skipped = usePage().flash.pontoSkipped as { lines: number; from: string } | undefined;
 
+    const here = usePath();
     const shown = accounts.find((account) => account.id === rekening);
     const several = accounts.length > 1;
 
@@ -195,7 +196,7 @@ export default function TeVerwerken({
                         </h2>
                         {shown && several && (
                             <Link
-                                href={TE_VERWERKEN}
+                                href={here}
                                 preserveScroll
                                 className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                             >
@@ -269,10 +270,11 @@ export default function TeVerwerken({
 function AccountCard({ account, selected }: { account: BankAccount; selected: boolean }) {
     const v = useMessages().teVerwerken;
     const format = useFormat();
+    const here = usePath();
 
     return (
         <Link
-            href={selected ? TE_VERWERKEN : `${TE_VERWERKEN}?rekening=${account.id}`}
+            href={selected ? here : `${here}?rekening=${account.id}`}
             preserveScroll
             aria-current={selected ? 'true' : undefined}
             className="group rounded-xl focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
@@ -474,6 +476,11 @@ function LineRow({
             )}
         </TableRow>
     );
+}
+
+/** The page's own path without its query, so a card or the reset link keeps the page it is on. */
+function usePath() {
+    return usePage().url.split('?')[0];
 }
 
 /** Keeps a possible duplicate as a line of its own, or confirms it, which takes it off the list. */

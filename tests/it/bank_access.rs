@@ -453,3 +453,62 @@ async fn a_new_data_key_keeps_a_line_in_another_currency_readable(app: Applicati
     })
     .await
 }
+
+#[laravel::test]
+async fn te_verwerken_shows_the_lines_of_the_bank_account_it_names(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let savings = number(a, "1110").await?;
+    app.post("/settings/bankrekeningen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "account": savings, "iban": iban(2), "own": true }))
+        .await
+        .assert_redirect();
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    register(&app, b, &pen_b, 3).await.assert_redirect();
+    let with_lines = lines(a).await?[0].bank_account_id;
+    let banks = a.scope(async || BankAccount::of(a).await).await?;
+    let empty = banks
+        .iter()
+        .find(|bank| bank.id != with_lines)
+        .expect("two accounts")
+        .id;
+    let of_b = b.scope(async || BankAccount::of(b).await).await?[0].id;
+    let bestuurslid = a
+        .scope(async || {
+            let bestuurslid = member("bestuurslid").await?;
+            give_role(&pen, bestuurslid.id, Grant::Bestuur).await?;
+            Ok(bestuurslid)
+        })
+        .await?;
+
+    for user in [&pen, &bestuurslid] {
+        let show = |query: String| {
+            app.get(format!("/te-verwerken{query}"))
+                .acting_as(user)
+                .with_session(session(a))
+        };
+        show(String::new())
+            .await
+            .assert_inertia()
+            .has_count("lines", 2)
+            .has_count("accounts", 2)
+            .equals("rekening", Value::Null);
+        show(format!("?rekening={with_lines}"))
+            .await
+            .assert_inertia()
+            .has_count("lines", 2)
+            .has_count("accounts", 2)
+            .equals("rekening", json!(with_lines));
+        show(format!("?rekening={empty}"))
+            .await
+            .assert_inertia()
+            .has_count("lines", 0)
+            .has_count("accounts", 2)
+            .equals("rekening", json!(empty));
+        show(format!("?rekening={of_b}")).await.assert_not_found();
+    }
+
+    Ok(())
+}

@@ -98,8 +98,7 @@ test('the aspirant-penningmeester reads Mollie invoices and handles nothing', as
 
 test('a bank line paying a Mollie invoice is proposed without btw and btw asks why', async ({ page }, testInfo) => {
     await page.goto('/_fixtures/te-verwerken/mollie');
-    await page.getByRole('button', { name: /Mollie B\.V\./ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: 'Boeken: Mollie B.V.' }).click();
     const book = page.getByRole('dialog');
     const warning = book.getByText('De btw van Mollie-factuur 2026.10001 is al afgetrokken op de factuurdatum.');
     await expect(warning).toHaveCount(0);

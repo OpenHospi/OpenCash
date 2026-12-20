@@ -876,14 +876,33 @@ test('a bank line that collects or returns Congressus invoices is booked with on
     const lines = page.getByRole('table', { name: 'Bankregels te verwerken' });
     const batch = lines.getByRole('row', { name: /SEPA incasso batch/ });
     await expect(batch).toContainText('Incasso Congressus: 2026-0412, 2026-0418');
-    await batch.getByRole('button', { name: /Studievereniging Voorbeeld/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Boeken als incasso' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(batch.getByRole('button', { name: 'Boeken als incasso: Studievereniging Voorbeeld' })).toBeVisible();
     const storno = lines.getByRole('row', { name: /Storno 2026-0412/ });
     await expect(storno).toContainText('Storno Congressus: 2026-0412, weer open');
     await expect(storno).toContainText(/Verschil -€\s5,00 met de facturen/);
-    await storno.getByRole('button', { name: /J\. Bakker/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Boeken als storno' })).toHaveCount(0);
+    await expect(storno.getByRole('button', { name: /^Boeken als storno/ })).toHaveCount(0);
+    await expect(storno.getByRole('button', { name: 'Verwerken: J. Bakker' })).toBeVisible();
+});
+
+test('a bank account card shows only its lines, and a second click every line', async ({ page }) => {
+    await page.goto('/_fixtures/te-verwerken');
+    const lines = page.getByRole('table', { name: 'Bankregels te verwerken' });
+    await expect(lines.getByRole('row')).toHaveCount(8);
+    await expect(lines.getByText('Bank', { exact: true }).first()).toBeVisible();
+    const almanak = page.getByRole('link', { name: /Bank Almanakcommissie/ });
+    await almanak.click();
+    await expect(page).toHaveURL(/\?rekening=2$/);
+    await expect(almanak).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByText('Niets te verwerken.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: /Bank NL05/ }).click();
+    await expect(page).toHaveURL(/\?rekening=1$/);
+    await expect(lines.getByRole('row')).toHaveCount(8);
+    await expect(lines.getByText('Bank', { exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Alle rekeningen' }).click();
+    await expect(page).toHaveURL(/\/_fixtures\/te-verwerken$/);
+    await expect(page.getByRole('link', { name: /Bank Almanakcommissie/ })).not.toHaveAttribute('aria-current');
 });
 
 test('a rejected vereniging sees the reason and the way to its export', async ({ page }) => {
