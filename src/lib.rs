@@ -13,6 +13,7 @@ pub mod integrations;
 pub mod kvk;
 pub mod listeners;
 pub mod mail;
+pub mod mcp;
 pub mod models;
 pub mod mollie;
 pub mod oidc;

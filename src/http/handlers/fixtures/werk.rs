@@ -22,13 +22,14 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
     let receipt = |name: &str| format!("/_fixtures/bon/{name}");
     let archived = |id: u32,
                     name: &str,
+                    page: &str,
                     date: &str,
                     cents: Option<i64>,
                     counterparty: &str,
                     kostenplaats: Option<&str>,
                     entry: &str| {
         json!({
-            "id": id, "name": name, "file": receipt("papierhandel"), "date": date, "cents": cents,
+            "id": id, "name": name, "file": receipt(page), "date": date, "cents": cents,
             "counterparty": counterparty, "kostenplaats": kostenplaats.map(numbered),
             "entry": { "id": entry[5..].parse::<u32>().ok(), "number": entry },
             "kept": { "until": "2034-08-31", "by": "boekjaar" }, "current": { "until": null, "open": false },
@@ -69,12 +70,12 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
             inbox => json!([
                 { "id": 4, "name": "bon-supermarkt.jpg", "date": "2026-10-04", "preview": receipt("supermarkt"), "file": receipt("supermarkt"),
                   "cents": 3495, "datedOn": "2026-10-04", "counterparty": "Supermarkt Fictief", "proposal": if penningmeester { json!(8) } else { Value::Null } },
-                { "id": 5, "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "preview": receipt("papierhandel"), "file": receipt("papierhandel"),
+                { "id": 5, "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "preview": receipt("zaalverhuur"), "file": receipt("zaalverhuur"),
                   "cents": 60000, "datedOn": null, "counterparty": "Zaalverhuur Voorbeeld", "proposal": null },
             ]),
             archive => json!([
-                archived(1, "factuur-2026-118.pdf", "2026-10-03", Some(25400), "Drukkerij Voorbeeld", Some("Almanakcommissie"), "2026-0025"),
-                archived(3, "bon-busreis-gent.pdf", "2026-09-28", Some(145000), "Touringcar Voorbeeld", Some("Reiscommissie"), "2026-0020"),
+                archived(1, "factuur-2026-118.pdf", "drukkerij", "2026-10-03", Some(25400), "Drukkerij Voorbeeld", Some("Almanakcommissie"), "2026-0025"),
+                archived(3, "bon-busreis-gent.pdf", "papierhandel", "2026-09-28", Some(145000), "Touringcar Voorbeeld", Some("Reiscommissie"), "2026-0020"),
             ]),
             bank,
         },
@@ -245,6 +246,7 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
             boekjaar => json!({ "id": 3, "label": "2026-2027", "date": "2026-09-01" }),
             entry => posted.then(|| json!({ "id": 1, "number": "2026-0001" })),
             canEnter => entering,
+            canImportXaf => entering,
             xaf => Value::Null,
             canAddDocument => posted && writes(&variant.role),
             documents => json!([]),

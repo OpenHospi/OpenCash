@@ -16,6 +16,9 @@ pub const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
 const OPTIONS: Options = Options {
     // An audit file nests eight levels and its XSD 25.
     max_depth: 32,
+    // NOTE: OWASP ASVS 5.0 5.2.3 and the XML Security Cheat Sheet: the Belastingdienst's XAF 4.0
+    // test file holds one element per 36 bytes, so a file of the largest size fits at 16.
+    max_elements: MAX_FILE_BYTES / 16,
     // `TypeString9999` has no limit of its own.
     max_text_chars: 65_536,
     encodings: &["UTF-8", "ISO-8859-1"],
@@ -31,7 +34,7 @@ const OPTIONS: Options = Options {
 ///
 /// Refuses a file over [`MAX_FILE_BYTES`], another character set, a character XML 1.0 does
 /// not allow, a document type declaration, an undeclared entity, malformed XML, nesting
-/// over the depth limit and a text over the length limit.
+/// over the depth limit, more elements than the limit and a text over the length limit.
 pub fn parse(input: &[u8]) -> Result<Tree, XafError> {
     if input.len() > MAX_FILE_BYTES {
         return Err(at_line(1, ErrorKind::TooLarge(MAX_FILE_BYTES)));

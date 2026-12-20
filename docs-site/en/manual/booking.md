@@ -39,7 +39,7 @@ The treasurer sets the btw status under **Settings**, **Btw and vpb** (see [Btw 
 
 Under **Document**, choose **Choose a file or take a photo**. That works on every kind of entry. When you uploaded the receipt already, book from the document. See [Documents](./documents.md).
 
-![A new Money out entry with its receipt beside it](/screenshots/en/nieuwe-boeking.webp)
+![A new Money out entry with the receipt in two lines, 9% and 21% btw](/screenshots/en/nieuwe-boeking.webp)
 
 ## Drafts
 

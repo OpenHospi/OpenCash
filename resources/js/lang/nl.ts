@@ -111,6 +111,7 @@ const nl = {
                         'Btw per regel, met het tarief van de boekingsdatum',
                         'Concepten bewaren en later boeken',
                         'Corrigeren met een tegenboeking: een geboekte boeking verandert nooit',
+                        'Overstappen uit een ander pakket met een XAF 4.0-bestand',
                     ],
                     image: 'Een nieuwe boeking Geld uit met de bon ernaast',
                 },
@@ -515,6 +516,8 @@ const nl = {
             const [line, path] = place.split(/:(.*)/s);
             return `Debet en credit zijn niet gelijk: regel ${line}, ${path}.`;
         },
+        xafVersion: (version: string) =>
+            `Dit is een XAF ${version}-bestand. Exporteer het opnieuw als XAF 4.0 uit je vorige pakket.`,
         xafYear: (date: string) => `Het boekjaar in dit bestand moet eindigen op de dag vóór ${date}.`,
         xafNumberLong: (number: string) => `Rekening ${number} heeft meer dan 6 cijfers.`,
         xafNumberDigits: (number: string) => `Rekening ${number} is geen nummer van alleen cijfers.`,
@@ -1293,6 +1296,30 @@ const nl = {
         passkeyLine: 'Met deze passkey log je in. Daarna staat jullie administratie klaar.',
         already: 'Al een account?',
         signIn: 'Inloggen',
+    },
+    oauthConsent: {
+        title: 'Koppeling toestaan',
+        asks: (client: string, vereniging: string) => `${client} vraagt toegang tot ${vereniging}`,
+        from: 'Client van',
+        returnsTo: 'Stuurt je terug naar',
+        may: 'Wat de client mag',
+        scopes: {
+            declaraties: 'Je eigen declaraties indienen en bekijken',
+            'boekhouding:lezen': 'De boekhouding lezen, zoals jij dat mag',
+            'boekhouding:schrijven': 'De boekhouding wijzigen, zoals jij dat mag',
+        },
+        lifetime: 'De koppeling vervalt na 14 dagen zonder gebruik, en altijd na 90 dagen.',
+        localOnly: 'Deze client draait alleen op een apparaat. Sta hem alleen toe als je hem zelf net hebt gestart.',
+        approve: 'Toestaan',
+        deny: 'Weigeren',
+        notConnected: 'Niet gekoppeld',
+        problems: {
+            off: (vereniging: string) =>
+                `De MCP-koppeling staat uit voor ${vereniging}. Alleen de penningmeester zet haar aan.`,
+            client: 'Deze client is onbekend of zijn gegevens kloppen niet.',
+            unreachable: 'De gegevens van deze client zijn nu niet te bereiken. Probeer het later opnieuw.',
+            redirect: 'Deze client vraagt een terugkeeradres dat niet bij hem hoort.',
+        },
     },
     takeover: {
         title: 'Overname aanvragen',
@@ -2529,6 +2556,7 @@ const nl = {
         skipped: 'Overgeslagen',
         showAgain: 'Opnieuw tonen',
         items: {
+            overstap: 'Overstappen van een ander pakket?',
             beginbalans: 'Boekjaar en beginbalans nakijken',
             congressus: 'Congressus koppelen',
             mollie: 'Mollie koppelen',
@@ -2536,6 +2564,7 @@ const nl = {
             bestuur: 'Bestuursleden uitnodigen',
         },
         hints: {
+            overstap: 'Lees eerst je XAF-bestand in, voordat je iets boekt.',
             beginbalans:
                 'Klopt het begin van het boekjaar? Vul de beginbalans in of lees de XAF van je vorige pakket in.',
             congressus: 'Leden loggen dan in via jullie Congressus-site.',
