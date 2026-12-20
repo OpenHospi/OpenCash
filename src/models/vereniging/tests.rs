@@ -38,6 +38,7 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
         MailKind::BoekjaarReopened(a),
         MailKind::PontoConsent(a),
         MailKind::McpSwitched(a),
+        MailKind::VerenigingDetailsChanged(a),
     ] {
         assert!(!kind.held_for().is_none(), "{kind:?}");
     }

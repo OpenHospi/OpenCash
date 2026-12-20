@@ -1901,6 +1901,10 @@ const nl = {
         name: 'Naam',
         kvk: 'KvK-nummer',
         notices: 'Adres voor meldingen',
+        noKvk: 'Geen KvK-nummer',
+        kvkWhy: 'Klopt het KvK-nummer niet?',
+        kvkContact: 'Neem contact op met het OpenCash-team.',
+        saved: 'Opgeslagen.',
     },
     leden: {
         inviteList: 'Lijst uitnodigen',

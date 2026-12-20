@@ -152,6 +152,7 @@ pub mod takeover_objections;
 pub mod te_verwerken;
 pub mod user_invitations;
 pub mod users;
+pub mod vereniging_details;
 pub mod vereniging_logos;
 pub mod vereniging_switch_passkeys;
 pub mod vereniging_switches;

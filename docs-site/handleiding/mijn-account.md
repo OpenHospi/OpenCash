@@ -15,4 +15,6 @@ Je vindt beide ook in het menu onder je naam.
 
 Onder **Sessies** zie je waar je bent ingelogd: per sessie het apparaat en de browser, en wanneer je er het laatst iets deed. **Dit apparaat** is de browser waarin je kijkt. OpenCash toont geen plaats en geen IP-adres.
 
+![De sessies onder Mijn account](/screenshots/nl/sessies.webp)
+
 Kies **Andere sessies beëindigen** als je een sessie niet herkent of een apparaat kwijt bent. Je blijft hier ingelogd; elk ander apparaat moet opnieuw inloggen. Wil je ook hier uitloggen, kies dan **Overal uitloggen** in het menu onder je naam.

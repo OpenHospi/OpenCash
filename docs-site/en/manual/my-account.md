@@ -15,4 +15,6 @@ You find both in the menu under your name as well.
 
 Under **Sessions** you see where you are signed in: for each session the device and the browser, and when you last did something there. **This device** is the browser you are looking in. OpenCash shows no place and no IP address.
 
+![The sessions under My account](/screenshots/en/sessies.webp)
+
 Choose **End other sessions** when you do not recognise a session or lost a device. You stay signed in here; every other device must sign in again. To sign out here too, choose **Sign out everywhere** in the menu under your name.
