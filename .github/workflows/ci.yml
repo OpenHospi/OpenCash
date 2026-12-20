@@ -102,7 +102,11 @@ jobs:
             -v "$PWD/deploy/hetzner/openbao/cloud-init.yaml:/openbao.yaml:ro" \
             mirror.gcr.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd \
             bash -c 'set -e; apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cloud-init >/dev/null
-              cloud-init --version; cloud-init schema --config-file /app.yaml; cloud-init schema --config-file /openbao.yaml'
+              cloud-init --version; cloud-init schema --config-file /app.yaml; cloud-init schema --config-file /openbao.yaml
+              for f in /app.yaml /openbao.yaml; do
+                python3 -c "import base64, sys, yaml; print(next(w[\"content\"] for w in yaml.safe_load(open(sys.argv[1]))[\"write_files\"] if w[\"path\"].endswith(\"files.tar.xz\")))" "$f" |
+                  base64 -d | tar -tJf - >/dev/null
+              done'
       - name: The OpenBao audit watch on sample lines
         if: ${{ !cancelled() }}
         run: scripts/checks/openbao-watch.sh

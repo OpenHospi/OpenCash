@@ -24,7 +24,7 @@ Kies in het menu **...** van een passkey **Naam wijzigen** of **Verwijderen**. V
 
 ## Uitloggen op andere apparaten
 
-Na een wijziging van je passkeys toont de pagina **Andere sessies beëindigen**. Kies het als je wilt dat je andere apparaten opnieuw moeten inloggen. Waar je bent ingelogd, zie je onder [Sessies](./mijn-account.md#sessies).
+Na een wijziging van je passkeys toont de pagina **Andere sessies beëindigen**. Dat brengt je naar [Sessies](./mijn-account.md#sessies), waar je ziet waar je bent ingelogd en je andere apparaten opnieuw laat inloggen.
 
 ## Inloggen via je vereniging koppelen
 

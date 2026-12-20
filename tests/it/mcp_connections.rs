@@ -22,8 +22,9 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::passkey_resets::with_passkeys;
+use crate::passkey_resets::{with_passkey, with_passkeys};
 use crate::roles::{Cast, as_user};
+use crate::sign_in::{UP, UV};
 
 const SWITCH: &str = "/integrations/mcp";
 const PAGE: &str = "/settings/koppelingen/mcp";
@@ -383,8 +384,16 @@ async fn a_role_change_a_revoked_role_a_passkey_reset_and_signing_out_everywhere
     assert_eq!(ended(cast.id, &[lid.grant, pen.grant]).await?, [true, false]);
     assert_eq!(refresh(&lid).await?, Err(OAuthError::InvalidGrant));
 
-    // NOTE: #1223: "Andere sessies beëindigen" is the button for when something is wrong.
-    as_user(app.delete("/sessions/others"), cast.id, &cast.pen)
+    // NOTE: #1223: "Andere sessies beëindigen" is the button for when something is wrong; ASVS 5.0
+    // 7.5.2: it asks a fresh sign-in first.
+    let mut passkey = with_passkey(cast.id, &cast.pen).await?;
+    let page = as_user(app.get("/account/sessies"), cast.id, &cast.pen).await;
+    let confirm = page.assert_inertia().prop("confirm").cloned().expect("confirm");
+    passkey.counter += 1;
+    app.delete("/sessions/others")
+        .acting_as(&cast.pen)
+        .with_cookies_from(&page)
+        .json(json!({ "confirmation": passkey.get(&confirm, UP | UV) }))
         .await
         .assert_redirect();
     assert_eq!(ended(cast.id, &[pen.grant]).await?, [true]);
