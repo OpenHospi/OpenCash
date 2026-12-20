@@ -1,0 +1,1 @@
+- The language switch is a quiet ghost button, without a border or background until you point at it.

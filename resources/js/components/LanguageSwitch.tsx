@@ -59,7 +59,7 @@ export function LanguageSwitch({ quiet = false }: { quiet?: boolean }) {
         <div className="flex flex-col items-end gap-1">
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={<Button variant="outline" aria-label={`${t.language.choose}, ${t.language.short}`} />}
+                    render={<Button variant="ghost" aria-label={`${t.language.choose}, ${t.language.short}`} />}
                 >
                     <LanguagesIcon aria-hidden="true" />
                     {t.language.short}
