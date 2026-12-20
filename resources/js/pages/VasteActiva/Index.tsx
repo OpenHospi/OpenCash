@@ -2,17 +2,28 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router } from '@inertiajs/react';
-import { ArchiveXIcon, CircleAlertIcon, CircleCheckIcon, SettingsIcon, Trash2Icon } from 'lucide-react';
+import {
+    ArchiveXIcon,
+    CircleAlertIcon,
+    CircleCheckIcon,
+    CircleDashedIcon,
+    PackagePlusIcon,
+    ReceiptTextIcon,
+    SettingsIcon,
+    Trash2Icon,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
-import { fieldsOf } from '@/components/make-asset-dialog';
+import { Hint } from '@/components/hint';
+import { fieldsOf, MakeAssetDialog } from '@/components/make-asset-dialog';
+import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type RowDialog, RowActions, rowActionsCell } from '@/components/row-actions';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -62,14 +73,27 @@ interface Group {
     register: number;
     ledger: number;
     matches: boolean;
+    /** The balans minus the register. */
+    difference: number;
+    /** Whether the lines still without an asset are the whole difference. */
+    explained: boolean;
 }
 
 interface Pending {
+    line: number;
+    /** Whether the vereniging was btw-plichtig on the line's date. */
+    plichtig: boolean;
+    /** The voorbelasting of the entry when the line is its only purchase. */
+    btw: number | null;
     entry: number;
     number: string;
     date: string;
     description: string;
+    /** The account the line is on, as "0100 Inventaris". */
+    account: string;
     cents: number;
+    /** A line of the beginbalans, which holds the book value of older purchases. */
+    opening: boolean;
 }
 
 interface Depreciation {
@@ -100,6 +124,8 @@ interface Props {
     depreciation: Depreciation;
     accounts: { value: string; label: string }[];
     disposal: Disposal | null;
+    /** The active kostenplaatsen, for an asset made of a line. */
+    kostenplaatsen: Numbered[];
     errors: Record<string, string>;
 }
 
@@ -116,6 +142,7 @@ export default function VasteActivaIndex({
     depreciation,
     accounts,
     disposal,
+    kostenplaatsen,
     errors,
 }: Props) {
     const t = useMessages();
@@ -123,12 +150,38 @@ export default function VasteActivaIndex({
     const { date, money } = useFormat();
     const error = (field: string) => errors[field] && validationMessage(t, errors[field]);
     const total = (pick: (asset: Asset) => number) => assets.reduce((sum, asset) => sum + pick(asset), 0);
+    const [setting, setSetting] = useState(false);
+    const grens = settings.activeringsgrens;
 
     return (
         <Page
             title={t.navigation.vasteActiva}
-            line={settings.activeringsgrens === null ? v.noThreshold : v.threshold(money(settings.activeringsgrens))}
-            action={canConfigure && <Settings settings={settings} errors={errors} />}
+            line={
+                grens === null ? (
+                    <>
+                        {v.noThreshold}
+                        {canConfigure && (
+                            <>
+                                {' · '}
+                                <Button
+                                    variant="link"
+                                    className="h-auto p-0 align-baseline"
+                                    onClick={() => setSetting(true)}
+                                >
+                                    {v.setThreshold}
+                                </Button>
+                            </>
+                        )}
+                    </>
+                ) : (
+                    v.threshold(money(grens))
+                )
+            }
+            action={
+                canConfigure && (
+                    <Settings settings={settings} errors={errors} open={setting} onOpenChange={setSetting} />
+                )
+            }
         >
             {error('asset') && (
                 <p role="alert" className="text-sm text-destructive">
@@ -136,23 +189,82 @@ export default function VasteActivaIndex({
                 </p>
             )}
             {pending.length > 0 && (
-                <Alert>
-                    <CircleAlertIcon />
-                    <AlertTitle>{v.pending}</AlertTitle>
-                    <AlertDescription>
-                        <p>{v.pendingLine}</p>
-                        <ul>
-                            {pending.map((line) => (
-                                <li key={`${line.entry}-${line.cents}`}>
-                                    <Link href={`/boekingen/${line.entry}`} className="underline underline-offset-4">
-                                        {line.number} {line.description}
-                                    </Link>{' '}
-                                    · {date(line.date)} · {money(line.cents)}
-                                </li>
-                            ))}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>
+                            <h2 className="flex items-center gap-2">
+                                <CircleAlertIcon className="size-4 text-muted-foreground" aria-hidden />
+                                {v.pending}
+                                <Badge variant="secondary" className="tabular-nums">
+                                    {pending.length}
+                                </Badge>
+                                <Hint text={v.pendingLine} />
+                            </h2>
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <ul className="divide-y">
+                            {pending.map((line) => {
+                                const below = grens !== null && !line.opening && line.cents < grens;
+                                return (
+                                    <li
+                                        key={line.line}
+                                        className="grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_8rem_17rem] sm:items-center sm:gap-4"
+                                    >
+                                        <div className="min-w-0">
+                                            <Link
+                                                href={`/boekingen/${line.entry}`}
+                                                className="font-medium break-words underline-offset-4 hover:underline"
+                                            >
+                                                {line.description}
+                                            </Link>
+                                            <div className="text-sm text-muted-foreground tabular-nums">
+                                                {line.number} · {date(line.date)} · {line.account}
+                                            </div>
+                                        </div>
+                                        <div className="tabular-nums sm:text-right">{money(line.cents)}</div>
+                                        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                                            {below && <Badge variant="outline">{v.belowThresholdShort}</Badge>}
+                                            {canBook &&
+                                                (below ? (
+                                                    <Link
+                                                        href={`/boekingen/${line.entry}/correctie`}
+                                                        className={cn(
+                                                            buttonVariants({ variant: 'outline', size: 'sm' }),
+                                                            'border-input',
+                                                        )}
+                                                    >
+                                                        <ReceiptTextIcon data-icon="inline-start" />
+                                                        {v.toCosts}
+                                                    </Link>
+                                                ) : (
+                                                    <MakeAssetDialog
+                                                        line={{
+                                                            line: line.line,
+                                                            date: line.date,
+                                                            cost: line.cents,
+                                                            name: line.description,
+                                                            plichtig: line.plichtig,
+                                                            btw: line.btw,
+                                                        }}
+                                                        opening={line.opening}
+                                                        kostenplaatsen={kostenplaatsen}
+                                                        life={settings.afschrijvingstermijn}
+                                                        trigger={
+                                                            <Button size="sm" aria-label={v.makeOf(line.description)}>
+                                                                <PackagePlusIcon data-icon="inline-start" />
+                                                                {v.make}
+                                                            </Button>
+                                                        }
+                                                    />
+                                                ))}
+                                        </div>
+                                    </li>
+                                );
+                            })}
                         </ul>
-                    </AlertDescription>
-                </Alert>
+                    </CardContent>
+                </Card>
             )}
             {assets.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{v.empty}</p>
@@ -272,6 +384,8 @@ export default function VasteActivaIndex({
                         <li key={group.group} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             {group.matches ? (
                                 <CircleCheckIcon className="size-4 text-primary" aria-hidden />
+                            ) : group.explained ? (
+                                <CircleDashedIcon className="size-4 text-muted-foreground" aria-hidden />
                             ) : (
                                 <CircleAlertIcon className="size-4 text-destructive" aria-hidden />
                             )}
@@ -279,7 +393,11 @@ export default function VasteActivaIndex({
                             <span className="tabular-nums">{money(group.ledger)}</span>
                             <span className="text-muted-foreground">
                                 · {v.register} <span className="tabular-nums">{money(group.register)}</span> ·{' '}
-                                {group.matches ? v.matches : v.differs}
+                                {group.matches
+                                    ? v.matches
+                                    : group.explained
+                                      ? v.differencePending(money(group.difference))
+                                      : v.differs}
                             </span>
                         </li>
                     ))}
@@ -476,12 +594,21 @@ function Dispose({
 }
 
 /** The penningmeester's activeringsgrens and default useful life. */
-function Settings({ settings, errors }: { settings: Props['settings']; errors: Record<string, string> }) {
+function Settings({
+    settings,
+    errors,
+    open,
+    onOpenChange: setOpen,
+}: {
+    settings: Props['settings'];
+    errors: Record<string, string>;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
     const t = useMessages();
     const v = t.vasteActiva;
     const error = (field: string) => errors[field] && validationMessage(t, errors[field]);
     const fields = useRef<HTMLDivElement>(null);
-    const [open, setOpen] = useState(false);
 
     return (
         <FormDialog

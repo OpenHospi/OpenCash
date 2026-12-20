@@ -213,6 +213,7 @@ impl MollieInvoice {
                     rubriek: Some("5b".to_owned()),
                     rgs_mutatie: None,
                     relatie: None,
+                    asset: None,
                 },
                 BookingLine {
                     account: form.account,
@@ -226,6 +227,7 @@ impl MollieInvoice {
                     rubriek: None,
                     rgs_mutatie: None,
                     relatie: None,
+                    asset: None,
                 },
             ],
             concept: None,

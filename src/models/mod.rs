@@ -110,7 +110,7 @@ pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
     CHOSEN_BOEKJAAR, ClosingReason, ClosingReasonId, Length, Reopening, ReopeningId, today,
 };
-pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine, Purchase};
+pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine, LineAsset, Purchase};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
 pub use congressus_collection::{

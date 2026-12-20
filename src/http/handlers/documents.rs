@@ -20,8 +20,8 @@ use crate::http::handlers::{journal_entries, te_verwerken};
 use crate::models::Locale;
 use crate::models::retention::Retention;
 use crate::models::{
-    BankLine, BankLineId, Boekjaar, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId,
-    JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Typed, User,
+    Asset, BankLine, BankLineId, Boekjaar, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry,
+    JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Typed, User,
 };
 use opencash_money::Cents;
 
@@ -264,6 +264,7 @@ pub async fn index(
                     "kostenplaatsen": journal_entries::kostenplaatsen(vereniging).await?,
                     "subkostenplaatsen": journal_entries::subkostenplaatsen(vereniging).await?,
                     "relaties": journal_entries::relaties(vereniging).await?,
+                    "assetSettings": Asset::settings(vereniging).await?,
                 })
             } else {
                 Value::Null
