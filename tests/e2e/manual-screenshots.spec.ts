@@ -25,7 +25,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'overzicht', path: '/_fixtures/home' },
     { name: 'overzicht-kascommissie', path: '/_fixtures/home?role=kascommissie' },
     { name: 'aanmelden', path: '/_fixtures/aanmelden?stap=1' },
-    { name: 'nieuwe-boeking', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1' },
+    { name: 'nieuwe-boeking', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split' },
     { name: 'corrigeren', path: '/_fixtures/boekingen/nieuw?correctie=2026-0021' },
     { name: 'boeking-correctie', path: '/_fixtures/boekingen/2026-0025' },
     { name: 'te-verwerken', path: '/_fixtures/te-verwerken' },

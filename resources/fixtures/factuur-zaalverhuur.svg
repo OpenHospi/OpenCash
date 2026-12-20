@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420" font-family="monospace" font-size="13">
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: MIT -->
+<!-- A synthetic invoice for the design preview of the documents inbox. -->
+<rect width="300" height="420" fill="white"/>
+<g fill="black">
+<text x="150" y="40" text-anchor="middle" font-weight="bold">ZAALVERHUUR VOORBEELD</text>
+<text x="150" y="60" text-anchor="middle">Verzonnenstraat 3</text>
+<text x="20" y="100" font-weight="bold">Factuur 2026-77</text>
+<text x="20" y="120">Datum 29-09-2026</text>
+<text x="20" y="160">Zaalhuur ALV 15-10-2026</text><text x="280" y="160" text-anchor="end">600,00</text>
+<line x1="20" y1="184" x2="280" y2="184" stroke="black" stroke-dasharray="4 3"/>
+<text x="20" y="208" font-weight="bold">TOTAAL</text><text x="280" y="208" text-anchor="end" font-weight="bold">600,00</text>
+<text x="20" y="248">Vrijgesteld van btw</text>
+<text x="20" y="268">(verhuur van een zaal)</text>
+<text x="150" y="360" text-anchor="middle">Betalen binnen 14 dagen</text>
+</g>
+</svg>
