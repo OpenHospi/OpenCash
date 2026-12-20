@@ -59,6 +59,7 @@ No specification governs this file: our own design.
 | NIST SP 800-63B-4 and 800-63C-4 | Digital Identity Guidelines, authenticators and federation, July 2025 | `docs/specs/nist-pqc/PROVENANCE.md` |
 | W3C and IANA | Web Authentication Level 3 (Recommendation, 2026-08-25), XML 1.0 Fifth Edition (2008-11-26) and the IANA COSE registries, with the W3C licences they link | `docs/specs/web-standards/PROVENANCE.md` |
 | NCSC-NL TLS guidelines | Transport Layer Security (TLS) Beveiligingsrichtlijnen 2026-12 versie 1.0 (published 2026-12-09), cache only: the site's CC0 grant excepts logos and the PDF carries the NCSC logo | `docs/specs/ncsc-tls/PROVENANCE.md` |
+| PDF (ISO 32000-1) | ISO 32000-1:2008 (PDF 1.7), Adobe's copy with the ISO text and section numbers; cache only: the notice reserves reproduction to ISO | `docs/specs/iso-32000/PROVENANCE.md` |
 
 ### Dutch fiscal and legal sources
 
@@ -126,6 +127,7 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 | Web standard w3c-document-license.html | `https://www.w3.org/copyright/document-license-2023/` sha256 `4737e4d64d660e9cb653c0e8620f6ce3874a873f209f440323b1d1e9ccb14071` (the licence XML 1.0 links, by redirect) | `scripts/vendor/web-standards.sh`, `docs/specs/web-standards/PROVENANCE.md` |
 | Trusted list nl-tsl.xml | `https://www.rdi.nl/site/binaries/content/assets/site-content/bestanden/current-tsl.xml` sha256 `a9a2daab31ab2225e21cfc0e487570ac91e3aa392d08ee9bc8a785e432b18da5` (the Dutch trusted list of ETSI TS 119 612, sequence 81, issued 2026-12-16; the trust anchor of the KvK extract check; rdi.nl, CC0 1.0) | `scripts/vendor/trusted-lists.sh`, `docs/specs/trusted-lists/PROVENANCE.md` |
 | NCSC-NL TLS guidelines document | `https://www.ncsc.nl/api/media/sites/default/files/TLS%20guidelines%202026-12%20NL%20v1.0.pdf` sha256 `722ff4099edceac0045c3a45de0f226e9f0297f2a4abfbacd758d5107e0669cc` (cache only, fetched into `.vendor-cache/ncsc-tls/`; no copy committed) | `scripts/vendor/ncsc-tls.sh`, `docs/specs/ncsc-tls/PROVENANCE.md` |
+| ISO 32000-1 document | `https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf` sha256 `9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff` (Adobe's copy of ISO 32000-1:2008; reproduction reserved to ISO, so cache only in `.vendor-cache/iso-32000/`; no copy committed) | `scripts/vendor/iso-32000.sh`, `docs/specs/iso-32000/PROVENANCE.md` |
 | RFC 3161 | Internet X.509 Public Key Infrastructure Time-Stamp Protocol (TSP), sha256 `39fd17644ff2d654bc83814a78b1c5b5e7517f496741f34ead5064943eb98240` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 3207 | SMTP Service Extension for Secure SMTP over Transport Layer Security, sha256 `b004a203791a1ca664d39a49d73369f88f5f3870486a6639e3f833df2118e4ac` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 3739 | Internet X.509 Public Key Infrastructure: Qualified Certificates Profile, sha256 `1862b088f0f96eecdfc368aa54efa2656663077acdcbd1fc1a2b04baabc63d5d` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |

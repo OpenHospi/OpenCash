@@ -211,7 +211,7 @@ pub fn pdf(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
     })
 }
 
-/// Whether bytes are a PDF, by the header PDF 2.0 (ISO 32000-2, 7.5.2) puts at their start.
+/// Whether bytes are a PDF, by the five characters `%PDF-` that open its header (ISO 32000-1 7.5.2).
 #[must_use]
 pub fn is_pdf(bytes: &[u8]) -> bool {
     bytes.starts_with(b"%PDF-")

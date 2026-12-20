@@ -10,8 +10,8 @@ use laravel::time::Timestamp;
 use crate::congressus::Congressus;
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, CongressusWebhook, IntegrationPolicy, RefusedInvoice, SyncOutcome, User, UserId,
-    VerenigingId,
+    AuditAction, AuditRecord, CongressusMemberSync, CongressusWebhook, IntegrationPolicy, RefusedInvoice, SyncOutcome,
+    User, UserId, VerenigingId,
 };
 
 /// The Congressus API key a vereniging gave OpenCash (`docs/ARCHITECTURE.md` 4.4). A vereniging has
@@ -41,6 +41,19 @@ pub struct CongressusKey {
     /// The invoices the last sync refused, by Congressus id and field.
     #[default]
     pub refused: Json<Vec<RefusedInvoice>>,
+    /// The member statuses the member sync reads; `None` for every status that is neither archived
+    /// nor deceased.
+    #[default]
+    pub member_statuses: Option<Json<Vec<i64>>>,
+    /// Whether the members the sync reads sign in and submit declaraties without a role.
+    #[default]
+    pub members_sign_in: bool,
+    /// How the last member sync ended; none before the first.
+    #[default]
+    pub member_sync_outcome: Option<SyncOutcome>,
+    /// When the last member sync read every member.
+    #[default]
+    pub members_synced_at: Option<Timestamp>,
 }
 
 impl CongressusKey {
@@ -131,6 +144,66 @@ impl CongressusKey {
 }
 
 impl CongressusKey {
+    /// Sets which member statuses the member sync reads (`None` for the default) and whether those
+    /// members sign in, with an audit record, and queues a sync. Switching sign-in off ends the
+    /// sessions of the members without a role.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may connect integrations, a `404` without a key, and the
+    /// database's and the queue's error.
+    // NOTE: decision on #995 (owner, 2026-12-19): the switch is on by default; off, the sync still
+    // keeps the relaties, and only role holders sign in.
+    pub async fn set_members(actor: &User, statuses: Option<Vec<i64>>, sign_in: bool) -> laravel::Result<()> {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mut key = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+        let id = key.id;
+        let ended = key.members_sign_in && !sign_in;
+        update!(key {
+            member_statuses: statuses.map(Json),
+            members_sign_in: sign_in,
+        })
+        .await?;
+        if ended {
+            User::end_member_sessions(vereniging).await?;
+        }
+        AuditRecord::write(Some(actor.id), AuditAction::MemberAccessChanged, id, None).await?;
+        CongressusMemberSync { vereniging }.dispatch().await.map(drop)
+    }
+
+    /// Records how a member sync of `vereniging` ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn record_member_sync(vereniging: VerenigingId, outcome: SyncOutcome) -> laravel::Result<()> {
+        let Some(mut key) = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?
+        else {
+            return Ok(());
+        };
+        let members_synced_at = if outcome == SyncOutcome::Synced {
+            Some(laravel::now().timestamp())
+        } else {
+            key.members_synced_at
+        };
+        update!(key {
+            member_sync_outcome: Some(outcome),
+            members_synced_at,
+        })
+        .await
+        .map(drop)
+    }
+
     /// Returns the API with the decrypted key.
     ///
     /// # Errors

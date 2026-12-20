@@ -35,7 +35,6 @@ pub async fn vereniging(
         ),
         "gebruikers" => users(&variant),
         "kostenplaatsen" => kostenplaatsen(&variant),
-        "congressus-leden" => congressus_leden(&variant),
         "congressus-rollen" => congressus_rollen(&variant),
         "begroting" => begroting(budget.versie, &variant)?,
         "boekjaren" => boekjaren(&variant),
@@ -314,33 +313,6 @@ fn kostenplaatsen(variant: &Variant) -> Page {
     )
 }
 
-/// The real Leden uit Congressus: the members of a status (the default), none picked yet
-/// (`?state=leeg`), or Congressus unreachable (`?state=fout`).
-fn congressus_leden(variant: &Variant) -> Page {
-    let picked = variant.state != "leeg" && variant.state != "fout";
-    let members = picked.then(|| {
-        json!([
-            { "id": 11, "name": "Eva Visser", "email": "eva@example.org", "known": true },
-            { "id": 12, "name": "Noor van Dijk", "email": "noor@example.org", "known": false },
-            { "id": 13, "name": "Sem Bakker", "email": null, "known": false },
-            { "id": 14, "name": "Tess de Vries", "email": "tess@example.org", "known": false },
-        ])
-    });
-
-    inertia::render(
-        "Settings/CongressusInvite",
-        props! {
-            shell => shell(variant),
-            statuses => json!([{ "id": 1, "name": "Lid" }, { "id": 2, "name": "Reünist" }]),
-            filters => json!([{ "id": 7, "name": "Nieuwe leden" }]),
-            selection => picked.then(|| json!({ "by": "status", "id": 1 })),
-            members,
-            more => false,
-            error => (variant.state == "fout").then_some("congressusUnreachable"),
-        },
-    )
-}
-
 /// Rollen uit Congressus with a mapped bestuur folder whose functions the penningmeester picks, the
 /// kascommissie of last year mapped with the new year's group suggested, four open proposals and a
 /// role whose membership ended; empty (`leeg`) or with Congressus unreachable (`fout`).
@@ -576,6 +548,17 @@ fn congressus(variant: &Variant) -> Page {
             "syncOutcome": if expired { "expired" } else { "synced" },
             "syncedAt": "2026-12-01T04:00:00Z", "syncAttemptedAt": "2026-12-02T04:00:00Z",
             "refused": [{ "id": 1017, "field": "price_incl" }], "invoices": 42,
+            "members": {
+                "statuses": if expired { Value::Null } else { json!([
+                    { "id": 1, "name": "Lid", "archived": false, "deceased": false },
+                    { "id": 2, "name": "Erelid", "archived": false, "deceased": false },
+                    { "id": 3, "name": "Oud-lid", "archived": true, "deceased": false },
+                ]) },
+                "statusesError": expired.then_some("congressusExpired"),
+                "chosen": null, "signIn": true, "issuer": true,
+                "outcome": if expired { "expired" } else { "synced" },
+                "syncedAt": "2026-12-02T04:00:00Z", "relaties": 214, "users": 187,
+            },
         })
     });
     let status = match (&details, expired) {

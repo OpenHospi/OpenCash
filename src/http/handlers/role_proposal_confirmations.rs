@@ -9,7 +9,7 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 
 use crate::congressus::CongressusError;
-use crate::http::handlers::{congressus_invitations, congressus_roles};
+use crate::http::handlers::congressus_roles;
 use crate::models::{CongressusRoleProposal, InvitationError, ProposalError, RoleError, User};
 
 /// The ALV date of a kascommissie role, when it is not the membership's start.
@@ -42,7 +42,7 @@ pub async fn store(
                 invalid!(proposal => "lastPenningmeester");
             }
             if let Some(refusal) = error.downcast_ref::<CongressusError>() {
-                invalid!(proposal => congressus_invitations::reason(refusal));
+                invalid!(proposal => refusal.key());
             }
             Err(error)
         }
