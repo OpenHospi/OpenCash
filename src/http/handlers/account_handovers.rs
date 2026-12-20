@@ -8,7 +8,6 @@ use laravel::container::Inject;
 use laravel::http::RequestId;
 use laravel::inertia::Inertia;
 use laravel::prelude::*;
-use laravel::time::SignedDuration;
 use laravel::validation::{Validate, invalid};
 use webauthn_rs::prelude::Webauthn;
 
@@ -18,10 +17,6 @@ use crate::models::{Passkey, PasskeyReset, User};
 
 /// The session key that sends the issuer's re-authentication back to the handover.
 pub(crate) const ASKED: &str = "handover_reauthentication";
-
-// NOTE: OIDC Core 1.0 section 3.1.2.1 (`max_age`) and the decision on #902: the issuer's sign-in
-// counts for 5 minutes after its `auth_time`.
-const FRESH: SignedDuration = SignedDuration::from_mins(5);
 
 /// The new person's name.
 #[laravel::input]
@@ -53,7 +48,7 @@ pub async fn store(
     handover.validate().await?;
     if Passkey::of(&user).await?.is_empty() {
         session.forget(ASKED);
-        if !issuer_sign_in::reauthenticated(&session, user.id, FRESH) {
+        if !issuer_sign_in::reauthenticated(&session, user.id, issuer_sign_in::FRESH) {
             tracing::info!(
                 user = %user.id,
                 vereniging = %user.vereniging_id,

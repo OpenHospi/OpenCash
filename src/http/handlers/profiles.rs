@@ -9,7 +9,7 @@ use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use webauthn_rs::prelude::Webauthn;
 
-use crate::http::handlers::email_changes::{self, Ceremony};
+use crate::http::handlers::email_changes::Ceremony;
 use crate::http::handlers::issuer_sign_in;
 use crate::models::{Issuer, Passkey, User};
 
@@ -47,7 +47,7 @@ pub async fn index(
         && held.is_empty()
         && user.issuer_subject_index.is_some()
         && Issuer::of(user.vereniging_id).await?.is_some();
-    let reauthenticated = issuer && issuer_sign_in::holds_reauthentication(&session, user.id, email_changes::FRESH);
+    let reauthenticated = issuer && issuer_sign_in::holds_reauthentication(&session, user.id, issuer_sign_in::FRESH);
 
     Ok(inertia::render(
         "Account/Profiel",

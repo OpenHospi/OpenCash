@@ -128,7 +128,7 @@ export default function Profiel({ name, email, pendingEmail, synced, confirm, is
                         onSubmit={(event) => {
                             event.preventDefault();
                             if (needsIssuer) {
-                                router.post('/account/passkeys/issuer', { email: true });
+                                router.post('/account/passkeys/issuer', { back: 'profiel' });
                             } else {
                                 void askEmail();
                             }
