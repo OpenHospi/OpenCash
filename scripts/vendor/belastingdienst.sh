@@ -9,7 +9,9 @@
 #   pages/  the guidance pages of belastingdienst.nl and its Stichting en
 #           Vereniging Loket listed below (btw and
 #           vpb for stichtingen and verenigingen, tarieven, vrijstellingen,
-#           KOR, aangiftetijdvak, btw-id and ob-nummer, bewaarplicht, ANBI),
+#           KOR, aangiftetijdvak, btw-id and ob-nummer, bewaarplicht, ANBI,
+#           the rubrieken of the aangifte for verlegde btw and purchases
+#           from abroad),
 #           each pinned here by URL and sha256 and, as a set, by the tree
 #           digest of the "Belastingdienst guidance pages" row of
 #           docs/VERSIONS.md. A page has no dated URL, so the sha256 is the
@@ -115,6 +117,10 @@ administratie-opzetten 4c5784b0df4044ff022def0c9e3d796357386804c92d497cffee1beaf
 anbi-voorwaarden f2c7d5a1daf45cb9060fac505359b1e48800b2dbcd4c9103c461a47e51e14077 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/goede_doelen/algemeen_nut_beogende_instellingen/aan_welke_voorwaarden_moet_een_anbi_voldoen/
 sv-copyright 59145b218d6dd970771d24cd32718d45f037fa17982ef1810e19818f748cf3b7 https://stichtingenvereniging.belastingdienst.nl/copyright/
 sv-aftrek-voorbelasting 67c3c2b7f72d2d841fd706d01d377f5f8d8fb88d33b6fa4c8751a87f77c12fdb https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/aftrek-voorbelasting/
+sv-invullen-rubrieken d174f00305f471b381c6348fb01896fabcfe8462f6c420c1e6a1177289c2a491 https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/invullen-rubrieken/
+btw-verlegde-btw-aftrekken 2e7c5a728efeb368df7a382c39f9d6b0721a85d6e4055e9ff500afa7bc718476 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aftrekken/welke_btw_is_aftrekbaar/verlegde_btw_aftrekken
+btw-aangifte-eu-afnemen 09aab7aa1f648c03fa140689b31c056cf76527bf5af6bf4b9fd86e4c49b35763 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/zakendoen_met_het_buitenland/goederen_en_diensten_afnemen_uit_andere_eu_landen/aangifte_doen/aangifte-doen-van-goederen-en-diensten-uit-andere-eu-landen
+btw-aangifte-niet-eu-diensten 6c1d02900b302ff7651647f02448aeafaa7a26a551461a1ac03da8b11ca3b3e4 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/zakendoen_met_het_buitenland/zakendoen_buiten_de_eu/aangifte_doen_als_u_zakendoet_buiten_de_eu/aangifte_doen_als_u_diensten_afneemt_van_leveranciers_uit_niet_eu_landen
 odb-copyright f6e0647dfb991085d12631ded3bdd23d25ccd5b5045b7a082ec6ddb808ec8e18 https://odb.belastingdienst.nl/copyright/
 PAGES
 }

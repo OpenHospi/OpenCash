@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use opencash_money::Cents;
-use opencash_ubl::{ErrorKind, Kind, MAX_ELEMENTS, MAX_FILE_BYTES, VatBreakdown, VatCategory, read};
+use opencash_ubl::{ErrorKind, Kind, MAX_ELEMENTS, MAX_FILE_BYTES, VatBreakdown, VatCategory, opens_as_ubl, read};
 
 use crate::{CREDIT_NOTE, INVOICE};
 
@@ -137,6 +137,9 @@ fn takes_a_prepaid_and_a_rounding_amount_into_the_amount_due() {
     .unwrap();
 
     assert_eq!((invoice.gross, invoice.payable), (cents(22_997), cents(13_000)));
+    assert_eq!((invoice.prepaid, invoice.rounding), (cents(10_000), cents(3)));
+    let plain = read(INVOICE.as_bytes()).unwrap();
+    assert_eq!((plain.prepaid, plain.rounding), (Cents::ZERO, Cents::ZERO));
 }
 
 // NOTE: BR-S-08: the taxable amounts of the categories hold the total without VAT together.
@@ -278,8 +281,11 @@ fn reads_a_text_of_many_references_in_linear_time() {
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
 
-/// The customization of SI-UBL 2.0 (NLCIUS) and of Peppol BIS Billing 3.0, which the Dutch Peppol
-/// Authority's PASR NL §6 has every receiver in the Netherlands accept alike.
+/// The customization of SI-UBL 2.0 (NLCIUS) and of Peppol BIS Billing 3.0, which every receiver in
+/// the Netherlands accepts alike.
+// NOTE: PASR NL §6 (OpenPeppol, "Peppol Authority Specific Requirements" of the Netherlands; pinned
+// as `openpeppol/nl-pasr.pdf` by scripts/vendor/cached-pages.sh, cache only): a receiver in the
+// Netherlands is registered for NLCIUS, currently SI-UBL 2.0, next to Peppol BIS Billing 3.0.
 const SI_UBL: &str = "urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0";
 const PEPPOL_BIS: &str = "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
 
@@ -308,5 +314,60 @@ fn refuses_unbalanced_si_ubl_and_peppol_bis_invoices_alike() {
             ("BR-CO-15", "BT-112"),
             "{customization}"
         );
+    }
+}
+
+/// The fixture without its XML declaration.
+fn undeclared() -> &'static str {
+    INVOICE.split_once("?>\n").unwrap().1
+}
+
+// NOTE: XML 1.0 (Fifth Edition) section 2.8: the XML declaration is optional.
+#[test]
+fn reads_an_invoice_without_an_xml_declaration() {
+    let invoice = read(undeclared().as_bytes()).unwrap();
+
+    assert_eq!(invoice.payable, cents(22_997));
+    assert!(opens_as_ubl(undeclared().as_bytes()));
+}
+
+#[test]
+fn knows_a_ubl_root_past_a_byte_order_mark_comments_and_processing_instructions() {
+    let credit_note = CREDIT_NOTE.split_once("?>\n").unwrap().1;
+    let prefixed = format!(
+        "<ubl:Invoice xmlns:ubl=\"{}\"/>",
+        "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+    );
+    for (index, head) in [
+        format!("\u{feff}{}", undeclared()),
+        format!("<!-- exported -->\n<?app note?>\r\n\t{}", undeclared()),
+        credit_note.to_owned(),
+        prefixed,
+        INVOICE.to_owned(),
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert!(opens_as_ubl(head.as_bytes()), "case {index}");
+    }
+}
+
+#[test]
+fn knows_no_ubl_root_in_other_text_or_xml() {
+    for (index, head) in [
+        "<html><script>alert(1)</script></html>",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"><script/></svg>",
+        "<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:camt.053.001.02\"/>",
+        "<!DOCTYPE Invoice [<!ENTITY a \"b\">]><Invoice/>",
+        "<!-- never closed <Invoice/>",
+        "Invoice,Amount\n1,2",
+        "<InvoiceLine/>",
+        "<Invoice",
+        "",
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert!(!opens_as_ubl(head.as_bytes()), "case {index}");
     }
 }

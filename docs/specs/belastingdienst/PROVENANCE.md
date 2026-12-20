@@ -12,8 +12,8 @@ here: change the pin and re-run the script.
   the documentation for software that files through Digipoort); a page of an
   earlier year from its dated capture on <https://web.archive.org/>, as served
   by the Belastingdienst on the capture date
-- Fetched: 2026-12-18
-- Pages: 43, each pinned by URL and sha256 in
+- Fetched: 2026-12-20
+- Pages: 47, each pinned by URL and sha256 in
   the script; their tree digest is the "Belastingdienst guidance pages" row. Each sha256 and
   the tree digest hash the page with the value of its WordPress nonce
   (`"nonce":"..."`) and the value of every `ver` query of an asset
@@ -131,6 +131,14 @@ here: change the pin and re-run the script.
   <https://stichtingenvereniging.belastingdienst.nl/copyright/>
 - `pages/sv-aftrek-voorbelasting.html` sha256 `67c3c2b7f72d2d841fd706d01d377f5f8d8fb88d33b6fa4c8751a87f77c12fdb`
   <https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/aftrek-voorbelasting/>
+- `pages/sv-invullen-rubrieken.html` sha256 `d174f00305f471b381c6348fb01896fabcfe8462f6c420c1e6a1177289c2a491`
+  <https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/invullen-rubrieken/>
+- `pages/btw-verlegde-btw-aftrekken.html` sha256 `2e7c5a728efeb368df7a382c39f9d6b0721a85d6e4055e9ff500afa7bc718476`
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aftrekken/welke_btw_is_aftrekbaar/verlegde_btw_aftrekken>
+- `pages/btw-aangifte-eu-afnemen.html` sha256 `09aab7aa1f648c03fa140689b31c056cf76527bf5af6bf4b9fd86e4c49b35763`
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/zakendoen_met_het_buitenland/goederen_en_diensten_afnemen_uit_andere_eu_landen/aangifte_doen/aangifte-doen-van-goederen-en-diensten-uit-andere-eu-landen>
+- `pages/btw-aangifte-niet-eu-diensten.html` sha256 `6c1d02900b302ff7651647f02448aeafaa7a26a551461a1ac03da8b11ca3b3e4`
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/zakendoen_met_het_buitenland/zakendoen_buiten_de_eu/aangifte_doen_als_u_zakendoet_buiten_de_eu/aangifte_doen_als_u_diensten_afneemt_van_leveranciers_uit_niet_eu_landen>
 - `pages/odb-copyright.html` sha256 `f6e0647dfb991085d12631ded3bdd23d25ccd5b5045b7a082ec6ddb808ec8e18`
   <https://odb.belastingdienst.nl/copyright/>
 
