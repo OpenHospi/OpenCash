@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -82,6 +83,15 @@ const languages = [
     },
 ] as const;
 
+/** Ten fixed codes in the shape of a real one, 30 hex digits in groups of five. */
+const sampleCodes = Array.from({ length: 10 }, (_, i) =>
+    createHash('sha256')
+        .update(`herstelcode ${i}`)
+        .digest('hex')
+        .slice(0, 30)
+        .replace(/.{5}(?!$)/g, '$& '),
+);
+
 /** Encodes a PNG as WebP in the browser, so no image tool has to be installed. */
 async function webp(page: Page, png: Buffer) {
     const encoded = await page.evaluate(
@@ -112,6 +122,8 @@ for (const language of languages) {
         const save = async (name: string, size = desktop) => {
             await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
             await page.waitForLoadState('networkidle');
+            // Inertia's progress bar fades out after a visit; caught halfway it lands in the shot.
+            await expect(page.locator('#nprogress')).toHaveCount(0);
             // The fixture pages add a sidebar group of their own, which the real app does not have.
             await page.evaluate(() =>
                 document.querySelector('a[href="/_fixtures/components"]')?.closest('[data-sidebar="group"]')?.remove(),
@@ -147,6 +159,13 @@ for (const language of languages) {
         await save('passkey-aanmaken');
         await page.getByRole('button', { name: language.create }).click();
         await expect(page.getByRole('button', { name: language.download })).toBeVisible();
+        // The server makes new codes every run; the manual shows the same sample codes each time.
+        await page
+            .locator('ol > li')
+            .evaluateAll(
+                (items, codes) => items.forEach((item, i) => (item.textContent = codes[i] ?? '')),
+                sampleCodes,
+            );
         await save('herstelcodes');
         const downloading = page.waitForEvent('download');
         await page.getByRole('button', { name: language.download }).click();
