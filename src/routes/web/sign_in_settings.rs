@@ -5,7 +5,7 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::{iban_prefill, sign_in_domains, sign_in_settings};
+use crate::http::handlers::{iban_prefill, sign_in_domain_members, sign_in_domains, sign_in_settings};
 
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
@@ -16,4 +16,8 @@ pub fn routes(route: &mut Router) {
     route.post("/settings/sign-in/domains", sign_in_domains::store);
     route.put("/settings/sign-in/domains/{domain}", sign_in_domains::update);
     route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
+    route.put(
+        "/settings/sign-in/domains/{domain}/members",
+        sign_in_domain_members::update,
+    );
 }

@@ -399,6 +399,8 @@ pub struct IdToken {
     pub email_verified: bool,
     /// Google's `hd` claim: the Workspace domain of the account, absent for a personal account.
     pub hosted_domain: Option<String>,
+    /// Microsoft Entra ID's optional `xms_edov` claim: the tenant proved the domain of `email`.
+    pub email_domain_verified: bool,
     /// When the issuer last signed the user in (`auth_time`), in seconds since the epoch.
     pub auth_time: Option<i64>,
 }
@@ -489,6 +491,7 @@ fn claims_of(claims: &Value, expected: &Expected<'_>) -> Result<IdToken, OidcErr
         email: claims["email"].as_str().map(str::to_owned),
         email_verified: claims["email_verified"] == true,
         hosted_domain: claims["hd"].as_str().map(str::to_owned),
+        email_domain_verified: claims["xms_edov"] == true,
         auth_time: claims["auth_time"].as_i64(),
     })
 }

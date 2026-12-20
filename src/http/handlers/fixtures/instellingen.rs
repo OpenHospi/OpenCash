@@ -187,8 +187,8 @@ fn inloggen(variant: &Variant) -> Page {
                 "prefillIban": false, "refreshTokens": true,
             }),
             domains => [
-                json!({ "id": 1, "domain": "sv-voorbeeld.example.org", "verified": true, "recordName": "_opencash.sv-voorbeeld.example.org", "recordValue": "opencash-verify=synthetic1" }),
-                json!({ "id": 2, "domain": "leden.example.org", "verified": false, "recordName": "_opencash.leden.example.org", "recordValue": "opencash-verify=synthetic2" }),
+                json!({ "id": 1, "domain": "sv-voorbeeld.example.org", "verified": true, "recordName": "_opencash.sv-voorbeeld.example.org", "recordValue": "opencash-verify=synthetic1", "membersSignIn": true }),
+                json!({ "id": 2, "domain": "leden.example.org", "verified": false, "recordName": "_opencash.leden.example.org", "recordValue": "opencash-verify=synthetic2", "membersSignIn": false }),
             ],
             redirectUri => "https://opencash.example.org/sign-in/issuer/callback",
             canEdit => writes(&variant.role),

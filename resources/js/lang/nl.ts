@@ -2078,6 +2078,9 @@ const nl = {
         record: 'Zet dit TXT-record in de DNS van het domein:',
         check: 'Controleren',
         domainHint: 'Een e-mailadres op een geverifieerd domein logt in via de uitgever.',
+        domainMembers: (domain: string) => `Iedereen met een @${domain}-account mag declaraties indienen`,
+        domainMembersHint:
+            'Wie je uitgever bevestigt op dit domein, logt in zonder uitnodiging. Uit beëindigt hun sessies; rollen blijven.',
     },
     pontoConsent: {
         endingTitle: 'Toestemming van de bank loopt af',

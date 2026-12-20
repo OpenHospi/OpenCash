@@ -2090,6 +2090,9 @@ const en: Messages = {
         record: 'Add this TXT record to the DNS of the domain:',
         check: 'Check',
         domainHint: 'An e-mail address at a verified domain signs in through the issuer.',
+        domainMembers: (domain: string) => `Everyone with an @${domain} account may submit expense claims`,
+        domainMembersHint:
+            'Anyone your issuer confirms at this domain signs in without an invitation. Off ends their sessions; roles stay.',
     },
     pontoConsent: {
         endingTitle: "The bank's consent ends",

@@ -41,6 +41,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "verified": domain.verified_at.is_some(),
                 "recordName": domain.record_name(),
                 "recordValue": domain.record_value(),
+                "membersSignIn": domain.members_sign_in,
             })
         })
         .collect();

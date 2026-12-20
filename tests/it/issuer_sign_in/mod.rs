@@ -37,6 +37,7 @@ use crate::sign_in::{Authenticator, UP, UV, app_url};
 use crate::verenigingen::{give_role, vereniging};
 
 mod connection;
+mod domain_members;
 mod domains;
 pub(crate) mod link;
 mod members;

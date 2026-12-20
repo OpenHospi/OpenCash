@@ -415,7 +415,8 @@ pub enum AuditAction {
     TakeoverInvited,
     /// A bestuurslid uploaded the vereniging's logo; the subject is the logo.
     LogoUploaded,
-    /// The Congressus member sync made a user without a role for a member; the subject is the user.
+    /// The Congressus member sync, or the issuer's sign-in at a proven domain whose switch is on,
+    /// made a user without a role; the subject is the user.
     MemberAdmitted,
     /// The Congressus member sync found a member outside the chosen statuses; the subject is the
     /// user.
@@ -423,6 +424,9 @@ pub enum AuditAction {
     /// The penningmeester changed which members the Congressus member sync reads or whether they
     /// sign in; the subject is the Congressus key.
     MemberAccessChanged,
+    /// The penningmeester switched whether everyone the issuer vouches for at a proven domain signs
+    /// in; the subject is the domain.
+    DomainAccessChanged,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

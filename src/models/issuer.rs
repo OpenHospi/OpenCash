@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, BankLine, Invitation, InvitationId, Notice, Passkey, PasskeyChange, User, UserId,
-    VerenigingId,
+    Admission, AuditAction, AuditRecord, BankLine, Invitation, InvitationId, Notice, Passkey, PasskeyChange,
+    SignInDomain, User, UserId, VerenigingId,
 };
 use crate::oidc::{Discovery, IdToken, SigningAlg, UserInfo};
 use opencash_bank::Iban;
@@ -250,7 +250,10 @@ impl Issuer {
             if let Some(user) = known {
                 return Ok((user, Notice::Send));
             }
-            let mut user = self.member(token).await?.ok_or(IssuerError::NotInvited)?;
+            let mut user = match self.member(token).await? {
+                Some(user) => user,
+                None => self.domain_member(token).await?.ok_or(IssuerError::NotInvited)?,
+            };
             if user.issuer_subject_index.is_some() {
                 return Err(IssuerError::OtherAccount.into());
             }
@@ -321,6 +324,60 @@ impl Issuer {
             .filter(User::vereniging_id.eq(self.vereniging_id) & User::congressus_member_index.eq(index))
             .first()
             .await
+    }
+
+    /// Makes a user without a role, and without a mail, for an address at a proven domain whose
+    /// switch lets everyone at it sign in, when the issuer vouches for the address; none otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IssuerError::OtherAccount`] when a user of the vereniging has the address, and the
+    /// errors of [`User::register`].
+    // NOTE: ASVS 5.0 6.8.1 and OIDC Core 1.0 section 5.1: the address counts only when the issuer
+    // vouches for it by `email_verified`, Google's `hd` or Entra's `xms_edov` (optional claims reference).
+    async fn domain_member(&self, token: &IdToken) -> laravel::Result<Option<User>> {
+        let Some(email) = token.email.as_deref().map(str::to_lowercase) else {
+            return Ok(None);
+        };
+        let Some((local, domain)) = email.rsplit_once('@') else {
+            return Ok(None);
+        };
+        let vouched =
+            token.email_verified || token.email_domain_verified || token.hosted_domain.as_deref() == Some(domain);
+        if self.kind != IssuerKind::Generic || !vouched {
+            return Ok(None);
+        }
+        let vereniging = self.vereniging_id;
+        let Some(proven) = SignInDomain::query()
+            .filter(SignInDomain::vereniging_id.eq(vereniging) & SignInDomain::domain.eq(domain))
+            .filter(SignInDomain::members_sign_in.eq(true) & SignInDomain::verified_at.is_not_null())
+            .first()
+            .await?
+        else {
+            return Ok(None);
+        };
+        let index = encryption::blind_index(vereniging, "users.email", email.as_bytes()).await?;
+        let taken = User::query()
+            .filter(User::vereniging_id.eq(vereniging) & User::email_index.eq(index))
+            .exists()
+            .await?;
+        if taken {
+            return Err(IssuerError::OtherAccount.into());
+        }
+        let name = token
+            .name
+            .as_deref()
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or(local);
+        let mut user = User::register(vereniging, name, &email).await?;
+        update!(user {
+            admitted_by: Admission::Domain,
+            sign_in_domain_id: Some(proven.id),
+        })
+        .await?;
+        AuditRecord::write(Some(user.id), AuditAction::MemberAdmitted, user.id.into(), None).await?;
+
+        Ok(Some(user))
     }
 
     /// Keeps the issuer's `subject` on `user`, encrypted and with its blind index, with an audit
