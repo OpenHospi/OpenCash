@@ -7,6 +7,7 @@
 mod congressus;
 mod mollie;
 mod ponto;
+mod recommand;
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::config::Section;
@@ -17,11 +18,11 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::config::mollie::Mollie;
-use crate::http::handlers::{congressus_keys, mollie_connections, ponto_connections};
+use crate::http::handlers::{congressus_keys, mollie_connections, ponto_connections, recommand_connections};
 use crate::integrations::Integration;
 use crate::models::{
-    CongressusKey, IntegrationPolicy, MollieConnection, PontoConnection, PontoConsent, ReadOutcome, RolePolicy,
-    SyncOutcome, User, VerenigingId, ponto_consent,
+    CongressusKey, IntegrationPolicy, MollieConnection, PontoConnection, PontoConsent, ReadOutcome,
+    RecommandConnection, RolePolicy, SyncOutcome, User, VerenigingId, ponto_consent,
 };
 use crate::ponto::PontoClient;
 
@@ -53,6 +54,7 @@ pub async fn index(
             "href": route!(show, integration.slug())?,
             "status": status(integration, user.vereniging_id).await?,
             "available": available(integration, &mollie, &ponto),
+            "eligible": eligible(integration, user.vereniging_id).await?,
         }));
     }
 
@@ -81,6 +83,7 @@ pub async fn show(
         Integration::Mollie => mollie::details(&user, can_edit, &request_id.to_string(), &request).await?,
         Integration::Ponto => ponto::details(&user).await?,
         Integration::Congressus => congressus::details(user.vereniging_id).await?,
+        Integration::Recommand => recommand::details(&user, can_edit).await?,
     };
 
     Ok(inertia::render(
@@ -92,6 +95,7 @@ pub async fn show(
                 "action": action(integration)?,
                 "status": status(integration, user.vereniging_id).await?,
                 "available": available(integration, &mollie, &ponto),
+                "eligible": eligible(integration, user.vereniging_id).await?,
             }),
             details,
             canEdit => can_edit,
@@ -105,16 +109,27 @@ fn action(integration: Integration) -> laravel::Result<String> {
         Integration::Mollie => route!(mollie_connections::store),
         Integration::Ponto => route!(ponto_connections::store),
         Integration::Congressus => route!(congressus_keys::store),
+        Integration::Recommand => route!(recommand_connections::store),
     }
 }
 
 /// Whether this server can connect the integration: Mollie and Ponto need OpenCash's own app at
-/// the provider, a Congressus key needs nothing of the server.
+/// the provider; a Congressus key and Recommand, whose client OpenCash describes itself, need
+/// nothing of the server.
 fn available(integration: Integration, mollie: &Mollie, ponto: &PontoClient) -> bool {
     match integration {
         Integration::Mollie => mollie.app().is_some(),
         Integration::Ponto => ponto.enabled(),
-        Integration::Congressus => true,
+        Integration::Congressus | Integration::Recommand => true,
+    }
+}
+
+/// Whether the vereniging may connect the integration: Peppol only with a KvK number or btw-id
+/// to receive on; the others always.
+async fn eligible(integration: Integration, vereniging: VerenigingId) -> laravel::Result<bool> {
+    match integration {
+        Integration::Recommand => RecommandConnection::eligible(vereniging).await,
+        Integration::Mollie | Integration::Ponto | Integration::Congressus => Ok(true),
     }
 }
 
@@ -133,6 +148,9 @@ async fn status(integration: Integration, vereniging: VerenigingId) -> laravel::
         Integration::Congressus => CongressusKey::of(vereniging)
             .await?
             .map(|key| matches!(key.sync_outcome, Some(SyncOutcome::Expired | SyncOutcome::Refused))),
+        Integration::Recommand => RecommandConnection::of(vereniging)
+            .await?
+            .map(|connection| connection.relink()),
     };
 
     Ok(match attention {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The integrations with Congressus, Mollie and Ponto.
+//! The integrations with Congressus, Mollie, Ponto and Recommand.
 
 use laravel::prelude::*;
 
@@ -9,6 +9,7 @@ use crate::http::handlers::{
     congressus_keys, congressus_members, congressus_syncs, integrations, mollie_authorizations, mollie_automatics,
     mollie_congressus_profiles, mollie_connections, mollie_openings, mollie_starts, mollie_webhook_subscriptions,
     ponto_authorizations, ponto_connections, ponto_reads, ponto_reauthorizations, ponto_starts,
+    recommand_authorizations, recommand_connections, recommand_fetches,
 };
 
 /// Registers the routes of this area.
@@ -36,4 +37,8 @@ pub fn routes(route: &mut Router) {
         "/integrations/ponto/accounts/{account}/reauthorization",
         ponto_reauthorizations::store,
     );
+    route.post("/integrations/recommand", recommand_connections::store);
+    route.delete("/integrations/recommand", recommand_connections::destroy);
+    route.get("/integrations/recommand/callback", recommand_authorizations::show);
+    route.post("/integrations/recommand/fetch", recommand_fetches::store);
 }

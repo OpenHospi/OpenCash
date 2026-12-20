@@ -132,3 +132,35 @@ test('a webhook Mollie refused shows a notice, and only the penningmeester retri
     await expect(page.getByText('Mollie meldt nieuwe betalingen niet direct', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toHaveCount(0);
 });
+
+test('the Recommand page shows the Peppol address, the webhook to the penningmeester and why it stops', async ({
+    page,
+}, testInfo) => {
+    await page.goto('/_fixtures/instellingen/recommand');
+    await expect(page.getByText('Ontvangt op 0106:12345678')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Niet ingelezen' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Sleutel' })).toHaveValue(/^[0-9a-f]{64}$/);
+    await expect(page.getByRole('button', { name: 'Nu ophalen' })).toBeEnabled();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'koppelingen-recommand');
+
+    await page.goto('/_fixtures/instellingen/recommand?role=aspirant');
+    await expect(page.getByRole('textbox', { name: 'Sleutel' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Nu ophalen' })).toHaveCount(0);
+
+    await page.goto('/_fixtures/instellingen/recommand?state=ophalen');
+    await expect(page.getByRole('status').filter({ hasText: 'Bezig met ophalen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nu ophalen' })).toBeDisabled();
+
+    await page.goto('/_fixtures/instellingen/recommand?state=opnieuw');
+    await expect(page.getByText('Actie nodig')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Opnieuw koppelen' })).toBeVisible();
+
+    await page.goto('/_fixtures/instellingen/recommand?state=onbereikbaar');
+    await expect(page.getByText('Recommand was bij de laatste ophaalronde niet bereikbaar.')).toBeVisible();
+
+    await page.goto('/_fixtures/instellingen/recommand?state=geen-kvk');
+    await expect(page.getByText('Peppol vraagt een KvK-nummer of btw-id', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Koppelen' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+});

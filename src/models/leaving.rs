@@ -18,8 +18,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    AuditAction, AuditRecord, MailKind, MollieConnection, Person, PontoConnection, User, UserId, Vereniging,
-    VerenigingId, today,
+    AuditAction, AuditRecord, MailKind, MollieConnection, Person, PontoConnection, RecommandConnection, User, UserId,
+    Vereniging, VerenigingId, today,
 };
 use crate::encryption::{self, KeyError};
 use crate::mail::{DeletionConfirmedMail, LeavingNotice};
@@ -322,6 +322,8 @@ pub const TENANT_TABLES: &[&str] = &[
     "mollie_invoices",
     "retention_deletions",
     "retention_notices",
+    "recommand_documents",
+    "recommand_connections",
     "ponto_accounts",
     "ponto_connections",
     "mollie_connections",
@@ -475,6 +477,10 @@ async fn delete_departed(vereniging: VerenigingId, today: Date) -> laravel::Resu
                 ended => ended?,
             }
             PontoConnection::end_unattended(vereniging, "exit.delete").await?;
+            match RecommandConnection::end_unattended(vereniging, "exit.delete").await {
+                Err(error) if error.is::<KeyError>() => {}
+                ended => ended?,
+            }
             encryption::delete_key(vereniging).await?;
             Ok((outcome, recipients, addresses))
         })

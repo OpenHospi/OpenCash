@@ -360,6 +360,25 @@ impl Document {
         };
         let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
         let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
+
+        Self::decode_bytes(upload.name, read, bytes).await
+    }
+
+    /// Reads a received e-invoice into what OpenCash keeps of it, as [`Document::read`] reads an
+    /// uploaded one: scanned, then read within [`MAX_READ_TIME`] in a decode slot.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Document::read`].
+    pub(crate) async fn read_einvoice(name: String, bytes: Vec<u8>) -> Result<ReadUpload, DocumentError> {
+        Self::decode_bytes(name, preview::einvoice, bytes).await
+    }
+
+    async fn decode_bytes(
+        name: String,
+        read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable>,
+        bytes: Vec<u8>,
+    ) -> Result<ReadUpload, DocumentError> {
         scan::check(&bytes).await?;
         let decoding = laravel::resolve::<Decoding>()
             .await
@@ -379,10 +398,7 @@ impl Document {
             .map_err(|_| preview::Unreadable::Slow)?
             .map_err(|error| DocumentError::Failed(Arc::new(error.into())))??;
 
-        Ok(ReadUpload {
-            name: upload.name,
-            kept,
-        })
+        Ok(ReadUpload { name, kept })
     }
 
     /// Keeps uploads as documents of `actor`'s vereniging, linked to `entry` when given. Every
@@ -411,7 +427,7 @@ impl Document {
         let mut documents = Vec::with_capacity(reads.len());
         let adds_relaties = actor.can(LedgerPolicy::configure, ()).await?;
         for read in &reads {
-            documents.push(Self::keep(actor, read, entry).await?);
+            documents.push(Self::keep(actor.vereniging_id, actor.id, Some(actor.id), None, read, entry).await?);
             // Only the penningmeester adds a relatie; for anyone else the booking finds it later.
             if let Some(invoice) = read.kept.invoice.as_deref()
                 && adds_relaties
@@ -423,14 +439,23 @@ impl Document {
         Ok(documents)
     }
 
-    /// Keeps a read upload of `actor`, linked to `entry` when given, as [`Document::upload`] does
-    /// once it checked who may upload; a declaratie keeps its receipt this way for every member.
+    /// Keeps a read upload in `vereniging` as uploaded by `uploaded_by`, linked to `entry` when
+    /// given, as [`Document::upload`] does once it checked who may upload; a declaratie keeps its
+    /// receipt this way for every member, and a Peppol fetch an e-invoice with no one acting. The
+    /// audit record names `actor` and `source`.
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`](encryption::KeyError) and the error of the file storage.
-    pub(crate) async fn keep(actor: &User, read: &ReadUpload, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
-        let vereniging = actor.vereniging_id;
+    /// Returns [`DocumentError::Duplicate`] for an e-invoice the vereniging keeps already, a
+    /// [`KeyError`](encryption::KeyError) and the error of the file storage.
+    pub(crate) async fn keep(
+        vereniging: VerenigingId,
+        uploaded_by: UserId,
+        actor: Option<UserId>,
+        source: Option<&str>,
+        read: &ReadUpload,
+        entry: Option<JournalEntryId>,
+    ) -> laravel::Result<Self> {
         let ReadUpload { name, kept } = read;
         // The id comes first, because it is bound into every ciphertext.
         let id = db::query!("SELECT nextval('documents_id_seq')")
@@ -450,7 +475,7 @@ impl Document {
         let created = create!(Self {
             id,
             vereniging_id: vereniging,
-            uploaded_by: actor.id,
+            uploaded_by,
             name,
             pages: i16::try_from(kept.pages.len())?,
             file_pages: i16::try_from(kept.file_pages)?,
@@ -482,9 +507,9 @@ impl Document {
         for (index, page) in kept.pages.iter().enumerate() {
             document.put(&(index + 1).to_string(), page).await?;
         }
-        AuditRecord::write(Some(actor.id), AuditAction::DocumentUploaded, id.into(), None).await?;
+        AuditRecord::write(actor, AuditAction::DocumentUploaded, id.into(), source).await?;
         if entry.is_some() {
-            AuditRecord::write(Some(actor.id), AuditAction::DocumentLinked, id.into(), None).await?;
+            AuditRecord::write(actor, AuditAction::DocumentLinked, id.into(), source).await?;
         }
 
         Ok(document)
