@@ -117,6 +117,16 @@ pub struct UserInfo {
 pub struct Account {
     pub id: String,
     pub attributes: AccountAttributes,
+    #[serde(default)]
+    pub meta: AccountMeta,
+}
+
+/// The `meta` of an [`Account`], where Ponto writes when it last synchronized the account (Ponto
+/// Connect v2 API reference, "List Accounts").
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountMeta {
+    pub synchronized_at: Option<String>,
 }
 
 /// The attributes of an [`Account`] OpenCash reads.
@@ -142,9 +152,6 @@ pub struct AccountAttributes {
     /// The booked balance, a JSON number read exactly by [`cents`].
     #[serde(default)]
     pub current_balance: Option<Box<RawValue>>,
-    /// When Ponto last synchronized the account with the bank.
-    #[serde(default)]
-    pub synchronized_at: Option<String>,
 }
 
 /// The state of a synchronization Ponto runs with the bank.
