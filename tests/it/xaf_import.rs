@@ -28,7 +28,7 @@ use super::exports::files;
 use super::journal::{SOURCE, account};
 use super::verenigingen::{give_role, member, vereniging};
 
-fn session(vereniging: VerenigingId) -> Value {
+pub(crate) fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
     json!({ "signed_in": SignedIn { vereniging, at: now, seen: now } })
 }
@@ -209,7 +209,7 @@ async fn upload(app: &Application, vereniging: VerenigingId, user: &User, file: 
     app.post("/beginbalans/xaf")
         .acting_as(user)
         .with_session(session(vereniging))
-        .attach("closed", Attachment::from_data(file, "auditfile.xaf"))
+        .attach("closed[]", Attachment::from_data(file, "auditfile.xaf"))
         .await
 }
 
@@ -226,9 +226,9 @@ pub(crate) async fn switch(
         .acting_as(user)
         .with_session(session(vereniging))
         .form([("switched_on", on)])
-        .attach("current", Attachment::from_data(current, "lopend.xaf"));
+        .attach("current[]", Attachment::from_data(current, "lopend.xaf"));
     if let Some(closed) = closed {
-        request = request.attach("closed", Attachment::from_data(closed, "afgesloten.xaf"));
+        request = request.attach("closed[]", Attachment::from_data(closed, "afgesloten.xaf"));
     }
     request.await
 }
@@ -836,7 +836,7 @@ async fn a_switch_that_does_not_fit_the_boekjaar_is_refused_with_the_reason(app:
     app.post("/beginbalans/xaf")
         .acting_as(&pen)
         .with_session(session(a))
-        .attach("current", Attachment::from_data(with_vat(&current()), "lopend.xaf"))
+        .attach("current[]", Attachment::from_data(with_vat(&current()), "lopend.xaf"))
         .await
         .assert_invalid(&["switched_on"]);
     app.post("/beginbalans/xaf")

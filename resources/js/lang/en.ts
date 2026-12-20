@@ -503,6 +503,9 @@ const en: Messages = {
         bankUnreadable: 'This is no camt.053 statement OpenCash can read.',
         xafKind: 'Choose an XAF file (.xaf or .xml).',
         xafSize: 'An XAF file is at most 32 MB.',
+        xafParts: 'Choose one XAF file, or the first file with all its continuation files.',
+        xafPartMissing: (number: string) => `Continuation file ${number} is missing.`,
+        xafPartTwice: (number: string) => `Continuation file ${number} is chosen twice.`,
         xafInvalid: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
             return `This is no valid XAF file: line ${line}, ${path || 'the file'}.`;
