@@ -17,6 +17,7 @@ use crate::issuer_sign_in::{Idp, connect, discovery};
 use crate::journal::SOURCE;
 use crate::mollie::{GRANTED, connect as connect_mollie, mollie, tokens, with_mollie};
 use crate::verenigingen::{give_role, member, vereniging};
+use crate::xaf_import::switched;
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -61,7 +62,10 @@ async fn a_new_vereniging_shows_every_item_open(app: Application) -> laravel::Re
     let (a, pen) = vereniging(&app, "A").await?;
     let list = items(&app, a, &pen).await.expect("the list");
     let names: Vec<&str> = list.iter().map(|(name, ..)| name.as_str()).collect();
-    assert_eq!(names, ["beginbalans", "congressus", "mollie", "bank", "bestuur"]);
+    assert_eq!(
+        names,
+        ["overstap", "beginbalans", "congressus", "mollie", "bank", "bestuur"]
+    );
     assert!(list.iter().all(|(_, done, skipped)| !done && !skipped));
     home(&app, a, &pen)
         .await
@@ -161,7 +165,7 @@ async fn skipping_holds_and_instellingen_shows_the_list_again(app: Application) 
     assert_eq!(state(&list, "bank"), (false, true));
     skip("stichting").await.assert_invalid(&["item"]);
 
-    for item in ["beginbalans", "congressus", "mollie", "bestuur"] {
+    for item in ["overstap", "beginbalans", "congressus", "mollie", "bestuur"] {
         skip(item).await.assert_redirect_to("/home");
     }
     assert_eq!(items(&app, a, &pen).await, None, "every item skipped");
@@ -271,6 +275,80 @@ async fn a_skip_stays_in_its_own_vereniging(app: Application) -> laravel::Result
         .assert_redirect();
     let list = items(&app, b, &pen_b).await.expect("the list of B");
     assert_eq!(state(&list, "bank"), (false, false));
+
+    Ok(())
+}
+
+async fn can_import_xaf(app: &Application, vereniging: VerenigingId, user: &User) -> Value {
+    let response = app
+        .get("/beginbalans")
+        .acting_as(user)
+        .with_session(session(vereniging))
+        .await;
+    response
+        .assert_ok()
+        .assert_inertia()
+        .prop("canImportXaf")
+        .cloned()
+        .expect("canImportXaf")
+}
+
+// NOTE: owner, 2026-12-20 (#1177): the XAF switch works only before the first booking, so it is
+// the first step while it is possible and leaves the list once it is not.
+#[laravel::test]
+async fn the_switch_is_the_first_step_only_while_nothing_is_booked(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let list = items(&app, a, &pen).await.expect("the list");
+    assert_eq!(list[0], ("overstap".to_owned(), false, false));
+    assert_eq!(can_import_xaf(&app, a, &pen).await, true);
+
+    b.scope(async || JournalEntry::post(&pen_b, SOURCE, opening("1000", "0500").await?).await)
+        .await?;
+    let list = items(&app, a, &pen).await.expect("the list");
+    assert_eq!(list[0].0, "overstap", "a booking of another vereniging changes nothing");
+    assert_eq!(can_import_xaf(&app, a, &pen).await, true);
+
+    a.scope(async || JournalEntry::post(&pen, SOURCE, opening("1000", "0500").await?).await)
+        .await?;
+    let list = items(&app, a, &pen).await.expect("the list");
+    assert!(
+        list.iter().all(|(name, ..)| name != "overstap"),
+        "no switch after a booking"
+    );
+    assert_eq!(can_import_xaf(&app, a, &pen).await, false);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_confirmed_switch_ticks_its_item(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    switched(&app, a, &pen, None).await?;
+    let list = items(&app, a, &pen).await.expect("the list");
+    assert_eq!(state(&list, "overstap"), (true, false));
+    assert_eq!(state(&list, "beginbalans"), (true, false));
+    assert_eq!(can_import_xaf(&app, a, &pen).await, false);
+
+    Ok(())
+}
+
+// NOTE: #1177: only the penningmeester reads in a file, so only the penningmeester is offered it.
+#[laravel::test]
+async fn only_the_penningmeester_is_offered_the_switch(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (aspirant, bestuur) = a
+        .scope(async || {
+            let aspirant = member("Aspirant").await?;
+            give_role(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+            let bestuur = member("Bestuur").await?;
+            give_role(&pen, bestuur.id, Grant::Bestuur).await?;
+            Ok((aspirant, bestuur))
+        })
+        .await?;
+    for user in [&aspirant, &bestuur] {
+        assert_eq!(can_import_xaf(&app, a, user).await, false);
+    }
 
     Ok(())
 }

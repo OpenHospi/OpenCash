@@ -124,7 +124,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "verenigingen_skipped_start_items_check",
                 db::raw!(
-                    "jsonb_typeof(skipped_start_items) = 'array' AND skipped_start_items <@ '[\"beginbalans\", \"congressus\", \"mollie\", \"bank\", \"bestuur\"]'::jsonb"
+                    "jsonb_typeof(skipped_start_items) = 'array' AND skipped_start_items <@ '[\"overstap\", \"beginbalans\", \"congressus\", \"mollie\", \"bank\", \"bestuur\"]'::jsonb"
                 ),
             );
             table.check(

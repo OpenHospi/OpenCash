@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, FileDownIcon, FileTextIcon, PackagePlusIcon, ScaleIcon } from 'lucide-react';
+import { ArrowRightLeftIcon, CircleAlertIcon, CircleCheckIcon, FileDownIcon, FileTextIcon, PackagePlusIcon, ScaleIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { type AccountKind, AccountLink, KindBadge } from '@/components/account-link';
@@ -13,6 +13,7 @@ import { MakeAssetDialog } from '@/components/make-asset-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type Xaf, XafMapping, XafUpload } from '@/components/xaf-import';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -47,6 +48,8 @@ interface Props {
     entry: { id: number; number: string } | null;
     /** The penningmeester may enter the beginbalans: none is posted and the boekjaar is open. */
     canEnter: boolean;
+    /** The penningmeester may still switch with an XAF file: the first boekjaar is open and has no entry. */
+    canImportXaf: boolean;
     /** The penningmeester may add the source document, such as the signed balans of the year before. */
     canAddDocument: boolean;
     /** The documents of the opening entry. */
@@ -82,6 +85,7 @@ export default function Show({
     boekjaar,
     entry,
     canEnter,
+    canImportXaf,
     canAddDocument,
     documents,
     saldi,
@@ -114,8 +118,17 @@ export default function Show({
                     `${b.line} ${date(boekjaar.date)}`
                 ) : undefined
             }
-            action={canEnter && !xaf && <XafUpload />}
         >
+            {canImportXaf && !xaf && (
+                <Alert className="max-w-4xl">
+                    <ArrowRightLeftIcon />
+                    <AlertTitle>{t.aanDeSlag.items.overstap}</AlertTitle>
+                    <AlertDescription>{t.aanDeSlag.hints.overstap}</AlertDescription>
+                    <div className="col-start-2 mt-2">
+                        <XafUpload />
+                    </div>
+                </Alert>
+            )}
             {canEnter && xaf?.rows ? (
                 <XafMapping xaf={xaf} />
             ) : !entry && !canEnter ? (

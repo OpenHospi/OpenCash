@@ -2428,6 +2428,7 @@ const nl = {
         skipped: 'Overgeslagen',
         showAgain: 'Opnieuw tonen',
         items: {
+            overstap: 'Overstappen van een ander pakket?',
             beginbalans: 'Boekjaar en beginbalans nakijken',
             congressus: 'Congressus koppelen',
             mollie: 'Mollie koppelen',
@@ -2435,6 +2436,7 @@ const nl = {
             bestuur: 'Bestuursleden uitnodigen',
         },
         hints: {
+            overstap: 'Lees eerst je XAF-bestand in, voordat je iets boekt.',
             beginbalans:
                 'Klopt het begin van het boekjaar? Vul de beginbalans in of lees de XAF van je vorige pakket in.',
             congressus: 'Leden loggen dan in via jullie Congressus-site.',
