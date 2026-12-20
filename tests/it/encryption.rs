@@ -301,7 +301,7 @@ async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::R
 }
 
 /// A periodic orphan token of `policies` alone, as the server's tokens are made.
-async fn periodic_token(policies: &[&str]) -> laravel::Result<String> {
+pub(crate) async fn periodic_token(policies: &[&str]) -> laravel::Result<String> {
     let created = bao(
         "POST",
         "auth/token/create-orphan",
@@ -315,7 +315,7 @@ async fn periodic_token(policies: &[&str]) -> laravel::Result<String> {
 }
 
 /// Writes the policy `name` from its file in `deploy/hetzner/openbao/root/etc/opencash/openbao/`.
-async fn server_policy(name: &str) -> laravel::Result<()> {
+pub(crate) async fn server_policy(name: &str) -> laravel::Result<()> {
     let path = format!(
         "{}/deploy/hetzner/openbao/root/etc/opencash/openbao/{name}.hcl",
         env!("CARGO_MANIFEST_DIR")

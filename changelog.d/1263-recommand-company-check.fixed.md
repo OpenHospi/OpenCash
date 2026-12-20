@@ -1,0 +1,1 @@
+- Linking Recommand refuses a team in which no company receives on the vereniging's KvK number or btw-id, so another organisation's invoices never enter the books.

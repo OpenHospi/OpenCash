@@ -164,8 +164,11 @@ It prints no token and no key. Every run mails `ALERT_TO` through
 
 The app (`src/encryption.rs`) creates and rotates a vereniging's key, asks
 for a wrapped data key, unwraps it and rewraps it under the newest version.
-It cannot delete a key or set `deletion_allowed`. Its token carries only
-this policy (`deploy/hetzner/root/etc/opencash/openbao/opencash-app.hcl`):
+It cannot delete a key or set `deletion_allowed`. It also makes the
+`sign-in-lookup` key and its HMACs, and the restore test's canary document key
+with one data key, which it never unwraps again. Its token carries only this
+policy (`deploy/hetzner/openbao/root/etc/opencash/openbao/opencash-app.hcl`);
+the vereniging part reads:
 
 ```hcl
 path "transit/keys/vereniging-*" {
