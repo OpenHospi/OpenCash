@@ -45,7 +45,7 @@ Every source is vendored at the pin `docs/VERSIONS.md` records.
 
 ## 4. OpenCash as the authorization server
 
-OpenCash already is an OAuth and OIDC *client* to each vereniging's issuer (`docs/ARCHITECTURE.md` 4.4). For MCP it also becomes an authorization server, with one issuer, `https://opencash.nl`, for every vereniging. The user signs in with OpenCash's own sign-in (passkey or the vereniging's issuer), so the authorization server never handles a password and never trusts the MCP client with the user's identity.
+OpenCash already is an OAuth and OIDC *client* to each vereniging's issuer (`docs/ARCHITECTURE.md` 4.4). For MCP it also becomes an authorization server, with one issuer, `https://app.opencash.nl`, for every vereniging. The user signs in with OpenCash's own sign-in (passkey or the vereniging's issuer), so the authorization server never handles a password and never trusts the MCP client with the user's identity.
 
 ### 4.1 Endpoints and metadata
 
@@ -81,7 +81,7 @@ sequenceDiagram
     O-->>C: 401, WWW-Authenticate: Bearer resource_metadata=…, scope=…
     C->>O: GET /.well-known/oauth-protected-resource/mcp
     C->>O: GET /.well-known/oauth-authorization-server
-    C->>U: open /oauth/authorize?client_id=<CIMD URL>&code_challenge=…&resource=https://opencash.nl/mcp
+    C->>U: open /oauth/authorize?client_id=<CIMD URL>&code_challenge=…&resource=https://app.opencash.nl/mcp
     U->>O: authorize request
     O->>C: GET CIMD document (SSRF-safe)
     O-->>U: sign in (passkey or issuer) if no session, then consent page
@@ -93,7 +93,7 @@ sequenceDiagram
     C->>O: POST /mcp with Bearer token
 ```
 
-- **Authorization request.** `response_type=code`; `code_challenge` with `S256` is required and `plain` refused (ASVS 5.0 10.4.6; OAuth 2.1 section 4.1.1); `resource` must be `https://opencash.nl/mcp` (RFC 8707 section 2; MCP-Auth "Canonical Server URI"); `scope` must be a subset of `scopes_supported`. A malformed request with a valid redirect URI is answered on the redirect with `iss`; one without a valid redirect URI is shown as an error page and never redirected (OAuth 2.1 section 4.1.2.1; `-18` section 7.13.2).
+- **Authorization request.** `response_type=code`; `code_challenge` with `S256` is required and `plain` refused (ASVS 5.0 10.4.6; OAuth 2.1 section 4.1.1); `resource` must be `https://app.opencash.nl/mcp` (RFC 8707 section 2; MCP-Auth "Canonical Server URI"); `scope` must be a subset of `scopes_supported`. A malformed request with a valid redirect URI is answered on the redirect with `iss`; one without a valid redirect URI is shown as an error page and never redirected (OAuth 2.1 section 4.1.2.1; `-18` section 7.13.2).
 - **Sign-in.** The consent page needs a signed-in session in the vereniging. One account per vereniging (`docs/ARCHITECTURE.md` 4.4) means the grant belongs to the vereniging the session is in; the page names it, and the account switcher picks another. A session older than the recent-authentication window asks for a fresh passkey or issuer sign-in first (ASVS 5.0 7.5.3, re-authentication before a sensitive change).
 - **Consent.** ASVS 5.0 10.7.1 and 10.7.2: the client's `client_name`, the host of its `client_id`, the host of the redirect URI, the vereniging, the scopes in words, and how long the connection lasts. CIMD-03 section 10.12 scopes any remembered decision to the pair of client and resource; OpenCash remembers nothing and asks every time a new grant is made.
 - **Code.** 256 random bits, stored as SHA-256, single use, 60 seconds (ASVS 5.0 10.4.3 sets 1 minute for Level 3), bound to client, redirect URI, challenge, resource, scopes, user and vereniging. A second redemption revokes every token issued from it (ASVS 5.0 10.4.2).
@@ -115,7 +115,7 @@ Few, coarse scopes that a person can read on a consent screen, following MCP-BP 
 
 ## 5. The resource server: `/mcp`
 
-- **Canonical URI** `https://opencash.nl/mcp`; RFC 9728 metadata at `/.well-known/oauth-protected-resource/mcp` and at the root (`authorization-server-discovery.mdx`).
+- **Canonical URI** `https://app.opencash.nl/mcp`; RFC 9728 metadata at `/.well-known/oauth-protected-resource/mcp` and at the root (`authorization-server-discovery.mdx`).
 - **The guard.** A `RequestGuard` (LR `authentication.md`) reads the bearer token, finds its hash, checks expiry, revocation, the `resource`, the vereniging's switch and the vereniging's state (a suspended or leaving vereniging reads only, as in the app), loads the user, and puts the grant (scopes, client, grant id) into the request extensions. The request then runs in that vereniging under row-level security exactly as a session request does (`VerenigingId::scope`; `.claude/rules/tenant-isolation-and-encryption.md`). Every failure is `401` with `resource_metadata` (RFC 6750 section 3; RFC 9728 section 5.1).
 - **The role is read on every call**, never copied into the token: a role changed or revoked a second ago is the role that counts (ASVS 5.0 10.3.2). A single-factor member (`amr` `["pwd"]`) has no role in OpenCash, so the token of such a user can only ever do what `declaraties` allows (`.claude/memory/member-single-factor-scope.md`).
 - **Origin.** A browser never calls `/mcp` with cookies, so CSRF does not apply; a present `Origin` that is not OpenCash's own is refused with `403` (MCP-HTTP "Security & Endpoint").
@@ -158,7 +158,7 @@ Each tool is a thin adapter: it validates its arguments with the same input type
 |---|---|---|
 | Prompt injection through ledger text: a bank line, relatie name, receipt description or document that tells the model to book or reveal something | MCP-Tools "User Interaction Model" (human in the loop); MCP-BP | Text written by members, banks or counterparties only ever comes back in structured data fields, never in tool names, descriptions or instructions, and every tool description says that field contents are untrusted data. The token can do only what the user's role allows, every write is audited with the grant, posted entries never change, the irreversible and access-changing actions are not tools (section 6), and warnings need an explicit confirmation. The client must keep a person in the loop; the user documentation says so (#1142). OpenCash cannot stop a model from following text; it limits what following it can do. |
 | Confused deputy | `security-considerations.mdx` "Confused Deputy Problem"; MCP-BP | OpenCash is not a proxy to a third-party API and does not pass tokens on; it obtains consent per grant on its own page, and it never accepts a token issued for another resource (RFC 8707; ASVS 5.0 10.3.1). |
-| Token passthrough | MCP-Auth "Token Handling"; MCP-BP "Token Passthrough" | Only tokens OpenCash issued for `https://opencash.nl/mcp` are accepted; outbound calls (Mollie, Congressus, Ponto) use their own credentials. |
+| Token passthrough | MCP-Auth "Token Handling"; MCP-BP "Token Passthrough" | Only tokens OpenCash issued for `https://app.opencash.nl/mcp` are accepted; outbound calls (Mollie, Congressus, Ponto) use their own credentials. |
 | Token theft | `security-considerations.mdx` "Token Theft"; OAuth 2.1 section 7.1 | 10-minute access tokens, rotating refresh tokens with replay detection, stored only as hashes, never logged, revocable by the user, the penningmeester and the switch. Sender-constrained tokens (DPoP, RFC 9449) are not required, because MCP defines no DPoP and common clients do not send it; that is the recorded ASVS Level 3 deviation of decision 7. |
 | Authorization code interception and injection | `security-considerations.mdx`; RFC 9700 | PKCE S256 required, 60-second single-use codes bound to the client and redirect URI. |
 | Mix-up | MCP-Auth "Authorization Response Validation"; RFC 9207 | `iss` in every authorization response, advertised in the metadata. |

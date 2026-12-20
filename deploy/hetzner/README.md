@@ -37,7 +37,7 @@ Nuremberg (NBG1).
 
 | Part | How | Listens on |
 |---|---|---|
-| nginx | Ubuntu package; serves `opencash.nl` and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; an access log with the fields of the combined format but no query string, and an error log of level `warn`, both deleted after 14 days (#662, #682) | 80, 443 |
+| nginx | Ubuntu package; serves `opencash.nl` (the site), `app.opencash.nl` (the vereniging's app) and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; an access log with the fields of the combined format but no query string, and an error log of level `warn`, both deleted after 14 days (#662, #682) | 80, 443 |
 | `opencash-web.service` | the release binary, user `opencash` | 127.0.0.1:8000 |
 | `opencash-queue.service` | `opencash queue:work` | none |
 | `opencash-congressus.service` | `opencash queue:work --queue=congressus`: one Congressus job at a time, so the requests of all verenigingen stay paced | none |
@@ -279,10 +279,10 @@ On the server the deploy key can only start
    the release's `migrations.sha256` as `schema.sha256`;
 5. points `/opt/opencash/current` at the release in one rename, restarts the
    SSR server, the web server and the queue worker, and waits for
-   `/api/version`, asked with `Host: opencash.nl` as nginx forwards it;
+   `/api/version`, asked with `Host: app.opencash.nl` as nginx forwards it;
 6. switches back to the previous release when the new one does not answer.
 
-The workflow then fetches `https://opencash.nl/api/version` from the runner
+The workflow then fetches `https://app.opencash.nl/api/version` from the runner
 and fails unless it reads `{"version":"<version>"}`, and fails when
 `https://opencash.nl/` lacks the server-rendered motto (`id="motto"`).
 
@@ -324,6 +324,8 @@ the one-time move of OpenBao off the app server, on 2026-12-19.
    issued:
    - `A` and `AAAA` for `opencash.nl` to the app server's addresses;
    - `CNAME` for `www.opencash.nl` to `opencash.nl.` (it redirects to the apex);
+   - `CNAME` for `app.opencash.nl` to `opencash.nl.` (the vereniging's app,
+     served by the same app);
    - `CNAME` for `admin.opencash.nl` to `opencash.nl.` (the admin dashboard,
      served by the same app);
    - `CAA` for `opencash.nl`: `0 issue "letsencrypt.org"`.
@@ -443,7 +445,7 @@ again after every change to Sentry's terms.
 
 11. `sudo opencash-enable-https`: it accepts the Let's Encrypt subscriber
     agreement for `support@opencash.nl` (or the address you pass), gets the certificate for
-    `opencash.nl`, `www.opencash.nl` and `admin.opencash.nl`, turns on port 443 and checks that a
+    `opencash.nl`, `www.opencash.nl`, `app.opencash.nl` and `admin.opencash.nl`, turns on port 443 and checks that a
     client offering X25519MLKEM768 gets it.
 12. Fill the empty values of `/etc/opencash/app.env` (mode 640, root and the
     `opencash` group):
@@ -740,6 +742,42 @@ journalctl -u backup.service -u restore-test.service -n 20 --no-pager
 The journal ends with `every restored document has its files` and, once a
 vereniging has a document, `document <id> opens with the restored key of
 vereniging <id>`.
+
+### The app's own host on a server from before it (#1243)
+
+A server set up before #1243 serves the vereniging's app on `opencash.nl`.
+A release with #1243 answers the app on `APP_URL`'s host only and refuses to
+start without `SITE_URL`, so do this once, as `admin`, before its deploy,
+with `r` a copy of `deploy/hetzner/root/` of the release (DNS already
+resolves `app.opencash.nl`):
+
+```sh
+sudo install -m 644 "$r/etc/opencash/nginx/http.conf" /etc/opencash/nginx/http.conf
+sudo install -m 644 "$r/etc/opencash/nginx/http.conf" /etc/nginx/sites-available/opencash
+sudo install -m 644 "$r/etc/opencash/nginx/https.conf" /etc/opencash/nginx/https.conf
+sudo install -m 755 "$r"/usr/local/sbin/opencash-{enable-https,deploy} /usr/local/sbin/
+sudo nginx -t && sudo systemctl reload nginx
+sudo opencash-enable-https
+sudo sed -i 's|^APP_URL=.*|APP_URL=https://app.opencash.nl|' /etc/opencash/app.env
+grep -q '^SITE_URL=' /etc/opencash/app.env || echo 'SITE_URL=https://opencash.nl' | sudo tee -a /etc/opencash/app.env
+sudo grep -E '^(APP_URL|SITE_URL|ADMIN_HOST)=' /etc/opencash/app.env
+```
+
+`opencash-enable-https` adds `app.opencash.nl` to the certificate (certbot
+expands it) and checks X25519MLKEM768 again. Then deploy the release; the
+workflow requires its version at `https://app.opencash.nl/api/version`. The old
+app paths on `opencash.nl` answer `404`, and sessions from before start over,
+because the session cookie is now `__Host-` on the app's host.
+
+Change the redirect and webhook addresses registered at the providers to
+`app.opencash.nl` in the same window:
+
+- Mollie Connect app: redirect URL `https://app.opencash.nl/integrations/mollie/callback`.
+- Ponto Connect, live product (and sandbox if it holds the production host):
+  redirect URI `https://app.opencash.nl/integrations/ponto/callback`, webhook
+  `https://app.opencash.nl/api/webhooks/ponto`.
+- A Congressus demo app that signs in to production: redirect URI
+  `https://app.opencash.nl/sign-in/issuer/callback`.
 
 ## Restore
 

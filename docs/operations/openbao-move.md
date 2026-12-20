@@ -59,7 +59,7 @@ Check the starting point:
 ```sh
 hcloud network list -o noheader
 hcloud server describe opencash-openbao -o json | jq -c '{status, private_net, firewalls: [.public_net.firewalls[].id]}'
-curl -fsS https://opencash.nl/api/version
+curl -fsS https://app.opencash.nl/api/version
 ssh opencash 'systemctl is-active openbao opencash-web'
 ```
 
@@ -491,7 +491,7 @@ ssh opencash 'set -e; sudo sed -i "s|^OPENBAO_ADDR=.*|OPENBAO_ADDR=https://10.0.
   sudo grep -h "^OPENBAO_ADDR=\|^BAO_ADDR=" /etc/opencash/app.env /etc/opencash/backup/backup.env
   sudo systemctl start opencash-ssr opencash-web opencash-queue opencash-schedule.timer key-deletion.timer
   sleep 10; systemctl is-active opencash-ssr opencash-web opencash-queue opencash-schedule.timer key-deletion.timer'
-curl -fsS https://opencash.nl/api/version
+curl -fsS https://app.opencash.nl/api/version
 ```
 
 Expected: `OPENBAO_ADDR=https://10.0.0.3:8200`,
@@ -509,7 +509,7 @@ ssh opencash 'set -e; sudo systemctl stop opencash-schedule.timer opencash-sched
   systemctl is-active openbao
   sudo systemctl start opencash-ssr opencash-web opencash-queue opencash-schedule.timer key-deletion.timer'
 ssh opencash-openbao sudo systemctl stop openbao
-curl -fsS https://opencash.nl/api/version
+curl -fsS https://app.opencash.nl/api/version
 ```
 
 Then run the rollback of step 3, and of step 4 to erase the new server,
@@ -564,7 +564,7 @@ Check:
 
 ```sh
 ssh opencash 'dpkg -s openbao >/dev/null 2>&1 && echo still-installed; ss -ltn | grep -c ":8200 " || true'
-curl -fsS https://opencash.nl/api/version
+curl -fsS https://app.opencash.nl/api/version
 ```
 
 Expected: no `still-installed`, `0` listeners on 8200, and `/api/version`
