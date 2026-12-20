@@ -62,7 +62,7 @@ async fn refuses_a_document_served_on_another_host_than_its_issuer(app: Applicat
 
     as_user(
         app.put(format!("{SETTINGS}/issuer")).form([
-            ("kind", "congressus"),
+            ("provider", "congressus"),
             ("address", "https://www.vereniging.example.test"),
             ("client_id", CLIENT_ID),
             ("client_secret", SECRET),
@@ -92,7 +92,7 @@ async fn refuses_a_document_whose_issuer_names_yet_another_one(app: Application)
 
     as_user(
         app.put(format!("{SETTINGS}/issuer")).form([
-            ("kind", "congressus"),
+            ("provider", "congressus"),
             ("address", "www.vereniging.example.test"),
             ("client_id", CLIENT_ID),
             ("client_secret", SECRET),
@@ -122,7 +122,7 @@ async fn fetches_nothing_from_an_address_that_is_not_https_on_a_host_name(app: A
     ] {
         as_user(
             app.put(format!("{SETTINGS}/issuer")).form([
-                ("kind", "generic"),
+                ("provider", "generic"),
                 ("address", address),
                 ("client_id", CLIENT_ID),
                 ("client_secret", SECRET),
@@ -153,7 +153,7 @@ async fn refuses_an_issuer_without_an_accepted_algorithm_or_pkce(app: Applicatio
         let _http = fake().with("leden.example.test/.well-known/openid-configuration", document);
         as_user(
             app.put(format!("{SETTINGS}/issuer")).form([
-                ("kind", "congressus"),
+                ("provider", "congressus"),
                 ("address", ISSUER),
                 ("client_id", CLIENT_ID),
                 ("client_secret", SECRET),
@@ -177,7 +177,7 @@ async fn a_first_connection_needs_its_secret(app: Application) -> laravel::Resul
 
     as_user(
         app.put(format!("{SETTINGS}/issuer")).form([
-            ("kind", "congressus"),
+            ("provider", "congressus"),
             ("address", ISSUER),
             ("client_id", CLIENT_ID),
             ("client_secret", ""),
@@ -198,7 +198,7 @@ async fn only_the_penningmeester_connects_an_issuer_or_a_domain(app: Application
     let _http = idp.fake(discovery());
     let cast = Cast::new(&app, "A").await?;
     let form = [
-        ("kind", "congressus"),
+        ("provider", "congressus"),
         ("address", ISSUER),
         ("client_id", CLIENT_ID),
         ("client_secret", SECRET),
@@ -236,6 +236,7 @@ async fn another_vereniging_never_sees_or_changes_the_issuer_or_domains(app: App
     let (a, pen_a) = vereniging(&app, "A").await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
     connect(&app, a, &pen_a).await;
+    make_generic(a).await?;
     let domain = a
         .scope(async || SignInDomain::add(&pen_a, "vereniging.example.test").await)
         .await?;

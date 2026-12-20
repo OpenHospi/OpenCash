@@ -267,14 +267,20 @@ async fn a_congressus_issuer_ignores_the_switch(app: Application) -> laravel::Re
     })
     .await?;
 
-    let back = sign_in_with(
-        &app,
-        &idp,
-        "77",
-        "lid@vereniging.example.test",
-        json!({ "email_verified": true }),
-    )
-    .await;
+    // The domain no longer routes to the issuer (owner, 2026-12-20, #1261).
+    app.post("/sign-in")
+        .form([("email", "lid@vereniging.example.test")])
+        .await
+        .assert_redirect_to("/sign-in/methods");
+
+    // Through the list, an unsynced account at the domain is still not admitted.
+    let start = pick(&app, a).await;
+    let request = authorization(&start);
+    let mut vouched = claims("77", &request["nonce"]);
+    vouched["email"] = json!("lid@vereniging.example.test");
+    vouched["email_verified"] = json!(true);
+    idp.answer(idp.sign(&vouched), info("77", "lid@vereniging.example.test"));
+    let back = callback(&app, &start, &format!("code=c&state={}", request["state"])).await;
     assert_reason(&app, &back, "not_invited").await;
     assert!(user_at(a, "lid@vereniging.example.test").await?.is_none());
 

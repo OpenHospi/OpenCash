@@ -42,6 +42,7 @@ mod domains;
 pub(crate) mod link;
 mod members;
 mod picker;
+mod providers;
 mod reauthentication;
 mod sign_in;
 mod switch;
@@ -219,11 +220,41 @@ pub(crate) fn info(sub: &str, email: &str) -> Value {
     json!({ "sub": sub, "user_id": 1, "is_active": true, "name": "Lid Een", "email": email })
 }
 
-/// Connects the test issuer for the vereniging as its penningmeester.
+/// Connects the test issuer for the vereniging as its penningmeester, and confirms it as the
+/// penningmeester's test sign-in does.
 pub(crate) async fn connect(app: &Application, vereniging: VerenigingId, pen: &User) {
+    connect_untested(app, vereniging, pen).await;
+    vereniging
+        .scope(async || {
+            let mut issuer = Issuer::of(vereniging).await?.expect("the issuer");
+            update!(issuer {
+                confirmed_at: Some(laravel::now().timestamp()),
+            })
+            .await
+        })
+        .await
+        .expect("the confirmed issuer");
+}
+
+/// Turns the vereniging's issuer into a generic one, which takes domains.
+pub(crate) async fn make_generic(vereniging: VerenigingId) -> laravel::Result<()> {
+    vereniging
+        .scope(async || {
+            let mut issuer = Issuer::of(vereniging).await?.expect("an issuer");
+            update!(issuer {
+                kind: IssuerKind::Generic
+            })
+            .await
+            .map(drop)
+        })
+        .await
+}
+
+/// Connects the test issuer for the vereniging as its penningmeester, before any sign-in through it.
+pub(crate) async fn connect_untested(app: &Application, vereniging: VerenigingId, pen: &User) {
     as_user(
         app.put(format!("{SETTINGS}/issuer")).form([
-            ("kind", "congressus"),
+            ("provider", "congressus"),
             ("address", "leden.example.test"),
             ("client_id", CLIENT_ID),
             ("client_secret", SECRET),

@@ -1,12 +1,22 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router } from '@inertiajs/react';
-import { CheckIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import {
+    CheckIcon,
+    CircleDashedIcon,
+    CopyIcon,
+    ExternalLinkIcon,
+    PlusIcon,
+    TriangleAlertIcon,
+    UsersIcon,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
+import { Hint } from '@/components/hint';
 import { SettingsLayout } from '@/components/settings-layout';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -18,28 +28,40 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
-import { Hint } from '@/components/hint';
-import { useVerenigingSections } from '@/lib/settings-sections';
 import { useMessages, validationMessage } from '@/lang';
 import { useForm } from '@/lib/form';
+import { useVerenigingSections } from '@/lib/settings-sections';
+import { getPasskey, type RequestOptions } from '@/passkey';
 
-type Kind = 'congressus' | 'generic';
+type Provider = 'congressus' | 'microsoft' | 'google' | 'generic';
+type Model = 'passkey' | Provider;
 
 interface Issuer {
-    kind: Kind;
+    provider: Provider;
     issuer: string;
     clientId: string;
     prefillIban: boolean;
     /** Whether the last sign-in through the issuer gave a refresh token; null before the first. */
     refreshTokens: boolean | null;
+    /** Whether one sign-in through the issuer worked; before it, members do not see it. */
+    confirmed: boolean;
+    /** Whether the last sign-in vouched for the address; null before the first. */
+    vouchesEmail: boolean | null;
+}
+
+interface Members {
+    key: boolean;
+    signIn: boolean;
+    users: number;
 }
 
 interface Domain {
@@ -53,63 +75,308 @@ interface Domain {
 
 interface Props {
     issuer: Issuer | null;
+    members: Members | null;
     domains: Domain[];
     redirectUri: string;
     canEdit: boolean;
+    /** Whether the signed-in user signs in through the issuer already. */
+    linked: boolean;
+    /** The challenge of the fresh passkey sign-in a test asks before it links the user's account. */
+    test: RequestOptions | null;
 }
 
 const SETTINGS = '/settings/sign-in';
+const MANUAL = 'https://docs.opencash.nl/handleiding/inloggen-via-je-vereniging';
+const MODELS: Model[] = ['passkey', 'congressus', 'microsoft', 'google', 'generic'];
 
-// The settings section Inloggen: the vereniging's OpenID Connect issuer (Congressus or another) and
-// the mail domains that route to it once a DNS TXT record proves them (docs/ARCHITECTURE.md 4.4).
-// The client secret is write-only: the page never receives it. Only the penningmeester changes this.
-export default function Inloggen({ issuer, domains, redirectUri, canEdit }: Props) {
+// The settings section Inloggen (docs/ARCHITECTURE.md 4.4): first how members sign in, then only the
+// steps of that choice. A Congressus issuer admits the synced members; a generic one admits through
+// a verified domain's switch, so only it has domains. The client secret never reaches the page.
+export default function Inloggen({ issuer, members, domains, redirectUri, canEdit, linked, test }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
+    const [model, setModel] = useState<Model>(issuer?.provider ?? 'passkey');
+    const [editing, setEditing] = useState(false);
 
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
-            <IssuerForm issuer={issuer} redirectUri={redirectUri} canEdit={canEdit} />
-            {issuer?.kind === 'congressus' && <IbanPrefill on={issuer.prefillIban} canEdit={canEdit} />}
-            <Domains domains={domains} canEdit={canEdit} admits={issuer?.kind === 'generic'} />
+            {issuer ? (
+                <Overview issuer={issuer} members={members} domains={domains} />
+            ) : canEdit ? (
+                <Choice model={model} onChange={setModel} />
+            ) : (
+                <p className="text-sm text-muted-foreground">{t.inloggen.none}</p>
+            )}
+            {canEdit && issuer && !editing && (
+                <Actions issuer={issuer} linked={linked} test={test} onChange={() => setEditing(true)} />
+            )}
+            {canEdit && model !== 'passkey' && (!issuer || editing) && (
+                <Connect
+                    key={model}
+                    provider={issuer?.provider ?? (model as Provider)}
+                    issuer={issuer}
+                    redirectUri={redirectUri}
+                />
+            )}
+            {issuer?.provider === 'congressus' && <IbanPrefill on={issuer.prefillIban} canEdit={canEdit} />}
+            {issuer && issuer.provider !== 'congressus' && <Domains domains={domains} canEdit={canEdit} />}
         </SettingsLayout>
     );
 }
 
-function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
+function Choice({ model, onChange }: { model: Model; onChange: (model: Model) => void }) {
+    const l = useMessages().inloggen;
+    const id = useId();
+
+    return (
+        <section aria-labelledby={id} className="flex flex-col gap-3">
+            <h3 id={id} className="font-medium">
+                {l.model}
+            </h3>
+            <RadioGroup
+                aria-labelledby={id}
+                value={model}
+                onValueChange={(value) => onChange(value as Model)}
+                className="grid gap-2 sm:grid-cols-2"
+            >
+                {MODELS.map((option) => (
+                    <FieldLabel key={option} htmlFor={`${id}-${option}`}>
+                        <Field orientation="horizontal">
+                            <FieldContent>
+                                <FieldTitle>{l.models[option].title}</FieldTitle>
+                                <p className="text-sm text-muted-foreground">{l.models[option].note}</p>
+                            </FieldContent>
+                            <RadioGroupItem value={option} id={`${id}-${option}`} />
+                        </Field>
+                    </FieldLabel>
+                ))}
+            </RadioGroup>
+        </section>
+    );
+}
+
+// The state at a glance: which issuer, whether a sign-in through it worked, and who signs in how.
+function Overview({ issuer, members, domains }: { issuer: Issuer; members: Members | null; domains: Domain[] }) {
+    const l = useMessages().inloggen;
+    const name = l.providers[issuer.provider];
+    const open = domains.filter((domain) => domain.verified && domain.membersSignIn);
+    const warning =
+        issuer.vouchesEmail === false && open.length > 0
+            ? issuer.provider === 'microsoft'
+                ? l.noClaims.microsoft
+                : l.noClaims.other
+            : issuer.refreshTokens === false
+              ? issuer.provider === 'congressus'
+                  ? l.noRefreshTokenCongressus
+                  : l.noRefreshToken
+              : null;
+
+    return (
+        <Card size="sm">
+            <CardHeader>
+                <CardTitle>{name}</CardTitle>
+                <CardDescription className="break-all">{issuer.issuer}</CardDescription>
+                <CardAction>
+                    {issuer.confirmed ? (
+                        <Badge variant="secondary">
+                            <CheckIcon />
+                            {l.works}
+                        </Badge>
+                    ) : (
+                        <span className="flex items-center gap-1">
+                            <Badge variant="outline">
+                                <CircleDashedIcon />
+                                {l.untested}
+                            </Badge>
+                            <Hint text={l.untestedHint} />
+                        </span>
+                    )}
+                </CardAction>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2">
+                {warning && (
+                    <Alert>
+                        <TriangleAlertIcon />
+                        <AlertDescription>{warning}</AlertDescription>
+                    </Alert>
+                )}
+                <ItemGroup className="gap-2">
+                    {members && (
+                        <Item variant="muted" size="sm">
+                            <ItemContent>
+                                <ItemTitle>{l.members}</ItemTitle>
+                                <ItemDescription>
+                                    {members.key && members.signIn ? l.membersCount(members.users) : l.membersOff}
+                                </ItemDescription>
+                            </ItemContent>
+                            <ItemActions>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    render={<Link href="/settings/koppelingen/congressus" />}
+                                    nativeButton={false}
+                                >
+                                    {l.membersOpen}
+                                </Button>
+                            </ItemActions>
+                        </Item>
+                    )}
+                    {open.map((domain) => (
+                        <Item key={domain.id} variant="muted" size="sm">
+                            <ItemContent>
+                                <ItemTitle className="break-all">{l.everyoneAt(domain.domain)}</ItemTitle>
+                                <ItemDescription>{l.everyoneIn}</ItemDescription>
+                            </ItemContent>
+                        </Item>
+                    ))}
+                    <Item variant="muted" size="sm">
+                        <ItemContent>
+                            <ItemTitle>{l.invited}</ItemTitle>
+                            <ItemDescription>{l.invitedVia(name)}</ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                render={<Link href="/settings/users" />}
+                                nativeButton={false}
+                            >
+                                <UsersIcon data-icon="inline-start" />
+                                {l.users}
+                            </Button>
+                        </ItemActions>
+                    </Item>
+                </ItemGroup>
+            </CardContent>
+        </Card>
+    );
+}
+
+// The test signs the penningmeester in through the issuer: again, when their account is linked;
+// otherwise after a fresh passkey sign-in, which links it (ASVS 5.0 7.5.1).
+function useTest(linked: boolean, test: RequestOptions | null) {
+    const [busy, setBusy] = useState(false);
+    const [cancelled, setCancelled] = useState(false);
+
+    async function run() {
+        setBusy(true);
+        setCancelled(false);
+        try {
+            const data = linked || test === null ? {} : { confirmation: await getPasskey(test) };
+            router.post(`${SETTINGS}/test`, data, { onFinish: () => setBusy(false) });
+        } catch {
+            setCancelled(true);
+            setBusy(false);
+        }
+    }
+
+    return { run, busy, cancelled, available: linked || test !== null };
+}
+
+function Actions({
+    issuer,
+    linked,
+    test,
+    onChange,
+}: {
+    issuer: Issuer;
+    linked: boolean;
+    test: RequestOptions | null;
+    onChange: () => void;
+}) {
+    const t = useMessages();
+    const l = t.inloggen;
+    const page = usePage();
+    const tester = useTest(linked, test);
+    const flash = page.flash.issuer;
+
+    return (
+        <div className="flex flex-col gap-2">
+            {page.flash.issuerLinked === true && (
+                <Alert>
+                    <CheckIcon />
+                    <AlertDescription>{l.linked}</AlertDescription>
+                </Alert>
+            )}
+            {(flash !== undefined || tester.cancelled) && (
+                <p role="alert" className="text-sm text-destructive">
+                    {flash === 'other_account' ? t.signIn.issuer.other_account : t.signIn.issuer.refused}
+                </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+                {tester.available && (
+                    <Button
+                        variant={issuer.confirmed ? 'outline' : 'default'}
+                        disabled={tester.busy}
+                        onClick={() => void tester.run()}
+                    >
+                        {l.test}
+                    </Button>
+                )}
+                <Button variant="outline" onClick={onChange}>
+                    {l.change}
+                </Button>
+                <Disconnect />
+            </div>
+        </div>
+    );
+}
+
+function Connect({
+    provider,
+    issuer,
+    redirectUri,
+}: {
+    provider: Provider;
+    issuer: Issuer | null;
+    redirectUri: string;
+}) {
     const t = useMessages();
     const l = t.inloggen;
     const id = useId();
+    const [copied, setCopied] = useState(false);
     const form = useForm({
-        kind: issuer?.kind ?? ('congressus' as Kind),
-        address: issuer?.issuer ?? '',
-        client_id: issuer?.clientId ?? '',
+        provider,
+        address: issuer?.provider === provider && provider !== 'google' ? issuer.issuer : '',
+        client_id: issuer?.provider === provider ? issuer.clientId : '',
         client_secret: '',
     });
     const error = (field: keyof typeof form.data) => form.errors[field] && validationMessage(t, form.errors[field]);
+    const field = (
+        name: 'address' | 'client_id' | 'client_secret',
+        label: string,
+        extra?: Partial<React.ComponentProps<typeof Input>>,
+    ) => (
+        <Field data-invalid={error(name) ? true : undefined}>
+            <FieldLabel htmlFor={`${id}-${name}`}>{label}</FieldLabel>
+            <Input
+                id={`${id}-${name}`}
+                value={form.data[name]}
+                autoComplete="off"
+                aria-invalid={error(name) ? true : undefined}
+                onChange={(event) => form.setData(name, event.currentTarget.value)}
+                {...extra}
+            />
+            <FieldError>{error(name)}</FieldError>
+        </Field>
+    );
 
     return (
         <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
                 <h3 id={`${id}-title`} className="font-medium">
-                    {l.issuerHeading}
+                    {l.connect}
                 </h3>
-                {issuer && (
-                    <Badge variant="secondary">
-                        <CheckIcon />
-                        {l.connected}
-                    </Badge>
-                )}
+                <Button
+                    variant="link"
+                    size="sm"
+                    render={<a href={MANUAL} target="_blank" rel="noreferrer" />}
+                    nativeButton={false}
+                >
+                    {l.manual}
+                    <ExternalLinkIcon data-icon="inline-end" />
+                </Button>
             </div>
-            {!canEdit && !issuer && <p className="text-sm text-muted-foreground">{l.none}</p>}
-            {issuer?.refreshTokens === false && (
-                <Alert>
-                    <TriangleAlertIcon />
-                    <AlertDescription>
-                        {issuer.kind === 'congressus' ? l.noRefreshTokenCongressus : l.noRefreshToken}
-                    </AlertDescription>
-                </Alert>
-            )}
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -119,91 +386,84 @@ function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
                     });
                 }}
             >
-                <FieldGroup>
-                    <FieldSet>
-                        <FieldLegend variant="label">{l.kind}</FieldLegend>
-                        <RadioGroup
-                            value={form.data.kind}
-                            disabled={!canEdit}
-                            onValueChange={(value) => form.setData('kind', value as Kind)}
-                        >
-                            {(['congressus', 'generic'] as const).map((kind) => (
-                                <Field key={kind} orientation="horizontal">
-                                    <RadioGroupItem value={kind} id={`${id}-${kind}`} />
-                                    <FieldLabel htmlFor={`${id}-${kind}`} className="font-normal">
-                                        {l.kinds[kind]}
-                                    </FieldLabel>
-                                </Field>
-                            ))}
-                        </RadioGroup>
-                        {form.data.kind === 'congressus' && (
+                <ol className="flex flex-col gap-5">
+                    <Step n={1} title={l.stepApp[provider]}>
+                        <Field>
+                            <div className="flex items-center gap-1">
+                                <FieldLabel htmlFor={`${id}-redirect`}>{l.redirectUri}</FieldLabel>
+                                <Hint text={l.redirectUriHint} />
+                            </div>
+                            <InputGroup>
+                                <InputGroupInput
+                                    id={`${id}-redirect`}
+                                    readOnly
+                                    className="font-mono"
+                                    value={redirectUri}
+                                />
+                                <InputGroupAddon align="inline-end">
+                                    <InputGroupButton
+                                        aria-label={l.copy}
+                                        size="icon-xs"
+                                        onClick={() =>
+                                            void navigator.clipboard.writeText(redirectUri).then(() => setCopied(true))
+                                        }
+                                    >
+                                        {copied ? <CheckIcon /> : <CopyIcon />}
+                                    </InputGroupButton>
+                                </InputGroupAddon>
+                            </InputGroup>
+                        </Field>
+                        {provider === 'congressus' && (
                             <p className="text-sm text-muted-foreground">{l.congressusRefresh}</p>
                         )}
-                    </FieldSet>
-                    <Field data-invalid={error('address') ? true : undefined}>
-                        <div className="flex items-center gap-1">
-                            <FieldLabel htmlFor={`${id}-address`}>{l.address}</FieldLabel>
-                            <Hint text={l.addressHint} />
-                        </div>
-                        <Input
-                            id={`${id}-address`}
-                            value={form.data.address}
-                            required
-                            readOnly={!canEdit}
-                            inputMode="url"
-                            autoComplete="off"
-                            placeholder="https://www.vereniging.nl"
-                            aria-invalid={error('address') ? true : undefined}
-                            onChange={(event) => form.setData('address', event.currentTarget.value)}
-                        />
-                        <FieldError>{error('address')}</FieldError>
-                    </Field>
-                    <Field>
-                        <div className="flex items-center gap-1">
-                            <FieldLabel htmlFor={`${id}-redirect`}>{l.redirectUri}</FieldLabel>
-                            <Hint text={l.redirectUriHint} />
-                        </div>
-                        <Input id={`${id}-redirect`} value={redirectUri} readOnly className="font-mono" />
-                    </Field>
-                    {canEdit && (
-                        <>
-                            <Field data-invalid={error('client_id') ? true : undefined}>
-                                <FieldLabel htmlFor={`${id}-client`}>{l.clientId}</FieldLabel>
-                                <Input
-                                    id={`${id}-client`}
-                                    value={form.data.client_id}
-                                    required
-                                    autoComplete="off"
-                                    aria-invalid={error('client_id') ? true : undefined}
-                                    onChange={(event) => form.setData('client_id', event.currentTarget.value)}
-                                />
-                                <FieldError>{error('client_id')}</FieldError>
-                            </Field>
-                            <Field data-invalid={error('client_secret') ? true : undefined}>
-                                <FieldLabel htmlFor={`${id}-secret`}>{l.clientSecret}</FieldLabel>
-                                <Input
-                                    id={`${id}-secret`}
-                                    type="password"
-                                    value={form.data.client_secret}
-                                    required={!issuer}
-                                    autoComplete="new-password"
-                                    placeholder={issuer ? l.secretStored : undefined}
-                                    aria-invalid={error('client_secret') ? true : undefined}
-                                    onChange={(event) => form.setData('client_secret', event.currentTarget.value)}
-                                />
-                                <FieldError>{error('client_secret')}</FieldError>
-                            </Field>
-                            <div className="flex flex-wrap gap-2">
-                                <Button type="submit" disabled={form.processing}>
-                                    {t.common.save}
-                                </Button>
-                                {issuer && <Disconnect />}
-                            </div>
-                        </>
-                    )}
-                </FieldGroup>
+                    </Step>
+                    <Step n={2} title={l.stepDetails}>
+                        <FieldGroup>
+                            {provider !== 'google' &&
+                                field('address', l.address[provider], {
+                                    required: true,
+                                    inputMode: provider === 'microsoft' ? 'text' : 'url',
+                                    placeholder:
+                                        provider === 'congressus'
+                                            ? 'www.vereniging.nl'
+                                            : provider === 'microsoft'
+                                              ? 'vereniging.nl'
+                                              : 'https://login.vereniging.nl',
+                                })}
+                            {field('client_id', l.clientId, { required: true })}
+                            {field('client_secret', l.clientSecret, {
+                                type: 'password',
+                                required: issuer === null,
+                                autoComplete: 'new-password',
+                                placeholder: issuer ? l.secretStored : undefined,
+                            })}
+                        </FieldGroup>
+                    </Step>
+                    <Step n={3} title={l.stepTest}>
+                        <Button type="submit" className="self-start" disabled={form.processing}>
+                            {l.saveAndTest}
+                        </Button>
+                    </Step>
+                </ol>
             </form>
         </section>
+    );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+    return (
+        <li className="flex gap-3">
+            <span
+                aria-hidden
+                className="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium text-muted-foreground"
+            >
+                {n}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <p className="text-sm">{title}</p>
+                {children}
+            </div>
+        </li>
     );
 }
 
@@ -263,7 +523,7 @@ function Disconnect() {
     );
 }
 
-function Domains({ domains, canEdit, admits }: { domains: Domain[]; canEdit: boolean; admits: boolean }) {
+function Domains({ domains, canEdit }: { domains: Domain[]; canEdit: boolean }) {
     const t = useMessages();
     const l = t.inloggen;
     const id = useId();
@@ -271,7 +531,7 @@ function Domains({ domains, canEdit, admits }: { domains: Domain[]; canEdit: boo
     const [failed, setFailed] = useState<Record<number, string>>({});
 
     return (
-        <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
+        <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
             <div className="flex items-center gap-1">
                 <h3 id={`${id}-title`} className="font-medium">
                     {l.domains}
@@ -287,7 +547,7 @@ function Domains({ domains, canEdit, admits }: { domains: Domain[]; canEdit: boo
                                 {!domain.verified && canEdit && (
                                     <ItemDescription className="line-clamp-none">
                                         {l.record}
-                                        <code className="mt-1 block break-all font-mono text-xs text-foreground">
+                                        <code className="mt-1 block font-mono text-xs break-all text-foreground">
                                             {domain.recordName} TXT &quot;{domain.recordValue}&quot;
                                         </code>
                                         {failed[domain.id] && (
@@ -300,7 +560,7 @@ function Domains({ domains, canEdit, admits }: { domains: Domain[]; canEdit: boo
                             </ItemContent>
                             <ItemActions className="flex-wrap">
                                 <Badge variant={domain.verified ? 'secondary' : 'outline'}>
-                                    {domain.verified ? <CheckIcon /> : <TriangleAlertIcon />}
+                                    {domain.verified ? <CheckIcon /> : <CircleDashedIcon />}
                                     {domain.verified ? l.verified : l.unverified}
                                 </Badge>
                                 {canEdit && !domain.verified && (
@@ -341,7 +601,7 @@ function Domains({ domains, canEdit, admits }: { domains: Domain[]; canEdit: boo
                                     </Button>
                                 )}
                             </ItemActions>
-                            {domain.verified && admits && <DomainMembers domain={domain} canEdit={canEdit} />}
+                            {domain.verified && <DomainMembers domain={domain} canEdit={canEdit} />}
                         </Item>
                     ))}
                 </ItemGroup>
@@ -351,8 +611,8 @@ function Domains({ domains, canEdit, admits }: { domains: Domain[]; canEdit: boo
     );
 }
 
-// A Google Workspace or Entra ID issuer vouches for its accounts at a proven domain (`email_verified`,
-// `hd` or `xms_edov`); with this on they sign in without an invitation (#995).
+// The issuer vouches for its accounts at a proven domain (`email_verified`, Google's `hd` or Entra's
+// `xms_edov`); with this on they sign in without an invitation (#995).
 function DomainMembers({ domain, canEdit }: { domain: Domain; canEdit: boolean }) {
     const l = useMessages().inloggen;
     const id = useId();

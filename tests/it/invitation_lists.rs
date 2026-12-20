@@ -1,18 +1,19 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! A pasted list or CSV of addresses for a vereniging without an issuer (#995): one invitation
+//! A pasted list or CSV of addresses while no domain switch lets everyone in (#995, #1261): one invitation
 //! without a role each, within the vereniging's daily limit, refused whole when malformed or too
 //! long.
 
 use app::mail::SendInvitation;
-use app::models::{AddressList, ListError, Person, User, VerenigingId};
+use app::models::{AddressList, ListError, Person, SignInDomain, User, VerenigingId};
+use laravel::model::update;
 use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::issuer_sign_in::{Idp, connect, discovery};
+use crate::issuer_sign_in::{Idp, connect, discovery, make_generic};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 
@@ -211,10 +212,10 @@ async fn only_the_bestuur_sends_a_list_into_its_own_vereniging(app: Application)
     Ok(())
 }
 
-// NOTE: decision on #995 (owner, 2026-12-19): with an issuer the members come through it, so the
-// list is not offered.
+// NOTE: owner, 2026-12-20 (#1261): the list stays whenever no domain switch lets everyone at a
+// domain in, whatever the issuer; with a switch on, the members come through the domain.
 #[laravel::test]
-async fn a_vereniging_with_an_issuer_has_no_list(app: Application) -> laravel::Result<()> {
+async fn the_list_goes_only_where_a_domain_switch_lets_everyone_in(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
@@ -222,9 +223,26 @@ async fn a_vereniging_with_an_issuer_has_no_list(app: Application) -> laravel::R
     let queue = queue::fake();
 
     let page = as_user(app.get(USERS), a, &pen).await;
+    assert_eq!(page.assert_inertia().prop("list"), Some(&json!(true)));
+    send(&app, a, &pen, "x@example.test").await.assert_redirect_to(USERS);
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 1);
+
+    make_generic(a).await?;
+    a.scope(async || {
+        let mut domain = SignInDomain::add(&pen, "vereniging.example.test").await?;
+        update!(domain {
+            verified_at: Some(laravel::now().timestamp()),
+            members_sign_in: true,
+        })
+        .await
+        .map(drop)
+    })
+    .await?;
+
+    let page = as_user(app.get(USERS), a, &pen).await;
     assert_eq!(page.assert_inertia().prop("list"), Some(&json!(false)));
-    send(&app, a, &pen, "x@example.test").await.assert_not_found();
-    assert!(queue.pushed::<SendInvitation>().is_empty());
+    send(&app, a, &pen, "y@example.test").await.assert_not_found();
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 1);
 
     Ok(())
 }

@@ -94,6 +94,9 @@ async fn a_proven_domain_routes_the_e_mail_page_to_its_issuer(app: Application) 
     let (a, pen_a) = vereniging(&app, "A").await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
     connect(&app, a, &pen_a).await;
+    make_generic(a).await?;
+    connect(&app, b, &pen_b).await;
+    make_generic(b).await?;
 
     as_user(
         app.post(format!("{SETTINGS}/domains"))
@@ -157,9 +160,39 @@ async fn a_proven_domain_routes_the_e_mail_page_to_its_issuer(app: Application) 
     Ok(())
 }
 
+// NOTE: owner, 2026-12-20 (#1261): a Congressus member signs in with an own account at any address,
+// so only a generic issuer takes a domain, and none without an issuer.
+#[laravel::test]
+async fn only_a_generic_issuer_takes_a_domain(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    let add = || {
+        as_user(
+            app.post(format!("{SETTINGS}/domains"))
+                .form([("domain", "vereniging.example.test")]),
+            a,
+            &pen,
+        )
+    };
+
+    add().await.assert_redirect_back_with_errors(&["domain"]);
+    connect(&app, a, &pen).await;
+    add().await.assert_redirect_back_with_errors(&["domain"]);
+    assert_eq!(a.scope(async || SignInDomain::query().count().await).await?, 0);
+    make_generic(a).await?;
+    add().await.assert_redirect_to(SETTINGS);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_public_mail_domain_never_routes(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    make_generic(a).await?;
 
     for domain in ["gmail.com", "Outlook.com", "icloud.com.", "not a domain", "localhost"] {
         as_user(
