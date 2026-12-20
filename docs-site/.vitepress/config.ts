@@ -170,6 +170,7 @@ const handleiding: DefaultTheme.SidebarItem[] = [
     {
         text: 'Beheer',
         items: [
+            { text: 'Gegevens van de vereniging', link: '/handleiding/vereniging' },
             { text: 'Gebruikers en rollen', link: '/handleiding/gebruikers-en-rollen' },
             { text: 'Passkeys en herstelcodes', link: '/handleiding/passkeys' },
             { text: 'Rekeningschema en boekjaren', link: '/handleiding/rekeningschema-en-boekjaren' },
@@ -226,6 +227,7 @@ const manual: DefaultTheme.SidebarItem[] = [
     {
         text: 'Administration',
         items: [
+            { text: 'Association details', link: '/en/manual/association' },
             { text: 'Users and roles', link: '/en/manual/users-and-roles' },
             { text: 'Passkeys and recovery codes', link: '/en/manual/passkeys' },
             { text: 'Chart of accounts and financial years', link: '/en/manual/chart-and-years' },

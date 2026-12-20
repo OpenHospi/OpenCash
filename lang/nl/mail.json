@@ -96,6 +96,17 @@
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
     },
+    "vereniging_details": {
+        "subject": "Gegevens van :vereniging gewijzigd",
+        "title": "Gegevens van de vereniging gewijzigd",
+        "body": ":name heeft de gegevens van :vereniging gewijzigd:",
+        "fields": {
+            "name": "de naam",
+            "notices": "het adres voor meldingen"
+        },
+        "unexpected": "Niet verwacht? Bekijk de gegevens en neem contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het adres voor meldingen van de vereniging is."
+    },
     "unknown_device": {
         "subject": "Nieuwe aanmelding bij :vereniging in OpenCash",
         "title": "Aangemeld op een nieuw apparaat",

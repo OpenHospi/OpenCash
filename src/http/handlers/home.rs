@@ -383,7 +383,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         btw: reads && BtwStatus::plichtig_since(user.vereniging_id).await?.is_some(),
     };
     let settings = if user.can(RolePolicy::view, ()).await? {
-        Some("/settings/users")
+        Some("/settings/vereniging")
     } else if reads {
         Some("/settings/kostenplaatsen")
     } else {

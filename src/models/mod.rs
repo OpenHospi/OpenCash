@@ -67,6 +67,7 @@ mod subkostenplaats;
 mod takeover;
 mod user;
 mod vereniging;
+pub mod vereniging_details;
 pub mod vereniging_logo;
 pub mod xaf_switch;
 mod year_end;
@@ -186,6 +187,7 @@ pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,
 };
+pub use vereniging_details::VerenigingPolicy;
 pub use vereniging_logo::{LogoDecision, LogoError, LogoPolicy, VerenigingLogo};
 pub use xaf_switch::{
     XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,

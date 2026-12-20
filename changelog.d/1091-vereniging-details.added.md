@@ -1,0 +1,1 @@
+- The settings section Vereniging is a real page: the bestuur changes the vereniging's name and its address for notices, every bestuurslid gets a mail about the change, and the KvK number shows read-only. Instellingen now opens on this section.
