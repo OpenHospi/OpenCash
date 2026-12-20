@@ -322,6 +322,69 @@ for (const { width, height, path } of [
     });
 }
 
+for (const width of [390, 320]) {
+    for (const { form, path, fields } of [
+        {
+            form: 'geld uit',
+            path: '/_fixtures/boekingen/nieuw?soort=uit&state=drie',
+            fields: ['Categorie', 'Kostenplaats', 'Subkostenplaats', 'Btw', 'Bedrag incl. btw', 'Btw-bedrag'],
+        },
+        {
+            form: 'geld uit without btw',
+            path: '/_fixtures/boekingen/nieuw?soort=uit&state=drie&btw=nee',
+            fields: ['Categorie', 'Kostenplaats', 'Subkostenplaats', 'Bedrag'],
+        },
+        {
+            form: 'memoriaal',
+            path: '/_fixtures/boekingen/nieuw?soort=memoriaal',
+            fields: ['Rekening', 'Debet', 'Credit'],
+        },
+    ]) {
+        test(`at ${width} px a ${form} line stacks its fields and the kinds fit`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await page.goto(path);
+            const boxes = [];
+            for (const field of fields) {
+                const name = `${field} Regel 1`;
+                const control = page
+                    .getByRole('combobox', { name, exact: true })
+                    .or(page.getByRole('textbox', { name, exact: true }));
+                await expect(control).toBeVisible();
+                // The cell of the line that holds the field.
+                const box = await control.evaluate((input) => {
+                    let cell: Element = input;
+                    while (cell.parentElement && !cell.parentElement.matches('fieldset[id]')) cell = cell.parentElement;
+                    const { y, height, width } = cell.getBoundingClientRect();
+                    return { y, height, width };
+                });
+                boxes.push({ field, ...box });
+                // The value is never cut off.
+                expect(await control.evaluate((input) => input.scrollWidth <= input.clientWidth), field).toBe(true);
+            }
+            // One field a row, each as wide as the line, in the order of the wide row.
+            const line = await page
+                .getByRole('group', { name: 'Regel 1', exact: true })
+                .evaluate((group) => group.getBoundingClientRect().toJSON() as DOMRect);
+            for (const [index, box] of boxes.entries()) {
+                const previous = boxes[index - 1];
+                if (previous) expect(box.y, box.field).toBeGreaterThanOrEqual(previous.y + previous.height);
+                expect(Math.abs(box.width - line.width), box.field).toBeLessThan(2);
+            }
+            // No kind is cut off: every tab shows its whole label inside the window.
+            for (const tab of await page.getByRole('tab').all()) {
+                const fits = await tab.evaluate(
+                    (element) =>
+                        element.scrollWidth <= element.clientWidth &&
+                        element.getBoundingClientRect().right <= innerWidth,
+                );
+                expect(fits, await tab.innerText()).toBe(true);
+            }
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+            await expectNoAxeViolations(page);
+        });
+    }
+}
+
 test('without subkostenplaatsen the lines have no subkostenplaats', async ({ page }) => {
     await page.goto('/_fixtures/boekingen/nieuw?soort=uit&state=split&subkostenplaatsen=uit');
     await expect(page.getByRole('combobox', { name: 'Kostenplaats Regel 1', exact: true })).toBeVisible();

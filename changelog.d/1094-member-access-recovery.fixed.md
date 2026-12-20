@@ -1,1 +1,0 @@
-- A member whose access ended can no longer sign in through account recovery, and removing the Congressus key ends the sessions of members the member list let in without a role.

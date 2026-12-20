@@ -3,7 +3,9 @@
 
 # OpenCash on two Hetzner servers
 
-Two Arm64 servers in Falkenstein (FSN1) run OpenCash (owner, 2026-12-19):
+The runbook for the two Arm64 servers in Falkenstein (FSN1) that run
+OpenCash. The hosting decision is in `docs/ARCHITECTURE.md` 2 and 4.1, the
+OpenBao design in `docs/operations/openbao.md`.
 
 - `OpenCash`, a CAX21: the app, its queue worker, scheduler and SSR server,
   PostgreSQL 18 and the backups. `cloud-init.yaml` builds it, every file it
@@ -12,25 +14,23 @@ Two Arm64 servers in Falkenstein (FSN1) run OpenCash (owner, 2026-12-19):
   other server and no backup holds. `openbao/cloud-init.yaml` builds it,
   every file it gets is in `openbao/root/`.
 
-Both run Ubuntu 26.04 LTS. They share the private network `opencash`
+Both run Ubuntu 26.04 LTS and share the private network `opencash`
 (`10.0.0.0/24`, zone `eu-central`): the app server is `10.0.0.2`, the OpenBao
-server `10.0.0.3`, and these addresses are fixed in the files. OpenBao
-listens only on `10.0.0.3:8200`; the Hetzner firewall of the OpenBao server
-lets only SSH in from outside, and its `ufw` lets only `10.0.0.2` reach port
-8200, because a Hetzner Cloud Firewall does not filter the private network
-(Hetzner Docs, Firewalls FAQ). `.github/workflows/deploy.yml` puts a release
-on the app server.
+server `10.0.0.3`, fixed in the files. OpenBao listens only on
+`10.0.0.3:8200`. The OpenBao server's Hetzner firewall lets only SSH in, and
+its `ufw` lets only `10.0.0.2` reach port 8200, because a Hetzner Cloud
+Firewall does not filter the private network (Hetzner Docs, Firewalls FAQ).
+`.github/workflows/deploy.yml` puts a release on the app server.
 
 In both trees a file sits under its path on the server (`root/etc/...` is
 `/etc/...`); a file both servers get alike is a link from `openbao/root/` to
 `root/`. `scripts/checks/cloud-init.sh --write` packs each tree into
-`files.tar.xz` inside its cloud-init file, and the first boot checks its
-sha256, unpacks it over `/` and runs `opencash-first-boot` or
-`opencash-bao-first-boot`. Each file stays under the 32 KiB of user data
-Hetzner takes (Hetzner Cloud API, "Create a Server", `user_data`); the check
-holds it within 28 KiB. xz packs the scripts about a tenth smaller than gzip. Backups go to a copy on the
-app server and to the bucket `opencash-backups` in Object Storage in
-Nuremberg (NBG1).
+`files.tar.xz` inside its cloud-init file; the first boot checks its sha256,
+unpacks it over `/` and runs `opencash-first-boot` or
+`opencash-bao-first-boot`. Hetzner takes at most 32 KiB of user data (Hetzner
+Cloud API, "Create a Server", `user_data`); the check holds each file within
+28 KiB. Backups go to a copy on the app server and to the bucket
+`opencash-backups` in Object Storage in Nuremberg (NBG1).
 
 ## What runs where
 
@@ -38,18 +38,18 @@ Nuremberg (NBG1).
 
 | Part | How | Listens on |
 |---|---|---|
-| nginx | Ubuntu package; serves `opencash.nl` (the site), `app.opencash.nl` (the vereniging's app) and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; an access log with the fields of the combined format but no query string, and an error log of level `warn`, both deleted after 14 days (#662, #682) | 80, 443 |
+| nginx | Ubuntu package; serves `opencash.nl` (the site), `app.opencash.nl` (the vereniging's app) and `admin.opencash.nl` to the app and redirects `www` to the apex; TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; an access log with the fields of the combined format but no query string, and an error log of level `warn`, both deleted after 14 days (#662, #682) | 80, 443 |
 | `opencash-web.service` | the release binary, user `opencash` | 127.0.0.1:8000 |
 | `opencash-queue.service` | `opencash queue:work` | none |
 | `opencash-congressus.service` | `opencash queue:work --queue=congressus`: one Congressus job at a time, so the requests of all verenigingen stay paced | none |
 | `opencash-ssr.service` | `node bootstrap/ssr/app.js` of the release, Ubuntu's `nodejs`: renders the first page of a visit for the app (`INERTIA_SSR=true`); without it the app renders on the client | 127.0.0.1:13714 |
 | `opencash-schedule.timer` | `opencash schedule:run` every minute | none |
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
-| clamd (`clamav-daemon`) | Ubuntu package, ClamAV 1.5.5: scans every upload the app keeps, before it is read, encrypted and stored (`docs/ARCHITECTURE.md` 4.10); `StreamMaxLength 40M`, the socket only for the group `opencash` (mode 660), both set by cloud-init's debconf answers; with the signatures loaded it uses 1,014,161,408 bytes (about 0.95 GiB, `MemoryCurrent` on the production CAX21, 2026-12-20), and about twice that while it reloads them (`ConcurrentDatabaseReload`) | `/run/clamav/clamd.ctl` |
-| `clamav-freshclam.service` | `freshclam` as a daemon: fetches the signatures from the ClamAV mirrors 24 times a day and tells clamd to reload them | none |
+| clamd (`clamav-daemon`) | Ubuntu package, ClamAV 1.5.5: scans every upload the app keeps before it is read, encrypted and stored (`docs/ARCHITECTURE.md` 4.10); `StreamMaxLength 40M`, the socket only for the group `opencash` (mode 660), both from cloud-init's debconf answers; 1,014,161,408 bytes (about 0.95 GiB) with the signatures loaded (`MemoryCurrent` on the production CAX21, 2026-12-20), about twice that while it reloads them (`ConcurrentDatabaseReload`) | `/run/clamav/clamd.ctl` |
+| `clamav-freshclam.service` | `freshclam` as a daemon: fetches the signatures 24 times a day and tells clamd to reload them | none |
 | `clamd-check.timer` | `opencash-clamd-check` every 15 minutes: fails when clamd does not answer a ping or no signature update landed in the last 48 hours | none |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
-| `backup-new-key.timer` | `opencash-backup-new-key` every five minutes: starts `backup.service` when the database holds a vereniging or a Transit key version the last backup did not (`opencash-key-versions`), so a new or rotated key is in a backup within minutes | none |
+| `backup-new-key.timer` | `opencash-backup-new-key` every five minutes: starts `backup.service` when the database holds a vereniging or a Transit key version the last backup did not (`opencash-key-versions`) | none |
 | `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours, no restore test passed in the last 35 days, or the disk is fuller than 70% | none |
 | `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster here and a throwaway OpenBao on the OpenBao server, checks them, removes both | none |
 | `key-deletion.timer` | `opencash vereniging:delete-departed` at 03:30, as its own user `opencash-keys` with the only OpenBao token that deletes a key (`/etc/opencash/key-deletion.env`): deletes each vereniging that left, its key first, at most three a day | none |
@@ -59,13 +59,12 @@ Nuremberg (NBG1).
 | `localhost-tls.timer` | renews PostgreSQL's localhost certificate | none |
 | unattended-upgrades | installs security updates every day and reboots at 04:00 when one needs it | none |
 
-The app speaks plain HTTP only to nginx on the same host; the framework has no
-TLS listener (laravel-rust 0.4 `deployment.md`, "Behind a load balancer"), so
-nginx terminates TLS and `TRUSTED_PROXIES=127.0.0.1`. The app reaches
-PostgreSQL over TLS with the certificate verified against a CA that exists
-only on this server, and OpenBao at `https://10.0.0.3:8200` with the
-certificate verified against the OpenBao server's CA; both CAs sit in the
-system trust store.
+The framework has no TLS listener (laravel-rust 0.4 `deployment.md`, "Behind
+a load balancer"), so nginx terminates TLS, the app speaks plain HTTP to it on
+the same host and `TRUSTED_PROXIES=127.0.0.1`. The app reaches PostgreSQL over
+TLS, verified against a CA that exists only on this server, and OpenBao at
+`https://10.0.0.3:8200`, verified against the OpenBao server's CA; both CAs sit
+in the system trust store.
 
 ### The OpenBao server
 
@@ -81,125 +80,102 @@ system trust store.
 | unattended-upgrades | installs security updates every day and reboots at 05:00 when one needs it, after the night's backup, key deletion and restore test | none |
 
 OpenBao's CA is made at first boot on the OpenBao server and its key never
-leaves it. The app server trusts the CA, so the CA carries name constraints
+leaves it. Because the app server trusts it, the CA carries name constraints
 (RFC 5280 4.2.1.10): it signs only for `10.0.0.3`, `127.0.0.1` and
-`openbao.invalid`, a name nobody can register (RFC 6761 6.4). Whoever holds
-the OpenBao server cannot use it to pose as another host the app talks to;
-OpenSSL 3.5 and rustls-webpki 0.103 both refuse a certificate outside those
-names (checked on 2026-12-19).
+`openbao.invalid` (RFC 6761 6.4), so the OpenBao server cannot pose as another
+host the app talks to.
 
 The app server's backup and new-key check reach OpenBao with `curl`, TLS 1.3
-and the X25519MLKEM768 group only, so no classical key exchange runs between
-the two servers (`.claude/rules/post-quantum.md`). The app itself uses rustls,
-which offers X25519MLKEM768 first.
+and only the X25519MLKEM768 group, so no classical key exchange runs between
+the servers (`docs/ARCHITECTURE.md` 4.2). The app uses rustls, which offers
+X25519MLKEM768 first.
 
-Ubuntu 26.04 is required: its OpenSSL 3.5 gives nginx, PostgreSQL and curl
-the X25519MLKEM768 group, and its own archive carries PostgreSQL 18.7, nginx
-1.28, GnuPG 2.4, the AWS CLI 2.31 and Node.js 22.22 (both universe), so no
-third-party apt repository is needed. The SSR bundle is one self-contained
-file tree with no `node_modules`; CI builds it with the Node.js that
-`docs/VERSIONS.md` pins, and the server runs it on Ubuntu's Node.js 22. On
-24.04 (OpenSSL 3.0) neither nginx nor PostgreSQL could offer the hybrid
-group, so both first-boot scripts stop there.
+Ubuntu 26.04 is required for OpenSSL 3.5, which gives nginx, PostgreSQL and
+curl the X25519MLKEM768 group; its archive carries PostgreSQL 18.7, nginx 1.28,
+GnuPG 2.4, the AWS CLI 2.31 and Node.js 22.22 (both universe). Both first-boot
+scripts stop on 24.04. The SSR bundle is one file tree without
+`node_modules`, built in CI with the Node.js `docs/VERSIONS.md` pins. The
+release binary is built on Ubuntu 24.04 against glibc 2.39 and runs on 26.04's
+newer glibc.
 
 Two programs come from their GitHub releases, pinned by sha256 in the
 first-boot scripts and `docs/VERSIONS.md`: OpenBao 2.7.3
-(`openbao_2.7.3_linux_arm64.deb`, whose Sigstore signature was checked
-against the identity of OpenBao's release workflow before the hash was
-pinned) on the OpenBao server, and the GitHub CLI 2.102.0 (its build
-attestation checked the same way) on the app server, which the deploy script
-needs for `gh attestation verify`; Ubuntu's own `gh` is too old for that
-command.
-
-The release binary is built on an Ubuntu 24.04 runner against glibc 2.39.
-glibc keeps old symbol versions, so it runs on 26.04's newer glibc.
+(`openbao_2.7.3_linux_arm64.deb`, its Sigstore signature checked against
+OpenBao's release workflow before the hash was pinned) on the OpenBao server,
+and the GitHub CLI 2.102.0 (its build attestation checked the same way) on the
+app server, for the deploy's `gh attestation verify`, which Ubuntu's `gh` is
+too old for.
 
 ## Backups
 
-Every night `opencash-backup` on the app server writes a set: a `pg_dump` of
-the database, a raft snapshot of OpenBao, `canary.txt` for the restore test
-and `files.list`, which names the objects that hold the files of the local disk
-(`/var/lib/opencash/storage/app/private`: the documents, kept bank files and
-other uploads, each already sealed under its vereniging's key). The files are
-listed after the dump, and a document's file is written before its row
-commits, so every document the dump names is in the list.
+The design is in `docs/ARCHITECTURE.md` 4.11. Every night `opencash-backup`
+on the app server writes a set: a `pg_dump` of the database, a raft snapshot
+of OpenBao, `canary.txt` for the restore test and `files.list`, which names
+the objects that hold the files of `/var/lib/opencash/storage/app/private`
+(documents, kept bank files and other uploads, each sealed under its
+vereniging's key). The files are listed after the dump, and a document's file
+is written before its row commits, so every document the dump names is in the
+list.
 
-`opencash-backup-files` sends each file once (#1259). A stored file changes only
-when a redaction blanks a page or a replaced data key re-encrypts it, so most
-files never go up again. A file goes up as its own object,
-`files/<path>/<modification time>-<size>.<set>`, encrypted with GnuPG like the
-rest of the set, and `files.list` holds each file's path, object and sha256. A
-file whose path, modification time and size match the previous set's list keeps
-that object; any other goes up as a new object, so no object is ever
-overwritten. After the set is up, the script removes every object that no set in
-the bucket lists. The lifecycle rule removes a set after 35 days, and an object
-goes once the last set that lists it is gone, so a file deleted or redacted
-today can still be restored for 35 days, as before. Before it sends a file, the
-script refuses a lifecycle rule that reaches anything but `opencash/`, because
-such a rule would remove an object the newest set still lists.
-`scripts/checks/backup-files.sh` runs both scripts on a stub bucket in CI.
-It takes the snapshot from the OpenBao server over the private network with
-the backup token (`GET sys/storage/raft/snapshot`). The snapshot holds the
-keys encrypted under the unseal key and not the unseal key itself, which
-exists only on the OpenBao server and in the owner's offline copies, so no
-backup can open a key without it. GnuPG encrypts the dump, each file object
-and the snapshot with AES-256 in OCB mode, an authenticated mode, under a
-passphrase made at first boot. Each object goes up in one PUT, which Hetzner
-takes up to 5 GB (Hetzner Docs, Object Storage overview); a document is at most
-40 MB. The set goes to:
+`opencash-backup-files` sends each file once (#1259), as its own object
+`files/<path>/<modification time>-<size>.<set>`; `files.list` holds each
+file's path, object and sha256. A file whose path, modification time and size
+match the previous set's list keeps that object; any other goes up as a new
+object, so no object is overwritten. After the set is up, the script removes
+every object no set in the bucket lists. It refuses to run while a lifecycle
+rule reaches anything but `opencash/`. `scripts/checks/backup-files.sh` runs
+both scripts on a stub bucket in CI.
+
+The snapshot comes from OpenBao over the private network with the backup
+token (`GET sys/storage/raft/snapshot`); it holds the keys encrypted under the
+unseal key, which no backup holds. GnuPG encrypts the dump, each file object
+and the snapshot with AES-256 in OCB mode under a passphrase made at first
+boot. Each object goes up in one PUT, which Hetzner takes up to 5 GB (Hetzner
+Docs, Object Storage overview); a document is at most 40 MB. The set goes to:
 
 - the bucket `opencash-backups` (private, no Object Lock) under
   `opencash/<time>/`, the only copy off the server, with the file objects
-  under `files/`. The bucket's lifecycle rule (`backup-lifecycle.json`)
-  removes a set after 35 days, as the verwerkersovereenkomst promises, and
-  `opencash-backup-files` removes the objects no remaining set lists. Nothing
-  else deletes from the bucket.
-- `/var/backups/opencash/<time>/` on the app server's own disk, for a fast
-  restore of the database and OpenBao: only the newest set, so last night's or
-  a later one (owner, 2026-12-19). It holds no files; they come from the
-  bucket.
+  under `files/`. The lifecycle rule (`backup-lifecycle.json`) removes a set
+  after 35 days, and `opencash-backup-files` removes the objects no remaining
+  set lists, so a deleted or redacted file stays restorable for 35 days.
+  Nothing else deletes from the bucket.
+- `/var/backups/opencash/<time>/` on the app server's disk, only the newest
+  set, for a fast restore of the database and OpenBao. It holds no files.
 
 Before the snapshot, the backup writes each vereniging with the Transit key
 version of its data key (`opencash-key-versions`) into
-`/var/lib/opencash-backup/key-versions`. The app makes a vereniging's
-Transit key before it stores the vereniging, and `keys:rotate` adds a key
-version before it rewraps the data key under it, so each line has its key
-in that snapshot. Every five minutes `opencash-backup-new-key` reads the
-list again and starts `backup.service` when a line is new, so a new
-vereniging's key and a rotated key are in a backup within minutes. The `sign-in-lookup` key, made once at the
-first sign-in, waits for the nightly run. The backup token reaches no key
-names, so its policy stays as small as before. The OpenBao server holds no bucket key and no backup
-passphrase.
+`/var/lib/opencash-backup/key-versions`. The app makes a vereniging's Transit
+key before it stores the vereniging, and `keys:rotate` adds a key version
+before it rewraps the data key, so each line has its key in that snapshot.
+`opencash-backup-new-key` starts `backup.service` when a line is new. The
+`sign-in-lookup` key, made at the first sign-in, waits for the nightly run.
+The backup token reaches no key names. The OpenBao server holds no bucket key
+and no backup passphrase.
 
-The script fails when a step fails, and a failed `backup.service` mails
-`ALERT_TO`. Every hour `backup-check.service` fails, and so mails
-`ALERT_TO`, when no backup finished in the last 26 hours or when the disk is
-fuller than 70%; it starts with the first backup.
+A failed step fails the script, and a failed unit mails `ALERT_TO`;
+`backup-check` alerts as the table above says, from the first backup on.
 
-Every month `restore-test.service` proves a backup can be restored. It
-takes the newest backup from the bucket, checks its `SHA256SUMS`, and
-restores the dump into a throwaway PostgreSQL cluster that listens only on a
-socket in a folder under `/var/tmp`, with production's `opencash*` roles.
-Only the OpenBao server can unseal a snapshot, so the test sends the
-decrypted snapshot, the canary's ciphertext and the backup token over SSH to
-`restore-test@10.0.0.3`, whose key runs only `opencash-bao-restore-test`.
-With them goes the wrapped data key of the canary document. That script
-restores the snapshot into a throwaway OpenBao on 127.0.0.1:8210, unsealed by
-the server's static key, and with the backup token decrypts the canary and
-unwraps the canary document's data key, then answers both.
+Every month `restore-test.service` takes the newest backup from the bucket,
+checks its `SHA256SUMS`, and restores the dump into a throwaway PostgreSQL
+cluster listening only on a socket in a folder under `/var/tmp`, with
+production's `opencash*` roles. Only the OpenBao server can unseal a snapshot,
+so the test sends the decrypted snapshot, the canary's ciphertext, the backup
+token and the canary document's wrapped data key over SSH to
+`restore-test@10.0.0.3`, whose key runs only `opencash-bao-restore-test`. That
+script restores the snapshot into a throwaway OpenBao on 127.0.0.1:8210,
+unsealed by the server's static key, decrypts the canary and unwraps the data
+key with the backup token, and answers both.
 
-The canary document is the one document the test opens. The test never
-decrypts a vereniging's document, and never reads the app's token or a
-vereniging's key (owner, 2026-12-20). OpenCash keeps the canary for itself in
-`restore-canary/` on the local disk, outside every vereniging. It is sealed as
-a vereniging's document is: AES-256-GCM under a data key of its own, wrapped
-by the Transit key `restore-canary-document`. The app makes that key and one
-data key (`transit/datakey/plaintext`) and never unwraps the data key again.
-Only the backup token may, and its policy reaches no vereniging key. The
-scheduler makes the canary within the hour when it is missing
-(`restore_canary::ensure`). It goes into every backup with the other files.
-Of the files, only the canary's two objects come down. The test then checks
-that:
+The canary document is the one document the test opens; it never decrypts a
+vereniging's document or reads the app's token or a vereniging's key (owner,
+2026-12-20). It lives in `restore-canary/` on the local disk, outside every
+vereniging, sealed as a vereniging's document is: AES-256-GCM under its own
+data key, wrapped by the Transit key `restore-canary-document`. The app makes
+that key and one data key (`transit/datakey/plaintext`) and never unwraps it
+again; only the backup token may. The scheduler makes the canary within the
+hour when it is missing (`restore_canary::ensure`), and it goes into every
+backup with the other files. Of the files, only the canary's two objects come
+down. The test then checks that:
 
 - the restored `migrations` are production's, or the start of them;
 - `journal_entries`, `journal_lines` and `audit_records` hold no more rows
@@ -217,30 +193,28 @@ that:
   fails the test. The data key passes only through pipes.
 
 Both servers stop their throwaway and remove its folder on every exit, also
-after a failed check. A failure mails `ALERT_TO` with the unit name only, and
-`backup-check` fails when no run passed in 35 days, so a run that never
-starts alerts too.
+after a failed check. A failure mails `ALERT_TO` with the unit name only.
 
-Hetzner's Backups and snapshots of the whole server stay off for both
-servers: an image of the app server holds the database and the bucket key,
-an image of the OpenBao server its storage and the unseal key together.
+Hetzner's Backups and whole-server snapshots stay off for both servers: an
+image of the app server holds the database and the bucket key, one of the
+OpenBao server its storage and the unseal key.
 
-Known limit (#367): Hetzner's S3 credentials cannot be limited to writing,
-so the key on the app server can also delete or overwrite the backups in the
-bucket. Someone with root on the app server can therefore remove the
-off-host copy. Object Lock is left off because a stolen key could then lock
-large uploads for a long time at the owner's cost.
+Known limit (#367): Hetzner's S3 credentials cannot be limited to writing, so
+someone with root on the app server can delete or overwrite the off-host
+copy. Object Lock stays off because a stolen key could then lock large
+uploads for a long time at the owner's cost.
 
 ## Disk sizing
 
 Measured on 2026-12-20 with the opt-in test `sizing::one_busy_vereniging_year`
 (`scripts/dev/with-scratch-services.sh <scratch> -- cargo test one_busy_vereniging_year
--- --ignored --nocapture`). It seeds one synthetic vereniging with a busy boekjaar through
-the real models and routes, so the encryption, the blind indexes and the audit chain are
-the real ones: 15,066 journal lines in 5,100 entries, 3,000 bank lines from 50 weekly
-camt.053 files, 300 declaraties, 560 relaties, 7,663 audit records and 1,000 documents
-(600 phone photos of 2.7 MB, encoded again, and 400 invoice PDFs of one or two pages). One
-vereniging-year takes:
+-- --ignored --nocapture`). It seeds one synthetic vereniging with a busy
+boekjaar through the real models and routes, so the encryption, the blind
+indexes and the audit chain are the real ones: 15,066 journal lines in 5,100
+entries, 3,000 bank lines from 50 weekly camt.053 files, 300 declaraties, 560
+relaties, 7,663 audit records and 1,000 documents (600 phone photos of 2.7 MB,
+encoded again, and 400 invoice PDFs of one or two pages). One vereniging-year
+takes:
 
 | What | Size | Where |
 |---|---|---|
@@ -248,34 +222,30 @@ vereniging-year takes:
 | `pg_dump --format=custom`, as the nightly backup takes it | 2.6 MB | the server's disk (last night only) and 35 nights in the backup bucket |
 | Documents and kept bank files | 398 MB (382.4 MB with the 400 KB ceiling of #1166, 234.4 MB since #1210 draws a PDF's pages on view) | the app server's disk, and once in the backup bucket (#1259) |
 
-Of the database, `journal_lines` takes 2.5 MB, `bank_lines` 1.9 MB, `audit_records`
-1.6 MB and `journal_entries` 1.4 MB. Of the files, the photos take 230.4 MB, the PDF
-originals 2.3 MB and the bank files 1.6 MB; the drawn PDF pages, 148.0 MB before #1210,
-are no longer stored. Real
-supplier PDFs carry fonts and logos, so their originals weigh more than the synthetic ones.
+Of the database, `journal_lines` takes 2.5 MB, `bank_lines` 1.9 MB,
+`audit_records` 1.6 MB and `journal_entries` 1.4 MB. Of the files, the photos
+take 230.4 MB, the PDF originals 2.3 MB and the bank files 1.6 MB. Real
+supplier PDFs carry fonts and logos, so their originals weigh more than the
+synthetic ones.
 
-What fits, with 3 boekjaren per vereniging and with 8 (the 7 years of the bewaarplicht
-plus one, `docs/ARCHITECTURE.md` 4.11):
+What fits, with 3 boekjaren per vereniging and with 8 (the 7 years of the
+bewaarplicht plus one, `docs/ARCHITECTURE.md` 4.11):
 
-- **The app server's 80 GB disk:** the 70% alert leaves 56 GB; with 6 GB kept for the
-  system, the releases and the logs, 50 GB is left. Documents stay on this disk until
-  OpenCash has customers (owner, 2026-12-20; `docs/ARCHITECTURE.md` 4.10). Last
-  night's backup on the disk holds no files (#1259), so one vereniging-year takes
-  234.4 MB of documents, 9.3 MB of database and 2.6 MB of last night's dump, 246.3 MB:
-  about 203 vereniging-years, some 67 verenigingen with 3 years and 25 with 8.
-  The database alone, at 11.9 MB, would fit 4,200 vereniging-years.
-- **The backup bucket** holds each file once (#1259) and 35 nightly dumps, 234.4 MB
-  plus 35 times 2.6 MB, 325.4 MB per vereniging-year: its included 1 TB fits about
-  3,070 vereniging-years. A file deleted or redacted stays 35 days more. Before
-  #1259 it kept 35 nightly archives of every file, 8.2 GB per vereniging-year, past
-  1 TB at about 120 vereniging-years.
-- **1 TB of Object Storage** (#1167, when documents move there): 234.4 MB of documents
-  plus 35 nightly dumps of 2.6 MB, 325.4 MB per vereniging-year: about 3,070
-  vereniging-years, so about 1,020 verenigingen with 3 years and 380 with 8.
+- **The app server's 80 GB disk:** the 70% alert leaves 56 GB; with 6 GB kept
+  for the system, the releases and the logs, 50 GB is left. Documents stay on
+  this disk until OpenCash has customers (`docs/ARCHITECTURE.md` 4.10). One
+  vereniging-year takes 234.4 MB of documents, 9.3 MB of database and 2.6 MB
+  of last night's dump, 246.3 MB: about 203 vereniging-years, some 67
+  verenigingen with 3 years and 25 with 8. The database alone, at 11.9 MB,
+  would fit 4,200 vereniging-years.
+- **The backup bucket**, and 1 TB of Object Storage once documents move
+  there (#1167): each file once and 35 nightly dumps, 234.4 MB plus 35 times
+  2.6 MB, 325.4 MB per vereniging-year. The included 1 TB fits about 3,070
+  vereniging-years, about 1,020 verenigingen with 3 years and 380 with 8.
 
-The documents fill the disk long before the database does. The storage overview of the
-admin dashboard (#1165) and the 70% alert show when to move them; the costs are in
-`docs/research/document-storage.md`.
+The storage
+overview of the admin dashboard (#1165) and the 70% alert show when to move
+them; the costs are in `docs/research/document-storage.md`.
 
 ## Deploying and going back
 
@@ -312,20 +282,19 @@ On the server the deploy key can only start
    `/api/version`, asked with `Host: app.opencash.nl` as nginx forwards it;
 6. switches back to the previous release when the new one does not answer.
 
-The workflow then fetches `https://app.opencash.nl/api/version` from the runner
-and fails unless it reads `{"version":"<version>"}`, and fails when
+The workflow then fetches `https://app.opencash.nl/api/version` from the
+runner and fails unless it reads `{"version":"<version>"}`, and fails when
 `https://opencash.nl/` lacks the server-rendered motto (`id="motto"`).
 
 To go back, run the workflow with the earlier version, a published release
-whose build provenance checks out, as for any deploy. The server keeps the
-running release and the two newest others in `/opt/opencash/releases/`; for
-one of them the script still downloads and checks the release, and reuses the
-unpacked copy. Migrations only go
-forward (laravel-rust 0.4 `migrations.md`), so step 3 refuses a release older
-than a migration the database ran, when the database holds data, and the
-running version stays. Going back
-across a migration means restoring the last backup taken before it; bookings
-made since that backup are lost, so first export or note them:
+whose build provenance checks out. The server keeps the running release and
+the two newest others in `/opt/opencash/releases/`; for one of them the script
+still downloads and checks the release, and reuses the unpacked copy.
+Migrations only go forward (laravel-rust 0.4 `migrations.md`), so step 3
+refuses a release older than a migration the database ran when the database
+holds data, and the running version stays. Going back across a migration
+means restoring the last backup taken before it; bookings made since that
+backup are lost, so first export or note them:
 
 1. as root, follow [Restore](#restore), the database, with that backup's `<time>`, up to
    and including the rename to `opencash_replaced`; leave out the last three
@@ -353,10 +322,8 @@ These build both servers from nothing.
    issued:
    - `A` and `AAAA` for `opencash.nl` to the app server's addresses;
    - `CNAME` for `www.opencash.nl` to `opencash.nl.` (it redirects to the apex);
-   - `CNAME` for `app.opencash.nl` to `opencash.nl.` (the vereniging's app,
-     served by the same app);
-   - `CNAME` for `admin.opencash.nl` to `opencash.nl.` (the admin dashboard,
-     served by the same app);
+   - `CNAME` for `app.opencash.nl` to `opencash.nl.` (the vereniging's app);
+   - `CNAME` for `admin.opencash.nl` to `opencash.nl.` (the admin dashboard);
    - `CAA` for `opencash.nl`: `0 issue "letsencrypt.org"`.
 3. The private network, with the CLI (hcloud 1.72), which needs an API token
    of the project (Console, Security, API tokens; delete it afterwards):
@@ -368,23 +335,18 @@ These build both servers from nothing.
    ```
 
 In the Sentry organisation, under Legal & Compliance, check that the data
-storage region is European Union (EU), that the Data Processing Amendment
-is signed, and that "Use of aggregated identifying data" is off, so Sentry
-does not use error messages, stack traces or spans for its own product work
+storage region is European Union (EU), that the Data Processing Amendment is
+signed, and that "Use of aggregated identifying data" is off
 (`docs/ARCHITECTURE.md` 4.13). Turn the AI features (Seer) off. Check these
 again after every change to Sentry's terms.
 
 ### The app server
 
 4. Rebuild the server with Ubuntu 26.04 and `cloud-init.yaml` as user data,
-   attached to the network as `10.0.0.2`. A rebuild erases the disk. The
-   Hetzner Cloud API takes user data on a rebuild: "Rebuild a Server from an
-   Image" has a `user_data` field, at most 32 KiB, and "If not specified,
-   the Server's previous user_data value will be re-used" (Hetzner Cloud API
-   reference, checked 2026-12-17). A rebuild from the Console without user
-   data therefore runs the user data of the server's earlier life again.
-   Rebuild with the CLI instead, which passes the file (`hcloud server
-   rebuild`, `--user-data-from-file`):
+   attached to the network as `10.0.0.2`. A rebuild erases the disk. Use the
+   CLI: a rebuild from the Console without user data runs the server's
+   earlier user data again (Hetzner Cloud API, "Rebuild a Server from an
+   Image", `user_data`, at most 32 KiB):
 
    ```sh
    hcloud image list --type system --architecture arm   # the name of Ubuntu 26.04
@@ -473,9 +435,10 @@ again after every change to Sentry's terms.
 ### HTTPS, the app and the backups
 
 11. `sudo opencash-enable-https`: it accepts the Let's Encrypt subscriber
-    agreement for `support@opencash.nl` (or the address you pass), gets the certificate for
-    `opencash.nl`, `www.opencash.nl`, `app.opencash.nl` and `admin.opencash.nl`, turns on port 443 and checks that a
-    client offering X25519MLKEM768 gets it.
+    agreement for `support@opencash.nl` (or the address you pass), gets the
+    certificate for `opencash.nl`, `www.opencash.nl`, `app.opencash.nl` and
+    `admin.opencash.nl`, turns on port 443 and checks that a client offering
+    X25519MLKEM768 gets it.
 12. Fill the empty values of `/etc/opencash/app.env` (mode 640, root and the
     `opencash` group):
 
@@ -507,14 +470,15 @@ again after every change to Sentry's terms.
     | `OPENCASH_EMAIL` | `support@opencash.nl` |
 
     The relay's allow-list (Workspace Admin, Gmail, Routing, SMTP relay
-    service) must hold the app server's IPv4 address and its IPv6 /64, and
+    service) holds the app server's IPv4 address and its IPv6 /64, and
     the OpenBao server's IPv4 address for its alerts, with "Require TLS
     encryption" on. The app and `opencash-alert` connect over IPv4 only
-    (`src/mail.rs`), so the IPv4 entries are the ones in use. `APP_KEY`, `DATABASE_URL` and
-    `DB_REKEY_URL` were made at first boot, with `DB_ADMIN_URL` for the admin
-    dashboard's own database user and the dashboard's settings `ADMIN_HOST`
+    (`src/mail.rs`).
+
+    First boot also made `APP_KEY`, `DATABASE_URL`, `DB_REKEY_URL`,
+    `DB_ADMIN_URL` (the admin dashboard's own database user), `ADMIN_HOST`
     (`admin.opencash.nl`), `ADMIN_GOOGLE_HD` (`openhospi.nl`, the Workspace's
-    primary domain), `ADMIN_GROUP_SUPPORT` and `ADMIN_GROUP_BESTUUR`,
+    primary domain), `ADMIN_GROUP_SUPPORT`, `ADMIN_GROUP_BESTUUR`,
     `ADMIN_NOTIFY_ADDRESS` (`ops@opencash.nl`, which gets a mail for every new
     signup; the app refuses to start without it), and `DB_MIGRATIONS_URL` in
     `/etc/opencash/migrate.env`; leave them. A server from before #722 lacks
@@ -536,12 +500,11 @@ again after every change to Sentry's terms.
       group is not found.
 
     A refused sign-in logs `admin sign-in: no groups` with Google's status,
-    reason and message, every e-mail address in it masked (#689): `403` with
-    `SERVICE_DISABLED` is the disabled API, `403` with
-    `ACCESS_TOKEN_SCOPE_INSUFFICIENT` the missing scope, `404` with
-    `NOT_FOUND` on the group lookup a wrong group address in
-    `ADMIN_GROUP_BESTUUR` or `ADMIN_GROUP_SUPPORT`. The page then says
-    "Google kon je beheergroepen niet lezen". "Dit account heeft geen
+    reason and message, e-mail addresses masked (#689), and the page says
+    "Google kon je beheergroepen niet lezen": `403` `SERVICE_DISABLED` is the
+    disabled API, `403` `ACCESS_TOKEN_SCOPE_INSUFFICIENT` the missing scope,
+    `404` `NOT_FOUND` on the group lookup a wrong address in
+    `ADMIN_GROUP_BESTUUR` or `ADMIN_GROUP_SUPPORT`. "Dit account heeft geen
     toegang tot het beheer" means the account is a direct member of neither
     group, or the groups hide their members.
 
@@ -638,11 +601,10 @@ again after every change to Sentry's terms.
     `UPTIME_CHECK` to `on` (Settings, Secrets and variables, Actions,
     Variables). The Uptime workflow then fetches `/up` from GitHub every 15
     minutes; when it fails, it opens the issue "opencash.nl is down" with
-    the label `deploy` unless it is open already, and it closes that
-    issue once `/up` answers again. GitHub mails the issue to whoever
-    watches the repository. GitHub turns off a scheduled workflow after 60
-    days without repository activity, so the workflow enables itself again
-    every Monday; GitHub does not define that activity, so when the
+    the label `deploy` unless it is open already, and closes it once `/up`
+    answers again. GitHub mails the issue to whoever watches the repository.
+    GitHub turns off a scheduled workflow after 60 days without repository
+    activity, so the workflow enables itself again every Monday; when the
     Actions tab ever shows Uptime as disabled, enable it there.
 
 ## Secrets and where they live
@@ -671,10 +633,11 @@ Every file is on the app server unless the row names the OpenBao server.
 Each server keeps the archive it booted from. `sudo tar -df
 /var/lib/opencash-setup/files.tar.* -C /` lists every file that differs from
 it (a server from before #1281 has `files.tar.gz`, a newer one
-`files.tar.xz`; tar reads both). To bring a running server to a newer `root/` or `openbao/root/`, decode
-that version's archive from its cloud-init file, compare it the same way,
-install the changed files, and reload what reads them (`systemctl
-daemon-reload`, nginx, OpenBao); a first-boot script never runs twice.
+`files.tar.xz`; tar reads both). To bring a running server to a newer `root/`
+or `openbao/root/`, decode that version's archive from its cloud-init file,
+compare it the same way, install the changed files, and reload what reads
+them (`systemctl daemon-reload`, nginx, OpenBao); a first-boot script never
+runs twice.
 
 ### The nginx logs on a server from before it (#662, #682)
 
@@ -702,10 +665,8 @@ kept.
 
 The error log keeps the full request line, query string included, when nginx
 cannot reach the app (nginx has no format for error lines). That is accepted
-(#682): upstream errors are needed to diagnose an outage, a token lands there
-only while the app is down, the OIDC code is single-use and expires in
-minutes, and only `root` and `adm` read the log, who can already read far more
-on this server.
+(#682): a token lands there only while the app is down, the OIDC code is
+single-use and expires in minutes, and only `root` and `adm` read the log.
 
 ### ClamAV on a server from before it (#1052)
 
@@ -734,10 +695,9 @@ systemctl show -p MemoryCurrent clamav-daemon.service
 ```
 
 The `grep` shows `LocalSocketGroup opencash`, `LocalSocketMode 660` and
-`StreamMaxLength 40M`. The last line gives clamd's memory with the signatures loaded; record it in
-"What runs where". clamd loads a second copy of the signatures while it
-reloads them (`ConcurrentDatabaseReload`, `clamd.conf(5)`), so the peak is
-about twice that.
+`StreamMaxLength 40M`. The last line gives clamd's memory with the signatures
+loaded; record it in "What runs where". The peak while it reloads them is
+about twice that (`ConcurrentDatabaseReload`, `clamd.conf(5)`).
 
 ### The admin dashboard on a server from before it (#366)
 
@@ -812,14 +772,17 @@ because the session cookie is now `__Host-` on the app's host.
 Change the addresses registered at the providers to `app.opencash.nl`:
 
 - Mollie Connect app: redirect URL `https://app.opencash.nl/integrations/mollie/callback`.
-- Ponto Connect, the live product only, once Isabel approves it; never the
-  sandbox: redirect URI `https://app.opencash.nl/integrations/ponto/callback`,
-  webhook `https://app.opencash.nl/api/webhooks/ponto` with the events
+- Ponto Connect, the live product only, once Isabel approves it: redirect URI
+  `https://app.opencash.nl/integrations/ponto/callback` and webhook
+  `https://app.opencash.nl/api/webhooks/ponto` with the events
   `pontoConnect.account.detailsUpdated`, `account.reauthorized`,
   `account.transactionsCreated`, `account.transactionsUpdated`,
   `integration.accountAdded`, `integration.accountRevoked`,
   `integration.created`, `integration.revoked`, `organization.blocked` and
-  `organization.unblocked`.
+  `organization.unblocked` (not the pending, `paymentRequest` or
+  synchronization events). The sandbox product never holds a production
+  address and has no webhook, because Ponto needs https and the local app
+  runs on http.
 - A Congressus demo app that signs in to production: redirect URI
   `https://app.opencash.nl/sign-in/issuer/callback`.
 
@@ -861,22 +824,13 @@ Change the addresses registered at the providers to `app.opencash.nl`:
 
   A failed `pg_restore` leaves no half-restored database behind and the live
   one untouched: remove `opencash_restored` and start the services again. The
-  migrate step brings a backup taken before the running version's
-  migrations up to that version, as `opencash-deploy` does. A restore with
-  `pg_restore --clean` into the live database would keep every table a
-  later migration made, so the next migration would fail. When the app
-  works, remove the old database with
-  `runuser -u postgres -- dropdb opencash_replaced`.
-
-  When the server itself survived, take the files from
-  `/var/backups/opencash/<time>/` instead of the bucket. This procedure was
-  drilled on 2026-12-17 in an Ubuntu 26.04 container with PostgreSQL 18, on
-  a synthetic database whose live copy had a migration and a table more than
-  the backup, while a client held a lock: the restored database matched the
-  backup in its migrations, rows, grants, row-level security, policies,
-  triggers and functions, and kept the `CONNECT` grants; a truncated dump
-  failed and left the live database as it was. The bucket download and the
-  `systemctl` and `systemd-run` lines did not run in the container.
+  migrate step brings a backup taken before the running version's migrations
+  up to that version, as `opencash-deploy` does. Never restore with
+  `pg_restore --clean` into the live database: it keeps every table a later
+  migration made, so the next migration fails. When the app works, remove the
+  old database with `runuser -u postgres -- dropdb opencash_replaced`. When
+  the server itself survived, take the files from
+  `/var/backups/opencash/<time>/` instead of the bucket.
 - **The files:** as root, with `<time>` the same backup as the database, while
   the services are stopped as above. `opencash-restore-files` (in this
   directory; copy it to `/root/` first) fetches each object the set's
@@ -911,94 +865,105 @@ Change the addresses registered at the providers to `app.opencash.nl`:
 
 ## Not tested
 
-`scripts/checks/cloud-init.sh` checks that both files parse, stay within
-28 KiB, that each archive holds its tree byte for byte under the sha256 its
-`runcmd` checks, and that every script passes shellcheck;
-`scripts/checks/openbao-watch.sh` runs the watch on synthetic audit lines,
-a rotation included; `scripts/checks/deploy.sh` runs
+**In CI:** `scripts/checks/cloud-init.sh` checks that both files parse, stay
+within 28 KiB, that each archive holds its tree byte for byte under the sha256
+its `runcmd` checks, and that every script passes shellcheck; `cloud-init
+schema` of the Ubuntu 26.04 archive, in a container pinned by digest, checks
+both packed files. `scripts/checks/openbao-watch.sh` runs the watch on
+synthetic audit lines, a rotation included. `scripts/checks/deploy.sh` runs
 `opencash-deploy` on synthetic releases with stubbed downloads, gh and units:
 a first and a newer deploy, a refused return past a migration, a return to a
 release with the same migrations, a release that does not answer, a sha256
 mismatch, an edited migration refused with data and rebuilt on an empty
-database, a return past a migration rebuilt on an empty database, and a
-server without `schema.sha256` refused with data. `tests/it/database.rs` pins the `migrate:status` line the refusal
-reads. CI also runs `cloud-init schema` on both
-packed files, with the cloud-init of the Ubuntu 26.04 archive in a container
-pinned by digest. In an Ubuntu 26.04 Arm64 container, with `systemctl` and
-`ufw` replaced by stubs, these ran on 2026-12-17, when one server held
-everything:
+database, a return past a migration rebuilt on an empty database, and a server
+without `schema.sha256` refused with data; `tests/it/database.rs` pins the
+`migrate:status` line the refusal reads. `tests/it/backup.rs` runs
+`open-document.mjs` on a document the app sealed, with the data key Transit
+unwraps, and checks that another vereniging's key, another row, another file
+and a changed byte fail. `scripts/checks/backup-files.sh` runs
+`opencash-backup-files` and `opencash-restore-files` against a stub `aws` that
+keeps the bucket in a folder.
 
-- `opencash-first-boot` from start to end, with the real OpenBao and gh
+**In an Ubuntu 26.04 Arm64 container, 2026-12-17** (one server then, with
+`systemctl` and `ufw` stubbed):
+
+- `opencash-first-boot` from start to end with the real OpenBao and gh
   packages; `sshd -t`, `visudo -c` and `systemd-analyze verify` on the
   written files;
-- PostgreSQL: a client offering X25519MLKEM768 got it, the certificate
-  verified for `localhost`, TLS 1.2 refused, the app's `DATABASE_URL` signed
-  in over TLS;
+- PostgreSQL: X25519MLKEM768 for a client offering it, the certificate
+  verified for `localhost`, TLS 1.2 refused, `DATABASE_URL` signed in over TLS;
 - OpenBao: X25519MLKEM768 on 127.0.0.1:8200, TLS 1.2 refused, the owner
   steps of step 10, a raft snapshot with the backup token, the audit log;
 - nginx with a self-signed certificate in the Let's Encrypt path:
-  X25519MLKEM768 negotiated, X25519 still served, TLS 1.2 refused, an
-  unknown name refused, `www` and port 80 redirected to the apex, the ACME
-  path served;
-- `opencash-deploy` through `sudo` as `deploy`, with stubbed downloads, gh
-  and units: a deploy, a newer deploy, a failed start that went back, a
-  deploy of an earlier version, and refusals of a wrong token, a sha256
-  mismatch, a missing release, an injected command and a missing token;
-- `opencash-backup` with a stub in place of `aws` that checked each
-  Content-MD5: three objects per run, AES-256 OCB packets, the dump
-  decrypted and read by `pg_restore`;
-  `opencash-alert` building its mail for a stub `curl`.
-- `opencash-backup-check` on macOS bash against an empty folder, a fresh
-  run and one older than 26 hours (fails, passes, fails).
-- `opencash-backup` with the canary and `opencash-restore-test`, against
-  PostgreSQL 18, the OpenBao 2.7.3 package and a stub in place of `aws`: a
-  restore of a seeded schema that passed and left no folder, process or
-  audit line behind, and refusals of a set that failed its `SHA256SUMS` and
-  of a canary that decrypted to other text, each cleaned up; `backup-check`
-  failing on a restore stamp 40 days old.
+  X25519MLKEM768 negotiated, X25519 still served, TLS 1.2 refused, an unknown
+  name refused, `www` and port 80 redirected to the apex, the ACME path served;
+- `opencash-deploy` through `sudo` as `deploy` with stubs: a deploy, a newer
+  deploy, a failed start that went back, an earlier version, and refusals of a
+  wrong token, a sha256 mismatch, a missing release, an injected command and a
+  missing token;
+- `opencash-backup` with a stub `aws` that checked each Content-MD5: three
+  objects per run, AES-256 OCB packets, the dump read by `pg_restore`;
+  `opencash-alert` building its mail for a stub `curl`;
+- `opencash-backup-check` on macOS bash against an empty folder, a fresh run
+  and one older than 26 hours (fails, passes, fails);
+- `opencash-backup` with the canary and `opencash-restore-test` against
+  PostgreSQL 18, the OpenBao 2.7.3 package and a stub `aws`: a passing restore
+  of a seeded schema that left no folder, process or audit line behind, and
+  refusals of a set that failed its `SHA256SUMS` and of a canary that
+  decrypted to other text, each cleaned up; `backup-check` failing on a
+  restore stamp 40 days old;
+- the database restore of "Restore" with PostgreSQL 18, on a synthetic
+  database whose live copy had a migration and a table more than the backup,
+  while a client held a lock: the restored database matched the backup in its
+  migrations, rows, grants, row-level security, policies, triggers and
+  functions, and kept the `CONNECT` grants; a truncated dump failed and left
+  the live database as it was. The bucket download and the `systemctl` and
+  `systemd-run` lines did not run.
 
-Ran on the production server on 2026-12-17: the deploy of v0.1.0 through
-the Deploy workflow, with `gh attestation verify` accepting the release's
-build provenance, and an OpenBao restore from a backup.
+**On macOS, 2026-12-19,** against OpenBao 2.7.3 with raft storage, a static
+seal and a certificate under a name-constrained CA made as `opencash-bao-tls`
+makes it:
 
-Ran on 2026-12-19 against OpenBao 2.7.3 on macOS with raft storage, a static
-seal and a certificate under a name-constrained CA made as
-`opencash-bao-tls` makes it: `bao operator init -format=json` answers
-`recovery_keys_b64`; the backup token renews itself, encrypts the canary,
-and takes the snapshot over the HTTP API, and gets 403 on a `sys/` list and
-on a vereniging key;
-the snapshot, the canary's ciphertext and the token sent as a tar to
-`opencash-bao-restore-test` (with macOS tar and no `setpriv`) restored and
-decrypted to the canary's text, a wrong token and a stdin that is no tar
-failed, and no folder or process stayed behind; the move as
-`opencash-bao-migrate` does it (a second instance with the first one's
-static key, a throwaway init, `raft snapshot restore -force`) left it
-unsealed, the old app token renewed, decrypted its old ciphertext and made a
-new key, both root tokens were gone, and a restart unsealed it again; OpenSSL 4.1 negotiated
-X25519MLKEM768 with TLS 1.3. OpenSSL 4.1 and rustls-webpki 0.103.17 accepted
-the certificate for `10.0.0.3` and `127.0.0.1` and refused one for
-`example.com` or `10.0.0.2` under that CA. `opencash-bao-tokens` set the
-three tokens in synthetic files and refused an unknown name, a value that is
-no token and a partial set.
+- `bao operator init -format=json` answers `recovery_keys_b64`;
+- the backup token renews itself, encrypts the canary, takes the snapshot over
+  the HTTP API, and gets 403 on a `sys/` list and on a vereniging key;
+- `opencash-bao-restore-test` (macOS tar, no `setpriv`) restored the snapshot
+  and decrypted the canary; a wrong token and a stdin that is no tar failed;
+  no folder or process stayed behind;
+- the move as `opencash-bao-migrate` does it (a second instance with the first
+  one's static key, a throwaway init, `raft snapshot restore -force`) left it
+  unsealed; the old app token renewed, decrypted its old ciphertext and made a
+  new key; both root tokens were gone; a restart unsealed it again;
+- OpenSSL 4.1 negotiated X25519MLKEM768 with TLS 1.3; OpenSSL 4.1 and
+  rustls-webpki 0.103.17 accepted the certificate for `10.0.0.3` and
+  `127.0.0.1` and refused one for `example.com` or `10.0.0.2` under that CA;
+- `opencash-bao-tokens` set the three tokens in synthetic files and refused an
+  unknown name, a value that is no token and a partial set.
 
-The files (#1203, #1259): `tests/it/backup.rs` runs `open-document.mjs`
-on a document the app sealed, with the data key Transit unwraps, and checks
-that another vereniging's key, another row, another file and a changed byte
-fail. `scripts/checks/backup-files.sh` runs `opencash-backup-files` and
-`opencash-restore-files` against a stub `aws` that keeps the bucket in a
-folder. The real `aws` against Hetzner, the lifecycle rule on `opencash/`, and
-the files check and document check of `opencash-restore-test` have not run yet;
-the first backup and restore test after the install of "The files in the
-backup on a server from before it" are their first run.
+**On production, 2026-12-17:** the deploy of v0.1.0 through the Deploy
+workflow, with `gh attestation verify` accepting the release's build
+provenance, an OpenBao restore from a backup, and certbot getting the site's
+Let's Encrypt certificate.
 
-Not run anywhere: a real cloud-init boot on Hetzner, either first-boot
-script of the two-server design, the private network and `ufw`'s rule for
-port 8200, `curl --curves X25519MLKEM768` from Ubuntu 26.04 to OpenBao, the
-restore test over SSH between the servers, `opencash-bao-init`, `opencash-bao-migrate` and
-`opencash-backup-new-key` on a server, the audit log's rotation with OpenBao
-reopening it, systemd starting the units and timers and their sandboxing,
-certbot against Let's Encrypt, an upload to Hetzner Object Storage, the
-lifecycle rule on the bucket, a real alert mail, clamd and freshclam with
-their debconf answers and `opencash-clamd-check`, and the Uptime workflow
-against the live site. The move of OpenBao to its own server ran most of them
-on production on 2026-12-20 (#367); a rebuild drill is #1242.
+**On production, 2026-12-20, the move of OpenBao to its own server (#367):**
+the OpenBao server's cloud-init rebuild, with `openbao`,
+`openbao-watch.timer`, `openbao-tls.timer` and unattended-upgrades active; the
+private network, with `ufw` letting only `10.0.0.2` reach port 8200 and 8200
+closed from the internet; a TLS 1.3 handshake from the app server to OpenBao
+on X25519MLKEM768 with the certificate verified; `opencash-bao-migrate`; a
+relay alert mail; `opencash-backup` storing sets in Hetzner Object Storage;
+`opencash-backup-new-key` running clean; and `opencash-restore-test` over SSH
+between the servers. ClamAV was installed on the app server the same day
+(#1052).
+
+**Not run yet:** the files check and the canary document check of
+`opencash-restore-test`, the real `aws` with file objects under `files/`, and
+the lifecycle rule on `opencash/`. The first backup and restore test after
+"The files in the backup on a server from before it" are their first run.
+
+**Not run anywhere:** `opencash-first-boot` in a real cloud-init boot on
+Hetzner, `opencash-bao-init` on a server, the audit log's rotation with
+OpenBao reopening it, the sandboxing of the units,
+`opencash-clamd-check` and the debconf answers in a first boot, and
+the Uptime workflow against the live site. A rebuild drill of the OpenBao
+server on Hetzner is #1242, on hold.

@@ -1,1 +1,0 @@
-- Koppelingen has a card Recommand (Peppol) in a new group Facturen: a vereniging with a KvK number or btw-id links its own Recommand team, and OpenCash fetches the e-invoices it receives over Peppol every day, at once on a webhook or when the penningmeester chooses Nu ophalen, into Documenten and Te verwerken as an uploaded e-invoice. Each Peppol document is kept once.

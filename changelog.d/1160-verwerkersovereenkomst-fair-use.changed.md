@@ -1,1 +1,0 @@
-- Artikel 15 of the verwerkersovereenkomst now also says that the team, after contacting the bestuur, may remove files that do not belong to the administration, so it matches artikel 5 of the gebruiksvoorwaarden.

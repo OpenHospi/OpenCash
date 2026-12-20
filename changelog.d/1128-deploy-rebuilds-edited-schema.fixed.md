@@ -1,1 +1,0 @@
-- A deploy now notices an edited migration: each release carries `migrations.sha256`, and `opencash-deploy` rebuilds the schema of a database without verenigingen, users, journal entries, documents or signups, and refuses the release when any of those holds a row.

@@ -1,1 +1,0 @@
-- OpenCash now draws the pages of a PDF when you view them and stores only the PDF, which takes about 40% less storage. The Documenten list shows the file type instead of a small picture; click the name to see the pages.

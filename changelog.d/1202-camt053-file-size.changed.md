@@ -1,1 +1,0 @@
-- A camt.053 file is now at most 16 MB, enough for a year of daily statements of one account, and a ZIP file at most 32 MB unpacked. A file in a ZIP file over 16 MB is refused with a message that names the limit.
