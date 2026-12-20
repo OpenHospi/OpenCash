@@ -1,0 +1,1 @@
+- Te verwerken sets the books against the balance Ponto reports for an account, which it never showed because OpenCash read the time of Ponto's synchronization from the wrong place.

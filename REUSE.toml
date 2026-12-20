@@ -280,6 +280,18 @@ SPDX-FileCopyrightText = "HashiCorp, Inc. and the OpenBao contributors"
 SPDX-License-Identifier = "MPL-2.0"
 
 [[annotations]]
+path = "docs/specs/clamav-docs/clamav/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Cisco Systems, Inc. and the ClamAV contributors"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+path = "docs/specs/clamav-docs/clamav-documentation/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Cisco Systems, Inc."
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
 path = "docs/specs/hetzner-deploy-action/**"
 precedence = "override"
 SPDX-FileCopyrightText = "Vernum Projecten B.V."
@@ -298,6 +310,7 @@ path = [
   "docs/specs/wetten-overheid/PROVENANCE.md",
   "docs/specs/openbao-docs/PROVENANCE.md",
   "docs/specs/hetzner-deploy-action/PROVENANCE.md",
+  "docs/specs/clamav-docs/PROVENANCE.md",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "OpenHospi"

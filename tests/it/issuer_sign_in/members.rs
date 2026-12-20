@@ -6,7 +6,7 @@
 //! no invitation mail; leaving the chosen statuses or the switch "Leden mogen inloggen en
 //! declaraties indienen" ends that access, and a role holder always signs in.
 
-use app::models::{Admission, CongressusMemberSync, Relatie, RelatieKind};
+use app::models::{Admission, CongressusMemberChange, CongressusMemberSync, Relatie, RelatieKind};
 
 use super::*;
 
@@ -19,7 +19,7 @@ fn page(data: Value) -> Value {
 
 /// A member of status `status` from 2025-09-01, with a synthetic IBAN.
 fn member(id: i64, first: &str, email: Option<&str>, status: i64) -> Value {
-    let membership = json!({ "status_id": status, "name": "Lid", "member_from": "2025-09-01", "member_to": null, "archived": false, "deceased": false });
+    let membership = json!({ "status_id": status, "name": "Lid", "member_from": "2025-09-01", "member_to": null, "archived": status == 3, "deceased": false });
     json!({
         "id": id, "username": format!("L{id}"), "first_name": first, "primary_last_name_main": "Synthetisch",
         "email": email, "bank_account": { "iban": "NL91 ABNA 0417 1643 00" },
@@ -30,8 +30,8 @@ fn member(id: i64, first: &str, email: Option<&str>, status: i64) -> Value {
 /// The members Congressus lists, which a test changes between syncs.
 type Listed = Arc<Mutex<Vec<Value>>>;
 
-/// Fakes the issuer and Congressus: statuses Lid (1), Reünist (2) and the archived Oud-lid (3), and
-/// the members `listed` holds for any status filter.
+/// Fakes the issuer and Congressus: statuses Lid (1), Reünist (2) and the archived Oud-lid (3), the
+/// members `listed` holds for any status filter, and each of them by id.
 fn fake(idp: &Idp, listed: &Listed) -> client::HttpFake {
     let members = Arc::clone(listed);
     idp.fake(discovery())
@@ -48,8 +48,21 @@ fn fake(idp: &Idp, listed: &Listed) -> client::HttpFake {
                 { "id": 3, "name": "Oud-lid", "archived": true, "deceased": false },
             ])),
         )
-        .with("api.congressus.nl/v30/members*", move |_: &Request| {
-            client::response().json(page(Value::Array(members.lock().expect("the members").clone())))
+        .with("api.congressus.nl/v30/members*", move |request: &Request| {
+            let members = members.lock().expect("the members");
+            let one = request
+                .url()
+                .split("/v30/members/")
+                .nth(1)
+                .and_then(|rest| rest.split(['?', '/']).next())
+                .and_then(|id| id.parse::<i64>().ok());
+            match one {
+                Some(id) => match members.iter().find(|member| member["id"] == id) {
+                    Some(member) => client::response().json(member.clone()),
+                    None => client::response().status(404).json(json!({ "message": "Not found" })),
+                },
+                None => client::response().json(page(Value::Array(members.clone()))),
+            }
         })
 }
 
@@ -490,6 +503,154 @@ async fn a_member_s_first_declaratie_names_the_synced_relatie(app: Application) 
 
     assert_eq!(named, synced.id);
     assert_eq!(a.scope(async || Relatie::query().count().await).await?, before);
+
+    Ok(())
+}
+
+// NOTE: #1054 (owner, 2026-12-19): a member webhook call reads only the member it names, with one
+// request, and keeps or ends that member's access as the full sync would.
+#[laravel::test]
+async fn a_member_change_reads_that_member_only(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![
+        member(31, "Anna", Some("anna@example.test"), 1),
+        member(33, "Cas", Some("cas@example.test"), 1),
+    ]);
+    let http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    let is_congressus = |request: &Request| request.url().contains("api.congressus.nl");
+    let before = http
+        .recorded()
+        .iter()
+        .filter(|(request, _)| is_congressus(request))
+        .count();
+
+    members.lock().expect("the members")[0] = member(31, "Annabel", Some("anna@example.test"), 2);
+    CongressusMemberChange::run(a, 31).await?;
+
+    let read: Vec<String> = http
+        .recorded()
+        .iter()
+        .filter(|(request, _)| is_congressus(request))
+        .skip(before)
+        .map(|(request, _)| request.url().to_owned())
+        .collect();
+    assert_eq!(read.len(), 1, "one request: {read:?}");
+    assert!(read[0].contains("/v30/members/31"));
+    let anna = relatie(a, 31).await?.expect("Anna's relatie");
+    assert_eq!(
+        a.scope(async || anna.decrypt_name().await).await?,
+        "Annabel Synthetisch"
+    );
+    assert!(!anna.inactive);
+
+    // Into the archived status: Anna leaves, Cas stays.
+    members.lock().expect("the members")[0] = member(31, "Annabel", Some("anna@example.test"), 3);
+    CongressusMemberChange::run(a, 31).await?;
+    assert!(synced(a, 31).await?.expect("Anna stays a user").left_at.is_some());
+    assert!(relatie(a, 31).await?.expect("Anna's relatie stays").inactive);
+    assert!(synced(a, 33).await?.expect("Cas").left_at.is_none());
+    assert!(!relatie(a, 33).await?.expect("Cas").inactive);
+
+    // Back in a status that counts, back in.
+    members.lock().expect("the members")[0] = member(31, "Annabel", Some("anna@example.test"), 1);
+    CongressusMemberChange::run(a, 31).await?;
+    assert!(synced(a, 31).await?.expect("Anna").left_at.is_none());
+
+    // Removed from Congressus: Congressus answers 404 and Cas leaves.
+    members.lock().expect("the members").retain(|member| member["id"] != 33);
+    CongressusMemberChange::run(a, 33).await?;
+    assert!(synced(a, 33).await?.expect("Cas stays a user").left_at.is_some());
+    assert!(relatie(a, 33).await?.expect("Cas's relatie stays").inactive);
+    assert!(synced(a, 31).await?.expect("Anna").left_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_member_change_keeps_to_the_chosen_statuses(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 2)]);
+    let _http = fake(&idp, &members);
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    sync(a).await?;
+    assert!(synced(a, 31).await?.expect("Anna").left_at.is_none());
+    // The full sync the change of settings queues stays on the fake queue.
+    let _queue = queue::fake();
+    as_user(
+        app.put(MEMBERS).json(json!({ "sign_in": true, "statuses": [1] })),
+        a,
+        &pen,
+    )
+    .await
+    .assert_redirect_to("/settings/koppelingen/congressus");
+    assert!(synced(a, 31).await?.expect("Anna").left_at.is_none());
+
+    CongressusMemberChange::run(a, 31).await?;
+
+    assert!(synced(a, 31).await?.expect("Anna stays a user").left_at.is_some());
+    assert!(relatie(a, 31).await?.expect("Anna's relatie").inactive);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_member_change_keeps_to_its_own_vereniging(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let members = listed(vec![member(31, "Anna", Some("anna@example.test"), 1)]);
+    let _http = fake(&idp, &members);
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let (c, _) = vereniging(&app, "C").await?;
+    connected(&app, a, &pen_a).await;
+    connected(&app, b, &pen_b).await;
+    sync(a).await?;
+    sync(b).await?;
+    let before = users(c).await?;
+
+    members.lock().expect("the members").clear();
+    CongressusMemberChange::run(a, 31).await?;
+    // A vereniging without a key reads nothing and keeps nothing.
+    CongressusMemberChange::run(c, 31).await?;
+
+    assert!(synced(a, 31).await?.expect("Anna in A").left_at.is_some());
+    assert!(synced(b, 31).await?.expect("Anna in B").left_at.is_none());
+    assert!(!relatie(b, 31).await?.expect("Anna's relatie in B").inactive);
+    assert!(relatie(c, 31).await?.is_none());
+    assert_eq!(users(c).await?, before);
+
+    Ok(())
+}
+
+// NOTE: #1054: the member sync runs in the vereniging's night slot, never all at midnight.
+#[laravel::test]
+async fn the_member_sync_is_queued_in_the_night_slot(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = fake(&idp, &listed(Vec::new()));
+    let (a, pen) = vereniging(&app, "A").await?;
+    connected(&app, a, &pen).await;
+    let queue = queue::fake();
+    let slot = app::congressus::night_slot(a);
+
+    for hour in (0..24).filter(|hour| *hour != 1 + slot / 60) {
+        app.travel_to(
+            app::models::today()?
+                .tomorrow()?
+                .at(i8::try_from(hour)?, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        CongressusMemberSync::dispatch_due().await?;
+    }
+    queue.assert_not_pushed::<CongressusMemberSync>();
+    crate::congressus_sync::at_night_slot(&app, a)?;
+    CongressusMemberSync::dispatch_due().await?;
+
+    queue.assert_pushed_where::<CongressusMemberSync>(|job| {
+        job.vereniging == a && job.queue() == "congressus" && job.delay() == (slot % 60).minutes()
+    });
 
     Ok(())
 }

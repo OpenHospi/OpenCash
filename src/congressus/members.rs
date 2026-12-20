@@ -28,6 +28,22 @@ pub struct Member {
     pub username: Option<String>,
     pub email: Option<String>,
     pub iban: Option<String>,
+    /// The member's current status, if Congressus states one.
+    pub status: Option<MemberStatus>,
+    /// Whether Congressus removed the member.
+    pub deleted: bool,
+}
+
+/// The current status of a member, with the flags of the status itself.
+// NOTE: Congressus API v30 OpenAPI, schema `MembershipStatus`: `status_id`, and `archived` and
+// `deceased` of the status.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemberStatus {
+    pub status_id: i64,
+    #[serde(default)]
+    pub archived: bool,
+    #[serde(default)]
+    pub deceased: bool,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +77,10 @@ struct WireMember {
     email: Option<String>,
     #[serde(default)]
     bank_account: Option<WireBankAccount>,
+    #[serde(default)]
+    status: Option<MemberStatus>,
+    #[serde(default)]
+    deleted: bool,
 }
 
 impl From<WireMember> for Member {
@@ -102,6 +122,8 @@ impl From<WireMember> for Member {
             username,
             email: filled(wire.email),
             iban: filled(wire.bank_account.and_then(|account| account.iban)),
+            status: wire.status,
+            deleted: wire.deleted,
         }
     }
 }

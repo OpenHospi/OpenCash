@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use app::config::services::OpenBao;
 use app::congressus::Congressus;
 use app::congressus::webhooks::signed;
-use app::models::{CongressusMemberSync, CongressusWebhook, VerenigingId};
+use app::models::{CongressusMemberChange, CongressusMemberSync, CongressusWebhook, VerenigingId};
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
 use laravel::model::create;
@@ -67,10 +67,14 @@ fn signature(timestamp: i64, body: &str) -> String {
 }
 
 async fn call(app: &Application, path: &str, signed: Option<(i64, String)>) -> TestResponse {
+    call_with(app, path, signed, BODY).await
+}
+
+async fn call_with(app: &Application, path: &str, signed: Option<(i64, String)>, body: &str) -> TestResponse {
     let request = app
         .post(path)
         .header("content-type", "application/json")
-        .body(BODY.to_owned());
+        .body(body.to_owned());
     match signed {
         Some((timestamp, signature)) => {
             request
@@ -243,13 +247,17 @@ async fn only_a_signed_recent_call_queues_the_member_sync(app: Application) -> l
     )
     .await
     .assert_status(401);
+    queue.assert_not_pushed::<CongressusMemberChange>();
     queue.assert_not_pushed::<CongressusMemberSync>();
 
     call(&app, &hook, Some((now(), signature(now(), BODY))))
         .await
         .assert_ok();
-    queue.assert_pushed_where::<CongressusMemberSync>(|job| job.job().vereniging == cast.id);
-    queue.assert_not_pushed_where::<CongressusMemberSync>(|job| job.job().vereniging == other.id);
+    queue.assert_pushed_where::<CongressusMemberChange>(|job| {
+        job.job().vereniging == cast.id && job.job().member == 702
+    });
+    queue.assert_not_pushed_where::<CongressusMemberChange>(|job| job.job().vereniging == other.id);
+    queue.assert_not_pushed::<CongressusMemberSync>();
 
     Ok(())
 }
@@ -287,6 +295,7 @@ async fn a_call_while_the_registration_runs_is_answered_and_queues_nothing(app: 
     call(&app, &format!("/api/webhooks/congressus/{token}"), None)
         .await
         .assert_ok();
+    queue.assert_not_pushed::<CongressusMemberChange>();
     queue.assert_not_pushed::<CongressusMemberSync>();
 
     Ok(())
@@ -309,6 +318,39 @@ async fn removing_the_key_deletes_the_webhooks(app: Application) -> laravel::Res
     http.assert_sent(|request: &Request| {
         request.method() == Method::DELETE && request.url().ends_with("/v30/webhooks/901")
     });
+
+    Ok(())
+}
+
+// NOTE: #1054: a member call reads each member it names, up to `ONE_BY_ONE`; a call naming more, or
+// none, starts the full member sync, which reads a page of members per request.
+#[laravel::test]
+async fn a_member_call_naming_many_members_starts_the_full_sync(app: Application) -> laravel::Result<()> {
+    let urls = Arc::new(Mutex::new(Vec::new()));
+    let _http = congressus(Some(SECRET), Arc::clone(&urls));
+    let cast = Cast::new(&app, "A").await?;
+    connected(&app, &cast).await?;
+    let member_hook = path(&urls.lock().expect("the URLs")[0]);
+    let queue = queue::fake();
+    let body = |ids: Vec<i64>| {
+        let data: Vec<Value> = ids.into_iter().map(|id| json!({ "id": id })).collect();
+        json!({ "webhook_id": 900, "webhook_event": "member", "webhook_event_trigger": "member_updated", "created": "2026-12-18T12:00:00", "data": data }).to_string()
+    };
+    let send = async |body: String| {
+        let at = now();
+        call_with(&app, &member_hook, Some((at, signature(at, &body))), &body)
+            .await
+            .assert_ok();
+    };
+
+    send(body(vec![41, 42, 41])).await;
+    queue.assert_pushed_times::<CongressusMemberChange>(2);
+    queue.assert_not_pushed::<CongressusMemberSync>();
+
+    send(body((1..=11).collect())).await;
+    send(json!({ "webhook_id": 900, "data": [] }).to_string()).await;
+    queue.assert_pushed_times::<CongressusMemberChange>(2);
+    queue.assert_pushed_times::<CongressusMemberSync>(2);
 
     Ok(())
 }

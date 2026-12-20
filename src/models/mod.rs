@@ -105,7 +105,7 @@ pub use congressus_collection::{
 };
 pub use congressus_invoice::{CongressusInvoice, CongressusInvoiceId, CongressusSync, RefusedInvoice, SyncOutcome};
 pub use congressus_key::CongressusKey;
-pub use congressus_member_sync::CongressusMemberSync;
+pub use congressus_member_sync::{CongressusMemberChange, CongressusMemberSync};
 pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
     Skipping, WriteOff, receivables,
@@ -176,7 +176,8 @@ pub use signup::{
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
 pub use user::{
-    Admission, CONGRESSUS_MEMBER_INDEX, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId, Users,
+    Admission, CONGRESSUS_MEMBER_INDEX, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId,
+    Users,
 };
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,

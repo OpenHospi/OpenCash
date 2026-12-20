@@ -95,11 +95,12 @@ fn schedule(schedule: &mut Schedule) {
         .name("congressus-sync")
         .hourly()
         .without_overlapping_for(1.hours());
-    // NOTE: decision on #995 (owner, 2026-12-19): the members sync daily and on the member webhooks.
+    // NOTE: decision on #995 (owner, 2026-12-19): the members sync daily and on the member webhooks;
+    // #1054: each vereniging in its own night slot.
     schedule
-        .call(CongressusMemberSync::dispatch_all)
+        .call(CongressusMemberSync::dispatch_due)
         .name("congressus-member-sync")
-        .daily()
+        .hourly()
         .without_overlapping_for(1.hours());
     // NOTE: decision of 2026-12-19 on #181: one mail to the penningmeester 7 days before the bank's
     // consent ends.

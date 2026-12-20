@@ -23,4 +23,10 @@ if [[ -n "${CI:-}" ]]; then
 else
   cargo run --locked --quiet -- migrate:fresh --database migrations
 fi
-exec cargo run --locked --quiet
+# The uploads are scanned (ARCHITECTURE 4.10); a stand-in answers for clamd and stops with the server.
+CLAMD_SOCKET="/tmp/opencash-e2e-clamd-$$.sock"
+export CLAMD_SOCKET
+node scripts/e2e/fake-clamd.mjs "$CLAMD_SOCKET" &
+clamd=$!
+trap 'kill "$clamd"; rm -f "$CLAMD_SOCKET"' EXIT
+cargo run --locked --quiet

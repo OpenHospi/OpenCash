@@ -13,6 +13,7 @@ use serde_json::json;
 
 use crate::http::handlers::te_verwerken;
 use crate::models::{BankError, BankStatement, MAX_UPLOAD_BYTES, User};
+use crate::scan;
 
 // The validation attribute takes a literal only.
 const _: () = assert!(MAX_UPLOAD_BYTES == 10240 * 1024);
@@ -47,6 +48,9 @@ pub async fn store(
         invalid!(file => "bankKind");
     }
     let bytes = upload.file.bytes().await?;
+    if let Err(scan) = scan::check(&bytes).await {
+        invalid!(file => scan.message());
+    }
     match BankStatement::import(&user, bytes, zip).await {
         Ok(imported) => {
             if let Some(from) = imported.ponto_from {

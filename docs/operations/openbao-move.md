@@ -42,10 +42,8 @@ the checks and the restart. No Deploy run and no approval are needed.
 
 Run it from a checkout of `main` that holds `deploy/hetzner/openbao/`, with
 the `hcloud` context `opencash` active, and with `jq`, `yq` and `nc` on your
-machine, and the key `opencash` loaded in your SSH agent (`ssh-add -l`
-lists it): step 7 forwards the agent to the app server for one command, so
-the app server can reach `admin@10.0.0.3` with it. `ssh opencash` signs in
-as `admin` on the app server. Add the OpenBao server to `~/.ssh/config`:
+machine. `ssh opencash` signs in as `admin` on the app server. Add the
+OpenBao server to `~/.ssh/config`:
 
 ```text
 Host opencash-openbao
@@ -88,7 +86,7 @@ server lets only `10.0.0.2` reach port 8200 (step 4).
 Check:
 
 ```sh
-hcloud network describe opencash -o json | jq -c '[.servers[]] | length, (.subnets[] | {ip_range, network_zone, gateway})'
+hcloud network describe opencash -o json | jq -c '(.servers | length), (.subnets[] | {ip_range, network_zone, gateway})'
 ssh opencash 'ip -4 -o addr show | grep -o " 10\.0\.0\.2/[0-9]*"'
 ```
 
@@ -323,13 +321,16 @@ Check:
 ```sh
 ssh opencash-openbao 'systemctl is-active openbao openbao-watch.timer openbao-tls.timer unattended-upgrades
   sudo ufw status | grep -E "^(22|10\.0\.0\.3 8200)"
-  bao status -format=json | jq -c "{initialized, sealed}"
+  bash -lc "bao status -format=json | jq -c \"{initialized, sealed}\""
+  ss -Htln "sport = :8200" | awk "{print \$4}"
   ip -4 -o addr show | grep -o " 10\.0\.0\.3/[0-9]*"'
 nc -vz -w 5 168.119.158.197 8200
 ```
 
 Expected: `active` four times; a `22/tcp LIMIT` line and a
-`10.0.0.3 8200/tcp ALLOW 10.0.0.2` line; `{"initialized":false,"sealed":true}`;
+`10.0.0.3 8200/tcp ALLOW 10.0.0.2` line; `{"initialized":false,"sealed":true}`
+(`bao status` runs in a login shell, because `/etc/profile.d` sets
+`BAO_ADDR`); `10.0.0.3:8200` as the only listener on port 8200;
 ` 10.0.0.3/32`; and `nc` fails (a timeout), because the firewall lets only
 SSH in.
 
@@ -430,9 +431,12 @@ SH
 Expected: `/root/openbao-move/openbao.snap` with some tens of kilobytes and
 `/root/openbao-move/unseal-1.key 32`.
 
-Send both from the app server to the OpenBao server over the private
-network, server to server: the app server pipes them as root into `ssh`
-as `admin`, with your agent forwarded for this one command. On the OpenBao
+Send both from the app server to the OpenBao server: the app server writes
+them as a tar stream to its SSH session with you, and your machine pipes
+that stream into its SSH session with the OpenBao server. The stream passes
+your machine encrypted on both legs, and is neither stored nor shown there.
+The app server's `sshd` refuses agent forwarding (`AllowAgentForwarding
+no`), so it cannot sign in to the OpenBao server itself. On the OpenBao
 server `opencash-bao-migrate` puts the old unseal key in place, initialises
 OpenBao once to get a token that may restore, and restores the snapshot over
 it with `-force` (OpenBao docs, `operator raft snapshot restore`). The
@@ -440,8 +444,8 @@ throwaway root token and recovery key it gets are never printed and are
 gone after the restore; the old instance's own come across.
 
 ```sh
-ssh -A opencash 'sudo tar -c -C /root/openbao-move unseal-1.key openbao.snap |
-  ssh -o BatchMode=yes -o StrictHostKeyChecking=yes admin@10.0.0.3 sudo opencash-bao-migrate'
+ssh opencash 'sudo tar -c -C /root/openbao-move unseal-1.key openbao.snap' |
+  ssh opencash-openbao 'sudo opencash-bao-migrate'
 ssh opencash 'sudo shred -u /root/openbao-move/unseal-1.key /root/openbao-move/openbao.snap && sudo rmdir /root/openbao-move'
 ```
 

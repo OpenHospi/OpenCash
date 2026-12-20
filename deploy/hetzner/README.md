@@ -44,12 +44,15 @@ Nuremberg (NBG1).
 | `opencash-ssr.service` | `node bootstrap/ssr/app.js` of the release, Ubuntu's `nodejs`: renders the first page of a visit for the app (`INERTIA_SSR=true`); without it the app renders on the client | 127.0.0.1:13714 |
 | `opencash-schedule.timer` | `opencash schedule:run` every minute | none |
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
+| clamd (`clamav-daemon`) | Ubuntu package, ClamAV 1.5.5: scans every upload the app keeps, before it is read, encrypted and stored (`docs/ARCHITECTURE.md` 4.10); `StreamMaxLength 40M`, the socket only for the group `opencash` (mode 660), both set by cloud-init's debconf answers | `/run/clamav/clamd.ctl` |
+| `clamav-freshclam.service` | `freshclam` as a daemon: fetches the signatures from the ClamAV mirrors 24 times a day and tells clamd to reload them | none |
+| `clamd-check.timer` | `opencash-clamd-check` every 15 minutes: fails when clamd does not answer a ping or no signature update landed in the last 48 hours | none |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
 | `backup-new-key.timer` | `opencash-backup-new-key` every five minutes: starts `backup.service` when the database holds a vereniging the last backup did not, so its Transit key is in a backup within minutes | none |
 | `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours, no restore test passed in the last 35 days, or the disk is fuller than 70% | none |
 | `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster here and a throwaway OpenBao on the OpenBao server, checks them, removes both | none |
 | `key-deletion.timer` | `opencash vereniging:delete-departed` at 03:30, as its own user `opencash-keys` with the only OpenBao token that deletes a key (`/etc/opencash/key-deletion.env`): deletes each vereniging that left, its key first, at most three a day | none |
-| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-new-key`, `backup-check`, `restore-test`, `key-deletion` or an `opencash-*` unit fails | none |
+| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-new-key`, `backup-check`, `restore-test`, `key-deletion`, `clamav-daemon`, `clamav-freshclam`, `clamd-check` or an `opencash-*` unit fails | none |
 | logrotate | rotates `/var/log/nginx/*.log` every day and deletes them after 14 days, nginx reopens them on USR1 | none |
 | journald | keeps the logs of every service at most a year (`/etc/systemd/journald.conf.d/opencash.conf`), as the privacy statement says | none |
 | `localhost-tls.timer` | renews PostgreSQL's localhost certificate | none |
@@ -631,6 +634,38 @@ only while the app is down, the OIDC code is single-use and expires in
 minutes, and only `root` and `adm` read the log, who can already read far more
 on this server.
 
+### ClamAV on a server from before it (#1052)
+
+A server whose first boot predates #1052 has no clamd, and the app refuses
+every upload it keeps until one answers. Once, as `admin`, from the new
+`root/`, before the first deploy of a release with the scan:
+
+```sh
+printf '%s\n' \
+  'clamav-daemon clamav-daemon/LocalSocketGroup string opencash' \
+  'clamav-daemon clamav-daemon/LocalSocketMode string 660' \
+  'clamav-daemon clamav-daemon/StreamMaxLength string 40' | sudo debconf-set-selections
+sudo apt-get install -y clamav-daemon clamav-freshclam clamdscan
+grep -E '^(LocalSocketGroup|LocalSocketMode|StreamMaxLength) ' /etc/clamav/clamd.conf
+r=~/root   # a copy of deploy/hetzner/root/ of the release
+for unit in clamav-daemon clamav-freshclam; do
+  sudo install -D -m 644 "$r/etc/systemd/system/$unit.service.d/opencash.conf" \
+    "/etc/systemd/system/$unit.service.d/opencash.conf"
+done
+sudo install -m 644 "$r"/etc/systemd/system/clamd-check.{service,timer} /etc/systemd/system/
+sudo install -m 755 "$r/usr/local/sbin/opencash-clamd-check" /usr/local/sbin/
+sudo systemctl daemon-reload
+sudo systemctl enable --now clamav-freshclam.service clamav-daemon.socket clamav-daemon.service clamd-check.timer
+sudo /usr/local/sbin/opencash-clamd-check && echo clamd answers
+systemctl show -p MemoryCurrent clamav-daemon.service
+```
+
+The `grep` shows `LocalSocketGroup opencash`, `LocalSocketMode 660` and
+`StreamMaxLength 40M`. The last line gives clamd's memory with the signatures loaded; record it in
+"What runs where". clamd loads a second copy of the signatures while it
+reloads them (`ConcurrentDatabaseReload`, `clamd.conf(5)`), so the peak is
+about twice that.
+
 ### The admin dashboard on a server from before it (#366)
 
 A server whose first boot predates the dashboard has `opencash_admin` without a
@@ -791,6 +826,7 @@ restore test over SSH between the servers, `opencash-bao-init`, `opencash-bao-mi
 `opencash-backup-new-key` on a server, the audit log's rotation with OpenBao
 reopening it, systemd starting the units and timers and their sandboxing,
 certbot against Let's Encrypt, an upload to Hetzner Object Storage, the
-lifecycle rule on the bucket, a real alert mail, and the Uptime workflow
+lifecycle rule on the bucket, a real alert mail, clamd and freshclam with
+their debconf answers and `opencash-clamd-check`, and the Uptime workflow
 against the live site. `docs/operations/openbao-move.md` runs most of them
 on production.

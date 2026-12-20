@@ -19,7 +19,7 @@ use laravel::url;
 use crate::congressus::Congressus;
 use crate::congressus::webhooks::{self, SIGNALS};
 use crate::encryption;
-use crate::models::{CongressusMemberSync, VerenigingId, today};
+use crate::models::{CongressusMemberChange, CongressusMemberSync, VerenigingId, today};
 
 /// Why a webhook could not be registered.
 #[derive(Debug, thiserror::Error, Status)]
@@ -150,8 +150,9 @@ impl CongressusWebhook {
         Ok(())
     }
 
-    /// Checks a call at the URL of `token` against its webhook's signing secret and queues the
-    /// member sync of its vereniging. A webhook whose registration runs answers without acting.
+    /// Checks a call at the URL of `token` against its webhook's signing secret and queues the read
+    /// of the members it names, or the member sync, of its vereniging. A webhook whose registration
+    /// runs answers without acting.
     ///
     /// # Errors
     ///
@@ -198,7 +199,16 @@ impl CongressusWebhook {
             .then_some(())
             .or_abort(401)?;
 
-        CongressusMemberSync { vereniging }.dispatch().await?;
+        // NOTE: Congressus API v30 OpenAPI, "Webhooks": a member call reads the members it names, or
+        // starts the member sync when it names none or too many.
+        match webhooks::named(body) {
+            Some(members) => {
+                for member in members {
+                    CongressusMemberChange { vereniging, member }.dispatch().await?;
+                }
+            }
+            None => CongressusMemberSync { vereniging }.dispatch().await.map(drop)?,
+        }
 
         Ok(())
     }

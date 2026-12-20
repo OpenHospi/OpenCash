@@ -84,6 +84,33 @@ pub fn signed(secret: &[u8], timestamp: &str, signature: &str, body: &[u8], now:
         .is_ok()
 }
 
+/// The most members a call may name for OpenCash to read them one by one; a call naming more
+/// starts the full member sync, which reads a page of members per request.
+pub const ONE_BY_ONE: usize = 10;
+
+/// Returns the ids of the resources a signed call names, when it names between one and
+/// [`ONE_BY_ONE`].
+// NOTE: Congressus API v30, "Webhooks", "Payload": `data` lists the complete resources that
+// triggered the call. Only the ids are used: OpenCash reads each resource from the API.
+#[must_use]
+pub fn named(body: &[u8]) -> Option<Vec<i64>> {
+    #[derive(Deserialize)]
+    struct Call {
+        data: Vec<Named>,
+    }
+    #[derive(Deserialize)]
+    struct Named {
+        id: i64,
+    }
+
+    let call: Call = serde_json::from_slice(body).ok()?;
+    let mut ids: Vec<i64> = call.data.into_iter().map(|named| named.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+
+    (1..=ONE_BY_ONE).contains(&ids.len()).then_some(ids)
+}
+
 fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
 

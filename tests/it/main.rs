@@ -105,6 +105,7 @@ mod rgs_mutatie;
 mod rgs_named;
 mod rgs_versions;
 mod roles;
+mod scan;
 #[allow(dead_code, reason = "the PAdES crate's fixture builder serves its own tests as well")]
 #[path = "../../crates/opencash-pades/tests/it/seal.rs"]
 mod seal;
