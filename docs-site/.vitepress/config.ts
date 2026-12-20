@@ -10,6 +10,8 @@ import mermaid from 'mermaid';
 import type { Plugin } from 'vite';
 import { defineConfig, type DefaultTheme } from 'vitepress';
 
+import { home } from './theme/home';
+
 const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repo = path.dirname(site);
 const github = 'https://github.com/OpenHospi/OpenCash';
@@ -133,6 +135,27 @@ function brandFiles(): Plugin {
             }
         },
     };
+}
+
+/**
+ * Fails the build when a link on the home page leads to a missing page or heading. VitePress checks
+ * the links in Markdown only, and the home page's links live in theme/home.ts.
+ */
+function checkHomeLinks(outDir: string) {
+    const dead = Object.values(home)
+        .flatMap((page) => [...page.questions, ...page.tiles, { link: page.technicalLink }])
+        .map(({ link }) => link)
+        .filter((link) => {
+            const [route, hash] = link.split('#');
+            let html: string;
+            try {
+                html = readFileSync(path.join(outDir, `${route}.html`), 'utf8');
+            } catch {
+                return true;
+            }
+            return hash !== undefined && !html.includes(`id="${hash}"`);
+        });
+    if (dead.length) throw new Error(`The home page links to missing pages or headings: ${dead.join(', ')}`);
 }
 
 const technischSidebar: DefaultTheme.SidebarItem[] = [
@@ -279,7 +302,8 @@ export default defineConfig({
     rewrites: { 'docs-site/:rest*': ':rest*' },
     additionalConfig: {},
     cleanUrls: true,
-    lastUpdated: false,
+    lastUpdated: true,
+    sitemap: { hostname: 'https://docs.opencash.nl' },
     head: [
         ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
         // The brand tokens follow data-theme; this sets it before the first paint from the same
@@ -299,7 +323,15 @@ export default defineConfig({
         publicDir: path.join(site, 'public'),
         plugins: [brandFiles()],
         // A page outside docs-site/ imports Vue from here; the repository root has no Vue.
-        resolve: { alias: [{ find: /^vue($|\/.*)/, replacement: path.join(site, 'node_modules/vue$1') }] },
+        resolve: {
+            alias: [
+                { find: /^vue($|\/.*)/, replacement: path.join(site, 'node_modules/vue$1') },
+                {
+                    find: /^.*\/VPDocFooterLastUpdated\.vue$/,
+                    replacement: path.join(site, '.vitepress/theme/LastUpdated.vue'),
+                },
+            ],
+        },
     },
     markdown: {
         config(md) {
@@ -307,6 +339,9 @@ export default defineConfig({
             md.use(conceptMark);
             md.use(diagrams);
         },
+    },
+    buildEnd(siteConfig) {
+        checkHomeLinks(siteConfig.outDir);
     },
     transformPageData(pageData) {
         if (english.has(pageData.filePath)) {
@@ -334,6 +369,8 @@ export default defineConfig({
                 },
                 outline: { label: 'Op deze pagina', level: [2, 3] },
                 docFooter: { prev: 'Vorige', next: 'Volgende' },
+                editLink: { pattern: ({ filePath }) => `https://github.com/OpenHospi/OpenCash/edit/main/${filePath}`, text: 'Verbeter deze pagina op GitHub' },
+                lastUpdated: { text: 'Bijgewerkt op' },
                 darkModeSwitchLabel: 'Weergave',
                 lightModeSwitchTitle: 'Licht',
                 darkModeSwitchTitle: 'Donker',
@@ -353,6 +390,7 @@ export default defineConfig({
             label: 'English',
             lang: 'en-GB',
             link: '/en/',
+            description: 'Manual and technical documentation of OpenCash, free bookkeeping for associations.',
             themeConfig: {
                 nav: [
                     { text: 'Manual', link: '/en/manual/getting-started', activeMatch: '^/en/manual/' },
@@ -360,6 +398,15 @@ export default defineConfig({
                 ],
                 sidebar: { '/en/manual/': manual },
                 outline: { label: 'On this page', level: [2, 3] },
+                footer: { message: 'OpenCash is free and open source under the MIT licence.' },
+                editLink: { pattern: ({ filePath }) => `https://github.com/OpenHospi/OpenCash/edit/main/${filePath}`, text: 'Improve this page on GitHub' },
+                lastUpdated: { text: 'Updated on' },
+                notFound: {
+                    title: 'Page not found',
+                    quote: 'This page does not exist. Check the address.',
+                    linkText: 'To the home page',
+                    linkLabel: 'To the home page',
+                },
             },
         },
     },
