@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import * as Sentry from '@sentry/react';
+import { type ReactNode, useEffect } from 'react';
 
 import { AppSidebar, type Shell } from '@/components/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
@@ -19,6 +20,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const t = useMessages();
     const { shell } = usePage<{ shell: Shell }>().props;
     useSessionWatch();
+    useEffect(() => Sentry.setUser({ id: shell.user.id }), [shell.user.id]);
 
     return (
         <TooltipProvider>

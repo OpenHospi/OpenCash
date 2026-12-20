@@ -141,7 +141,10 @@ fn open_pages() -> BTreeSet<String> {
         // The public site, the same for everyone.
         "/",
         "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-protected-resource",
+        "/.well-known/oauth-protected-resource/mcp",
         "/.well-known/security.txt",
+        "/api/oauth/recommand/client.json",
         "/api/version",
         "/contact",
         "/functies",
@@ -151,8 +154,10 @@ fn open_pages() -> BTreeSet<String> {
         "/sitemap.xml",
         "/veiligheid",
         // The member's own pages.
+        "/account/apps",
         "/account/herstelcodes",
         "/account/passkeys",
+        "/account/profiel",
         "/account/sessies",
         "/account/weergave",
         "/declaraties",

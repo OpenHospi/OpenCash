@@ -49,10 +49,10 @@ hold is set; no parallel bookkeeping required (artikel 6 lid 4
 advises a monthly export); no named court,
 only Dutch law (artikel 20 lid 2). The Google and Sentry terms impose in
 substance the same obligations (AVG art. 28 lid 4, EDPB 07/2020 para. 160;
-compared in `docs/ARCHITECTURE.md` 4.13). The text stays a concept until
-the redaction of a posted item (#744) and the automatic exit deletion
-(#759) exist; the team notice (#743) and the breach procedure
-(`docs/legal/procedure-datalekken.md`, #747) are done.
+compared in `docs/specs/processor-terms/PROVENANCE.md` and #742). Version
+1.0 was adopted by the stichting's bestuur on 2026-12-19; the redaction of a
+posted item (#744), the automatic exit deletion (#759), the team notice (#743)
+and the breach procedure (`docs/legal/procedure-datalekken.md`, #747) exist.
 
 **Why:** owner, 2026-12-15. The standard clauses cannot be used unchanged:
 clause 7.7 e) needs a third-party beneficiary right Hetzner does not sign.

@@ -8,6 +8,7 @@ use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use laravel::auth::{Authorizable, policy};
 use laravel::db;
 use laravel::errors::Status;
 use laravel::model::{create, model, update};
@@ -16,9 +17,10 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::encryption;
-use crate::mcp::client::{McpClient, index};
+use crate::mail::McpSwitchNotice;
+use crate::mcp::client::{McpClient, host_of, index};
 use crate::mcp::{ACCESS_LIFETIME, CODE_LIFETIME, GRANT_LIFETIME, REFRESH_IDLE, Scopes};
-use crate::models::{AuditAction, AuditRecord, User, UserId, Vereniging, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, IntegrationPolicy, RoleKind, User, UserId, Vereniging, VerenigingId};
 
 super::id! {
     /// Identifies a grant.
@@ -420,6 +422,196 @@ impl McpGrant {
     }
 }
 
+/// A connected client as Mijn account and the MCP page of Koppelingen list it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpConnection {
+    pub id: McpGrantId,
+    /// The name of the user the client acts for, in the vereniging's list only.
+    pub user: Option<String>,
+    pub client: String,
+    /// The host of the Client Identifier URL.
+    pub host: String,
+    pub scopes: Vec<&'static str>,
+    pub connected_at: Timestamp,
+    /// When the client last got a token; an access token lasts 10 minutes, so a client in use gets
+    /// one at least that often.
+    pub last_used_at: Timestamp,
+}
+
+#[derive(db::FromRow)]
+struct Live {
+    id: McpGrantId,
+    user_id: UserId,
+    client_id: Vec<u8>,
+    client_name: Vec<u8>,
+    scopes: String,
+    connected_at: Timestamp,
+    last_used_at: Timestamp,
+}
+
+impl McpGrant {
+    /// Returns the clients connected in `vereniging`, the newest first: every one, or those of
+    /// `user` alone. A grant counts while it is not revoked, its 90 days run and its refresh token
+    /// may still be exchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a key error when a field does not decrypt.
+    pub async fn connected(vereniging: VerenigingId, user: Option<UserId>) -> laravel::Result<Vec<McpConnection>> {
+        let now = laravel::now().timestamp();
+        let rows = db::query!(
+            "SELECT g.id, g.user_id, g.client_id, g.client_name, g.scopes, g.connected_at,
+                    (SELECT max(t.created_at) FROM mcp_tokens t WHERE t.grant_id = g.id) AS last_used_at
+               FROM mcp_grants g
+              WHERE g.vereniging_id = {vereniging} AND g.revoked_at IS NULL AND g.ends_at > {now}
+                AND g.user_id = coalesce({user}, g.user_id)
+                AND EXISTS (SELECT 1 FROM mcp_tokens t
+                             WHERE t.grant_id = g.id AND t.kind = 'refresh' AND t.revoked_at IS NULL
+                               AND t.used_at IS NULL AND t.expires_at > {now})
+              ORDER BY g.connected_at DESC, g.id DESC"
+        )
+        .select_as::<Live>()
+        .await?;
+        let mut connections = Vec::with_capacity(rows.len());
+        for row in rows {
+            let open = async |column: &str, value: &[u8]| {
+                encryption::decrypt_text(vereniging, &encryption::record("mcp_grants", row.id, column), value).await
+            };
+            let name = match user {
+                Some(_) => None,
+                None => Some(
+                    User::query()
+                        .filter(User::vereniging_id.eq(vereniging) & User::id.eq(row.user_id))
+                        .first_or_fail()
+                        .await?
+                        .person()
+                        .await?
+                        .name,
+                ),
+            };
+            connections.push(McpConnection {
+                id: row.id,
+                user: name,
+                client: open("client_name", &row.client_name).await?,
+                host: host_of(&open("client_id", &row.client_id).await?),
+                scopes: Scopes::parse(&row.scopes)
+                    .or_abort(500)?
+                    .iter()
+                    .map(crate::mcp::Scope::name)
+                    .collect(),
+                connected_at: row.connected_at,
+                last_used_at: row.last_used_at,
+            });
+        }
+
+        Ok(connections)
+    }
+
+    /// Ends grant `id` and its tokens for `actor`: the own grant, or any as the penningmeester.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a grant of another vereniging or one already ended, a `403` for another
+    /// user's grant, and the database's error.
+    pub async fn disconnect(actor: &User, id: McpGrantId, source: &str) -> laravel::Result<()> {
+        let mut grant = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
+            .filter(Self::revoked_at.is_null())
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        actor.authorize(McpGrantPolicy::disconnect, &grant).await?;
+        grant.end(laravel::now().timestamp()).await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::McpGrantRevoked, id.into(), Some(source)).await
+    }
+}
+
+/// Switches the MCP-koppeling of `actor`'s vereniging on or off, with an audit record and a mail
+/// to the bestuur. Off ends every grant and token of the vereniging; a switch to where it stands
+/// changes nothing.
+///
+/// # Errors
+///
+/// Returns a `403` unless `actor` may connect integrations (on) or is the penningmeester (off),
+/// and the database's and the queue's error.
+// NOTE: owner decisions 3 and 8 on #1135 (docs/ARCHITECTURE.md 4.15): only the penningmeester
+// switches it, the bestuur gets a mail on each change, and off revokes everything in one transaction.
+// Off reduces access, so it needs no approved or writable vereniging (#1223).
+pub async fn switch_mcp(actor: &User, on: bool, source: &str) -> laravel::Result<()> {
+    if on {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+    } else {
+        actor.authorize(McpGrantPolicy::revoke_any, ()).await?;
+    }
+    let vereniging = actor.vereniging_id;
+    let mut found = Vereniging::query()
+        .filter(Vereniging::id.eq(vereniging))
+        .lock_for_update()
+        .first_or_fail()
+        .await?;
+    if found.mcp_enabled == on {
+        return Ok(());
+    }
+    update!(found { mcp_enabled: on }).await?;
+    let action = if on {
+        AuditAction::McpSwitchedOn
+    } else {
+        let now = laravel::now().timestamp();
+        db::query!(
+            "UPDATE mcp_tokens SET revoked_at = {now} WHERE vereniging_id = {vereniging} AND revoked_at IS NULL"
+        )
+        .statement()
+        .await?;
+        db::query!(
+            "UPDATE mcp_grants SET revoked_at = {now} WHERE vereniging_id = {vereniging} AND revoked_at IS NULL"
+        )
+        .statement()
+        .await?;
+        AuditAction::McpSwitchedOff
+    };
+    AuditRecord::write(Some(actor.id), action, vereniging.into(), Some(source)).await?;
+
+    McpSwitchNotice {
+        vereniging,
+        actor: actor.id,
+        on,
+    }
+    .dispatch()
+    .await
+    .map(drop)
+}
+
+/// Who sees and ends connected clients.
+pub struct McpGrantPolicy;
+
+#[policy]
+impl McpGrantPolicy {
+    /// Allows the user the grant acts for, and the penningmeester for any grant (owner decision 4
+    /// on #1135).
+    pub async fn disconnect(user: &User, grant: &McpGrant) -> laravel::Result<bool> {
+        Ok(grant.user_id == user.id || Self::revoke_any(user).await?)
+    }
+
+    /// Allows the penningmeester, who ends any connected client and switches the koppeling off.
+    pub async fn revoke_any(user: &User) -> laravel::Result<bool> {
+        Ok(user
+            .role()
+            .await?
+            .is_some_and(|role| role.kind == RoleKind::Penningmeester))
+    }
+
+    /// Allows the penningmeester and the aspirant-penningmeester, who reads what the penningmeester
+    /// reads (#1223).
+    pub async fn view_any(user: &User) -> laravel::Result<bool> {
+        Ok(user
+            .role()
+            .await?
+            .is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::AspirantPenningmeester)))
+    }
+}
+
 /// Tells whether the vereniging has the MCP-koppeling on.
 ///
 /// # Errors
@@ -456,6 +648,7 @@ fn secret() -> laravel::Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn hash(value: &str) -> Vec<u8> {
+/// Returns the SHA-256 of a code, token or redirect URI, as the database stores it.
+pub(crate) fn hash(value: &str) -> Vec<u8> {
     digest(&SHA256, value.as_bytes()).as_ref().to_vec()
 }

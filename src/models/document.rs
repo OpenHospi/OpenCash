@@ -12,7 +12,7 @@ use laravel::errors::Status;
 use laravel::http::UploadedFile;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
-use laravel::storage::{self, NotFound};
+use laravel::storage;
 use laravel::task;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
@@ -44,6 +44,9 @@ pub const MAX_READ_TIME: Duration = Duration::from_secs(10);
 /// The longest an upload waits for one of the [`Decoding`] slots before it is refused as busy.
 // NOTE: OWASP ASVS 5.0 15.2.2: the wait is bounded on its own, apart from [`MAX_READ_TIME`].
 pub const MAX_SLOT_WAIT: Duration = Duration::from_secs(10);
+
+/// The name of a document's one stored file: the PDF or e-invoice as it came, or the photo.
+const FILE: &str = "original";
 
 /// The slots in which uploads decode, two at once, so a burst of photos cannot take every core or
 /// all the memory of the server: each decode holds at most [`preview`]'s limit in pixels. The
@@ -81,6 +84,31 @@ impl Decoding {
             .map_err(|_| DocumentError::Busy)?
             .map_err(|error| DocumentError::Failed(Arc::new(error.into())))
     }
+}
+
+/// Runs `work` in one of the [`Decoding`] slots on a blocking thread, with a deadline of
+/// [`MAX_READ_TIME`] from now: reading an upload and drawing a page take the same limits.
+async fn bounded<T: Send + 'static>(
+    work: impl FnOnce(Instant) -> Result<T, preview::Unreadable> + Send + 'static,
+) -> Result<T, DocumentError> {
+    let decoding = laravel::resolve::<Decoding>()
+        .await
+        .map_err(|error| DocumentError::Failed(Arc::new(error)))?
+        .slot()
+        .await?;
+    let deadline = Instant::now() + MAX_READ_TIME;
+    // The slot goes with the work, so work that outlives the time limit still holds it until it
+    // ends (#571).
+    let working = task::spawn_blocking(move || {
+        let done = work(deadline);
+        drop(decoding);
+        done
+    });
+
+    Ok(task::timeout(MAX_READ_TIME, working)
+        .await
+        .map_err(|_| preview::Unreadable::Slow)?
+        .map_err(|error| DocumentError::Failed(Arc::new(error.into())))??)
 }
 
 /// Why an upload is refused, or why reading it failed.
@@ -360,29 +388,28 @@ impl Document {
             None if opencash_ubl::opens_as_ubl(&bytes) => preview::einvoice,
             _ => return Err(DocumentError::Kind),
         };
-        scan::check(&bytes).await?;
-        let decoding = laravel::resolve::<Decoding>()
-            .await
-            .map_err(|error| DocumentError::Failed(Arc::new(error)))?
-            .slot()
-            .await?;
-        let deadline = Instant::now() + MAX_READ_TIME;
-        // The slot goes with the work, so a read that outlives the time limit still holds it
-        // until it ends.
-        let reading = task::spawn_blocking(move || {
-            let kept = read(bytes, deadline);
-            drop(decoding);
-            kept
-        });
-        let kept = task::timeout(MAX_READ_TIME, reading)
-            .await
-            .map_err(|_| preview::Unreadable::Slow)?
-            .map_err(|error| DocumentError::Failed(Arc::new(error.into())))??;
+        Self::decode_bytes(upload.name, read, bytes).await
+    }
 
-        Ok(ReadUpload {
-            name: upload.name,
-            kept,
-        })
+    /// Reads a received e-invoice into what OpenCash keeps of it, as [`Document::read`] reads an
+    /// uploaded one: scanned, then read within [`MAX_READ_TIME`] in a decode slot.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Document::read`].
+    pub(crate) async fn read_einvoice(name: String, bytes: Vec<u8>) -> Result<ReadUpload, DocumentError> {
+        Self::decode_bytes(name, preview::einvoice, bytes).await
+    }
+
+    async fn decode_bytes(
+        name: String,
+        read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable>,
+        bytes: Vec<u8>,
+    ) -> Result<ReadUpload, DocumentError> {
+        scan::check(&bytes).await?;
+        let kept = bounded(move |deadline| read(bytes, deadline)).await?;
+
+        Ok(ReadUpload { name, kept })
     }
 
     /// Keeps uploads as documents of `actor`'s vereniging, linked to `entry` when given. Every
@@ -409,20 +436,29 @@ impl Document {
         }
         let mut documents = Vec::with_capacity(reads.len());
         for read in &reads {
-            documents.push(Self::keep(actor, read, entry).await?);
+            documents.push(Self::keep(actor.vereniging_id, actor.id, Some(actor.id), None, read, entry).await?);
         }
 
         Ok(documents)
     }
 
-    /// Keeps a read upload of `actor`, linked to `entry` when given, as [`Document::upload`] does
-    /// once it checked who may upload; a declaratie keeps its receipt this way for every member.
+    /// Keeps a read upload in `vereniging` as uploaded by `uploaded_by`, linked to `entry` when
+    /// given, as [`Document::upload`] does once it checked who may upload; a declaratie keeps its
+    /// receipt this way for every member, and a Peppol fetch an e-invoice with no one acting. The
+    /// audit record names `actor` and `source`.
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`](encryption::KeyError) and the error of the file storage.
-    pub(crate) async fn keep(actor: &User, read: &ReadUpload, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
-        let vereniging = actor.vereniging_id;
+    /// Returns [`DocumentError::Duplicate`] for an e-invoice the vereniging keeps already, a
+    /// [`KeyError`](encryption::KeyError) and the error of the file storage.
+    pub(crate) async fn keep(
+        vereniging: VerenigingId,
+        uploaded_by: UserId,
+        actor: Option<UserId>,
+        source: Option<&str>,
+        read: &ReadUpload,
+        entry: Option<JournalEntryId>,
+    ) -> laravel::Result<Self> {
         let ReadUpload { name, kept } = read;
         // The id comes first, because it is bound into every ciphertext.
         let id = db::query!("SELECT nextval('documents_id_seq')")
@@ -439,27 +475,13 @@ impl Document {
             Some(invoice) => Some(Received::of(vereniging, id, invoice).await?),
             None => None,
         };
-        let files = kept
-            .original
-            .iter()
-            .map(|original| ("original".to_owned(), original))
-            .chain(
-                kept.pages
-                    .iter()
-                    .enumerate()
-                    .map(|(index, page)| ((index + 1).to_string(), page)),
-            );
-        let mut sealed = Vec::with_capacity(kept.pages.len() + 1);
-        for (file, plaintext) in files {
-            let bytes = encryption::encrypt(vereniging, &encryption::record("documents", id, &file), plaintext).await?;
-            sealed.push((file, bytes));
-        }
+        let sealed = encryption::encrypt(vereniging, &encryption::record("documents", id, FILE), &kept.file).await?;
         let created = create!(Self {
             id,
             vereniging_id: vereniging,
-            uploaded_by: actor.id,
+            uploaded_by,
             name,
-            pages: i16::try_from(kept.pages.len())?,
+            pages: i16::try_from(kept.pages)?,
             file_pages: i16::try_from(kept.file_pages)?,
             journal_entry_id: entry,
             cents: invoice.as_ref().and_then(|invoice| invoice.cents),
@@ -467,7 +489,7 @@ impl Document {
             counterparty: invoice.as_ref().map(|invoice| invoice.counterparty.clone()),
             invoice_key: invoice.as_ref().map(|invoice| invoice.key.clone()),
             invoice_key_index: invoice.map(|invoice| invoice.index),
-            stored_bytes: i64::try_from(sealed.iter().map(|(_, bytes)| bytes.len()).sum::<usize>())?,
+            stored_bytes: i64::try_from(sealed.len())?,
         })
         .await;
         let document = match created {
@@ -484,12 +506,10 @@ impl Document {
                 Ok(())
             })?;
         }
-        for (file, bytes) in sealed {
-            storage::put(&document.path(&file), bytes).await?;
-        }
-        AuditRecord::write(Some(actor.id), AuditAction::DocumentUploaded, id.into(), None).await?;
+        storage::put(&document.path(), sealed).await?;
+        AuditRecord::write(actor, AuditAction::DocumentUploaded, id.into(), source).await?;
         if entry.is_some() {
-            AuditRecord::write(Some(actor.id), AuditAction::DocumentLinked, id.into(), None).await?;
+            AuditRecord::write(actor, AuditAction::DocumentLinked, id.into(), source).await?;
         }
 
         Ok(document)
@@ -700,8 +720,8 @@ impl Document {
         .await
     }
 
-    /// The document as a page shows it: its id, its name, the address of each preview page and
-    /// the address of the file.
+    /// The document as a page shows it: its id, its name, the address of each page shown and the
+    /// address of the file.
     ///
     /// # Errors
     ///
@@ -715,7 +735,7 @@ impl Document {
         }))
     }
 
-    /// The address of preview page `page`, counted from 1.
+    /// The address of shown page `page`, counted from 1.
     pub fn page_address(&self, page: i16) -> String {
         format!("/documenten/{}/pagina/{page}", self.id)
     }
@@ -725,16 +745,30 @@ impl Document {
         format!("/documenten/{}/bestand", self.id)
     }
 
-    /// Decrypts preview page `number`, a JPEG, counted from 1.
+    /// Shows page `number`, counted from 1, as a JPEG: a photo as it is kept, a page of a PDF or of
+    /// the PDF an e-invoice embeds drawn now, within the limits of an upload. The drawn page stays in
+    /// this request's memory only.
     ///
     /// # Errors
     ///
-    /// Returns a `404` for a page the document does not have, the error of the file storage, and
-    /// a [`KeyError`](encryption::KeyError).
+    /// Returns a `404` for a page the document does not have, the errors of drawing it as
+    /// [`DocumentError`], the error of the file storage, and a [`KeyError`](encryption::KeyError).
+    // NOTE: docs/ARCHITECTURE.md 4.10 (owner, 2026-12-20): the browser shows only pages OpenCash
+    // draws, and only the file as it came is stored, so a redacted page is blank in every view.
     pub async fn page(&self, number: i16) -> laravel::Result<Vec<u8>> {
         (1..=self.pages).contains(&number).then_some(()).or_abort(404)?;
+        let (bytes, kind) = self.original().await?;
+        let pdf = match kind {
+            FileKind::Jpeg => return Ok(bytes),
+            FileKind::Pdf => bytes,
+            FileKind::Xml => opencash_ubl::read(&bytes)
+                .ok()
+                .and_then(|invoice| invoice.pdf)
+                .or_abort(500)?,
+        };
+        let number = usize::try_from(number)?;
 
-        self.get(&number.to_string()).await
+        Ok(bounded(move |deadline| preview::page(pdf, number, deadline)).await?)
     }
 
     /// Decrypts the file as it is kept, with its media type: the PDF as it came, or the photo as
@@ -744,11 +778,7 @@ impl Document {
     ///
     /// Returns the error of the file storage and a [`KeyError`](encryption::KeyError).
     pub async fn original(&self) -> laravel::Result<(Vec<u8>, FileKind)> {
-        // A photo keeps no original apart from its one page.
-        let bytes = match self.get("original").await {
-            Err(error) if error.is::<NotFound>() => self.get("1").await?,
-            kept => kept?,
-        };
+        let bytes = self.get().await?;
         let kind = if self.invoice_key.is_some() {
             FileKind::Xml
         } else if preview::is_pdf(&bytes) {
@@ -770,49 +800,30 @@ impl Document {
         if self.invoice_key.is_none() {
             return Ok(None);
         }
-        let bytes = self.get("original").await?;
+        let bytes = self.get().await?;
 
         Ok(Some(opencash_ubl::read(&bytes).ok().or_abort(500)?))
     }
 
-    /// Empties page `number` of the PDF as it came and replaces its preview, when it has one, with a
-    /// white page of its size, and records the size the files now take; a photo's one page is its
-    /// whole file.
+    /// Empties page `number` of the PDF as it came, or turns a photo into a white page of its size,
+    /// and records the size the file now takes.
     ///
     /// # Errors
     ///
     /// Returns a `404` for a page the document does not have, [`DocumentError::Unreadable`] for a
-    /// page or PDF that does not open, a [`KeyError`](encryption::KeyError) and the error of the file storage.
+    /// photo or PDF that does not open, a [`KeyError`](encryption::KeyError) and the error of the file storage.
     pub(crate) async fn blank_page(&self, number: i16) -> laravel::Result<()> {
         // An e-invoice is data, not pages: blanking its picture would leave the XML as it was.
         self.invoice_key.is_none().then_some(()).or_abort(404)?;
         (1..=self.file_pages).contains(&number).then_some(()).or_abort(404)?;
-        let page = number.to_string();
-        // A PDF page past the previews has no image to blank.
-        let blank = if number <= self.pages {
-            Some(preview::blank(&self.get(&page).await?).map_err(DocumentError::from)?)
-        } else {
-            None
-        };
-        match self.get("original").await {
-            Err(error) if error.is::<NotFound>() => {}
-            original => {
-                let pdf = preview::blank_pdf_page(&original?, u32::try_from(number)?).map_err(DocumentError::from)?;
-                self.put("original", &pdf).await?;
-            }
+        let blanked = match self.original().await? {
+            (pdf, FileKind::Pdf) => preview::blank_pdf_page(&pdf, u32::try_from(number)?),
+            (photo, _) => preview::blank(&photo),
         }
-
-        if let Some(blank) = blank {
-            self.put(&page, &blank).await?;
-        }
-        let mut stored_bytes = 0;
-        for file in std::iter::once("original".to_owned()).chain((1..=self.pages).map(|page| page.to_string())) {
-            stored_bytes += match storage::size(&self.path(&file)).await {
-                Err(error) if error.is::<NotFound>() => 0,
-                size => size?,
-            };
-        }
-        let (vereniging, id, stored_bytes) = (self.vereniging_id, self.id, i64::try_from(stored_bytes)?);
+        .map_err(DocumentError::from)?;
+        self.put(&blanked).await?;
+        let stored_bytes = i64::try_from(storage::size(&self.path()).await?)?;
+        let (vereniging, id) = (self.vereniging_id, self.id);
         db::query!(
             "UPDATE documents SET stored_bytes = {stored_bytes} WHERE vereniging_id = {vereniging} AND id = {id}"
         )
@@ -822,37 +833,30 @@ impl Document {
         Ok(())
     }
 
-    /// Moves the stored file and preview pages to the vereniging's current data key, during a data
-    /// key replacement, and returns how many moved.
+    /// Moves the stored file to the vereniging's current data key, during a data key replacement,
+    /// and returns whether it moved.
     ///
     /// # Errors
     ///
     /// Returns a [`KeyError`](encryption::KeyError) for a file neither data key opens, and the storage's error.
     pub(crate) async fn reencrypt_files(&self) -> laravel::Result<u64> {
-        let limit = (MAX_KILOBYTES + 1) * 1024;
-        let mut moved = 0;
-        for file in std::iter::once("original".to_owned()).chain((1..=self.pages).map(|page| page.to_string())) {
-            let path = self.path(&file);
-            let sealed = match storage::get_with_limit(&path, limit).await {
-                Err(error) if error.is::<NotFound>() => continue,
-                sealed => sealed?,
-            };
-            if let Some(resealed) = encryption::reseal(
-                self.vereniging_id,
-                &encryption::record("documents", self.id, &file),
-                &sealed,
-            )
-            .await?
-            {
-                storage::put(&path, resealed).await?;
-                moved += 1;
-            }
-        }
+        let path = self.path();
+        let sealed = storage::get_with_limit(&path, (MAX_KILOBYTES + 1) * 1024).await?;
+        let Some(resealed) = encryption::reseal(
+            self.vereniging_id,
+            &encryption::record("documents", self.id, FILE),
+            &sealed,
+        )
+        .await?
+        else {
+            return Ok(0);
+        };
+        storage::put(&path, resealed).await?;
 
-        Ok(moved)
+        Ok(1)
     }
 
-    /// Deletes the stored file and preview pages; deleting them again succeeds.
+    /// Deletes the stored file; deleting it again succeeds.
     ///
     /// # Errors
     ///
@@ -865,31 +869,31 @@ impl Document {
         format!("documents/{}/{}", self.vereniging_id, self.id)
     }
 
-    async fn put(&self, file: &str, plaintext: &[u8]) -> laravel::Result<()> {
+    async fn put(&self, plaintext: &[u8]) -> laravel::Result<()> {
         let sealed = encryption::encrypt(
             self.vereniging_id,
-            &encryption::record("documents", self.id, file),
+            &encryption::record("documents", self.id, FILE),
             plaintext,
         )
         .await?;
 
-        storage::put(&self.path(file), sealed).await
+        storage::put(&self.path(), sealed).await
     }
 
-    async fn get(&self, file: &str) -> laravel::Result<Vec<u8>> {
+    async fn get(&self) -> laravel::Result<Vec<u8>> {
         let limit = (MAX_KILOBYTES + 1) * 1024;
-        let sealed = storage::get_with_limit(&self.path(file), limit).await?;
+        let sealed = storage::get_with_limit(&self.path(), limit).await?;
 
         encryption::decrypt(
             self.vereniging_id,
-            &encryption::record("documents", self.id, file),
+            &encryption::record("documents", self.id, FILE),
             &sealed,
         )
         .await
     }
 
-    fn path(&self, file: &str) -> String {
-        format!("{}/{file}", self.directory())
+    fn path(&self) -> String {
+        format!("{}/{FILE}", self.directory())
     }
 }
 

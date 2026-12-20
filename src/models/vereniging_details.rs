@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The vereniging's own details: its name and the address for notices, which the bestuur changes,
+//! The vereniging's own details: its name and the general e-mail address, which the bestuur changes,
 //! and its KvK number, which only the OpenCash team changes.
 
 use laravel::auth::policy;
+use laravel::mail::Address;
 use laravel::model::update;
 
 use crate::encryption;
-use crate::mail::VerenigingDetailsNotice;
-use crate::models::{AuditAction, AuditRecord, User, Vereniging};
+use crate::mail::{VerenigingDetailsMail, VerenigingDetailsNotice};
+use crate::models::{AuditAction, AuditRecord, Locale, MailKind, User, Vereniging};
 
 pub struct VerenigingPolicy;
 
@@ -24,8 +25,9 @@ impl VerenigingPolicy {
 }
 
 impl Vereniging {
-    /// Changes the name and the address for notices of `actor`'s vereniging, with an audit record,
-    /// and tells every bestuurslid what changed. Returns whether anything changed.
+    /// Changes the name and the general e-mail address of `actor`'s vereniging, with an audit record,
+    /// and tells every bestuurslid what changed, and the old general address when it changed.
+    /// Returns whether anything changed.
     ///
     /// # Errors
     ///
@@ -37,7 +39,8 @@ impl Vereniging {
             .first_or_fail()
             .await?;
         let name_changed = vereniging.name != name;
-        let notices_changed = vereniging.decrypt_role_address().await?.as_deref() != Some(notices);
+        let old_notices = vereniging.decrypt_role_address().await?;
+        let notices_changed = old_notices.as_deref() != Some(notices);
         if !name_changed && !notices_changed {
             return Ok(false);
         }
@@ -58,9 +61,31 @@ impl Vereniging {
             actor: actor.id,
             name: name_changed,
             notices: notices_changed,
+            kvk: false,
         }
         .dispatch()
         .await?;
+        // NOTE: decision on #1091 (2026-12-20); ASVS 5.0 6.3.7 applied to the vereniging's contact:
+        // the address that stops hearing the notices hears of the change, so a takeover is noticed.
+        if let Some(old) = old_notices.filter(|_| notices_changed)
+            && let Some(pending) = MailKind::VerenigingDetailsChanged(vereniging.id)
+                .to(Address::new(old))
+                .await?
+        {
+            let actor_name = actor.person().await?.name;
+            let changed = [(name_changed, "name"), (notices_changed, "notices")]
+                .into_iter()
+                .filter_map(|(changed, key)| changed.then_some(key))
+                .collect();
+            pending
+                .send(VerenigingDetailsMail::new(
+                    Locale::default(),
+                    &actor_name,
+                    &vereniging.name,
+                    changed,
+                )?)
+                .await?;
+        }
 
         Ok(true)
     }

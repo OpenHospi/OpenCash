@@ -6,7 +6,9 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::{congressus_webhooks, csp_reports, mollie_webhooks, ponto_webhooks};
+use crate::http::handlers::{
+    congressus_webhooks, csp_reports, mollie_webhooks, ponto_webhooks, recommand_clients, recommand_webhooks,
+};
 
 pub fn routes(route: &mut Router) {
     // The deploy workflow requires this exact body from the public URL, so it holds the version and nothing else.
@@ -28,4 +30,9 @@ pub fn routes(route: &mut Router) {
     route
         .post("/webhooks/ponto", ponto_webhooks::store)
         .middleware(Throttle::per_minute(120).bucket("ponto-webhook"));
+    route
+        .post("/webhooks/recommand/{connection}", recommand_webhooks::store)
+        .middleware(Throttle::per_minute(120).bucket("recommand-webhook"));
+    // NOTE: the path of `recommand::CLIENT_DOCUMENT`, OpenCash's client id at Recommand.
+    route.get("/oauth/recommand/client.json", recommand_clients::show);
 }

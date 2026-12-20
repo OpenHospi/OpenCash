@@ -11,6 +11,7 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
         MailKind::Invitation,
         MailKind::SignupCode,
         MailKind::RecoveryCode,
+        MailKind::EmailConfirmation,
         MailKind::UnknownDevice,
         MailKind::FailedSecondFactor,
         MailKind::PasskeyChanged,
@@ -36,6 +37,8 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
     for kind in [
         MailKind::DeclaratieSubmitted(a),
         MailKind::BoekjaarReopened(a),
+        MailKind::PontoConsent(a),
+        MailKind::McpSwitched(a),
         MailKind::VerenigingDetailsChanged(a),
     ] {
         assert!(!kind.held_for().is_none(), "{kind:?}");

@@ -6,8 +6,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type MarkdownIt from 'markdown-it';
+import mermaid from 'mermaid';
 import type { Plugin } from 'vite';
 import { defineConfig, type DefaultTheme } from 'vitepress';
+
+import { home } from './theme/home';
 
 const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repo = path.dirname(site);
@@ -17,19 +20,30 @@ const github = 'https://github.com/OpenHospi/OpenCash';
  * The repository files the Technisch part publishes where they stand, with the language each is
  * written in. Every other file of the repository stays out of the site, docs/specs/ included.
  */
-const technical: { file: string; title: string; lang: 'nl' | 'en'; concept?: boolean }[] = [
-    { file: 'docs/ARCHITECTURE.md', title: 'Architectuur (concept v0)', lang: 'nl' },
-    { file: 'docs/rules-as-code.md', title: 'Rules as code', lang: 'en' },
-    { file: 'docs/operations/database.md', title: 'PostgreSQL', lang: 'en' },
-    { file: 'docs/operations/openbao.md', title: 'OpenBao', lang: 'en' },
-    { file: 'docs/release.md', title: 'Release checklist', lang: 'en' },
-    { file: 'SECURITY.md', title: 'Security policy', lang: 'en' },
-    { file: 'CONTRIBUTING.md', title: 'Contributing and the DCO', lang: 'en' },
-    { file: 'docs/legal/verwerkersovereenkomst.md', title: 'Verwerkersovereenkomst', lang: 'nl', concept: true },
-    { file: 'docs/legal/privacyverklaring.md', title: 'Privacyverklaring', lang: 'nl', concept: true },
-    { file: 'docs/legal/privacy-statement.md', title: 'Privacy statement', lang: 'en', concept: true },
-    { file: 'docs/legal/belangenafweging.md', title: 'Belangenafweging', lang: 'nl', concept: true },
-    { file: 'docs/legal/geheimhoudingsverklaring.md', title: 'Geheimhoudingsverklaring', lang: 'nl', concept: true },
+type Group = 'Technisch' | 'Beheer' | 'Juridisch';
+
+const technical: { file: string; title: string; lang: 'nl' | 'en'; group: Group; concept?: boolean }[] = [
+    { file: 'docs/README.md', title: 'Overview', lang: 'en', group: 'Technisch' },
+    { file: 'docs/ARCHITECTURE.md', title: 'Architecture (draft)', lang: 'en', group: 'Technisch' },
+    { file: 'docs/rules-as-code.md', title: 'Rules as code', lang: 'en', group: 'Technisch' },
+    { file: 'docs/release.md', title: 'Release checklist', lang: 'en', group: 'Technisch' },
+    { file: 'CONTRIBUTING.md', title: 'Contributing and the DCO', lang: 'en', group: 'Technisch' },
+    { file: 'SECURITY.md', title: 'Security policy', lang: 'en', group: 'Technisch' },
+    { file: 'docs/operations/database.md', title: 'PostgreSQL', lang: 'en', group: 'Beheer' },
+    { file: 'docs/operations/openbao.md', title: 'OpenBao', lang: 'en', group: 'Beheer' },
+    { file: 'docs/operations/sentry.md', title: 'Sentry', lang: 'en', group: 'Beheer' },
+    { file: 'docs/operations/incident.md', title: 'Security incident', lang: 'en', group: 'Beheer' },
+    { file: 'docs/legal/verwerkersovereenkomst.md', title: 'Verwerkersovereenkomst', lang: 'nl', group: 'Juridisch' },
+    { file: 'docs/legal/privacyverklaring.md', title: 'Privacyverklaring', lang: 'nl', group: 'Juridisch' },
+    { file: 'docs/legal/privacy-statement.md', title: 'Privacy statement', lang: 'en', group: 'Juridisch' },
+    { file: 'docs/legal/belangenafweging.md', title: 'Belangenafweging', lang: 'nl', group: 'Juridisch' },
+    {
+        file: 'docs/legal/geheimhoudingsverklaring.md',
+        title: 'Geheimhoudingsverklaring',
+        lang: 'nl',
+        group: 'Juridisch',
+        concept: true,
+    },
 ];
 const published = new Set(technical.map((page) => page.file));
 const english = new Set(technical.filter((page) => page.lang === 'en').map((page) => page.file));
@@ -86,6 +100,38 @@ function conceptMark(md: MarkdownIt) {
     });
 }
 
+// The diagram types a mermaid fence may use (`.claude/memory/mermaid-diagrams.md`); renderSync
+// draws only a preloaded type, so another type fails the build with a NotLoadedError. The base
+// theme draws every colour from a CSS variable; the default one hard-codes a palette per subgraph.
+mermaid.initialize({ theme: 'base' });
+await mermaid.preload({ types: ['flowchart', 'sequence', 'state'], themes: ['base'] });
+
+/**
+ * Draws each mermaid fence as an inline SVG at build time, so the page needs no script and a fence
+ * that does not parse fails the build. The colours come from the brand tokens through the
+ * diagram's CSS variables (custom.css), so one SVG follows light and dark.
+ */
+function diagrams(md: MarkdownIt) {
+    const fence = md.renderer.rules.fence!;
+    md.renderer.rules.fence = (tokens, index, options, env, self) => {
+        const token = tokens[index];
+        if (token.info.trim() !== 'mermaid') return fence(tokens, index, options, env, self);
+        const page = (env as { relativePath?: string }).relativePath ?? '';
+        const line = (token.map?.[0] ?? 0) + 1;
+        // NOTE: mermaid turns accTitle into the SVG's <title> and aria-labelledby, the name
+        // WCAG 2.2 1.1.1 asks of an image (axe svg-img-alt).
+        if (!/^\s*accTitle\s*:\s*\S/m.test(token.content)) {
+            throw new Error(`${page}:${line}: mermaid: a diagram needs an accTitle line`);
+        }
+        try {
+            const { svg } = mermaid.renderSync(token.content, { id: `diagram-${index}` });
+            return `<div class="diagram">${svg}</div>\n`;
+        } catch (error) {
+            throw new Error(`${page}:${line}: mermaid: ${(error as Error).message}`);
+        }
+    };
+}
+
 /** Serves the brand's mark and favicon from assets/brand/, the one source of the brand files. */
 function brandFiles(): Plugin {
     const files = ['favicon.svg', 'opencash-mark.svg'];
@@ -108,20 +154,36 @@ function brandFiles(): Plugin {
     };
 }
 
-const technischSidebar: DefaultTheme.SidebarItem[] = [
-    {
-        text: 'Technisch',
-        items: technical
-            .filter((page) => !page.concept)
-            .map((page) => ({ text: page.title, link: `/${page.file.replace(/\.md$/, '')}` })),
-    },
-    {
-        text: 'Juridisch (concept)',
-        items: technical
-            .filter((page) => page.concept)
-            .map((page) => ({ text: `${page.title} (concept)`, link: `/${page.file.replace(/\.md$/, '')}` })),
-    },
-];
+/**
+ * Fails the build when a link on the home page leads to a missing page or heading. VitePress checks
+ * the links in Markdown only, and the home page's links live in theme/home.ts.
+ */
+function checkHomeLinks(outDir: string) {
+    const dead = Object.values(home)
+        .flatMap((page) => [...page.questions, ...page.tiles, { link: page.technicalLink }])
+        .map(({ link }) => link)
+        .filter((link) => {
+            const [route, hash] = link.split('#');
+            let html: string;
+            try {
+                html = readFileSync(path.join(outDir, `${route}.html`), 'utf8');
+            } catch {
+                return true;
+            }
+            return hash !== undefined && !html.includes(`id="${hash}"`);
+        });
+    if (dead.length) throw new Error(`The home page links to missing pages or headings: ${dead.join(', ')}`);
+}
+
+const technischSidebar: DefaultTheme.SidebarItem[] = (['Technisch', 'Beheer', 'Juridisch'] as const).map((group) => ({
+    text: group,
+    items: technical
+        .filter((page) => page.group === group)
+        .map((page) => ({
+            text: page.concept ? `${page.title} (concept)` : page.title,
+            link: `/${page.file.replace(/\.md$/, '')}`,
+        })),
+}));
 
 const handleiding: DefaultTheme.SidebarItem[] = [
     {
@@ -165,6 +227,7 @@ const handleiding: DefaultTheme.SidebarItem[] = [
             { text: 'Ponto', link: '/handleiding/ponto' },
             { text: 'Mollie', link: '/handleiding/mollie' },
             { text: 'Congressus', link: '/handleiding/congressus' },
+            { text: 'Recommand (Peppol)', link: '/handleiding/recommand' },
             { text: 'Inloggen via je vereniging', link: '/handleiding/inloggen-via-je-vereniging' },
         ],
     },
@@ -224,6 +287,7 @@ const manual: DefaultTheme.SidebarItem[] = [
             { text: 'Ponto', link: '/en/manual/ponto' },
             { text: 'Mollie', link: '/en/manual/mollie' },
             { text: 'Congressus', link: '/en/manual/congressus' },
+            { text: 'Recommand (Peppol)', link: '/en/manual/recommand' },
             { text: 'Association sign-in', link: '/en/manual/association-sign-in' },
         ],
     },
@@ -250,7 +314,8 @@ export default defineConfig({
     rewrites: { 'docs-site/:rest*': ':rest*' },
     additionalConfig: {},
     cleanUrls: true,
-    lastUpdated: false,
+    lastUpdated: true,
+    sitemap: { hostname: 'https://docs.opencash.nl' },
     head: [
         ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
         // The brand tokens follow data-theme; this sets it before the first paint from the same
@@ -270,13 +335,25 @@ export default defineConfig({
         publicDir: path.join(site, 'public'),
         plugins: [brandFiles()],
         // A page outside docs-site/ imports Vue from here; the repository root has no Vue.
-        resolve: { alias: [{ find: /^vue($|\/.*)/, replacement: path.join(site, 'node_modules/vue$1') }] },
+        resolve: {
+            alias: [
+                { find: /^vue($|\/.*)/, replacement: path.join(site, 'node_modules/vue$1') },
+                {
+                    find: /^.*\/VPDocFooterLastUpdated\.vue$/,
+                    replacement: path.join(site, '.vitepress/theme/LastUpdated.vue'),
+                },
+            ],
+        },
     },
     markdown: {
         config(md) {
             md.use(repositoryLinks);
             md.use(conceptMark);
+            md.use(diagrams);
         },
+    },
+    buildEnd(siteConfig) {
+        checkHomeLinks(siteConfig.outDir);
     },
     transformPageData(pageData) {
         if (english.has(pageData.filePath)) {
@@ -294,7 +371,7 @@ export default defineConfig({
             themeConfig: {
                 nav: [
                     { text: 'Handleiding', link: '/handleiding/aan-de-slag', activeMatch: '^/handleiding/' },
-                    { text: 'Technisch', link: '/docs/ARCHITECTURE', activeMatch: '^/(docs|SECURITY|CONTRIBUTING)' },
+                    { text: 'Technisch', link: '/docs/README', activeMatch: '^/(docs|SECURITY|CONTRIBUTING)' },
                 ],
                 sidebar: {
                     '/handleiding/': handleiding,
@@ -304,6 +381,11 @@ export default defineConfig({
                 },
                 outline: { label: 'Op deze pagina', level: [2, 3] },
                 docFooter: { prev: 'Vorige', next: 'Volgende' },
+                editLink: {
+                    pattern: ({ filePath }) => `https://github.com/OpenHospi/OpenCash/edit/main/${filePath}`,
+                    text: 'Verbeter deze pagina op GitHub',
+                },
+                lastUpdated: { text: 'Bijgewerkt op' },
                 darkModeSwitchLabel: 'Weergave',
                 lightModeSwitchTitle: 'Licht',
                 darkModeSwitchTitle: 'Donker',
@@ -323,13 +405,26 @@ export default defineConfig({
             label: 'English',
             lang: 'en-GB',
             link: '/en/',
+            description: 'Manual and technical documentation of OpenCash, free bookkeeping for associations.',
             themeConfig: {
                 nav: [
                     { text: 'Manual', link: '/en/manual/getting-started', activeMatch: '^/en/manual/' },
-                    { text: 'Technical', link: '/docs/ARCHITECTURE' },
+                    { text: 'Technical', link: '/docs/README' },
                 ],
                 sidebar: { '/en/manual/': manual },
                 outline: { label: 'On this page', level: [2, 3] },
+                footer: { message: 'OpenCash is free and open source under the MIT licence.' },
+                editLink: {
+                    pattern: ({ filePath }) => `https://github.com/OpenHospi/OpenCash/edit/main/${filePath}`,
+                    text: 'Improve this page on GitHub',
+                },
+                lastUpdated: { text: 'Updated on' },
+                notFound: {
+                    title: 'Page not found',
+                    quote: 'This page does not exist. Check the address.',
+                    linkText: 'To the home page',
+                    linkLabel: 'To the home page',
+                },
             },
         },
     },

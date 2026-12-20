@@ -98,7 +98,7 @@ BEGIN
 END $$;
 
 CREATE CONSTRAINT TRIGGER need_a_reason AFTER INSERT ON admin_audit_records DEFERRABLE INITIALLY DEFERRED
-    FOR EACH ROW WHEN (NEW.action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected'))
+    FOR EACH ROW WHEN (NEW.action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected', 'kvk_number_rejected'))
     EXECUTE FUNCTION admin_audit_records_need_a_reason();
 
 -- A rejection's reason is one of its fixed codes, and only a rejection has a note (#556).
@@ -107,7 +107,7 @@ DECLARE
     decided text;
 BEGIN
     SELECT action INTO decided FROM admin_audit_records WHERE id = NEW.record_id;
-    IF decided IS NULL OR decided NOT IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected') THEN
+    IF decided IS NULL OR decided NOT IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected', 'kvk_number_rejected') THEN
         RAISE EXCEPTION 'only a suspension, its lift, a question or a rejection carries a reason'
             USING ERRCODE = 'check_violation';
     END IF;
@@ -137,7 +137,7 @@ CREATE POLICY erase ON admin_audit_reasons FOR DELETE TO opencash_owner USING (t
 -- PostgreSQL 18 documentation, CREATE POLICY).
 CREATE POLICY erase_read ON admin_audit_reasons FOR SELECT TO opencash_owner USING (true);
 CREATE POLICY reasons ON admin_audit_records FOR SELECT TO opencash_owner
-    USING (action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected'));
+    USING (action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected', 'logo_rejected', 'kvk_number_rejected'));
 
 REVOKE ALL ON admin_audit_reasons FROM opencash;
 REVOKE ALL ON SEQUENCE admin_audit_reasons_id_seq FROM opencash;
@@ -189,7 +189,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                                 'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted', 'vereniging_approved',
                                 'question_asked', 'vereniging_rejected', 'takeover_approved', 'takeover_refused',
                                 'objection_received', 'objection_upheld', 'objection_dismissed', 'logo_approved',
-                                'logo_rejected', 'signups_opened', 'signups_closed')"
+                                'logo_rejected', 'signups_opened', 'signups_closed', 'kvk_number_approved',
+                                'kvk_number_rejected')"
                 ),
             );
             // NOTE: docs/ARCHITECTURE.md 4.1, 4.3, 4.4 and 4.14: only the bestuur suspends, lifts a
@@ -212,11 +213,13 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "admin_audit_records_notice_check",
                 db::raw!("action <> 'notice_sent' OR role = 'bestuur'"),
             );
-            // NOTE: docs/ARCHITECTURE.md 4.3: support and the bestuur decide on one signup (#556).
+            // NOTE: docs/ARCHITECTURE.md 4.3: support and the bestuur decide on one signup (#556) and
+            // on one vereniging's request for a KvK number (#1205).
             table.check(
                 "admin_audit_records_review_check",
                 db::raw!(
-                    "action NOT IN ('vereniging_approved', 'question_asked', 'vereniging_rejected') OR vereniging_id IS NOT NULL"
+                    "action NOT IN ('vereniging_approved', 'question_asked', 'vereniging_rejected', 'kvk_number_approved',
+                                    'kvk_number_rejected') OR vereniging_id IS NOT NULL"
                 ),
             );
             // NOTE: decision on #557 (2026-12-18): only the stichting's bestuur lets a new bestuur in.

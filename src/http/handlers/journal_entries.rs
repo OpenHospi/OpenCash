@@ -11,6 +11,8 @@ use laravel::inertia::{self, Page, props};
 use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use rmcp::schemars::JsonSchema;
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::http::handlers::documents;
@@ -61,49 +63,32 @@ pub struct Start {
     pub copy: Value,
 }
 
+/// One entry of the list of a boekjaar; `description` is what people wrote.
+#[derive(Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(rename_all = "camelCase")]
+pub struct Listed {
+    pub id: JournalEntryId,
+    pub number: String,
+    #[schemars(with = "String", extend("format" = "date"))]
+    pub date: Date,
+    pub description: String,
+    /// The label of the kostenplaats its lines name, if they name one.
+    pub kostenplaats: Option<String>,
+    /// The total of its debit lines.
+    #[schemars(with = "i64")]
+    pub cents: Cents,
+    /// Whether it reverses or corrects another entry.
+    pub correction: bool,
+}
+
 /// Lists the entries of a boekjaar, the newest first, a page at a time.
 pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<ListQuery>) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
-    let vereniging = user.vereniging_id;
-    let boekjaren = Boekjaren::of(vereniging, list.boekjaar).await?;
+    let boekjaren = Boekjaren::of(user.vereniging_id, list.boekjaar).await?;
     let current = boekjaren.shown();
-    let entries = JournalEntry::query()
-        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::boekjaar_id.eq(current.id))
-        .order_by(JournalEntry::number.desc());
     let search = list.zoek.as_deref().map(str::trim).filter(|search| !search.is_empty());
-    let page = match search {
-        None => {
-            let page = entries.paginate(PER_PAGE).await?;
-            let (total, current_page) = (page.total(), page.current_page());
-            let mut described = Vec::with_capacity(page.items().len());
-            for entry in page.into_items() {
-                let description = entry.decrypt_description().await?;
-                described.push((entry, description));
-            }
-            Paginator::new(described, total, PER_PAGE, current_page)
-        }
-        Some(search) => found(entries.get().await?, current, search).await?,
-    };
-    let ids: Vec<JournalEntryId> = page.items().iter().map(|(entry, _)| entry.id).collect();
-    let summaries: HashMap<_, _> = report::entry_summaries(vereniging, &ids)
-        .await?
-        .into_iter()
-        .map(|summary| (summary.journal_entry_id, summary))
-        .collect();
-    let names = Kostenplaats::labels(vereniging).await?;
-    let mut entries = Vec::with_capacity(ids.len());
-    for (entry, description) in page.items() {
-        let summary = summaries.get(&entry.id).or_abort(500)?;
-        entries.push(json!({
-            "id": entry.id,
-            "number": current.entry_number(entry.number),
-            "date": entry.booked_on,
-            "description": description,
-            "kostenplaats": summary.kostenplaats_id.and_then(|id| names.get(&id)),
-            "cents": summary.cents,
-            "correction": entry.reverses.is_some() || entry.corrects.is_some(),
-        }));
-    }
+    let page = listed(current, search, pagination::current_page()).await?;
 
     Ok(inertia::render(
         "Boekingen/Index",
@@ -111,41 +96,83 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             canBook => user.can(LedgerPolicy::book, ()).await?,
             // The beginbalans belongs to the first boekjaar only; later ones carry the saldi over.
             beginbalans => current.follows.is_none(),
-            entries,
+            entries => page.items(),
             search,
             page => json!({ "current": page.current_page(), "last": page.last_page(), "total": page.total() }),
         },
     ))
 }
 
-/// Keeps the entries of `boekjaar` whose description or number holds `search`, ignoring case, and
-/// returns the page the request asks for. The descriptions are encrypted, so the server decrypts
-/// every one of the boekjaar to search them.
+/// Returns page `page` of the entries of `boekjaar`, the newest first, of those whose description or
+/// number holds `search` when one is given, ignoring case. The descriptions are encrypted, so a
+/// search decrypts every one of the boekjaar.
+///
+/// # Errors
+///
+/// Returns the database's error, and a [`KeyError`](crate::encryption::KeyError) when a
+/// description does not decrypt.
 // NOTE: owner decision of 2026-12-16 on #124: search decrypts and filters the descriptions within
 // the selected boekjaar; a blind index serves exact matches only (docs/ARCHITECTURE.md 4.1).
-async fn found(
-    entries: Vec<JournalEntry>,
-    boekjaar: &Boekjaar,
-    search: &str,
-) -> laravel::Result<Paginator<(JournalEntry, String)>> {
-    let wanted = search.to_lowercase();
-    let mut matches = Vec::new();
-    for entry in entries {
-        let description = entry.decrypt_description().await?;
-        if description.to_lowercase().contains(&wanted) || boekjaar.entry_number(entry.number).contains(&wanted) {
-            matches.push((entry, description));
+pub async fn listed(boekjaar: &Boekjaar, search: Option<&str>, page: u64) -> laravel::Result<Paginator<Listed>> {
+    let vereniging = boekjaar.vereniging_id;
+    let entries = JournalEntry::query()
+        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::boekjaar_id.eq(boekjaar.id))
+        .order_by(JournalEntry::number.desc());
+    let skip = page.saturating_sub(1).saturating_mul(PER_PAGE);
+    let (total, shown) = match search {
+        None => {
+            let total = entries.count().await?;
+            let mut shown = Vec::new();
+            for entry in entries.limit(PER_PAGE).offset(skip).get().await? {
+                let description = entry.decrypt_description().await?;
+                shown.push((entry, description));
+            }
+            (total, shown)
         }
-    }
-    let total = u64::try_from(matches.len())?;
-    let page = pagination::current_page();
-    let skip = usize::try_from(page.saturating_sub(1).saturating_mul(PER_PAGE))?;
-    let shown = matches
-        .into_iter()
-        .skip(skip)
-        .take(usize::try_from(PER_PAGE)?)
+        Some(search) => {
+            let wanted = search.to_lowercase();
+            let mut matches = Vec::new();
+            for entry in entries.get().await? {
+                let description = entry.decrypt_description().await?;
+                if description.to_lowercase().contains(&wanted) || boekjaar.entry_number(entry.number).contains(&wanted)
+                {
+                    matches.push((entry, description));
+                }
+            }
+            let total = u64::try_from(matches.len())?;
+            let shown = matches
+                .into_iter()
+                .skip(usize::try_from(skip)?)
+                .take(usize::try_from(PER_PAGE)?)
+                .collect();
+            (total, shown)
+        }
+    };
+    let ids: Vec<JournalEntryId> = shown
+        .iter()
+        .map(|(entry, _): &(JournalEntry, String)| entry.id)
         .collect();
+    let summaries: HashMap<_, _> = report::entry_summaries(vereniging, &ids)
+        .await?
+        .into_iter()
+        .map(|summary| (summary.journal_entry_id, summary))
+        .collect();
+    let names = Kostenplaats::labels(vereniging).await?;
+    let mut listed = Vec::with_capacity(shown.len());
+    for (entry, description) in shown {
+        let summary = summaries.get(&entry.id).or_abort(500)?;
+        listed.push(Listed {
+            id: entry.id,
+            number: boekjaar.entry_number(entry.number),
+            date: entry.booked_on,
+            description,
+            kostenplaats: summary.kostenplaats_id.and_then(|id| names.get(&id)).cloned(),
+            cents: summary.cents,
+            correction: entry.reverses.is_some() || entry.corrects.is_some(),
+        });
+    }
 
-    Ok(Paginator::new(shown, total, PER_PAGE, page))
+    Ok(Paginator::new(listed, total, PER_PAGE, page))
 }
 
 /// Shows a posted entry: who posted it and when, its lines, and its reversal and correction.
@@ -483,7 +510,7 @@ pub async fn store(
     })
     .await?;
     if let Some(read) = read {
-        Document::keep(&user, &read, Some(posted.id)).await?;
+        Document::keep(user.vereniging_id, user.id, Some(user.id), None, &read, Some(posted.id)).await?;
     }
     if let Some(concept) = concept {
         concept.remove().await?;
@@ -496,7 +523,9 @@ pub async fn store(
 }
 
 /// Names every subkostenplaats of the vereniging as a line shows it: "210.01 Gala".
-async fn subkostenplaats_names(vereniging: VerenigingId) -> laravel::Result<HashMap<SubkostenplaatsId, String>> {
+pub(crate) async fn subkostenplaats_names(
+    vereniging: VerenigingId,
+) -> laravel::Result<HashMap<SubkostenplaatsId, String>> {
     let places: HashMap<KostenplaatsId, Kostenplaats> = Kostenplaats::query()
         .filter(Kostenplaats::vereniging_id.eq(vereniging))
         .get()

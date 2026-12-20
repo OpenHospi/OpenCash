@@ -23,16 +23,27 @@ pub async fn vereniging(
 ) -> laravel::Result<Page> {
     let section = section.unwrap_or_else(|| "vereniging".into());
     Ok(match section.as_str() {
-        "vereniging" => inertia::render(
-            "Settings/Vereniging",
-            props! {
-                shell => shell(&variant),
-                name => "Studievereniging Voorbeeld",
-                kvk => (variant.state != "zonder-kvk").then_some("12345678"),
-                notices => "bestuur@example.org",
-                canEdit => matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur"),
-            },
-        ),
+        // `?state=zonder-kvk` without a number, `kvk-opgezocht` with a looked-up one,
+        // `kvk-aangevraagd` with an open request and `kvk-afgewezen` after a rejection (#1205).
+        "vereniging" => {
+            let bestuur = matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur");
+            let without = variant.state.starts_with("kvk-") || variant.state == "zonder-kvk";
+            let state = variant.state.as_str();
+            inertia::render(
+                "Settings/Vereniging",
+                props! {
+                    shell => shell(&variant),
+                    name => "Studievereniging Voorbeeld",
+                    kvk => (!without).then_some("12345678"),
+                    notices => "bestuur@example.org",
+                    canEdit => bestuur,
+                    canAskKvk => bestuur && without && state != "kvk-aangevraagd",
+                    kvkLookedUp => (state == "kvk-opgezocht").then(|| json!({ "number": "90000001", "check": "passed", "name": "Studievereniging Voorbeeld Utrecht", "city": "Utrecht" })),
+                    kvkAsked => (state == "kvk-aangevraagd").then(|| json!({ "number": "90000001" })),
+                    kvkRejected => (state == "kvk-afgewezen").then(|| json!({ "number": "90000001", "reason": "Het nummer hoort bij een stichting." })),
+                },
+            )
+        }
         "gebruikers" => users(&variant),
         "kostenplaatsen" => kostenplaatsen(&variant),
         "begroting" => begroting(budget.versie, &variant)?,
@@ -44,6 +55,8 @@ pub async fn vereniging(
         "koppelingen" => koppelingen(&variant),
         "ponto" => ponto(&variant),
         "congressus" => congressus(&variant),
+        "recommand" => recommand(&variant),
+        "mcp" => mcp(&variant),
         "export" => export(&variant),
         _ => return Err(laravel::abort(404)),
     })
@@ -208,22 +221,51 @@ fn export(variant: &Variant) -> Page {
     )
 }
 
-/// The signed-in person's own settings, one section at a time: the real Passkeys page, the copy for
-/// the sections without a page of their own.
+/// The signed-in person's own settings, one section at a time, on their real pages.
 pub async fn account(Params(section): Params<Option<String>>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let section = section.unwrap_or_else(|| "profiel".into());
-    let data = match section.as_str() {
-        "passkeys" => return Ok(passkeys(&variant)),
-        "herstelcodes" => return Ok(herstelcodes(&variant)),
-        "weergave" => return Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
-        "sessies" => return Ok(sessies(&variant)),
-        "profiel" => json!({ "name": "Sam de Penningmeester", "email": "penningmeester@example.org" }),
-        _ => return Err(laravel::abort(404)),
-    };
-    Ok(inertia::render(
-        "Fixtures/Account",
-        props! { shell => shell(&variant), section, data },
-    ))
+    match section.as_deref().unwrap_or("profiel") {
+        "profiel" => Ok(profiel(&variant)),
+        "passkeys" => Ok(passkeys(&variant)),
+        "herstelcodes" => Ok(herstelcodes(&variant)),
+        "weergave" => Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
+        "sessies" => Ok(sessies(&variant)),
+        "apps" => Ok(apps(&variant)),
+        "e-mail" => Ok(email_confirmation(&variant)),
+        _ => Err(laravel::abort(404)),
+    }
+}
+
+/// The real Profiel of a penningmeester with a passkey; `?state=congressus` for a synced member,
+/// `?state=wacht` with a new address that waits for its link, `?state=uitgever` for a user who
+/// signs in through the vereniging's issuer only.
+fn profiel(variant: &Variant) -> Page {
+    let synced = variant.state == "congressus";
+    let issuer = variant.state == "uitgever";
+    inertia::render(
+        "Account/Profiel",
+        props! {
+            shell => shell(variant),
+            name => "Sam de Penningmeester",
+            email => "penningmeester@example.org",
+            pendingEmail => (variant.state == "wacht").then_some("sam@example.org"),
+            synced,
+            confirm => (!synced && !issuer).then(|| json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } })),
+            issuer,
+            reauthenticated => false,
+        },
+    )
+}
+
+/// The real page a confirmation link opens, with its button; `?state=bevestigd` once confirmed.
+fn email_confirmation(variant: &Variant) -> Page {
+    let waits = variant.state != "bevestigd";
+    inertia::render(
+        "Auth/EmailConfirmation",
+        props! {
+            email => waits.then_some("sam@example.org"),
+            action => waits.then_some("/_fixtures/account/e-mail"),
+        },
+    )
 }
 
 /// The real Herstelcodes: 8 of 10 codes left, or none for `?state=zonder-passkey`.
@@ -463,6 +505,8 @@ fn koppelingen(variant: &Variant) -> Page {
                 card("mollie", "betalingen", "redirect", "connected"),
                 card("ponto", "bank", "redirect", "attention"),
                 card("congressus", "leden", "apiKey", "notConnected"),
+                card("recommand", "facturen", "redirect", "connected"),
+                card("mcp", "assistenten", "switch", "connected"),
             ]),
             canEdit => writes(&variant.role),
         },
@@ -516,6 +560,42 @@ fn ponto(variant: &Variant) -> Page {
     )
 }
 
+/// The real Recommand page with one e-invoice the reader refused; `?state=ophalen` while a fetch
+/// runs, `?state=opnieuw` after Recommand refused the grant, `?state=onbereikbaar` after a fetch
+/// Recommand did not answer, `?state=geen-kvk` for a vereniging without a KvK number or btw-id and
+/// `?state=leeg` shows Recommand not linked.
+fn recommand(variant: &Variant) -> Page {
+    let state = variant.state.as_str();
+    let linked = !matches!(state, "leeg" | "geen-kvk");
+    let details = linked.then(|| json!({
+        "team": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "peppolId": "0106:12345678",
+        "fetchedAt": "2026-12-02T05:30:00Z",
+        "outcome": match state { "opnieuw" => "refused_token", "onbereikbaar" => "unreachable", _ => "fetched" },
+        "fetching": state == "ophalen", "relink": state == "opnieuw",
+        "refused": [{ "id": 1, "sender": "0106:87654321", "reason": "invoiceUnbalanced|TaxInclusiveAmount (BT-112)", "fetchedAt": "2026-12-02T05:30:00Z" }],
+    }));
+    let mut integration = integration(
+        "recommand",
+        "redirect",
+        match (linked, state) {
+            (false, _) => "notConnected",
+            (true, "opnieuw") => "attention",
+            (true, _) => "connected",
+        },
+    );
+    integration["eligible"] = json!(state != "geen-kvk");
+
+    inertia::render(
+        "Settings/Koppelingen/Recommand",
+        props! {
+            shell => shell(variant),
+            integration,
+            details,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
 /// The real Congressus page with 42 invoices read and one refused; `?state=verlopen` with the key
 /// expired and `?state=leeg` without a key.
 fn congressus(variant: &Variant) -> Page {
@@ -555,10 +635,69 @@ fn congressus(variant: &Variant) -> Page {
     )
 }
 
+/// Synthetic MCP connections as `McpConnection` sends them, with the user's name or without.
+fn mcp_connections(named: bool) -> Value {
+    let connection = |id: u32, user: &str, client: &str, host: &str, scopes: &[&str], last: &str| {
+        json!({
+            "id": id, "user": named.then_some(user), "client": client, "host": host, "scopes": scopes,
+            "connectedAt": "2026-12-01T10:00:00Z", "lastUsedAt": last,
+        })
+    };
+    json!([
+        connection(
+            1,
+            "Sam de Penningmeester",
+            "Claude",
+            "claude.ai",
+            &["declaraties", "boekhouding:lezen", "boekhouding:schrijven"],
+            "2026-12-20T12:58:00Z"
+        ),
+        connection(
+            2,
+            "Kim van de Kascommissie",
+            "Synthetische Assistent met een lange naam",
+            "assistent.example.org",
+            &["boekhouding:lezen"],
+            "2026-12-18T09:10:00Z"
+        ),
+    ])
+}
+
+/// The real MCP page of Koppelingen: on with two connections; `?state=leeg` off.
+fn mcp(variant: &Variant) -> Page {
+    let on = variant.state != "leeg";
+    let details = (on && matches!(variant.role.as_str(), "" | "penningmeester" | "aspirant"))
+        .then(|| json!({ "connections": mcp_connections(true), "canRevoke": writes(&variant.role) }));
+
+    inertia::render(
+        "Settings/Koppelingen/Mcp",
+        props! {
+            shell => shell(variant),
+            integration => integration("mcp", "switch", if on { "connected" } else { "notConnected" }),
+            details,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Gekoppelde apps of Mijn account: two connections, none with `?state=leeg`.
+fn apps(variant: &Variant) -> Page {
+    let connections = if variant.state == "leeg" {
+        json!([])
+    } else {
+        mcp_connections(false)
+    };
+    inertia::render(
+        "Account/Apps",
+        props! { shell => shell(variant), connections, endpoint => "https://opencash.nl/mcp" },
+    )
+}
+
 /// An integration as the handler states it, set up on this server.
 fn integration(slug: &str, connect: &str, status: &str) -> Value {
     json!({
         "slug": slug, "connect": connect, "action": format!("/integrations/{slug}"), "status": status, "available": true,
+        "eligible": true,
     })
 }
 

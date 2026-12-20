@@ -23,7 +23,7 @@ use crate::models::declaratie::TE_BETALEN_DECLARATIES;
 use crate::models::report::RECEIVABLE;
 use crate::models::{
     AccountId, AuditAction, AuditRecord, BankLine, JournalEntryId, Leaving, LedgerPolicy, REDACTED, User, UserId,
-    VerenigingId, typed_iban,
+    VerenigingId, XafLineId, typed_iban,
 };
 
 super::id! {
@@ -50,7 +50,8 @@ pub fn holds_open_items(rgs_code: &str) -> bool {
 }
 
 /// What a relatie is to the vereniging. Only a label: no kind changes what a relatie may do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "lowercase")]
 pub enum RelatieKind {
     Lid,
@@ -116,8 +117,9 @@ impl Open {
 /// A line of a relatie's history.
 #[derive(Debug, Serialize)]
 pub struct HistoryLine {
-    pub entry: JournalEntryId,
-    pub number: i64,
+    /// `None` for a line of the boekjaar before the switch date, which the XAF holds.
+    pub entry: Option<JournalEntryId>,
+    pub number: Option<i64>,
     pub booked_on: Date,
     pub description: String,
     pub account: AccountId,
@@ -134,8 +136,9 @@ struct OpenRow {
 
 #[derive(db::FromRow)]
 struct HistoryRow {
-    entry: JournalEntryId,
-    number: i64,
+    entry: Option<JournalEntryId>,
+    xaf_line: Option<XafLineId>,
+    number: Option<i64>,
     booked_on: Date,
     description: Vec<u8>,
     account: AccountId,
@@ -447,7 +450,8 @@ impl Relatie {
         Ok(names)
     }
 
-    /// Lists the lines of the relatie, the oldest first.
+    /// Lists the lines of the relatie, the posted ones and those of the XAF up to the switch date,
+    /// the oldest first.
     ///
     /// # Errors
     ///
@@ -455,17 +459,23 @@ impl Relatie {
     pub async fn history(&self) -> laravel::Result<Vec<HistoryLine>> {
         let (vereniging, id) = (self.vereniging_id, self.id);
         let rows = db::query!(
-            "SELECT e.id AS entry, e.number, e.booked_on, e.description, l.account_id AS account, l.amount AS cents
-               FROM journal_lines l
-               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+            "SELECT l.journal_entry_id AS entry, l.xaf_line_id AS xaf_line, l.number, l.booked_on,
+                    coalesce(e.description, x.description) AS description, l.account_id AS account, l.amount AS cents
+               FROM ledger_lines l
+               LEFT JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+               LEFT JOIN xaf_lines x ON x.vereniging_id = l.vereniging_id AND x.id = l.xaf_line_id
               WHERE l.vereniging_id = {vereniging} AND l.relatie_id = {id}
-              ORDER BY e.booked_on, e.number, l.id"
+              ORDER BY l.booked_on, l.number NULLS FIRST, l.id"
         )
         .select_as::<HistoryRow>()
         .await?;
         let mut lines = Vec::with_capacity(rows.len());
         for row in rows {
-            let record = encryption::record("journal_entries", row.entry, "description");
+            let record = match (row.entry, row.xaf_line) {
+                (Some(entry), _) => Some(encryption::record("journal_entries", entry, "description")),
+                (None, line) => line.map(|line| encryption::record("xaf_lines", line, "description")),
+            }
+            .or_abort(500)?;
             lines.push(HistoryLine {
                 entry: row.entry,
                 number: row.number,
@@ -494,7 +504,7 @@ pub async fn open_items(vereniging: VerenigingId, on: Date) -> laravel::Result<H
     let [debiteuren, leden, crediteuren, declaraties] = OPEN_ITEMS.map(|code| format!("{code}%"));
     let rows = db::query!(
         "WITH open AS (
-             SELECT j.relatie_id, l.amount, coalesce(s.rgs_code, a.rgs_code) AS code
+             SELECT l.relatie_id, l.amount, coalesce(s.rgs_code, a.rgs_code) AS code
                FROM ledger_lines l
                JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
                LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id
@@ -502,7 +512,6 @@ pub async fn open_items(vereniging: VerenigingId, on: Date) -> laravel::Result<H
                                             AND s.boekjaar_id = (SELECT y.id FROM boekjaren y
                                                                   WHERE y.vereniging_id = l.vereniging_id
                                                                     AND {on} BETWEEN y.starts_on AND y.ends_on)
-               LEFT JOIN journal_lines j ON l.journal_entry_id IS NOT NULL AND j.vereniging_id = l.vereniging_id AND j.id = l.id
               WHERE l.vereniging_id = {vereniging} AND l.booked_on <= {on})
          SELECT relatie_id,
                 coalesce(sum(amount) FILTER (WHERE code LIKE {debiteuren} OR code LIKE {leden}), 0)::bigint AS receivable,
@@ -573,17 +582,19 @@ pub async fn open_lines(vereniging: VerenigingId, on: Date) -> laravel::Result<V
 }
 
 /// Names the relatie of the last line that names one on each account of the vereniging, which a
-/// manual booking on that account proposes.
+/// manual booking on that account proposes: a booking in OpenCash first, then the history of the
+/// package before, then a beginbalans.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
 pub async fn last_relaties(vereniging: VerenigingId) -> laravel::Result<HashMap<AccountId, RelatieId>> {
+    // The ids of the history lines ascend in the order of their file.
     let rows = db::query!(
         "SELECT DISTINCT ON (account_id) account_id, relatie_id
-           FROM journal_lines
+           FROM ledger_lines
           WHERE vereniging_id = {vereniging} AND relatie_id IS NOT NULL
-          ORDER BY account_id, id DESC"
+          ORDER BY account_id, opening, journal_entry_id IS NULL, id DESC"
     )
     .select_as::<(AccountId, RelatieId)>()
     .await?;
@@ -632,9 +643,8 @@ pub async fn by_iban(vereniging: VerenigingId, on: Date) -> laravel::Result<Hash
     let rows = db::query!(
         "WITH open AS (
              SELECT l.relatie_id, l.account_id, sum(l.amount)::bigint AS saldo
-               FROM journal_lines l
-               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-              WHERE l.vereniging_id = {vereniging} AND l.relatie_id IS NOT NULL AND e.booked_on <= {on}
+               FROM ledger_lines l
+              WHERE l.vereniging_id = {vereniging} AND l.relatie_id IS NOT NULL AND l.booked_on <= {on}
               GROUP BY l.relatie_id, l.account_id
              HAVING sum(l.amount) <> 0)
          SELECT r.id AS relatie, r.iban_index, o.account_id, o.saldo

@@ -646,11 +646,17 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/boekingen/terugkerend/{recurring}",
         // The Congressus API key, which is no bookkeeping.
         "/integrations/congressus",
+        // The MCP-koppeling switched off, which ends access and keeps no bookkeeping.
+        "/integrations/mcp",
         // The Mollie connection, whose tokens are no bookkeeping.
         "/integrations/mollie",
         // The Ponto link, whose token and account list are no bookkeeping.
         "/integrations/ponto",
+        // The Recommand link, whose token is no bookkeeping; the documents it read stay.
+        "/integrations/recommand",
         "/kostenplaatsen/{kostenplaats}",
+        // Ends a connected MCP client, whose grant and tokens are no bookkeeping.
+        "/mcp-grants/{grant}",
         // Erases the personal data of a relatie; the relatie and its lines stay.
         "/relaties/{relatie}",
         "/sessions",
@@ -658,6 +664,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/settings/btw/aangiften/{aangifte}",
         "/settings/sign-in/domains/{domain}",
         "/settings/sign-in/issuer",
+        // Drops a looked-up KvK number from the session; no row goes.
+        "/settings/vereniging/kvk-nummer",
         "/settings/users/{user}/passkey-reset",
         "/settings/users/{user}/role",
         "/settings/vertrek",

@@ -44,6 +44,7 @@ pub enum MailKind {
     Invitation,
     SignupCode,
     RecoveryCode,
+    EmailConfirmation,
     UnknownDevice,
     FailedSecondFactor,
     PasskeyChanged,
@@ -64,6 +65,7 @@ pub enum MailKind {
     DeclaratieSubmitted(VerenigingId),
     BoekjaarReopened(VerenigingId),
     PontoConsent(VerenigingId),
+    McpSwitched(VerenigingId),
     VerenigingDetailsChanged(VerenigingId),
 }
 
@@ -78,6 +80,7 @@ impl MailKind {
             Self::Invitation
             | Self::SignupCode
             | Self::RecoveryCode
+            | Self::EmailConfirmation
             | Self::UnknownDevice
             | Self::FailedSecondFactor
             | Self::PasskeyChanged
@@ -98,6 +101,7 @@ impl MailKind {
             Self::DeclaratieSubmitted(vereniging)
             | Self::BoekjaarReopened(vereniging)
             | Self::PontoConsent(vereniging)
+            | Self::McpSwitched(vereniging)
             | Self::VerenigingDetailsChanged(vereniging) => Some(vereniging),
         }
     }

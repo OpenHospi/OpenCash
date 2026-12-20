@@ -1,0 +1,1 @@
+- Debiteuren can no longer be turned off while a Congressus profile is marked under Mollie, and marking the profile turns Debiteuren back on, so a payment through Congressus always has its account.

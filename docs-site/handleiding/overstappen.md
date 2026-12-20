@@ -16,6 +16,8 @@ OpenCash leest een XAF-bestand alleen in zolang je eerste boekjaar nog geen enke
 
 Kies bij het exporteren **versie 4.0** als je pakket die heeft, anders **versie 3.2**. OpenCash leest beide. Een bestand van een oudere versie, zoals 3.1 of 2.0, leest OpenCash niet; dat zegt OpenCash bij het inlezen.
 
+Heeft je pakket een jaar over meer bestanden verdeeld (`bestand.xaf`, `bestand-2.xaf` en verder), kies dan alle bestanden van dat jaar tegelijk.
+
 ## Het XAF-bestand maken
 
 Elk pakket heeft eigen schermen. Volg de hulppagina van je pakket; hieronder staat waar de export zit.
@@ -33,4 +35,4 @@ Elk pakket heeft eigen schermen. Volg de hulppagina van je pakket; hieronder sta
 
 Lees de bestanden in op de pagina **Beginbalans**; zie [Overstappen vanuit een ander pakket](./beginbalans.md#overstappen-vanuit-een-ander-pakket).
 
-Relaties, openstaande posten en documenten komen niet mee uit het XAF-bestand. Bewaar de export van je oude pakket, met de bonnen en facturen, bij je administratie.
+Een relatie die op de overstapdatum nog iets open heeft, komt mee met haar openstaande posten, zodat Debiteuren en Crediteuren meteen kloppen. Relaties zonder openstaand bedrag en documenten komen niet mee. Bewaar de export van je oude pakket, met de bonnen en facturen, bij je administratie.

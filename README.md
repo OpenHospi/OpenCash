@@ -12,6 +12,7 @@
 **Free, open-source bookkeeping for Dutch associations: double-entry books, committees with their own budgets, and the bank and payment links a treasurer needs, hosted in the EU.**
 
 [opencash.nl](https://opencash.nl) ·
+[Docs](https://docs.opencash.nl) ·
 [Quick start](#quick-start) ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [Versions](docs/VERSIONS.md) ·
@@ -62,81 +63,56 @@
 
 ## What OpenCash is
 
-OpenCash is bookkeeping software for Dutch associations (verenigingen). A
-treasurer keeps the association's books in it: a double-entry ledger, the
-budget of each cost centre (kostenplaats) such as a committee, the members who pay contributions, and
-the bank account the money moves through. At the end of the year the books
-give the statements the general meeting (ALV) approves.
+OpenCash is bookkeeping software for Dutch associations (verenigingen),
+mainly study and student associations. The treasurer (penningmeester)
+keeps the books in it: a double-entry ledger, a budget per cost centre
+(kostenplaats) such as a committee, the members, and the bank account the
+money moves through. At year end it produces the statements the general
+meeting (ALV) approves.
 
-OpenCash is **free, forever**. There are no subscriptions and no paid
-tiers, now or later; the project is financed by donations
-([Support OpenCash](#support-opencash)). It is open source under the MIT License,
-and it will be hosted in the EU, at Hetzner, as
-[opencash.nl](https://opencash.nl).
+OpenCash is free forever, financed by donations: no subscriptions and no
+paid tiers. It is open source under the MIT License and runs at
+[opencash.nl](https://opencash.nl), hosted at Hetzner in the EU.
 
-### Who it is for
-
-- **Study and student associations** (studieverenigingen and
-  studentenverenigingen) first: associations with a board, a treasurer and
-  committees that each spend their own budget.
-- **Other Dutch associations** of the same shape, with or without KvK
-  registration.
-
-OpenCash is not for foundations (stichtingen), companies (BV, NV) or the
-self-employed (ZZP). It is built for one legal form.
+It serves Dutch verenigingen only, with or without KvK registration. It is
+not for foundations (stichtingen), companies (BV, NV) or the self-employed
+(ZZP).
 
 ## Status
 
-**OpenCash is in its requirements phase.** Nothing runs in production, and
-there is no release. What exists today:
+Releases v0.1.0 to v0.1.5 are out and deployed to opencash.nl. Signups stay
+closed until the [v0.2.0 and v0.3.0 milestones](https://github.com/OpenHospi/OpenCash/milestones)
+are done; then OpenCash opens for every vereniging at once.
+[CHANGELOG.md](CHANGELOG.md) lists what each release added. Built so far:
 
-- the [architecture](docs/ARCHITECTURE.md) (a concept, in Dutch), with the
-  owner's decisions and the open questions;
-- the pinned and vendored sources every rule will cite
-  ([docs/VERSIONS.md](docs/VERSIONS.md));
-- the application skeleton from `laravel new opencash --rust`, with CI,
-  code scanning and the repository guards.
-
-The framework, Laravel for Rust, is beta (0.x): its APIs may break before
-1.0, so its version is pinned and every upgrade is planned.
-
-## What it will do
-
-Everything below is **planned**, not built.
-
-- **Bookkeeping:** a double-entry ledger with journals, periods and year-end
-  closing, and the reports a general meeting approves.
-- **Committees and budgets:** each committee is a cost centre in the one
-  ledger, with a budget per financial year. A committee treasurer sees the
-  committee's own budget and postings and submits expense claims
-  (declaraties); the association's treasurer approves, pays and books every
-  claim.
-- **Payments:** payment links and incoming payments through Mollie.
-- **Members:** member and contribution data from Congressus, the member
-  administration many study associations use.
-- **Bank:** the treasurer uploads the bank's statement file (camt.053, or
-  MT940 where a bank offers no camt.053), and each line waits in a
-  to-process list until it is booked. A PSD2 connection follows later.
-- **Onboarding:** an association starts at once; invitations and
-  integrations open after a review by the OpenCash team, with a KvK check
-  when the association is registered.
-- **Sign-in:** type your e-mail address and go to your association's own
-  identity provider (Congressus, Microsoft Entra, Google Workspace or any
-  OpenID Connect issuer), or sign in with a passkey. No passwords.
-- **Post-quantum security:** TLS 1.3 with the hybrid X25519MLKEM768 key
+- **Bookkeeping:** a double-entry ledger on an RGS chart of accounts,
+  kostenplaatsen with budgets, declaraties (expense claims), the btw
+  overview, and the jaarstukken with the year-end checklist.
+- **Bank:** camt.053 statement upload, and PSD2 through Ponto Connect; each
+  line waits in Te verwerken until it is booked.
+- **Integrations:** Mollie for the vereniging's own payments, Congressus
+  for members, invoices and sign-in, e-invoices over Peppol through the
+  vereniging's own Recommand team, and an XAF import to switch from another
+  package.
+- **Sign-in:** type your e-mail address and go to your vereniging's own
+  OpenID Connect issuer (Congressus, Microsoft Entra, Google Workspace or
+  any other), or use a passkey. No passwords.
+- **Privacy from the operator:** each vereniging's books are encrypted
+  under its own key in OpenBao, and the admin dashboard sees metadata only.
+- **Post-quantum TLS:** TLS 1.3 with the hybrid X25519MLKEM768 key
   exchange, and AES-256-GCM at rest.
-- **Privacy from the operator:** each association's books are encrypted
-  with its own keys, and the operator's admin dashboard sees metadata only;
-  it cannot read a ledger.
-- **Rules as code:** VAT and corporate-tax rules from the Belastingdienst's
-  published sources, versioned per year, each rule citing its source.
+- **MCP server:** AI assistants reach a vereniging's books over OAuth 2.1,
+  within the user's role, once the penningmeester turns it on.
+
+The framework, Laravel for Rust, is beta (0.x), so its version is pinned
+and every upgrade is its own pull request.
 
 ## Quick start
 
 For development. You need [rustup](https://rustup.rs/) (it installs the
 toolchain `rust-toolchain.toml` pins), Node.js at the version in
-`.node-version`, a local PostgreSQL, and [OpenBao](https://openbao.org/)
-(2.7, which wraps each vereniging's data key).
+`.node-version`, a local PostgreSQL, [OpenBao](https://openbao.org/) 2.7,
+and ClamAV for uploads (`CLAMD_SOCKET` in `.env.example`).
 
 ```sh
 git clone https://github.com/OpenHospi/OpenCash.git
@@ -154,17 +130,8 @@ npm run dev                  # the server, a queue worker and Vite together
 
 Then open <http://127.0.0.1:8000>. With the Laravel CLI installed,
 `laravel migrate --database migrations` and `laravel dev` do the same.
-
-Run the checks CI runs before you open a pull request:
-
-```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-scripts/dev/with-scratch-services.sh "${TMPDIR:-/tmp}/opencash" -- cargo test
-npm run check && npm run types:check && npm run build
-```
-
-[CONTRIBUTING.md](CONTRIBUTING.md) lists the rest of the gate.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the checks to run before a pull
+request.
 
 ## Stack
 
@@ -178,52 +145,47 @@ npm run check && npm run types:check && npm run build
 | Key service | OpenBao 2.7.3 (Transit), on its own server, reached by the app over the private network | [`.github/actions/openbao/action.yml`](.github/actions/openbao/action.yml) |
 | Hosting | Hetzner Cloud, EU | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 
-## Specifications
-
-Every rule OpenCash implements cites a pinned source: the Dutch laws and
-Belastingdienst guidance, the Nederlandse Taxonomie and RGS, EU law, the
-security and cryptography standards (OWASP ASVS, NIST FIPS 203 to 205, the
-TLS and OAuth RFCs, OpenID Connect), and the integration APIs.
-[docs/VERSIONS.md](docs/VERSIONS.md) pins each one, and `docs/specs/` holds
-the vendored copies with their provenance. CI checks that every copy still
-matches its pin.
+Every rule OpenCash implements cites a pinned source: Dutch law and
+Belastingdienst guidance, the Nederlandse Taxonomie and RGS, the security
+and cryptography standards, and the integration APIs.
+[docs/VERSIONS.md](docs/VERSIONS.md) pins each one, `docs/specs/` holds the
+vendored copies, and CI checks every copy against its pin.
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the architecture and the
-  decisions so far (Dutch).
+- [docs.opencash.nl](https://docs.opencash.nl): the Handleiding (manual)
+  and the technical pages.
+- [docs/README.md](docs/README.md): the index of everything under `docs/`.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the architecture and every
+  decision so far.
 - [docs/VERSIONS.md](docs/VERSIONS.md): every pinned version and source.
-- [CHANGELOG.md](CHANGELOG.md): what changed, once there are releases.
-- [assets/brand/](assets/brand/README.md): the brand, version 0.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and send a change.
+- [assets/brand/](assets/brand/README.md): the brand.
 
-## Accessibility
+## Accessibility and security
 
-OpenCash aims for WCAG 2.2 AA. [ACCESSIBILITY.md](ACCESSIBILITY.md) says what
-that covers, what has been tested and how to report a barrier.
-
-## Security
-
-Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
-Never open a public issue for one.
+OpenCash aims for WCAG 2.2 AA; [ACCESSIBILITY.md](ACCESSIBILITY.md) says
+what is tested and how to report a barrier. Report a vulnerability
+privately, as [SECURITY.md](SECURITY.md) describes, never in a public
+issue.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md): every
-change starts from an issue, and every commit carries a `Signed-off-by:`
-line under the [Developer Certificate of Origin](DCO) (`git commit -s`). Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are welcome. Every change starts from an issue, and every
+commit carries a `Signed-off-by:` line under the
+[Developer Certificate of Origin](DCO) (`git commit -s`). Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first. Everyone follows the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support OpenCash
 
-OpenCash is free for every association and is funded by donations.
-Donations will come in through Open Collective; this section links the
-page once it exists.
+OpenCash is free for every association and funded by donations through
+Open Collective. This section links the page once it exists.
 
 ## Licence
 
-OpenCash is licensed under the MIT License ([LICENSE](LICENSE), `MIT`).
-Copyright OpenHospi.
-
-The application was generated from the Laravel for Rust skeleton, MIT,
-Copyright (c) Laravel Holdings Inc.; [NOTICE](NOTICE) carries its notice and
-those of the other upstreams, and [REUSE.toml](REUSE.toml) records the
-licence of every file.
+OpenCash is licensed under the MIT License ([LICENSE](LICENSE)), copyright
+OpenHospi. The application started from the Laravel for Rust skeleton
+(MIT, Copyright (c) Laravel Holdings Inc.). [NOTICE](NOTICE) carries the
+notices of every upstream, and [REUSE.toml](REUSE.toml) records the licence
+of every file.

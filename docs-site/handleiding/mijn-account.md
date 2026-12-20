@@ -5,6 +5,14 @@
 
 Open je naam linksonder en kies **Mijn account**. Je passkeys en herstelcodes staan op [Passkeys en herstelcodes](./passkeys.md).
 
+## Profiel
+
+Onder **Profiel** wijzig je je naam. Je e-mailadres wijzig je met **Nieuw e-mailadres**: log eerst opnieuw in met je passkey, of via je vereniging als je geen passkey hebt. OpenCash stuurt dan een link naar het nieuwe adres. Pas als je die opent en op **Bevestigen** klikt, gebruikt je account het nieuwe adres. Het oude adres krijgt daar bericht van. De link werkt 24 uur; vraag je intussen een ander adres, dan werkt alleen de laatste link.
+
+![Het profiel onder Mijn account](/screenshots/nl/profiel.webp)
+
+Haalt je vereniging de leden uit Congressus, dan komen je naam en e-mailadres daarvandaan. Wijzig ze dan in Congressus.
+
 ## Weergave
 
 Onder **Weergave** kies je de taal, Nederlands of English, en het thema: **Licht**, **Donker** of **Systeem**. Met **Systeem** volgt OpenCash de instelling van je apparaat. De taal geldt ook voor de e-mails die je krijgt; het thema geldt alleen in deze browser.

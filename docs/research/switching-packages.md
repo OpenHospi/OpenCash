@@ -7,7 +7,7 @@ Date: 2026-12-20. The owner asked (2026-12-20) that a vereniging can switch to
 OpenCash from the packages verenigingen use most, naming SnelStart,
 e-Boekhouden.nl, Moneybird and Exact Online. OpenCash reads an XML Auditfile
 Financieel 4.0 (XAF) for the chart of accounts, the beginbalans and the
-history up to the switch date (`docs/ARCHITECTURE.md`, "Overstap met XAF").
+history up to the switch date (`docs/ARCHITECTURE.md` 4.12, "Overstap met XAF").
 This page records, per package, whether and how it exports an XAF, which
 version, and what the file holds, from the package's own help pages and the
 Belastingdienst's ODB publications. Every page was read on 2026-12-20 with the
@@ -41,7 +41,8 @@ package's own claim; no real administration was exported or read.
 - **A file may be split.** Toelichting 4.0, section 1.4, "Opdelen in meerdere
   bestanden": the first file holds the header and everything but
   `transactions`; continuation files hold whole transactions and open with the
-  comment `Vervolgbestand x van y`. OpenCash reads one file per year today.
+  comment `Vervolgbestand x van y`. OpenCash joins them back into one file
+  (#1182).
 
 ## 2. Per package
 
@@ -119,11 +120,11 @@ The gaps that follow:
    on Debiteuren and one on Crediteuren. Whether to bring the relaties (with
    their names, e-mail addresses and IBANs) and the open items into OpenCash
    is a product choice for the owner (#1181).
-4. **A split file** (`Vervolgbestand x van y`) is refused, because the
-   continuation files have no header. A vereniging's year is a few megabytes,
-   so a package rarely splits it (#1182).
+4. **A split file** (`Vervolgbestand x van y`): OpenCash takes the first file
+   with its continuation files and joins them (#1182). A vereniging's year is a
+   few megabytes, so a package rarely splits it.
 5. **The order of the steps.** The switch works only while the first boekjaar
-   is open and has no booking (`docs/ARCHITECTURE.md`, "Overstap met XAF").
+   is open and has no booking (`docs/ARCHITECTURE.md` 4.12, "Overstap met XAF").
    The Handleiding and the app have to put the XAF first, before anything is
    booked (#1177, #1179).
 6. **Documents.** XAF carries a `docRef` per line, never the document. Whether

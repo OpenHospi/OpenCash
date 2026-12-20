@@ -14,7 +14,7 @@ use super::{edit, refused_at};
 /// A synthetic XAF 3.2 boekjaar of a vereniging, with the parts e-Boekhouden.nl and SnelStart
 /// fill: a debiteur, RGS concepts in the taxonomy, a mixed account, a basic, a btw code, a
 /// period, an opening balance and two journals with a kostenplaats and btw on a line.
-const FILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+pub(super) const FILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <auditfile xmlns="http://www.auditfiles.nl/XAF/3.2">
 	<header>
 		<fiscalYear>2025-2026</fiscalYear>
@@ -611,4 +611,97 @@ fn refuses_another_currency() {
     let xml = edit(FILE, "<curCode>EUR</curCode>", "<curCode>USD</curCode>");
 
     refused_at(&xml, ErrorKind::Currency, "header/curCode");
+}
+
+/// [`FILE`] whose relatie D001 has an IBAN and owes the 250.00 of `1100` at the start.
+fn with_open_items() -> String {
+    let xml = edit(
+        FILE,
+        "\t\t\t\t<changeInfo>\n\t\t\t\t\t<changeDateTime>2025-09-01T10:00:00</changeDateTime>",
+        "\t\t\t\t<bankAccount>\n\t\t\t\t\t<bankAccNr>NL05TEST0417164300</bankAccNr>\n\t\t\t\t</bankAccount>\n\t\t\t\t<changeInfo>\n\t\t\t\t\t<changeDateTime>2025-09-01T10:00:00</changeDateTime>",
+    );
+    edit(
+        &xml,
+        "\t\t</openingBalance>",
+        "\t\t\t<obSubledgers>
+				<obSubledger>
+					<sbType>CU</sbType>
+					<linesCount>1</linesCount>
+					<totalDebit>250.00</totalDebit>
+					<totalCredit>0.00</totalCredit>
+					<obSbLine>
+						<nr>1</nr>
+						<obLineNr>1</obLineNr>
+						<amnt>250.00</amnt>
+						<amntTp>D</amntTp>
+						<custSupID>D001</custSupID>
+					</obSbLine>
+				</obSubledger>
+			</obSubledgers>
+		</openingBalance>",
+    )
+}
+
+#[test]
+fn reads_the_open_items_of_a_relatie_from_the_subledger() {
+    // NOTE: XAF 3.2 (2017) obSbLine: obLineNr names the obLine, and so the account, of the line.
+    let imported = read(with_open_items().as_bytes()).unwrap();
+
+    let relatie = &imported.relaties[0];
+    assert_eq!(
+        (relatie.id.as_str(), relatie.name.as_deref()),
+        ("D001", Some("Synthetisch Lid"))
+    );
+    assert_eq!(relatie.bank_account.as_deref(), Some("NL05TEST0417164300"));
+    let opening: Vec<_> = imported
+        .relatie_opening
+        .iter()
+        .map(|line| (line.relatie.as_str(), line.account.as_deref(), line.cents))
+        .collect();
+    assert_eq!(opening, [("D001", Some("1100"), cents(25_000))]);
+    assert_eq!(imported.history[1].relatie.as_deref(), Some("D001"));
+    assert_eq!(imported.history[0].relatie, None);
+}
+
+#[test]
+fn reads_the_relatie_of_an_opening_line_of_period_zero() {
+    let xml = edit(
+        &opening_in_transactions(),
+        "<amnt>250.00</amnt>\n\t\t\t\t\t\t<amntTp>D</amntTp>",
+        "<amnt>250.00</amnt>\n\t\t\t\t\t\t<amntTp>D</amntTp>\n\t\t\t\t\t\t<custSupID>D001</custSupID>",
+    );
+
+    let imported = read(xml.as_bytes()).unwrap();
+
+    let opening: Vec<_> = imported
+        .relatie_opening
+        .iter()
+        .map(|line| (line.relatie.as_str(), line.account.as_deref(), line.cents))
+        .collect();
+    assert_eq!(opening, [("D001", Some("1100"), cents(25_000))]);
+}
+
+#[test]
+fn refuses_a_subledger_line_of_no_opening_line() {
+    let xml = edit(&with_open_items(), "<obLineNr>1</obLineNr>", "<obLineNr>9</obLineNr>");
+
+    refused_at(&xml, ErrorKind::UnknownOpeningLine, "obSbLine/obLineNr");
+}
+
+#[test]
+fn refuses_a_subledger_whose_totals_differ_from_its_lines() {
+    // NOTE: XAF 3.2 (2017) obSubledger: linesCount, totalDebit and totalCredit state its lines.
+    let xml = edit(
+        &with_open_items(),
+        "<totalDebit>250.00</totalDebit>\n\t\t\t\t\t<totalCredit>0.00</totalCredit>",
+        "<totalDebit>200.00</totalDebit>\n\t\t\t\t\t<totalCredit>0.00</totalCredit>",
+    );
+    refused_at(&xml, ErrorKind::TotalMismatch, "obSubledger/totalDebit");
+
+    let xml = edit(
+        &with_open_items(),
+        "<linesCount>1</linesCount>\n\t\t\t\t\t<totalDebit>250.00",
+        "<linesCount>2</linesCount>\n\t\t\t\t\t<totalDebit>250.00",
+    );
+    refused_at(&xml, ErrorKind::TotalMismatch, "obSubledger/linesCount");
 }

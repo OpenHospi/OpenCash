@@ -57,7 +57,7 @@ async fn a_rejected_declaraties_receipt_and_iban_go_on_the_day_twelve_months_on(
     submit(&app, a, &cast.lid, 4500, 7).await.assert_redirect();
     let rejected = last(a).await?;
     let receipt = rejected.document_id.expect("a submitted declaratie has its receipt");
-    let files = format!("documents/{a}/{receipt}/1");
+    let files = format!("documents/{a}/{receipt}/original");
     disk.assert_exists(&files).await;
 
     // Rejected just after midnight on 13 October in the Netherlands, still 12 October in UTC.

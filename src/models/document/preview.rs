@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 //! Turns an uploaded file into what OpenCash keeps and shows: a photo is decoded and encoded again
-//! as a JPEG, a PDF is kept as it came and drawn into one JPEG per page. Nothing in a file runs.
-//! Everything runs on OpenCash's own server; no file goes to an outside service.
+//! as a JPEG, a PDF is kept as it came and each page is drawn into a JPEG when it is shown. Nothing
+//! in a file runs. Everything runs on OpenCash's own server; no file goes to an outside service.
 
 use std::io::Cursor;
 use std::sync::Arc;
 use std::time::Instant;
 
 use hayro::hayro_interpret::InterpreterSettings;
+use hayro::hayro_syntax::page::Page;
 use hayro::hayro_syntax::{DecryptionError, LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::vello_cpu::peniko::ImageAlphaType;
@@ -28,10 +29,10 @@ const LONGEST_SIDE: u16 = 2000;
 /// [`MAX_KEPT_BYTES`] kept; a page that fits at none is made smaller and tried again.
 const QUALITIES: [u8; 3] = [80, 70, 60];
 /// The most bytes a kept photo or drawn page takes: every kept byte stays 7 plus 1 years and in
-/// every backup, so a noisy phone photo is made to fit.
+/// every backup, so a noisy phone photo is made to fit, and a drawn page loads as fast.
 // NOTE: docs/ARCHITECTURE.md 4.10 (owner, 2026-12-15): a photo is kept at about 400 KB.
 pub const MAX_KEPT_BYTES: usize = 400 * 1024;
-/// The most pages of a PDF that get a preview; the original keeps all of them.
+/// The most pages of a PDF that are shown; the original keeps all of them.
 pub const MAX_PAGES: usize = 20;
 /// The largest photo OpenCash decodes, per side, so a small file cannot claim a huge canvas.
 const MAX_DECODED_SIDE: u32 = 12_000;
@@ -41,10 +42,10 @@ const MAX_DECODED_BYTES: u64 = 200 * 1024 * 1024;
 
 /// What OpenCash keeps of an upload.
 pub struct Kept {
-    /// The PDF as it came, or `None` for a photo, whose only file is its first page.
-    pub original: Option<Vec<u8>>,
-    /// One JPEG per page shown.
-    pub pages: Vec<Vec<u8>>,
+    /// The one file kept: the PDF or e-invoice as it came, or the photo encoded again.
+    pub file: Vec<u8>,
+    /// The pages shown, each drawn once to check that it draws in time.
+    pub pages: usize,
     /// The pages of the file, shown or not.
     pub file_pages: usize,
     /// What an e-invoice states, read and checked; `None` for a PDF or a photo.
@@ -118,8 +119,8 @@ pub fn photo(bytes: &[u8]) -> Result<Kept, Unreadable> {
     image.apply_orientation(orientation);
 
     Ok(Kept {
-        original: None,
-        pages: vec![kept_jpeg(image)?],
+        file: kept_jpeg(image)?,
+        pages: 1,
         file_pages: 1,
         invoice: None,
     })
@@ -168,14 +169,15 @@ pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
     .ok_or(Unreadable::HeicLayout)?;
 
     Ok(Kept {
-        original: None,
-        pages: vec![kept_jpeg(fit(image))?],
+        file: kept_jpeg(fit(image))?,
+        pages: 1,
         file_pages: 1,
         invoice: None,
     })
 }
 
-/// Keeps a PDF as it came and draws its first [`MAX_PAGES`] pages, each started before `deadline`.
+/// Keeps a PDF as it came and draws its first [`MAX_PAGES`] pages, each started before `deadline`,
+/// to refuse one that does not draw in time; the drawn pages are dropped.
 ///
 /// # Errors
 ///
@@ -183,49 +185,78 @@ pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
 /// locked with a password, [`Unreadable::NoPages`] for one without pages, and
 /// [`Unreadable::Slow`] when a page is still to draw at `deadline`.
 // NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: the kept document must be a "juiste en volledige
-// weergave", so a PDF is stored byte for byte; only its preview is drawn.
+// weergave", so a PDF is stored byte for byte; a page is drawn only to show it.
 pub fn pdf(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
-    let pdf = Pdf::new(bytes).map_err(|error| match error {
-        LoadPdfError::Decryption(DecryptionError::PasswordProtected) => Unreadable::Locked,
-        _ => Unreadable::Pdf,
-    })?;
+    let pdf = open(bytes)?;
     let pages = pdf.pages();
     if pages.is_empty() {
         return Err(Unreadable::NoPages);
     }
     let cache = RenderCache::new();
-    let interpreter = InterpreterSettings::default();
-    let render = RenderSettings::default();
-    let mut drawn = Vec::with_capacity(pages.len().min(MAX_PAGES));
     for page in pages.iter().take(MAX_PAGES) {
-        // hayro 0.10 cannot stop a page it is drawing, so the deadline is checked between pages.
-        if Instant::now() >= deadline {
-            return Err(Unreadable::Slow);
-        }
-        let (width, height) = page.render_dimensions();
-        let scale = scale_of(width, height);
-        let settings = PixmapSettings {
-            x_scale: scale,
-            y_scale: scale,
-            bg_color: WHITE,
-        };
-        let pixmap = hayro::render(page, &cache, &interpreter, &render, &settings);
-        let (w, h) = (u32::from(pixmap.width()), u32::from(pixmap.height()));
-        let rgba = RgbaImage::from_raw(w, h, pixmap.take_rgba8(ImageAlphaType::Alpha)).ok_or(Unreadable::Pdf)?;
-        drawn.push(kept_jpeg(fit(DynamicImage::ImageRgba8(rgba)))?);
+        draw(page, &cache, deadline)?;
     }
-    let original = pdf.data().as_ref().to_vec();
 
     Ok(Kept {
-        original: Some(original),
-        pages: drawn,
+        pages: pages.len().min(MAX_PAGES),
         file_pages: pages.len(),
+        file: pdf.data().as_ref().to_vec(),
         invoice: None,
     })
 }
 
-/// Keeps an e-invoice byte for byte, read and checked, with the pages of the PDF it embeds drawn
-/// as [`pdf`] draws them.
+/// Draws page `number` of a kept PDF, counted from 1, as a JPEG, started before `deadline`.
+///
+/// # Errors
+///
+/// Returns [`Unreadable::Pdf`] or [`Unreadable::Locked`] for a file that does not open,
+/// [`Unreadable::NoPages`] when it has no page `number`, and [`Unreadable::Slow`] past `deadline`.
+pub fn page(bytes: Vec<u8>, number: usize, deadline: Instant) -> Result<Vec<u8>, Unreadable> {
+    let pdf = open(bytes)?;
+    let page = number
+        .checked_sub(1)
+        .and_then(|index| pdf.pages().get(index))
+        .ok_or(Unreadable::NoPages)?;
+
+    draw(page, &RenderCache::new(), deadline)
+}
+
+fn open(bytes: Vec<u8>) -> Result<Pdf, Unreadable> {
+    Pdf::new(bytes).map_err(|error| match error {
+        LoadPdfError::Decryption(DecryptionError::PasswordProtected) => Unreadable::Locked,
+        _ => Unreadable::Pdf,
+    })
+}
+
+/// Draws `page` with its longest side at [`LONGEST_SIDE`] pixels into a JPEG of at most
+/// [`MAX_KEPT_BYTES`].
+fn draw<'a>(page: &'a Page<'a>, cache: &'a RenderCache<'a>, deadline: Instant) -> Result<Vec<u8>, Unreadable> {
+    // hayro 0.10 cannot stop a page it is drawing (#571), so the deadline is checked before it.
+    if Instant::now() >= deadline {
+        return Err(Unreadable::Slow);
+    }
+    let (width, height) = page.render_dimensions();
+    let scale = scale_of(width, height);
+    let settings = PixmapSettings {
+        x_scale: scale,
+        y_scale: scale,
+        bg_color: WHITE,
+    };
+    let pixmap = hayro::render(
+        page,
+        cache,
+        &InterpreterSettings::default(),
+        &RenderSettings::default(),
+        &settings,
+    );
+    let (w, h) = (u32::from(pixmap.width()), u32::from(pixmap.height()));
+    let rgba = RgbaImage::from_raw(w, h, pixmap.take_rgba8(ImageAlphaType::Alpha)).ok_or(Unreadable::Pdf)?;
+
+    kept_jpeg(fit(DynamicImage::ImageRgba8(rgba)))
+}
+
+/// Keeps an e-invoice byte for byte, read and checked, with the pages of the PDF it embeds checked
+/// as [`pdf`] checks them.
 ///
 /// # Errors
 ///
@@ -238,12 +269,11 @@ pub fn einvoice(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
         .pdf
         .take()
         .and_then(|embedded| pdf(embedded, deadline).ok())
-        .map(|drawn| drawn.pages)
-        .unwrap_or_default();
+        .map_or(0, |drawn| drawn.pages);
 
     Ok(Kept {
-        original: Some(bytes),
-        file_pages: pages.len(),
+        file: bytes,
+        file_pages: pages,
         pages,
         invoice: Some(Box::new(invoice)),
     })
@@ -299,7 +329,7 @@ fn jpeg(image: &RgbImage, quality: u8) -> Result<Vec<u8>, Unreadable> {
     Ok(out)
 }
 
-/// Draws a white page the size of `page`, a kept JPEG, to take its place.
+/// Draws a white page the size of `page`, a kept photo, to take its place.
 ///
 /// # Errors
 ///

@@ -113,6 +113,10 @@ export const screens: Screen[] = [
         path: `/_fixtures/instellingen/rekeningen?banner=${banner}`,
     })),
     { slug: 'instellingen-vereniging-zonder-kvk', path: '/_fixtures/instellingen/vereniging?state=zonder-kvk' },
+    ...['kvk-opgezocht', 'kvk-aangevraagd', 'kvk-afgewezen'].map((state) => ({
+        slug: `instellingen-vereniging-${state}`,
+        path: `/_fixtures/instellingen/vereniging?state=${state}`,
+    })),
     { slug: 'instellingen-vereniging-aspirant', path: '/_fixtures/instellingen/vereniging?role=aspirant' },
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
     {
@@ -123,6 +127,16 @@ export const screens: Screen[] = [
         slug: `ponto${state && `-${state}`}`,
         path: `/_fixtures/instellingen/ponto${state && `?state=${state}`}`,
     })),
+    ...['', 'ophalen', 'opnieuw', 'onbereikbaar', 'geen-kvk', 'leeg'].map((state) => ({
+        slug: `recommand${state && `-${state}`}`,
+        path: `/_fixtures/instellingen/recommand${state && `?state=${state}`}`,
+    })),
+    ...['', 'leeg'].map((state) => ({
+        slug: `mcp${state && `-${state}`}`,
+        path: `/_fixtures/instellingen/mcp${state && `?state=${state}`}`,
+    })),
+    { slug: 'mcp-bestuur', path: '/_fixtures/instellingen/mcp?role=bestuur' },
+    { slug: 'mcp-aspirant', path: '/_fixtures/instellingen/mcp?role=aspirant' },
     ...['', 'verlopen', 'leeg'].map((state) => ({
         slug: `congressus${state && `-${state}`}`,
         path: `/_fixtures/instellingen/congressus${state && `?state=${state}`}`,
@@ -134,12 +148,19 @@ export const screens: Screen[] = [
     { slug: 'rekeningschema-rgs', path: '/_fixtures/rekeningschema' },
     { slug: 'rekeningschema-rgs-bevestigd', path: '/_fixtures/rekeningschema?state=bevestigd' },
     { slug: 'rekeningschema-rgs-bestuur', path: '/_fixtures/rekeningschema?role=bestuur' },
-    ...['profiel', 'passkeys', 'herstelcodes', 'weergave', 'sessies'].map((section) => ({
+    ...['profiel', 'passkeys', 'herstelcodes', 'weergave', 'sessies', 'apps'].map((section) => ({
         slug: `account-${section}`,
         path: `/_fixtures/account/${section}`,
     })),
+    { slug: 'account-e-mail-bevestigen', path: '/_fixtures/account/e-mail' },
+    { slug: 'account-e-mail-bevestigd', path: '/_fixtures/account/e-mail?state=bevestigd' },
+    ...['congressus', 'wacht', 'uitgever'].map((state) => ({
+        slug: `account-profiel-${state}`,
+        path: `/_fixtures/account/profiel?state=${state}`,
+    })),
     { slug: 'account-herstelcodes-zonder-passkey', path: '/_fixtures/account/herstelcodes?state=zonder-passkey' },
     { slug: 'account-sessies-alleen-hier', path: '/_fixtures/account/sessies?state=alleen-hier' },
+    { slug: 'account-apps-leeg', path: '/_fixtures/account/apps?state=leeg' },
     ...[1, 2, 3, 4, 5, 6].map((step) => ({
         slug: `aanmelden-stap-${step}`,
         path: `/_fixtures/aanmelden?stap=${step}`,

@@ -15,4 +15,4 @@ background). Never fan workers out through the `Workflow` tool.
 correction cannot reach it.
 
 **How to apply:** for parallel work, send several `Agent` calls in one
-message, within [[worker-cap-ten]].
+message, within [[workers-in-parallel]].

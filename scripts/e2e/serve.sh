@@ -12,8 +12,17 @@ set -euo pipefail
 : "${DATABASE_URL:?names the database of the journeys; run them under scripts/dev/with-scratch-services.sh}"
 export APP_ENV=local APP_DEBUG=false SESSION_DRIVER=database
 export APP_URL="${APP_URL:-http://localhost:${SERVER_PORT:-8000}}"
+# The synthetic environment playwright.config.ts sets too, so a server started on its own matches.
+while IFS='=' read -r key value; do
+  if [[ "$key" =~ ^[A-Z_]+$ ]]; then
+    export "$key=$value"
+  fi
+done < scripts/e2e/server.properties
+export MAIL_LOGO_URL="${MAIL_LOGO_URL:-$APP_URL/mail/opencash-lockup.png}"
 
-npx vp build --mode e2e
+# A Sentry DSN on the app's own address, so the browser has the feedback form and sends nothing
+# out; the journeys answer its envelopes themselves.
+VITE_SENTRY_DSN="${APP_URL/:\/\//://e2e@}/0" npx vp build --mode e2e
 APP_KEY="${APP_KEY:-$(cargo run --locked --quiet -- key:generate --show)}"
 export APP_KEY
 # Locally the scratch database is rebuilt, because an unreleased migration may have been edited in

@@ -15,8 +15,8 @@ import type { Open } from '@/pages/Relaties/Index';
 
 /** A line of the relatie's history. */
 interface Line {
-    entry: number;
-    number: number;
+    entry: number | null;
+    number: number | null;
     date: string;
     description: string;
     /** The account as "1300 Debiteuren", or null for one no longer in the chart. */
@@ -42,6 +42,7 @@ export default function Show({ relatie, open, lines, canConfigure }: Props) {
     return (
         <Page
             title={relatie.name}
+            personal
             crumbs={[{ label: t.navigation.relaties, href: '/relaties' }]}
             line={[r.kinds[relatie.kind], relatie.memberNumber && r.memberNumber(relatie.memberNumber), relatie.iban]
                 .filter(Boolean)
@@ -112,12 +113,16 @@ export default function Show({ relatie, open, lines, canConfigure }: Props) {
                                 <TableRow key={`${line.entry}-${index}`}>
                                     <TableCell className="tabular-nums">{date(line.date)}</TableCell>
                                     <TableCell className="whitespace-normal">
-                                        <Link
-                                            href={`/boekingen/${line.entry}`}
-                                            className="underline-offset-4 hover:underline"
-                                        >
-                                            {line.description}
-                                        </Link>
+                                        {line.entry === null ? (
+                                            line.description
+                                        ) : (
+                                            <Link
+                                                href={`/boekingen/${line.entry}`}
+                                                className="underline-offset-4 hover:underline"
+                                            >
+                                                {line.description}
+                                            </Link>
+                                        )}
                                     </TableCell>
                                     <TableCell className="hidden md:table-cell">{line.account}</TableCell>
                                     <TableCell className="text-right tabular-nums">

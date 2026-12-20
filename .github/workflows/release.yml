@@ -132,8 +132,16 @@ jobs:
         with:
           cache: ""
       - name: Build the assets and the SSR bundle
+        # With the secret, vite.config.ts uploads the browser's source maps to Sentry
+        # (opencash-frontend, release opencash@$VERSION) and deletes them from the build.
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: npm run build:ssr
       - name: Build the binary
+        # Frames name files from the repository root (src/..., crates/...), the paths Sentry's code
+        # mappings for opencash-server resolve against OpenHospi/OpenCash.
+        env:
+          RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}/=
         run: cargo build --release --locked --target "$TARGET"
       - name: Pack the release
         run: |

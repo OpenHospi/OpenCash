@@ -20,7 +20,7 @@ integrations that run with nobody signed in (Mollie webhooks and Connect
 tokens, PSD2 sync, Congressus), and a lost key under zero-knowledge breaks the
 7-year bewaarplicht (AWR art. 52, BW 2:10) while student boards change yearly. Owner,
 2026-12-17: OpenBao stays, since Hetzner offers no KMS or HSM
-(`docs/ARCHITECTURE.md` section 6, 13.3.1).
+(`docs/ARCHITECTURE.md` 4.1, ASVS 13.3.1).
 
 **How to apply:** design key handling, integrations and the admin dashboard on
 this model. Still open: the admin dashboard detail and

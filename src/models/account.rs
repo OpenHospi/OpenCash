@@ -32,7 +32,8 @@ pub enum ShowWhen {
 }
 
 /// How the screens name an account: bezitting, schuld, eigen vermogen, baten or lasten.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "camelCase")]
 pub enum AccountKind {
     Bezitting,
@@ -278,7 +279,8 @@ impl Account {
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` for an account of another
-    /// vereniging, and the database's refusal of the change.
+    /// vereniging, a validation error on `enabled` when it would leave a marked Congressus profile
+    /// without Debiteuren, and the database's refusal of the change.
     pub async fn change(actor: &User, account: &mut Self, change: AccountChange) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         laravel::abort_unless(account.vereniging_id == actor.vereniging_id, 404)?;
@@ -292,6 +294,19 @@ impl Account {
             update!(account { name_en }).await?;
         }
         update!(account { ..change }).await?;
+        // NOTE: owner decision of 2026-12-20 on #1171: a payment through the marked Congressus
+        // profile books on Debiteuren and nowhere else, so Debiteuren stays on while it is marked.
+        let stranded = db::query!(
+            "SELECT EXISTS (SELECT 1 FROM mollie_connections
+                             WHERE vereniging_id = {vereniging} AND congressus_profile IS NOT NULL)
+                AND NOT EXISTS (SELECT 1 FROM accounts
+                                 WHERE vereniging_id = {vereniging} AND enabled AND rgs_code = 'BVorDebHad')"
+        )
+        .scalar::<bool>()
+        .await?;
+        if stranded == Some(true) {
+            invalid!(enabled => "accountCongressusDebiteuren");
+        }
 
         AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await
     }

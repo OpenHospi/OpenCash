@@ -102,10 +102,11 @@
         "body": ":name changed the details of :vereniging:",
         "fields": {
             "name": "the name",
-            "notices": "the address for notices"
+            "notices": "the general e-mail address of the association",
+            "kvk": "requested a KvK number, which applies once the OpenCash team approves it"
         },
         "unexpected": "Not expected? Check the details and contact the board.",
-        "why": "You get this e-mail because you are on the board of :vereniging, or because this is the association's address for notices."
+        "why": "You get this e-mail because you are on the board of :vereniging, or because this is the general e-mail address of the association."
     },
     "recovery_codes_renewed": {
         "subject": "New recovery codes for the account of :name",
@@ -113,6 +114,21 @@
         "body": "The account of :name at :vereniging has new recovery codes. The old codes no longer work.",
         "unexpected": "Not expected? Contact the board right away.",
         "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+    },
+    "email_confirmation": {
+        "subject": "Confirm your new e-mail address for OpenCash",
+        "title": "Confirm your new e-mail address",
+        "body": "You asked to use this address for your account at :vereniging. Confirm it with the button; the link works for :hours hours.",
+        "button": "Confirm e-mail address",
+        "unexpected": "Did not ask for this? Then ignore this e-mail; your e-mail address stays as it was.",
+        "why": "You get this e-mail because someone gave this address for an account at :vereniging in OpenCash."
+    },
+    "email_changed": {
+        "subject": "The e-mail address of :name changed",
+        "title": "E-mail address changed",
+        "body": "The account of :name at :vereniging now uses another e-mail address. This address gets no more e-mail for this account.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because this is the old e-mail address of your account at :vereniging."
     },
     "unknown_device": {
         "subject": "New sign-in to :vereniging in OpenCash",
@@ -216,7 +232,7 @@
     "notice": {
         "subject": "Notice from OpenCash",
         "intro": "The foundation behind OpenCash sends this notice to the board of :vereniging.",
-        "why": "You get this notice because you hold a board role at :vereniging in OpenCash, or because this is the general address of :vereniging."
+        "why": "You get this notice because you hold a board role at :vereniging in OpenCash, or because this is the general e-mail address of :vereniging."
     },
     "suspended": {
         "subject": "OpenCash has limited the books of :vereniging",
@@ -299,6 +315,21 @@
         "reply": "Questions? Reply to this e-mail.",
         "why": "You get this e-mail because you are on the bestuur of :vereniging."
     },
+    "kvk_approved": {
+        "subject": "The KvK number of :vereniging was approved",
+        "title": "Your KvK number was approved",
+        "body": "The OpenCash team approved the KvK number of :vereniging. It now shows under Settings, Vereniging.",
+        "reply": "Questions? Reply to this e-mail.",
+        "why": "You get this e-mail because you are on the bestuur of :vereniging, or because this is the general e-mail address of the association."
+    },
+    "kvk_rejected": {
+        "subject": "The KvK number of :vereniging was rejected",
+        "title": "Your KvK number was rejected",
+        "body": "The OpenCash team rejected the KvK number :vereniging asked for. Ask for another number under Settings, Vereniging.",
+        "reason": "Reason",
+        "reply": "Questions? Reply to this e-mail.",
+        "why": "You get this e-mail because you are on the bestuur of :vereniging, or because this is the general e-mail address of the association."
+    },
     "team_answer": {
         "subject": "Answer from :vereniging",
         "title": "Answer to a question",
@@ -312,5 +343,17 @@
         "body": "On :date the consent through which Ponto reads the bank accounts of :vereniging ends. Renew it before then, so OpenCash keeps reading the bank lines.",
         "renew": "Renew consent",
         "why": "You get this e-mail because you are the treasurer of :vereniging."
+    },
+    "mcp_on": {
+        "subject": "The MCP connection of :vereniging is on",
+        "title": "MCP connection switched on",
+        "body": ":actor switched the MCP connection of :vereniging on. AI assistants such as Claude can now connect, each within the rights of the user who consents.",
+        "why": "You get this e-mail because you are on the board of :vereniging."
+    },
+    "mcp_off": {
+        "subject": "The MCP connection of :vereniging is off",
+        "title": "MCP connection switched off",
+        "body": ":actor switched the MCP connection of :vereniging off. Every connected AI assistant was disconnected.",
+        "why": "You get this e-mail because you are on the board of :vereniging."
     }
 }

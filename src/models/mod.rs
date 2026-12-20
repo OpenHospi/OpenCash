@@ -37,8 +37,10 @@ mod kasopname;
 mod known_device;
 mod kostenplaats;
 mod kvk_extract;
+mod kvk_number_request;
 mod leaving;
 mod locale;
+mod mcp_access;
 mod mcp_grant;
 mod mollie_automatic;
 mod mollie_connection;
@@ -54,6 +56,8 @@ mod payment_file;
 mod ponto_connection;
 pub mod ponto_consent;
 mod ponto_read;
+mod recommand_connection;
+mod recommand_fetch;
 mod recurring_booking;
 mod redaction;
 pub mod relatie;
@@ -68,6 +72,7 @@ mod signup;
 mod subkostenplaats;
 mod takeover;
 mod user;
+mod user_profile;
 mod user_session;
 mod vereniging;
 pub mod vereniging_details;
@@ -79,8 +84,8 @@ pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use address_list::{AddressList, ListError};
 pub use admin::{
-    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminLogo, AdminNotice,
-    AdminQuestion, AdminRole, AdminTakeoverRequest, AdminVereniging, RejectionReason,
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminKvkNumberRequest, AdminLogo,
+    AdminNotice, AdminQuestion, AdminRole, AdminTakeoverRequest, AdminVereniging, RejectionReason,
 };
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
@@ -139,11 +144,13 @@ pub use kasopname::{Count, KAS, KASVERSCHILLEN, Kasopname, KasopnameError, Kasop
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use kvk_extract::{KvkExtract, KvkExtractPolicy};
+pub use kvk_number_request::{KvkNumberDecision, KvkNumberRefusal, KvkNumberRequest, KvkNumberRequestPolicy};
 pub use leaving::{ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
 pub use locale::Locale;
+pub use mcp_access::McpAccess;
 pub use mcp_grant::{
-    Issued, McpGrant, McpGrantId, McpToken, OAuthAnswer, OAuthError, RandomError, Redemption, Refresh, TokenKind,
-    switched_on,
+    Issued, McpConnection, McpGrant, McpGrantId, McpGrantPolicy, McpToken, OAuthAnswer, OAuthError, RandomError,
+    Redemption, Refresh, TokenKind, switch_mcp, switched_on,
 };
 pub use mollie_automatic::MollieAutomatic;
 pub use mollie_connection::{
@@ -169,6 +176,10 @@ pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, Pay
 pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, PontoStart, ReadOutcome};
 pub use ponto_consent::PontoConsent;
 pub use ponto_read::PontoRead;
+pub use recommand_connection::{
+    FetchOutcome, RecommandConnection, RecommandConnectionError, client_id as recommand_client_id,
+};
+pub use recommand_fetch::{ReceivedOutcome, RecommandDocument, RecommandFetch};
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
 pub use relatie::{Open, OpenLine, Relatie, RelatieForm, RelatieId, RelatieKind};
@@ -190,6 +201,7 @@ pub use user::{
     Admission, CONGRESSUS_MEMBER_INDEX, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId,
     Users, usable,
 };
+pub use user_profile::{EMAIL_CONFIRMATION_LIFETIME, ProfileError};
 pub use user_session::UserSession;
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
@@ -210,8 +222,9 @@ macro_rules! id {
         $(#[$doc])*
         #[derive(
             Clone, Copy, Debug, PartialEq, Eq, Hash,
-            serde::Serialize, serde::Deserialize, laravel::prelude::Newtype,
+            serde::Serialize, serde::Deserialize, laravel::prelude::Newtype, rmcp::schemars::JsonSchema,
         )]
+        #[schemars(crate = "rmcp::schemars")]
         pub struct $name(i64);
 
         impl std::fmt::Display for $name {

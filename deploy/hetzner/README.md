@@ -115,32 +115,48 @@ glibc keeps old symbol versions, so it runs on 26.04's newer glibc.
 
 ## Backups
 
-Every night `opencash-backup` on the app server writes a `pg_dump` of the
-database, `files.tar.gpg` with the files of the local disk
+Every night `opencash-backup` on the app server writes a set: a `pg_dump` of
+the database, a raft snapshot of OpenBao, `canary.txt` for the restore test
+and `files.list`, which names the objects that hold the files of the local disk
 (`/var/lib/opencash/storage/app/private`: the documents, kept bank files and
-other uploads, each already sealed under its vereniging's key), a raft
-snapshot of OpenBao and `canary.txt` for the restore test. The files are
-archived after the dump, and a document's files are written before its row
-commits, so every document the dump names is in the archive.
+other uploads, each already sealed under its vereniging's key). The files are
+listed after the dump, and a document's file is written before its row
+commits, so every document the dump names is in the list.
+
+`opencash-backup-files` sends each file once (#1259). A stored file changes only
+when a redaction blanks a page or a replaced data key re-encrypts it, so most
+files never go up again. A file goes up as its own object,
+`files/<path>/<modification time>-<size>.<set>`, encrypted with GnuPG like the
+rest of the set, and `files.list` holds each file's path, object and sha256. A
+file whose path, modification time and size match the previous set's list keeps
+that object; any other goes up as a new object, so no object is ever
+overwritten. After the set is up, the script removes every object that no set in
+the bucket lists. The lifecycle rule removes a set after 35 days, and an object
+goes once the last set that lists it is gone, so a file deleted or redacted
+today can still be restored for 35 days, as before. Before it sends a file, the
+script refuses a lifecycle rule that reaches anything but `opencash/`, because
+such a rule would remove an object the newest set still lists.
+`scripts/checks/backup-files.sh` runs both scripts on a stub bucket in CI.
 It takes the snapshot from the OpenBao server over the private network with
 the backup token (`GET sys/storage/raft/snapshot`). The snapshot holds the
 keys encrypted under the unseal key and not the unseal key itself, which
 exists only on the OpenBao server and in the owner's offline copies, so no
-backup can open a key without it. GnuPG encrypts the dump, the archive of
-files and the snapshot with AES-256 in OCB mode, an authenticated mode, under
-a passphrase made at first boot. The archive goes up in parts, because Hetzner
-takes at most 5 GB in one PUT (Hetzner Docs, Object Storage overview). The
-files go to:
+backup can open a key without it. GnuPG encrypts the dump, each file object
+and the snapshot with AES-256 in OCB mode, an authenticated mode, under a
+passphrase made at first boot. Each object goes up in one PUT, which Hetzner
+takes up to 5 GB (Hetzner Docs, Object Storage overview); a document is at most
+40 MB. The set goes to:
 
 - the bucket `opencash-backups` (private, no Object Lock) under
-  `opencash/<time>/`, the only copy off the server. The bucket's lifecycle
-  rule (`backup-lifecycle.json`) removes each object after 35 days, as the
-  verwerkersovereenkomst promises. The script never deletes from the bucket.
+  `opencash/<time>/`, the only copy off the server, with the file objects
+  under `files/`. The bucket's lifecycle rule (`backup-lifecycle.json`)
+  removes a set after 35 days, as the verwerkersovereenkomst promises, and
+  `opencash-backup-files` removes the objects no remaining set lists. Nothing
+  else deletes from the bucket.
 - `/var/backups/opencash/<time>/` on the app server's own disk, for a fast
-  restore: only the newest set, so last night's or a later one (owner,
-  2026-12-19). The bucket restores in minutes, and the freed disk is room
-  for the database. The previous set's archive of files goes before the new
-  one is written, so the disk holds the files twice, never three times.
+  restore of the database and OpenBao: only the newest set, so last night's or
+  a later one (owner, 2026-12-19). It holds no files; they come from the
+  bucket.
 
 Before the snapshot, the backup writes each vereniging with the Transit key
 version of its data key (`opencash-key-versions`) into
@@ -171,18 +187,19 @@ document, and the app's token, the one token whose policy reaches a
 vereniging key. That script restores the snapshot into a throwaway OpenBao on
 127.0.0.1:8210, unsealed by the server's static key, decrypts the canary
 with the backup token, unwraps the data key with the app's token and answers
-both. The archive of files is read as a stream, never kept on the disk. The
-test then checks that:
+both. Of the files, only the newest document's object comes down. The test
+then checks that:
 
 - the restored `migrations` are production's, or the start of them;
 - `journal_entries`, `journal_lines` and `audit_records` hold no more rows
   than production, which never deletes them;
 - every restored journal entry has its `line_count` lines and sums to zero;
-- every restored document has its folder in the archive of files;
+- every restored document has its file in the set's `files.list`, and every
+  object `files.list` names is in the bucket;
 - the restored OpenBao decrypts `canary.txt` to its text, a fixed text the
   backup encrypted under the transit key `restore-canary` with the backup
   token, whose policy reaches no vereniging key;
-- the newest document's first page (or its original) from the archive opens
+- the newest document's object matches its sha256 in `files.list`, and its file opens
   with its vereniging's data key from the restored OpenBao
   (`/usr/local/lib/opencash/open-document.mjs`, AES-256-GCM with the
   vereniging, the document and the file as associated data). The plaintext
@@ -219,11 +236,12 @@ vereniging-year takes:
 |---|---|---|
 | Database, `pg_total_relation_size` growth of every table | 9.3 MB | the app server's disk |
 | `pg_dump --format=custom`, as the nightly backup takes it | 2.6 MB | the server's disk (last night only) and 35 nights in the backup bucket |
-| Documents and kept bank files | 398 MB (382.4 MB since the 400 KB ceiling of #1166) | the app server's disk, again in last night's backup there, and 35 nights in the backup bucket |
+| Documents and kept bank files | 398 MB (382.4 MB with the 400 KB ceiling of #1166, 234.4 MB since #1210 draws a PDF's pages on view) | the app server's disk, and once in the backup bucket (#1259) |
 
 Of the database, `journal_lines` takes 2.5 MB, `bank_lines` 1.9 MB, `audit_records`
-1.6 MB and `journal_entries` 1.4 MB. Of the documents, the kept pages take 394 MB (the
-photos and the drawn PDF pages; 378.5 MB with the 400 KB ceiling of #1166), the PDF originals 2.3 MB and the bank files 1.6 MB. Real
+1.6 MB and `journal_entries` 1.4 MB. Of the files, the photos take 230.4 MB, the PDF
+originals 2.3 MB and the bank files 1.6 MB; the drawn PDF pages, 148.0 MB before #1210,
+are no longer stored. Real
 supplier PDFs carry fonts and logos, so their originals weigh more than the synthetic ones.
 
 What fits, with 3 boekjaren per vereniging and with 8 (the 7 years of the bewaarplicht
@@ -231,17 +249,19 @@ plus one, `docs/ARCHITECTURE.md` 4.11):
 
 - **The app server's 80 GB disk:** the 70% alert leaves 56 GB; with 6 GB kept for the
   system, the releases and the logs, 50 GB is left. Documents stay on this disk until
-  OpenCash has customers (owner, 2026-12-20; `docs/ARCHITECTURE.md` 4.10), and last
-  night's backup on the disk holds them once more (#1203), so one vereniging-year takes
-  twice 382.4 MB of documents, 9.3 MB of database and 2.6 MB of last night's dump,
-  776.7 MB: about 64 vereniging-years, some 21 verenigingen with 3 years and 8 with 8.
+  OpenCash has customers (owner, 2026-12-20; `docs/ARCHITECTURE.md` 4.10). Last
+  night's backup on the disk holds no files (#1259), so one vereniging-year takes
+  234.4 MB of documents, 9.3 MB of database and 2.6 MB of last night's dump, 246.3 MB:
+  about 203 vereniging-years, some 67 verenigingen with 3 years and 25 with 8.
   The database alone, at 11.9 MB, would fit 4,200 vereniging-years.
-- **The backup bucket** keeps 35 nightly archives of the files, so while the documents
-  stay on the disk it holds 35 times 382.4 MB, 13.4 GB per vereniging-year, past its
-  included 1 TB at about 75 vereniging-years.
-- **1 TB of Object Storage** (#1167, when documents move there): 382.4 MB of documents
-  plus 35 nightly dumps of 2.6 MB, 473 MB per vereniging-year: about 2,110
-  vereniging-years, so about 700 verenigingen with 3 years and 260 with 8.
+- **The backup bucket** holds each file once (#1259) and 35 nightly dumps, 234.4 MB
+  plus 35 times 2.6 MB, 325.4 MB per vereniging-year: its included 1 TB fits about
+  3,070 vereniging-years. A file deleted or redacted stays 35 days more. Before
+  #1259 it kept 35 nightly archives of every file, 8.2 GB per vereniging-year, past
+  1 TB at about 120 vereniging-years.
+- **1 TB of Object Storage** (#1167, when documents move there): 234.4 MB of documents
+  plus 35 nightly dumps of 2.6 MB, 325.4 MB per vereniging-year: about 3,070
+  vereniging-years, so about 1,020 verenigingen with 3 years and 380 with 8.
 
 The documents fill the disk long before the database does. The storage overview of the
 admin dashboard (#1165) and the 70% alert show when to move them; the costs are in
@@ -308,8 +328,7 @@ made since that backup are lost, so first export or note them:
 
 ## Owner steps
 
-These build both servers from nothing. `docs/operations/openbao-move.md` is
-the one-time move of OpenBao off the app server, on 2026-12-19.
+These build both servers from nothing.
 
 ### Before the servers
 
@@ -527,7 +546,9 @@ again after every change to Sentry's terms.
        | `BACKUP_BUCKET`, `AWS_ENDPOINT_URL`, `AWS_DEFAULT_REGION`, `BAO_ADDR` | already `opencash-backups`, `https://nbg1.your-objectstorage.com`, `nbg1` and `https://10.0.0.3:8200` |
 
     3. Apply the 35-day lifecycle rule to the bucket once, from the server
-       (the file is in this directory; copy it to `/root/` first):
+       (the file is in this directory; copy it to `/root/` first). It covers
+       the sets under `opencash/` only; `opencash-backup` refuses to run
+       while a rule reaches the file objects under `files/`:
 
        ```sh
        sudo bash -c 'set -a; . /etc/opencash/backup/backup.env; set +a
@@ -718,18 +739,20 @@ password and outside `pg_hba.conf`. Once, as `admin`:
    `ADMIN_GOOGLE_HD=openhospi.nl`, the two group addresses and the OAuth client
    of step 12. The app refuses to start without `DB_ADMIN_URL` and `ADMIN_HOST`.
 
-### The files in the backup on a server from before it (#1203)
+### The files in the backup on a server from before it (#1203, #1259)
 
 A server whose backup predates #1203 backs up no documents. Once, as `admin`,
 with `r` a copy of `deploy/hetzner/root/` and `o` of
-`deploy/hetzner/openbao/root/` of the release, then start a backup and the
-restore test by hand:
+`deploy/hetzner/openbao/root/` of the release, apply the lifecycle rule of
+step 13.3 first (`backup-lifecycle.json` now covers `opencash/` only; Hetzner
+takes a few minutes to apply it), then install the scripts and start a backup
+and the restore test by hand:
 
 ```sh
 # On the OpenBao server:
 sudo install -m 755 "$o/usr/local/sbin/opencash-bao-restore-test" /usr/local/sbin/
 # On the app server:
-sudo install -m 755 "$r"/usr/local/sbin/opencash-{backup,restore-test} /usr/local/sbin/
+sudo install -m 755 "$r"/usr/local/sbin/opencash-{backup,backup-files,restore-test} /usr/local/sbin/
 sudo install -D -m 644 "$r/usr/local/lib/opencash/open-document.mjs" /usr/local/lib/opencash/open-document.mjs
 sudo install -m 644 "$r/etc/systemd/system/backup.service" /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -737,9 +760,10 @@ sudo systemctl start backup.service && sudo systemctl start restore-test.service
 journalctl -u backup.service -u restore-test.service -n 20 --no-pager
 ```
 
-The journal ends with `every restored document has its files` and, once a
-vereniging has a document, `document <id> opens with the restored key of
-vereniging <id>`.
+The backup's journal says how many files it sent and how many objects it
+removed. The restore test's ends with `every restored document has its file in
+the bucket` and, once a vereniging has a document, `document <id> opens with
+the restored key of vereniging <id>`.
 
 ## Restore
 
@@ -796,23 +820,21 @@ vereniging <id>`.
   failed and left the live database as it was. The bucket download and the
   `systemctl` and `systemd-run` lines did not run in the container.
 - **The files:** as root, with `<time>` the same backup as the database, while
-  the services are stopped as above. The archive replaces the whole local disk;
-  the files it lacks (uploaded after the backup) go with it, as their rows went
-  with the database:
+  the services are stopped as above. `opencash-restore-files` (in this
+  directory; copy it to `/root/` first) fetches each object the set's
+  `files.list` names, checks its sha256 and decrypts it into a new folder,
+  which then replaces the whole local disk; the files it lacks (uploaded after
+  the backup) go with it, as their rows went with the database:
 
   ```sh
-  cd /root/restore
-  install -d -m 750 -o opencash -g opencash /var/lib/opencash/storage/app/private.restored
-  gpg --batch --pinentry-mode loopback --passphrase-file /etc/opencash/backup/passphrase \
-    --decrypt files.tar.gpg |
-    tar -x -C /var/lib/opencash/storage/app/private.restored --strip-components=1 --no-same-owner
+  set -a; . /etc/opencash/backup/backup.env; set +a
+  bash /root/opencash-restore-files <time> /var/lib/opencash/storage/app/private.restored
   chown -R opencash:opencash /var/lib/opencash/storage/app/private.restored
   mv -T /var/lib/opencash/storage/app/private /var/lib/opencash/storage/app/private.replaced
   mv -T /var/lib/opencash/storage/app/private.restored /var/lib/opencash/storage/app/private
   ```
 
-  When the app works, remove `private.replaced`. `sha256sum -c SHA256SUMS`
-  above checks the archive with the rest of the set.
+  When the app works, remove `private.replaced`.
 - **OpenBao:** the restore runbook of `docs/operations/openbao.md`, with
   `openbao.snap.gpg` of the same `<time>`, decrypted on the app server as
   above and copied to the OpenBao server, and an offline copy of the unseal
@@ -901,13 +923,15 @@ the certificate for `10.0.0.3` and `127.0.0.1` and refused one for
 three tokens in synthetic files and refused an unknown name, a value that is
 no token and a partial set.
 
-The archive of files (#1203): `tests/it/backup.rs` runs `open-document.mjs`
+The files (#1203, #1259): `tests/it/backup.rs` runs `open-document.mjs`
 on a document the app sealed, with the data key Transit unwraps, and checks
 that another vereniging's key, another row, another file and a changed byte
-fail. The archive in `opencash-backup`, its upload in parts, and the
-streamed `tar --to-command` pass and document check of `opencash-restore-test`
-have not run yet; the first backup and restore test after the install of
-"The files in the backup on a server from before it" are their first run.
+fail. `scripts/checks/backup-files.sh` runs `opencash-backup-files` and
+`opencash-restore-files` against a stub `aws` that keeps the bucket in a
+folder. The real `aws` against Hetzner, the lifecycle rule on `opencash/`, and
+the files check and document check of `opencash-restore-test` have not run yet;
+the first backup and restore test after the install of "The files in the
+backup on a server from before it" are their first run.
 
 Not run anywhere: a real cloud-init boot on Hetzner, either first-boot
 script of the two-server design, the private network and `ufw`'s rule for
@@ -918,5 +942,5 @@ reopening it, systemd starting the units and timers and their sandboxing,
 certbot against Let's Encrypt, an upload to Hetzner Object Storage, the
 lifecycle rule on the bucket, a real alert mail, clamd and freshclam with
 their debconf answers and `opencash-clamd-check`, and the Uptime workflow
-against the live site. `docs/operations/openbao-move.md` runs most of them
-on production.
+against the live site. The move of OpenBao to its own server ran most of them
+on production on 2026-12-20 (#367); a rebuild drill is #1242.

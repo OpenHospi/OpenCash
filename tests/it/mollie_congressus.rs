@@ -5,7 +5,7 @@
 //! they settle the Congressus invoice on Debiteuren and never book on revenue; without a key the
 //! profile changes nothing. Over synthetic profiles and movements, Mollie and Congressus faked.
 
-use app::models::{AuditAction, AuditRecord, MollieConnection, User, VerenigingId};
+use app::models::{Account, AccountId, AuditAction, AuditRecord, MollieConnection, User, VerenigingId};
 use laravel::http::client;
 use laravel::queue;
 use laravel::testing::TestResponse;
@@ -157,9 +157,12 @@ async fn a_congressus_payment_books_on_debiteuren_and_never_on_revenue(app: Appl
     let page = mollie_prop(&as_user(app.get(TE_VERWERKEN), a, &pen).await);
     assert_eq!(page[0]["rows"][0]["coding"]["account"], json!(debiteuren));
     assert_eq!(page[0]["rows"][0]["origin"], json!("congressus"));
+    assert_eq!(page[0]["rows"][0]["fixed"], json!(true));
 
+    // NOTE: owner decision of 2026-12-20 on #1171: Debiteuren leden is no choice for it either.
     for row in [
         json!({ "transaction": first, "account": contributie }),
+        json!({ "transaction": first, "account": leden }),
         json!({ "transaction": first, "account": debiteuren, "btw": "hoog" }),
     ] {
         confirm(&app, a, &pen, "2026-09-15", json!([row]))
@@ -171,14 +174,14 @@ async fn a_congressus_payment_books_on_debiteuren_and_never_on_revenue(app: Appl
         a,
         &pen,
         "2026-09-15",
-        json!([{ "transaction": first, "account": leden }]),
+        json!([{ "transaction": first, "account": debiteuren }]),
     )
     .await
     .assert_redirect();
     check_now().await?;
     assert_eq!(
         booked(a, first).await?,
-        [line("1210", -1_500, None), line("2010", 1_500, None)]
+        [line("1200", -1_500, None), line("2010", 1_500, None)]
     );
 
     let second = movement(a, "payment", "tr_Synthetic02", 2_000, date(2026, 9, 16), None).await?;
@@ -261,6 +264,76 @@ async fn a_payment_through_another_profile_books_as_before(app: Application) -> 
     )
     .await
     .assert_redirect();
+
+    Ok(())
+}
+
+/// Turns `account` of `vereniging` on or off on the chart of accounts.
+async fn switch(
+    app: &Application,
+    vereniging: VerenigingId,
+    pen: &User,
+    account: AccountId,
+    enabled: bool,
+) -> TestResponse {
+    as_user(
+        app.patch(format!("/accounts/{account}"))
+            .json(json!({ "enabled": enabled })),
+        vereniging,
+        pen,
+    )
+    .await
+}
+
+async fn enabled(vereniging: VerenigingId, account: AccountId) -> laravel::Result<bool> {
+    vereniging
+        .scope(async || {
+            Ok(Account::query()
+                .filter(Account::id.eq(account))
+                .first_or_fail()
+                .await?
+                .enabled)
+        })
+        .await
+}
+
+// NOTE: owner decision of 2026-12-20 on #1171: a payment through the marked Congressus profile
+// books on Debiteuren only, so Debiteuren stays on while the profile is marked (#1221).
+#[laravel::test(app = with_mollie)]
+async fn debiteuren_stays_on_while_the_congressus_profile_is_marked(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    started(&app, a, &pen).await?;
+    started(&app, b, &pen_b).await?;
+    let _http = profiles();
+    mark(&app, a, &pen, PROFILE).await.assert_redirect_to(PAGE);
+    let (debiteuren_a, debiteuren_b) = (account(a, "1200").await?, account(b, "1200").await?);
+
+    switch(&app, a, &pen, debiteuren_a, false)
+        .await
+        .assert_invalid_messages(&[("enabled", "accountCongressusDebiteuren")]);
+    assert!(enabled(a, debiteuren_a).await?);
+
+    // B has no profile marked, so its Debiteuren turns off; marking one turns it back on.
+    switch(&app, b, &pen_b, debiteuren_b, false).await.assert_redirect();
+    assert!(!enabled(b, debiteuren_b).await?);
+    assert!(enabled(a, debiteuren_a).await?, "A's Debiteuren is out of B's reach");
+    mark(&app, b, &pen_b, PROFILE).await.assert_redirect_to(PAGE);
+    assert!(enabled(b, debiteuren_b).await?);
+    let audited = b
+        .scope(async || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::AccountChanged))
+                .count()
+                .await
+        })
+        .await?;
+    assert_eq!(audited, 2, "turning it off and turning it back on");
+
+    // Clearing the profile lets Debiteuren go off again.
+    mark(&app, a, &pen, "").await.assert_redirect_to(PAGE);
+    switch(&app, a, &pen, debiteuren_a, false).await.assert_redirect();
+    assert!(!enabled(a, debiteuren_a).await?);
 
     Ok(())
 }

@@ -221,10 +221,9 @@ pub enum ReverseCharge {
 }
 
 /// The prefixes of the btw identification numbers of the member states of the European Union.
-// NOTE: Richtlijn 2006/112/EG art. 215: the prefix is the ISO 3166 alpha-2 code of the member state,
-// and Greece may use EL. No vendored source lists the 27 member states; this list follows the
-// Treaty on European Union art. 52 after the accession of Croatia (2013) and the withdrawal of the
-// United Kingdom (2020).
+// NOTE: Richtlijn 2006/112/EG art. 215: the ISO 3166 alpha-2 code of the member state, or EL for
+// Greece; the member states are those of the Publications Office country table in
+// docs/specs/eu-vocabularies/, which a test in booking/tests.rs compares this list with.
 const EU_PREFIXES: [&str; 28] = [
     "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU",
     "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
@@ -837,3 +836,6 @@ impl Choices {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

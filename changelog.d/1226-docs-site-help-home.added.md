@@ -1,0 +1,1 @@
+- The documentation site opens with a search field, frequently asked questions and topic tiles, shows when each page was last updated, and ends every page with a way to report a mistake by e-mail or improve the page on GitHub.

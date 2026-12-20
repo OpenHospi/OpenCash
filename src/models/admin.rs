@@ -111,6 +111,12 @@ pub enum AdminAction {
     /// The team closed the signup of new verenigingen; the database closes it in the same
     /// transaction.
     SignupsClosed,
+    /// The team approved the open request of a vereniging for its KvK number; the database sets the
+    /// number in the same transaction.
+    KvkNumberApproved,
+    /// The team rejected the open request of a vereniging for its KvK number, with a reason the
+    /// bestuur hears by mail.
+    KvkNumberRejected,
 }
 
 /// The fixed reason of a rejected signup (`docs/ARCHITECTURE.md` 4.3).
@@ -398,6 +404,74 @@ impl AdminAuditRecord {
                 logo_id: logo.id
             })
             .await?;
+            if let Some(reason) = reason {
+                create!(AdminAuditReason {
+                    record_id: record.id,
+                    reason
+                })
+                .await?;
+            }
+            Ok(record)
+        })
+        .await
+    }
+}
+
+/// A vereniging's request for its KvK number that waits for the team, as the admin view shows it:
+/// the vereniging's name, the number and what free.bedrijfsdata.nl listed for it.
+#[model(table = "admin_kvk_number_requests")]
+pub struct AdminKvkNumberRequest {
+    pub id: i64,
+    pub vereniging_id: VerenigingId,
+    pub name: String,
+    pub kvk_number: String,
+    pub kvk_check: KvkCheck,
+    pub registered_name: Option<String>,
+    pub registered_city: Option<String>,
+    pub requested_at: Timestamp,
+    /// Whether a passing signed KvK extract of the number moves the request up the queue.
+    pub fast_lane: bool,
+    /// What the check of the vereniging's uploaded KvK extract found, if one was uploaded.
+    pub kvk_extract: Option<Outcome>,
+    /// Whether another administration holds the number by now, so only a rejection is left.
+    pub in_use: bool,
+}
+
+impl AdminKvkNumberRequest {
+    /// Lists the requests that wait, the fast lane first, then the oldest.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn queue() -> laravel::Result<Vec<Self>> {
+        let mut requests = Self::query().get().await?;
+        // NOTE: docs/ARCHITECTURE.md 4.3: a passing signed extract moves a request up, as at signup.
+        requests.sort_by_key(|request| (!request.fast_lane, request.requested_at));
+        Ok(requests)
+    }
+}
+
+impl AdminAuditRecord {
+    /// Records `admin`'s decision on `request`, with the reason of a rejection in the same
+    /// transaction. The database marks the request, on an approval sets the vereniging's KvK number,
+    /// and writes the notice the bestuur is mailed.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, such as its refusal of a request that was decided or of a
+    /// number another administration holds by now.
+    pub async fn decide_kvk_number(
+        admin: &Admin,
+        request: &AdminKvkNumberRequest,
+        reason: Option<&str>,
+    ) -> laravel::Result<Self> {
+        let action = if reason.is_some() {
+            AdminAction::KvkNumberRejected
+        } else {
+            AdminAction::KvkNumberApproved
+        };
+        db::transaction(async |_| {
+            let record = Self::record(admin, action, Some(request.vereniging_id)).await?;
             if let Some(reason) = reason {
                 create!(AdminAuditReason {
                     record_id: record.id,

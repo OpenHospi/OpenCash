@@ -206,7 +206,8 @@ function BookDay({ day, ledgerAccounts, kostenplaatsen, subkostenplaatsen }: { d
                         </FieldLegend>
                         {row.fixed ? (
                             <p className="text-sm text-muted-foreground">
-                                {v.mollieFixed}: {chosen ? `${chosen.number} ${chosen.name}` : ''}
+                                {row.origin === 'congressus' ? v.mollieCongressusFixed : v.mollieFixed}:{' '}
+                                {chosen ? `${chosen.number} ${chosen.name}` : ''}
                             </p>
                         ) : (
                             <>

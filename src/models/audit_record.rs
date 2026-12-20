@@ -188,8 +188,11 @@ pub enum AuditAction {
     /// A bestuurslid set the last day before the vereniging leaves OpenCash; the subject is the
     /// vereniging.
     LeaveDateSet,
-    /// A bestuurslid changed the name or the address for notices; the subject is the vereniging.
+    /// A bestuurslid changed the name or the general e-mail address; the subject is the vereniging.
     VerenigingDetailsChanged,
+    /// A bestuurslid asked the OpenCash team for the vereniging's KvK number; the subject is the
+    /// request.
+    KvkNumberRequested,
     /// A bestuurslid withdrew the end date; the subject is the vereniging.
     LeaveDateWithdrawn,
     /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
@@ -203,6 +206,13 @@ pub enum AuditAction {
     PasskeyRemoved,
     /// A user got new recovery codes; the subject is the user.
     RecoveryCodesIssued,
+    /// A user changed their own name; the subject is the user.
+    NameChanged,
+    /// A user asked to change their e-mail address and was sent the confirmation link; the subject
+    /// is the user.
+    EmailChangeAsked,
+    /// A user confirmed a new e-mail address with the link; the subject is the user.
+    EmailChanged,
     /// A user made a new passkey with a recovery code and an e-mailed code; the subject is the user.
     RecoveryCodeUsed,
     /// A bestuurslid proposed to reset the passkeys of a penningmeester; the subject is the reset.
@@ -329,6 +339,14 @@ pub enum AuditAction {
     /// The penningmeester moved the first day OpenCash reads an account through Ponto; the subject
     /// is the Ponto account.
     PontoStartChanged,
+    /// The penningmeester linked the vereniging's Recommand team for Peppol, or linked it again;
+    /// the subject is the connection.
+    RecommandConnected,
+    /// The Recommand link ended and its grant was revoked: by the penningmeester, or because the
+    /// vereniging left; the subject is the connection.
+    RecommandDisconnected,
+    /// OpenCash fetched the vereniging's Peppol inbox at Recommand; the subject is the connection.
+    RecommandFetched,
     /// The penningmeester saved the vereniging's Congressus API key, or replaced it; the subject is
     /// the key's row.
     CongressusKeySaved,
@@ -433,6 +451,11 @@ pub enum AuditAction {
     McpGrantRevoked,
     /// The client revoked an access token; the subject is the token.
     McpAccessTokenRevoked,
+    /// The penningmeester switched the MCP-koppeling on; the subject is the vereniging.
+    McpSwitchedOn,
+    /// The penningmeester switched the MCP-koppeling off, which ended every grant; the subject is
+    /// the vereniging.
+    McpSwitchedOff,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

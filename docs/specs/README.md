@@ -21,6 +21,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `congressus-kennisbank` | Congressus help articles `docs/ARCHITECTURE.md` cites (cache only) |
 | `entra-docs` | Microsoft identity platform ID token and optional claims references |
 | `eur-lex` | EU legal acts (Official Journal, Dutch) |
+| `eu-vocabularies` | Publications Office country authority table (the EU member states) |
 | `fido-ctap` | FIDO Client to Authenticator Protocol 2.2 (cache only) |
 | `ietf-drafts` | IETF Internet-Drafts (OAuth 2.1, OAuth Client ID Metadata Document) |
 | `iban-registry` | SWIFT IBAN Registry (supplied by the owner, cache only) |
@@ -50,6 +51,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `privacy-guidance` | AP DPIA list, WP248 rev.01, EDPB Guidelines 07/2020 (cache only) |
 | `processor-terms` | the processing terms of Hetzner, Sentry and Google (cache only) |
 | `case-law` | the judgments `docs/ARCHITECTURE.md` cites (cache only) |
+| `retention-guidance` | the Belastingdienst brochure on the fiscal bewaarplicht, the Ondernemersplein invoice page and the Nationaal Archief's preferred formats (cache only) |
 | `rfc` | the IETF RFCs |
 | `rj` | Richtlijnen voor de Jaarverslaggeving (withheld) |
 | `sbr-nt` | Nederlandse Taxonomie and Referentie Grootboekschema (cache only) |

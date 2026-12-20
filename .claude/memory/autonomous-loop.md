@@ -16,7 +16,7 @@ the code or the tracker first.
 allowed to stop".
 
 **How to apply:** act on each notice, then start the next unit, within
-[[worker-cap-ten]]. A pause the owner asks for names a boundary: finish up
+[[workers-in-parallel]]. A pause the owner asks for names a boundary: finish up
 to it, start nothing past it. Questions the owner must answer
 ([[requirements-are-draft]]) go on the issue, and work continues on what
 does not depend on them.

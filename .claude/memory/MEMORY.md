@@ -76,7 +76,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [findings-drive-redesign](findings-drive-redesign.md): A real scenario or test the design cannot handle is a design finding, never something to work around in a fixture or probe
 - [lean-comments-no-history](lean-comments-no-history.md): Comments are rare, short and describe only the code as it is; never history or the former design; a changed comment is rewritten whole
 - [memory-lives-in-repo](memory-lives-in-repo.md): Every learning is a tracked file in .claude/memory/ with an index line in MEMORY.md, never a per-user note
-- [mermaid-diagrams](mermaid-diagrams.md): Every diagram is a mermaid block, never ASCII art; render each fence before a pull request
+- [mermaid-diagrams](mermaid-diagrams.md): Every diagram is a mermaid block with an accTitle, never ASCII art; render each fence before a pull request
 - [never-delete-tags](never-delete-tags.md): A pushed release tag is never deleted or moved; a wrong tag is superseded by the next patch version
 - [new-design-no-legacy](new-design-no-legacy.md): In a redesign, build the new design in full and keep nothing of the old one; never relay a "kept for compatibility" choice to the owner as a question
 - [next-milestone-always](next-milestone-always.md): Keep a next milestone open, with a due date, after the active one so work that cannot finish in time has a home
@@ -112,7 +112,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [verify-before-implementing-old-issues](verify-before-implementing-old-issues.md): Before building an older issue, check it against current main and the current sources; close what is done or obsolete with evidence
 - [readme-versions-checked](readme-versions-checked.md): The README's version badges and stack table must match the pinned versions; scripts/checks/readme-versions.sh fails CI on a stale minor, so a bump updates the README in the same PR
 - [verify-versions-live](verify-versions-live.md): Verify every crate and npm version, and every claim about a tool's capabilities, against a live source before pinning or writing it down
-- [worker-cap-ten](worker-cap-ten.md): Up to 10 implementation workers may run at once, each on disjoint files
+- [workers-in-parallel](workers-in-parallel.md): Run as many workers in parallel as the open work allows, each on disjoint files; no fixed cap (owner 2026-12-20)
 - [worker-scratch-subfolders](worker-scratch-subfolders.md): Each worker writes scratch files under its own subfolder of the session scratchpad, checks a file is its own before publishing it, and re-reads every PR body after setting it
 - [worker-wait-loops](worker-wait-loops.md): Never poll with a pgrep -f whose pattern the loop contains; every wait loop has a time limit; run long commands in the background; push a finished branch; stop a process by PID, never pkill
 - [workers-never-idle-on-merge-queue](workers-never-idle-on-merge-queue.md): A worker whose PR waits on checks or a queue starts its next independent issue in a fresh worktree instead of waiting
