@@ -146,6 +146,8 @@ jobs:
           mkdir "stage/$name/bootstrap"
           cp -R bootstrap/ssr "stage/$name/bootstrap/"
           cp LICENSE NOTICE CHANGELOG.md "stage/$name/"
+          # opencash-deploy rebuilds an empty database when a migration it ran changed.
+          sha256sum database/migrations/*.rs database/rgs/* >"stage/$name/migrations.sha256"
           mkdir dist
           # Fixed owner, group, order and mtime: the archive adds no metadata of
           # its own to what the build produced.
