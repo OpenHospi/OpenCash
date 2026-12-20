@@ -962,14 +962,17 @@ async fn another_vereniging_never_finds_a_relatie(app: Application) -> laravel::
     let (_, _, sponsor) = many(&app).await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
 
-    for query in [
+    for (place, query) in [
         "",
         "?zoek=Fiets",
         &format!("?zoek={}", iban(7)),
         "?zoek=l-1042",
         "?status[]=inactief",
-    ] {
-        assert!(listed(&app, &pen_b, b, query).await.is_empty(), "{query}");
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert!(listed(&app, &pen_b, b, query).await.is_empty(), "query {place}");
     }
     app.get(format!("/relaties/{sponsor}"))
         .acting_as(&pen_b)
