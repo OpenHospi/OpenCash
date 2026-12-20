@@ -11,7 +11,7 @@ use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use crate::mail::PontoConsentNotice;
-use crate::models::{IntegrationPolicy, PontoAccount, PontoConnection, User, VerenigingId, today};
+use crate::models::{IntegrationPolicy, PontoAccount, PontoConnection, ReadOutcome, User, VerenigingId, today};
 
 /// How long before the consent ends the banner shows and Koppelingen asks for attention.
 pub const BANNER: SignedDuration = SignedDuration::from_hours(14 * 24);
@@ -41,7 +41,7 @@ impl PontoConsent {
         let Some(connection) = PontoConnection::of(vereniging).await? else {
             return Ok(None);
         };
-        if connection.reauthorize {
+        if connection.reauthorize() {
             return Ok(Some(Self {
                 ends_at: None,
                 account: None,
@@ -68,7 +68,9 @@ impl PontoConsent {
         }))
     }
 
-    /// Returns the banner's props for `user`: only someone who may renew the consent sees it.
+    /// Returns the banner's props for `user`, only someone who may act on Ponto: the consent that
+    /// ends within 14 days or ended, and why the last read stopped when Ponto blocked the
+    /// organisation, did not answer or refused it, with the time of the last read that went through.
     ///
     /// # Errors
     ///
@@ -77,9 +79,28 @@ impl PontoConsent {
         if !user.can(IntegrationPolicy::connect, ()).await? {
             return Ok(None);
         }
-        Ok(Self::due(user.vereniging_id, BANNER)
-            .await?
-            .map(|consent| json!({ "endsAt": consent.ends_at, "account": consent.account, "lapsed": consent.lapsed })))
+        let vereniging = user.vereniging_id;
+        let Some(connection) = PontoConnection::of(vereniging).await? else {
+            return Ok(None);
+        };
+        let consent = Self::due(vereniging, BANNER).await?;
+        let stopped = connection.read_outcome.filter(|outcome| {
+            matches!(
+                outcome,
+                ReadOutcome::Blocked | ReadOutcome::Unreachable | ReadOutcome::Refused
+            )
+        });
+        if consent.is_none() && stopped.is_none() {
+            return Ok(None);
+        }
+
+        Ok(Some(json!({
+            "endsAt": consent.as_ref().and_then(|consent| consent.ends_at),
+            "account": consent.as_ref().and_then(|consent| consent.account),
+            "lapsed": consent.as_ref().is_some_and(|consent| consent.lapsed),
+            "stopped": stopped,
+            "readAt": connection.read_at,
+        })))
     }
 }
 

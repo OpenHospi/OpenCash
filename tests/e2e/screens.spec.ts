@@ -667,6 +667,20 @@ test('the bank consent for Ponto shows its end and the button that renews it', a
     await expect(page.getByText('Toestemming van de bank loopt af')).toHaveCount(0);
 });
 
+test('a stopped read through Ponto shows why on Bankrekeningen, Te verwerken and the Ponto page', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-geblokkeerd');
+    await expect(page.getByText('Ponto heeft jullie organisatie geblokkeerd')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toHaveCount(0);
+    await page.goto('/_fixtures/te-verwerken?banner=ponto-onbereikbaar');
+    await expect(page.getByText('Ponto is niet bereikbaar')).toBeVisible();
+    await page.goto('/_fixtures/te-verwerken?banner=ponto-verlopen');
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/ponto?state=geblokkeerd');
+    await expect(page.getByText('Ponto heeft jullie organisatie geblokkeerd')).toBeVisible();
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-weg');
+    await expect(page.getByText('Niet meer via Ponto')).toBeVisible();
+});
+
 test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {
     await page.goto('/_fixtures/te-verwerken');
     const invoices = page.getByRole('table', { name: 'Congressus-facturen te verwerken' });

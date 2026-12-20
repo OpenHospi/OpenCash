@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
@@ -14,8 +15,8 @@ use serde_json::json;
 use crate::http::handlers::{journal_entries, te_verwerken};
 use crate::models::Locale;
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankStatement, Kostenplaats, KostenplaatsId, LedgerPolicy,
-    PontoConsent, Registration, RolePolicy, User, today,
+    Account, AccountId, BankAccount, BankAccountId, BankStatement, Kostenplaats, KostenplaatsId, LedgerPolicy, PONTO,
+    PontoAccount, PontoConsent, Registration, RolePolicy, User, today,
 };
 
 /// The kostenplaats a bank account belongs to, or none.
@@ -51,6 +52,12 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         places.insert(place.id, item);
     }
     let banks = BankAccount::of(vereniging).await?;
+    // The bank accounts Ponto read lines of.
+    let ponto_read = db::query!(
+        "SELECT DISTINCT bank_account_id FROM bank_statements WHERE vereniging_id = {vereniging} AND source = {PONTO}"
+    )
+    .select_as::<BankAccountId>()
+    .await?;
     let mut accounts = Vec::with_capacity(banks.len());
     for bank in &banks {
         let account = ledger.get(&bank.account_id).or_abort(500)?;
@@ -60,10 +67,22 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             .order_by(BankStatement::closing_on.desc())
             .first()
             .await?;
+        // NOTE: Ponto Connect v2 API reference, "Account", `deprecated`: the bank no longer serves an
+        // account through Ponto; an account Ponto stopped listing is gone from the integration too.
+        let ponto = match PontoAccount::query()
+            .filter(PontoAccount::vereniging_id.eq(vereniging) & PontoAccount::bank_account_id.eq(bank.id))
+            .first()
+            .await?
+        {
+            Some(read) if !read.deprecated => Some("linked"),
+            Some(_) => Some("gone"),
+            None => ponto_read.contains(&bank.id).then_some("gone"),
+        };
         let iban = bank.decrypt_iban().await?;
         accounts.push(json!({
             "id": bank.id,
             "name": if english { name_en } else { name },
+            "ponto": ponto,
             "bankCode": te_verwerken::bank_code(&iban),
             "iban": te_verwerken::grouped(&iban),
             "ledger": account.number,

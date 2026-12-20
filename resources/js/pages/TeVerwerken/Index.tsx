@@ -18,6 +18,7 @@ import { useState } from 'react';
 
 import { BankLogo } from '@/components/bank-logo';
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
+import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
 import { Collection } from '@/components/congressus-collection';
 import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
 import { FormDialog } from '@/components/form-dialog';
@@ -86,6 +87,8 @@ interface Props {
     /** The Congressus sale invoices that wait for a booking, a write-off or Overslaan. */
     invoices: InvoiceProposal[];
     receivables: Receivables | null;
+    /** The bank's consent for Ponto or a stopped read, for whoever may act on Ponto. */
+    pontoConsent: PontoConsent | null;
     /** The booked lines the bank changed afterwards, until the penningmeester marks them seen. */
     changedByBank: ChangedLine[];
 }
@@ -122,6 +125,7 @@ export default function TeVerwerken({
     automaticStill,
     invoices,
     receivables,
+    pontoConsent,
     changedByBank,
     ...choices
 }: Props) {
@@ -139,6 +143,7 @@ export default function TeVerwerken({
             crumbs={[{ label: t.navigation.boekingen, href: '/boekingen' }]}
             action={canBook && accounts.length > 0 && <Upload />}
         >
+            <PontoConsentBanner consent={pontoConsent} />
             {skipped && (
                 <Alert>
                     <TriangleAlertIcon />

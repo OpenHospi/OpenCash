@@ -66,11 +66,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("organization_name");
             table.foreign_id("connected_by").references("users");
             table.timestamp_tz("connected_at").use_current();
-            // When OpenCash last read every account through, and whether Ponto refused the refresh
-            // token so the penningmeester renews the consent at Ponto.
+            // When OpenCash last read every account through, and how the last read ended, so the
+            // pages say why reading stopped; `refused_token` waits for the penningmeester to link
+            // Ponto again.
             table.timestamp_tz("read_at").nullable();
-            table.boolean("reauthorize").default(false);
+            table.text("read_outcome").nullable();
             table.timestamp_tz("consent_mailed_for").nullable();
+            table.check(
+                "ponto_connections_read_outcome_check",
+                db::raw!("read_outcome IN ('read', 'refused_token', 'blocked', 'unreachable', 'refused')"),
+            );
             table.unique(["vereniging_id"]);
             table.unique(["organization_id"]);
         })
