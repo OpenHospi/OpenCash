@@ -692,9 +692,6 @@ test('a stopped read through Ponto shows why on Bankrekeningen, Te verwerken and
     await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toHaveCount(0);
     await page.goto('/_fixtures/te-verwerken?banner=ponto-onbereikbaar');
     await expect(page.getByText('Ponto is niet bereikbaar')).toBeVisible();
-    await page.goto('/_fixtures/te-verwerken?banner=ponto-valuta');
-    await expect(page.getByText('Een regel in een andere valuta dan de euro')).toBeVisible();
-    await expect(page.getByText('Ponto is niet bereikbaar')).toHaveCount(0);
     await page.goto('/_fixtures/te-verwerken?banner=ponto-verlopen');
     await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
     await page.goto('/_fixtures/instellingen/ponto?state=geblokkeerd');
@@ -702,6 +699,12 @@ test('a stopped read through Ponto shows why on Bankrekeningen, Te verwerken and
     await expect(page.getByText(/Laatst ingelezen/)).toHaveCount(1);
     await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-weg');
     await expect(page.getByText('Niet meer via Ponto')).toBeVisible();
+    // A line in another currency waits with its own amount, and the penningmeester books it in euro.
+    await page.goto('/_fixtures/te-verwerken?state=valuta');
+    await expect(page.getByRole('heading', { name: 'In een andere valuta' })).toBeVisible();
+    await expect(page.getByText(/149,5/)).toBeVisible();
+    await page.getByRole('button', { name: 'Boeken: Synthetic Print Ltd' }).click();
+    await expect(page.getByLabel('Bedrag in euro')).toBeVisible();
 });
 
 test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {

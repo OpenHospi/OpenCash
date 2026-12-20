@@ -346,6 +346,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "payment_files",
     "declaraties",
     "bank_files",
+    "bank_foreign_lines",
     "bank_lines",
     "bank_statements",
     "bank_accounts",

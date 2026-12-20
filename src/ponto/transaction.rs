@@ -16,6 +16,30 @@ use serde_json::value::RawValue;
 
 use super::PontoError;
 
+/// A line of a Ponto account as OpenCash stores it.
+#[derive(Debug)]
+pub enum PontoLine {
+    Euro(BankTransaction),
+    /// A line in another currency, which OpenCash never turns into euros.
+    Foreign(ForeignTransaction),
+}
+
+/// A transaction in another currency than the euro, as Ponto gave it.
+#[derive(Debug)]
+pub struct ForeignTransaction {
+    pub key: LineKey,
+    pub booked_on: Date,
+    /// The ISO 4217 code.
+    pub currency: String,
+    /// The amount in `currency`, credit positive, as the exact decimal Ponto gave, without trailing
+    /// zeros.
+    pub amount: String,
+    pub counterparty: Option<String>,
+    /// The counterparty's account, an IBAN or another number.
+    pub account: Option<String>,
+    pub description: String,
+}
+
 /// A booked transaction of an account (Ponto Connect v2 API reference, "Transaction").
 #[derive(Debug, Deserialize)]
 pub struct Transaction {
@@ -85,20 +109,82 @@ pub fn cents(number: &RawValue, what: &'static str) -> Result<i64, PontoError> {
     Ok(if negative { -value } else { value })
 }
 
+/// Reads a JSON number in another currency exactly, as its decimal text without trailing zeros, or
+/// `None` for zero. An exponent, a leading zero, more than 18 digits before the point or more than
+/// 9 after it is refused, never rounded.
+// NOTE: RFC 8259 section 6, as for [`cents`]; ISO 4217 gives no currency more than 4 minor digits.
+fn decimal(number: &RawValue) -> Result<Option<String>, PontoError> {
+    let text = number.get();
+    let (sign, unsigned) = text.strip_prefix('-').map_or(("", text), |rest| ("-", rest));
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let fraction = fraction.trim_end_matches('0');
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    let readable = (1..=18).contains(&whole.len())
+        && (whole == "0" || !whole.starts_with('0'))
+        && digits(whole)
+        && fraction.len() <= 9
+        && digits(fraction);
+    if !readable {
+        return Err(PontoError::Unreadable("amount"));
+    }
+
+    Ok(match (whole, fraction) {
+        ("0", "") => None,
+        (whole, "") => Some(format!("{sign}{whole}")),
+        (whole, fraction) => Some(format!("{sign}{whole}.{fraction}")),
+    })
+}
+
 impl Transaction {
-    /// Turns the transaction into a line of the bank crate, keyed by its Ponto id, or returns
-    /// `None` for an amount of zero, which moves no money.
+    /// Turns the transaction into a line keyed by its Ponto id: a line of the bank crate in euro,
+    /// a [`ForeignTransaction`] in another currency, or `None` for an amount of zero, which moves
+    /// no money.
     ///
     /// # Errors
     ///
     /// Returns [`PontoError::Unreadable`] naming the field Ponto gave in a form the reference does
-    /// not describe, and [`PontoError::ForeignCurrency`] for a currency other than the euro.
+    /// not describe.
     // NOTE: Ponto Connect v2 API reference, "Transaction": `amount` is positive for money in,
-    // `executionDate` is when the bank recorded it, `bankTransactionCode` the ISO 20022 code.
-    pub fn to_bank(&self) -> Result<Option<BankTransaction>, PontoError> {
+    // `currency` is its ISO 4217 code, `executionDate` is when the bank recorded it,
+    // `bankTransactionCode` the ISO 20022 code.
+    pub fn to_line(&self) -> Result<Option<PontoLine>, PontoError> {
         let attributes = &self.attributes;
+        let key = LineKey::ponto(&self.id).ok_or(PontoError::Unreadable("transaction id"))?;
+        let booking_date = bank_day(&attributes.execution_date, "executionDate")?;
+        let counterpart_name = attributes
+            .counterpart_name
+            .as_ref()
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         if attributes.currency != "EUR" {
-            return Err(PontoError::ForeignCurrency);
+            let iso =
+                attributes.currency.len() == 3 && attributes.currency.bytes().all(|byte| byte.is_ascii_uppercase());
+            if !iso {
+                return Err(PontoError::Unreadable("currency"));
+            }
+            let Some(amount) = decimal(&attributes.amount)? else {
+                return Ok(None);
+            };
+            let mut texts: Vec<&str> = [
+                &attributes.remittance_information,
+                &attributes.description,
+                &attributes.additional_information,
+            ]
+            .into_iter()
+            .filter_map(Option::as_deref)
+            .filter(|text| !text.is_empty())
+            .collect();
+            texts.dedup();
+
+            return Ok(Some(PontoLine::Foreign(ForeignTransaction {
+                key,
+                booked_on: booking_date,
+                currency: attributes.currency.clone(),
+                amount,
+                counterparty: counterpart_name,
+                account: attributes.counterpart_reference.clone(),
+                description: texts.join(" "),
+            })));
         }
         let cents = cents(&attributes.amount, "amount")?;
         let Some(amount) = Amount::new(cents.saturating_abs())
@@ -112,19 +198,13 @@ impl Transaction {
         } else {
             CreditDebit::Debit
         };
-        let key = LineKey::ponto(&self.id).ok_or(PontoError::Unreadable("transaction id"))?;
-        let booking_date = bank_day(&attributes.execution_date, "executionDate")?;
         let value_date = attributes
             .value_date
             .as_deref()
             .map(|at| bank_day(at, "valueDate"))
             .transpose()?;
         let counterparty = Party {
-            name: attributes
-                .counterpart_name
-                .as_ref()
-                .and_then(Value::as_str)
-                .map(str::to_owned),
+            name: counterpart_name,
             account: attributes.counterpart_reference.as_deref().map(|reference| {
                 Iban::parse(reference).map_or_else(
                     |_| AccountNumber::Other {
@@ -161,7 +241,7 @@ impl Transaction {
             .clone()
             .filter(|text| !text.is_empty() && attributes.remittance_information.as_ref() != Some(text));
 
-        Ok(Some(BankTransaction {
+        Ok(Some(PontoLine::Euro(BankTransaction {
             key,
             first_version_key: None,
             amount: BankAmount { amount, direction },
@@ -188,7 +268,7 @@ impl Transaction {
                 ..Payment::default()
             }],
             additional_info: attributes.additional_information.clone(),
-        }))
+        })))
     }
 }
 

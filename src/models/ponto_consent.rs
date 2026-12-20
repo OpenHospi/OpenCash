@@ -87,11 +87,7 @@ impl PontoConsent {
         let stopped = connection.read_outcome.filter(|outcome| {
             matches!(
                 outcome,
-                ReadOutcome::Blocked
-                    | ReadOutcome::Unreachable
-                    | ReadOutcome::Unreadable
-                    | ReadOutcome::ForeignCurrency
-                    | ReadOutcome::Refused
+                ReadOutcome::Blocked | ReadOutcome::Unreachable | ReadOutcome::Unreadable | ReadOutcome::Refused
             )
         });
         if consent.is_none() && stopped.is_none() {

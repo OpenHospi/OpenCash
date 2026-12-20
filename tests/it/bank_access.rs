@@ -3,13 +3,15 @@
 
 use app::encryption::{self, rotation::ReplaceDataKey};
 use app::models::{
-    Account, AuditAction, AuditRecord, BankAccount, BankFile, BankValues, Grant, Kostenplaats, KostenplaatsId, Role,
-    User, VerenigingId,
+    Account, AuditAction, AuditRecord, BankAccount, BankFile, BankValues, ForeignLine, Grant, Kostenplaats,
+    KostenplaatsId, Role, User, VerenigingId,
 };
+use app::ponto::ForeignTransaction;
 use laravel::db;
 use laravel::queue;
 use laravel::storage;
 use laravel::testing::prelude::*;
+use opencash_bank::LineKey;
 use serde_json::{Value, json};
 
 use super::bank_import::{
@@ -388,6 +390,64 @@ async fn a_new_data_key_keeps_the_banks_values_of_a_booked_line_readable(app: Ap
             .scope(async || a.scope(async || stored.bank_values().await).await)
             .await?;
         assert_eq!(read, Some(bank));
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: #1124: the key and the details of a line in another currency are re-encrypted, and its
+// blind index rebuilt, so the line stays readable and is still stored once under a new data key.
+#[laravel::test]
+async fn a_new_data_key_keeps_a_line_in_another_currency_readable(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "a_new_data_key_keeps_a_foreign_line", 4, &[], async |app| {
+        let (a, pen) = super::encryption::vereniging(app, "A", "pen@example.test").await?;
+        register_and_import(app, a, &pen, 1).await;
+        let line = ForeignTransaction {
+            key: LineKey::ponto("00000000-0000-4000-8000-0000000071f9").expect("a Ponto id"),
+            booked_on: jiff::civil::date(2026, 10, 5),
+            currency: "GBP".to_owned(),
+            amount: "40.25".to_owned(),
+            counterparty: Some("Synthetic Supplier".to_owned()),
+            account: None,
+            description: "Order 12".to_owned(),
+        };
+        let store = || async {
+            a.scope(async || {
+                let bank = BankAccount::query().first_or_fail().await?.id;
+                ForeignLine::store_read(
+                    a,
+                    bank,
+                    laravel::time::civil::date(2026, 9, 1),
+                    std::slice::from_ref(&line),
+                    "test",
+                )
+                .await?;
+                ForeignLine::query().get().await
+            })
+            .await
+        };
+        let before = store().await?;
+        assert_eq!(before.len(), 1);
+
+        let _queue = queue::fake();
+        for finish in [false, true] {
+            app.job(ReplaceDataKey { vereniging: a, finish })
+                .await
+                .assert_succeeded();
+            app.travel(16.minutes());
+        }
+
+        // A fresh scope, so the keys are read again after the replacement.
+        let after = app.scope(store).await?;
+        assert_eq!(after.len(), 1, "the line is still stored once");
+        assert_ne!(after[0].details, before[0].details, "re-encrypted");
+        assert_ne!(after[0].key_index, before[0].key_index, "reindexed");
+        let details = app
+            .scope(async || a.scope(async || after[0].decrypt_details().await).await)
+            .await?;
+        assert_eq!(details.counterparty.as_deref(), Some("Synthetic Supplier"));
+        assert_eq!(details.description, "Order 12");
 
         Ok(())
     })

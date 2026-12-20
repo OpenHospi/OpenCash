@@ -22,13 +22,16 @@ use crate::models::{
 };
 
 mod file;
+mod foreign;
 mod import;
 mod line;
 
 pub use file::{BankFile, BankFileId};
+pub use foreign::{ForeignDetails, ForeignLine, ForeignLineId, ForeignProcessing};
 pub use import::{BankStatement, BankStatements, Imported, PONTO, UPLOAD};
 pub use line::{
-    BankChange, BankLine, BankLineId, BankValues, COUNTERPARTY_INDEX, Duplicate, LineDetails, Processing, Proposal,
+    BankChange, BankLine, BankLineId, BankValues, COUNTERPARTY_INDEX, Duplicate, KEY_INDEX, LineDetails, Processing,
+    Proposal,
 };
 
 super::id! {

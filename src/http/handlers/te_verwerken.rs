@@ -19,9 +19,9 @@ use crate::http::handlers::{journal_entries, recurring_bookings};
 use crate::models::Locale;
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankStatement, BankValues,
-    BtwStatus, Collectable, Declaratie, InvoiceProposal, LedgerPolicy, LineDetails, MollieConnection, MollieInvoice,
-    MollieSettlement, MollieTransaction, Payouts, PontoAccount, PontoConnection, PontoConsent, RecurringBooking,
-    UPLOAD, User, VerenigingId, receivables, relatie, today,
+    BtwStatus, Collectable, Declaratie, ForeignLine, InvoiceProposal, LedgerPolicy, LineDetails, MollieConnection,
+    MollieInvoice, MollieSettlement, MollieTransaction, Payouts, PontoAccount, PontoConnection, PontoConsent,
+    RecurringBooking, UPLOAD, User, VerenigingId, receivables, relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -151,6 +151,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             automaticStill => automatic_still,
             accounts,
             lines => lines(vereniging, &waiting, &names).await?,
+            foreignLines => foreign_lines(vereniging, &names).await?,
             changedByBank => changed_by_bank(vereniging, &names).await?,
             parked => parked(vereniging).await?,
             invoices => InvoiceProposal::waiting(vereniging).await?,
@@ -272,6 +273,34 @@ pub async fn lines(
             "congressus": collectable.as_ref().and_then(|collectable| collectable.proposal(line, &details)),
             "tarieven": tarieven,
             "possibleDuplicate": line.possible_duplicate_of.is_some() && line.duplicate.is_none(),
+        }));
+    }
+
+    Ok(lines)
+}
+
+/// Describes each waiting line in another currency: its bank account, date, counterparty, texts,
+/// currency and the amount in it as an exact decimal.
+async fn foreign_lines(
+    vereniging: VerenigingId,
+    names: &HashMap<BankAccountId, String>,
+) -> laravel::Result<Vec<Value>> {
+    let mut lines = Vec::new();
+    for line in ForeignLine::waiting(vereniging).await? {
+        let details = line.decrypt_details().await?;
+        let account = details
+            .account
+            .as_deref()
+            .map(|account| Iban::parse(account).map_or_else(|_| account.to_owned(), |_| grouped(account)));
+        lines.push(json!({
+            "id": line.id,
+            "account": names.get(&line.bank_account_id),
+            "date": line.booked_on,
+            "counterparty": details.counterparty,
+            "iban": account,
+            "description": details.description,
+            "currency": line.currency,
+            "amount": line.amount,
         }));
     }
 

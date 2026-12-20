@@ -74,7 +74,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp_tz("consent_mailed_for").nullable();
             table.check(
                 "ponto_connections_read_outcome_check",
-                db::raw!("read_outcome IN ('read', 'refused_token', 'blocked', 'unreachable', 'unreadable', 'foreign_currency', 'refused')"),
+                db::raw!("read_outcome IN ('read', 'refused_token', 'blocked', 'unreachable', 'unreadable', 'refused')"),
             );
             table.unique(["vereniging_id"]);
             table.unique(["organization_id"]);

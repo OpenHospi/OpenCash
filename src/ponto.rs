@@ -29,7 +29,7 @@ use crate::outbound::{Answer, Api, Unanswered};
 mod transaction;
 mod webhook;
 
-pub use transaction::{Transaction, TransactionAttributes, cents};
+pub use transaction::{ForeignTransaction, PontoLine, Transaction, TransactionAttributes, cents};
 pub use webhook::{Webhook, WebhookKeys};
 
 /// The scopes OpenCash asks: account information, the organisation's name at user info, and a
@@ -68,9 +68,6 @@ pub enum PontoError {
     /// Ponto's answer is not the document the call expects; the field names it, never a value.
     #[error("Ponto's answer has no valid {0}")]
     Unreadable(&'static str),
-    /// Ponto gave a transaction in another currency than the euro, which OpenCash does not book.
-    #[error("Ponto gave a transaction in another currency than the euro")]
-    ForeignCurrency,
     /// A webhook call fails a check of its signature; the field names the check.
     #[error("the webhook call fails the check of its {0}")]
     Unsigned(&'static str),

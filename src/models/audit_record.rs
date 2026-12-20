@@ -145,6 +145,10 @@ pub enum AuditAction {
     BankFileKept,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
+    /// A read through Ponto stored a line in another currency than the euro; the subject is the line.
+    BankForeignLineRead,
+    /// A line in another currency was booked from Te verwerken; the subject is the line.
+    BankForeignLineProcessed,
     /// A stored bank line read again moved from its line key of version 1 to version 2; the subject
     /// is the line.
     BankLineKeyUpgraded,

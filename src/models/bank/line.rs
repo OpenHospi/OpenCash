@@ -13,7 +13,7 @@ use opencash_bank::{AccountNumber, BankTransaction};
 use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 
-use super::{BankAccount, BankAccountId, BankError};
+use super::{BankAccount, BankAccountId, BankError, ForeignLine};
 use crate::encryption::{self, KeyError};
 use crate::models::{
     AccountId, AuditAction, AuditRecord, BankPaid, Booking, BookingKind, BookingLine, Categories, Declaratie,
@@ -29,7 +29,7 @@ super::super::id! {
 }
 
 /// The field of the blind index on a line key.
-pub(super) const KEY_INDEX: &str = "bank_lines.line_key";
+pub const KEY_INDEX: &str = "bank_lines.line_key";
 /// The field of the blind index on a counterparty's IBAN.
 pub const COUNTERPARTY_INDEX: &str = "bank_lines.counterparty";
 
@@ -261,6 +261,55 @@ impl LineDetails {
     }
 }
 
+/// Books a bank line as a memoriaal on `date`: the bank's ledger account `bank` against `against`
+/// for `cents`, a debit on the bank for money in.
+pub(super) fn memoriaal(
+    date: Date,
+    description: String,
+    bank: AccountId,
+    mut against: BookingLine,
+    cents: i64,
+    money_in: bool,
+) -> Booking {
+    let (debit, credit) = if money_in {
+        (Some(cents), None)
+    } else {
+        (None, Some(cents))
+    };
+    against.debit = credit;
+    against.credit = debit;
+
+    Booking {
+        kind: BookingKind::Memoriaal,
+        date,
+        description,
+        from: None,
+        to: None,
+        cents: None,
+        lines: vec![
+            against,
+            BookingLine {
+                account: bank,
+                kostenplaats: None,
+                subkostenplaats: None,
+                cents: None,
+                debit,
+                credit,
+                btw: None,
+                btw_cents: None,
+                rubriek: None,
+                rgs_mutatie: None,
+                relatie: None,
+            },
+        ],
+        concept: None,
+        recurring: None,
+        reason: None,
+        document: None,
+        files: None,
+    }
+}
+
 impl BankLine {
     /// Lists the lines of `vereniging` that wait in Te verwerken, by date.
     ///
@@ -280,29 +329,33 @@ impl BankLine {
             .await
     }
 
-    /// Counts the lines of `vereniging` that wait in Te verwerken.
+    /// Counts the lines of `vereniging` that wait in Te verwerken, those in another currency
+    /// included.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
     pub async fn count_waiting(vereniging: VerenigingId) -> laravel::Result<u64> {
-        Self::query()
+        let euro = Self::query()
             .filter(
                 Self::vereniging_id.eq(vereniging)
                     & Self::journal_entry_id.is_null()
                     & Self::duplicate.is_distinct_from(Some(Duplicate::Confirmed)),
             )
             .count()
-            .await
+            .await?;
+
+        Ok(euro + ForeignLine::count_waiting(vereniging, None).await?)
     }
 
-    /// Counts the lines of `vereniging` booked on or before `until` that wait in Te verwerken.
+    /// Counts the lines of `vereniging` booked on or before `until` that wait in Te verwerken,
+    /// those in another currency included.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
     pub async fn waiting_until(vereniging: VerenigingId, until: Date) -> laravel::Result<u64> {
-        Self::query()
+        let euro = Self::query()
             .filter(
                 Self::vereniging_id.eq(vereniging)
                     & Self::journal_entry_id.is_null()
@@ -310,7 +363,9 @@ impl BankLine {
                     & Self::booked_on.le(until),
             )
             .count()
-            .await
+            .await?;
+
+        Ok(euro + ForeignLine::count_waiting(vereniging, Some(until)).await?)
     }
 
     /// Decrypts the details.
@@ -461,53 +516,27 @@ impl BankLine {
                 } else {
                     form.relatie
                 };
-                // Money in is a debit on the bank's ledger account.
-                let (debit, credit) = if line.cents > Cents::ZERO {
-                    (Some(amount), None)
-                } else {
-                    (None, Some(amount))
-                };
-                Booking {
-                    kind: BookingKind::Memoriaal,
-                    date: line.booked_on,
-                    description: form.description,
-                    from: None,
-                    to: None,
+                let against = BookingLine {
+                    account,
+                    kostenplaats: form.kostenplaats,
+                    subkostenplaats: form.subkostenplaats,
                     cents: None,
-                    lines: vec![
-                        BookingLine {
-                            account,
-                            kostenplaats: form.kostenplaats,
-                            subkostenplaats: form.subkostenplaats,
-                            cents: None,
-                            debit: credit,
-                            credit: debit,
-                            btw: None,
-                            btw_cents: None,
-                            rubriek: None,
-                            rgs_mutatie: None,
-                            relatie,
-                        },
-                        BookingLine {
-                            account: bank.account_id,
-                            kostenplaats: None,
-                            subkostenplaats: None,
-                            cents: None,
-                            debit,
-                            credit,
-                            btw: None,
-                            btw_cents: None,
-                            rubriek: None,
-                            rgs_mutatie: None,
-                            relatie: None,
-                        },
-                    ],
-                    concept: None,
-                    recurring: None,
-                    reason: None,
-                    document: None,
-                    files: None,
-                }
+                    debit: None,
+                    credit: None,
+                    btw: None,
+                    btw_cents: None,
+                    rubriek: None,
+                    rgs_mutatie: None,
+                    relatie,
+                };
+                memoriaal(
+                    line.booked_on,
+                    form.description,
+                    bank.account_id,
+                    against,
+                    amount,
+                    line.cents > Cents::ZERO,
+                )
             }
         };
         let reason = booking.reason.clone().filter(|reason| !reason.trim().is_empty());

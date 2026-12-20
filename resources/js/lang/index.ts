@@ -52,6 +52,11 @@ export function useFormat() {
     return {
         money: (cents: number) => euros(locale, cents),
         signed: (cents: number) => euros(locale, cents, true),
+        /** An exact decimal amount in another currency, as its ISO 4217 code shows it. */
+        currency: (amount: string, currency: string) =>
+            new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 20 }).format(
+                amount as Intl.StringNumericLiteral,
+            ),
         date: (iso: string) => day.format(new Date(iso)),
         dateTime: (iso: string) => moment.format(new Date(iso)),
     };

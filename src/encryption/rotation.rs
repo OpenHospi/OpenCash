@@ -17,7 +17,7 @@ use crate::config::database::REKEY_CONNECTION;
 use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, BankAccount, BankFile, BankLine, CONGRESSUS_MEMBER_INDEX, COUNTERPARTY_INDEX, Document,
-    LineDetails, MollieTransaction, User, VerenigingId, recognition_key,
+    KEY_INDEX, LineDetails, MollieTransaction, User, VerenigingId, recognition_key,
 };
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
@@ -79,6 +79,8 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("bank_accounts", "iban"),
     ("bank_lines", "details"),
     ("bank_lines", "bank_changes"),
+    ("bank_foreign_lines", "key"),
+    ("bank_foreign_lines", "details"),
     ("declaraties", "description"),
     ("declaraties", "iban"),
     ("declaraties", "holder"),
@@ -204,6 +206,7 @@ impl ReplaceDataKey {
             ("recurring_bookings", "iban", COUNTERPARTY_INDEX),
             ("relaties", "iban", COUNTERPARTY_INDEX),
             ("relaties", "congressus_member", CONGRESSUS_MEMBER_INDEX),
+            ("bank_foreign_lines", "key", KEY_INDEX),
         ] {
             changed += reindex(indexed, vereniging, &keys, attempt).await?;
         }
@@ -279,6 +282,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
         || matches!(
             table,
             "bank_lines"
+                | "bank_foreign_lines"
                 | "declaraties"
                 | "assets"
                 | "mollie_transactions"
@@ -580,8 +584,9 @@ async fn reindex(
 
             Ok((rows.last().map(|(id, ..)| *id), count))
         });
-        // The declaraties keep their IBAN against every user but the rekey user, as in `reencrypt`.
-        let (last, count) = if table == "declaraties" {
+        // The declaraties and the lines in another currency keep their ciphertexts against every
+        // user but the rekey user, as in `reencrypt`.
+        let (last, count) = if matches!(table, "declaraties" | "bank_foreign_lines") {
             db::using_connection(REKEY_CONNECTION, batch).await?
         } else {
             batch.await?

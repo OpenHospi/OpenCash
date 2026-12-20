@@ -144,6 +144,7 @@ BEGIN
         RETURNING d.id)
     SELECT array_agg(id) INTO document_ids FROM gone;
     DELETE FROM bank_lines l WHERE l.vereniging_id = v AND l.journal_entry_id = ANY (entries);
+    DELETE FROM bank_foreign_lines l WHERE l.vereniging_id = v AND l.journal_entry_id = ANY (entries);
     DELETE FROM bank_statements s
      WHERE s.vereniging_id = v AND s.closing_on <= upto
        AND NOT EXISTS (SELECT FROM bank_lines l WHERE l.vereniging_id = v AND l.bank_statement_id = s.id);
