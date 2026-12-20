@@ -78,8 +78,8 @@ pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use address_list::{AddressList, ListError};
 pub use admin::{
-    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminLogo, AdminNotice, AdminQuestion, AdminRole,
-    AdminTakeoverRequest, AdminVereniging, RejectionReason,
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminLogo, AdminNotice,
+    AdminQuestion, AdminRole, AdminTakeoverRequest, AdminVereniging, RejectionReason,
 };
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
@@ -123,7 +123,7 @@ pub use declaratie::{
 };
 pub use document::{
     Current, Decoding, Document, DocumentError, DocumentId, FileKind, INVOICE_INDEX, MAX_KILOBYTES, MAX_READ_TIME,
-    MAX_SLOT_WAIT, ReadUpload, Typed,
+    MAX_SLOT_WAIT, ReadUpload, Typed, preview::MAX_KEPT_BYTES,
 };
 pub use fiscal_status::{
     BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,

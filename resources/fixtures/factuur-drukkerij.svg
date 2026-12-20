@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420" font-family="monospace" font-size="13">
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: MIT -->
+<!-- A synthetic invoice for the design preview of a corrected entry. -->
+<rect width="300" height="420" fill="white"/>
+<g fill="black">
+<text x="150" y="40" text-anchor="middle" font-weight="bold">DRUKKERIJ VOORBEELD</text>
+<text x="150" y="60" text-anchor="middle">Verzonnenstraat 7</text>
+<text x="20" y="100" font-weight="bold">Factuur 2026-118</text>
+<text x="20" y="120">Datum 28-09-2026</text>
+<text x="20" y="160">Almanak 120 st. a 2,00</text><text x="280" y="160" text-anchor="end">240,00</text>
+<text x="20" y="184">Verzendkosten</text><text x="280" y="184" text-anchor="end">14,00</text>
+<line x1="20" y1="204" x2="280" y2="204" stroke="black" stroke-dasharray="4 3"/>
+<text x="20" y="228" font-weight="bold">TOTAAL</text><text x="280" y="228" text-anchor="end" font-weight="bold">254,00</text>
+<text x="20" y="268">Vrijgesteld van btw</text>
+<text x="20" y="288">(kleineondernemersregeling)</text>
+<text x="150" y="360" text-anchor="middle">Betalen binnen 14 dagen</text>
+</g>
+</svg>

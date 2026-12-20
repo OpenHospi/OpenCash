@@ -101,6 +101,7 @@ const en: Messages = {
                         'Btw per line, at the rate of the booking date',
                         'Save drafts and book them later',
                         'Correct with a reversing entry: a posted entry never changes',
+                        'Switch from another package with an XAF 4.0 file',
                     ],
                     image: 'A new Money out entry with its receipt beside it',
                 },
@@ -423,6 +424,8 @@ const en: Messages = {
             const [line, path] = place.split(/:(.*)/s);
             return `Debit and credit differ: line ${line}, ${path}.`;
         },
+        xafVersion: (version: string) =>
+            `This is an XAF ${version} file. Export it again as XAF 4.0 from your previous package.`,
         xafYear: (date: string) => `The financial year in this file must end the day before ${date}.`,
         xafNumberLong: (number: string) => `Account ${number} has more than 6 digits.`,
         xafNumberDigits: (number: string) => `Account ${number} is no number of digits only.`,
@@ -1326,6 +1329,15 @@ const en: Messages = {
         roles: { support: 'Support', bestuur: 'Board' },
         verenigingen: 'Associations',
         verenigingenCaption: 'All associations',
+        storage: 'Storage',
+        storageCaption: 'Document storage per association and financial year',
+        storageEmpty: 'No documents yet.',
+        storageMedian: (size: string) => `Median per financial year: ${size}`,
+        storageOutlier: (times: number) => `More than ${times}× the median`,
+        storageBoekjaar: 'Financial year',
+        storageNoBoekjaar: 'Outside a financial year',
+        storageSize: 'Size',
+        storageSort: (column: string) => `Sort by ${column}`,
         queueEmpty: 'No pending sign-ups.',
         signupsOpen: 'Sign-ups open',
         logos: 'Logos',
@@ -2504,6 +2516,7 @@ const en: Messages = {
         skipped: 'Skipped',
         showAgain: 'Show again',
         items: {
+            overstap: 'Switching from another package?',
             beginbalans: 'Check the financial year and opening balance',
             congressus: 'Connect Congressus',
             mollie: 'Connect Mollie',
@@ -2511,6 +2524,7 @@ const en: Messages = {
             bestuur: 'Invite board members',
         },
         hints: {
+            overstap: 'Read in your XAF file first, before you book anything.',
             beginbalans:
                 'Is the start of the financial year right? Enter the opening balance or read in the XAF of your previous package.',
             congressus: 'Members then sign in through your Congressus site.',

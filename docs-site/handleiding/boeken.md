@@ -39,7 +39,7 @@ De btw-status stelt de penningmeester in bij **Instellingen**, **Btw en vpb** (z
 
 Bij **Document** kies je **Bestand kiezen of foto maken**. Dat kan op elke soort boeking. Heb je de bon al geüpload, boek dan vanuit het document. Zie [Documenten](./documenten.md).
 
-![Een nieuwe boeking Geld uit met een bon ernaast](/screenshots/nl/nieuwe-boeking.webp)
+![Een nieuwe boeking Geld uit met de bon in twee regels, 9% en 21% btw](/screenshots/nl/nieuwe-boeking.webp)
 
 ## Concepten
 
