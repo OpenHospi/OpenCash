@@ -274,6 +274,12 @@ SPDX-FileCopyrightText = "Staat der Nederlanden (no copyright: Auteurswet articl
 SPDX-License-Identifier = "LicenseRef-NL-Auteurswet-Article-11"
 
 [[annotations]]
+path = "docs/specs/entra-docs/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Microsoft Corporation"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
 path = "docs/specs/openbao-docs/**"
 precedence = "override"
 SPDX-FileCopyrightText = "HashiCorp, Inc. and the OpenBao contributors"
@@ -309,6 +315,7 @@ path = [
   "docs/specs/belastingdienst/PROVENANCE.md",
   "docs/specs/wetten-overheid/PROVENANCE.md",
   "docs/specs/openbao-docs/PROVENANCE.md",
+  "docs/specs/entra-docs/PROVENANCE.md",
   "docs/specs/hetzner-deploy-action/PROVENANCE.md",
   "docs/specs/clamav-docs/PROVENANCE.md",
 ]

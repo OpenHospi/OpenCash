@@ -19,6 +19,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `berlin-group-nextgenpsd2` | Berlin Group NextGenPSD2 XS2A Framework OpenAPI 1.3.16 |
 | `congressus-api` | Congressus API v30 OpenAPI document |
 | `congressus-kennisbank` | Congressus help articles `docs/ARCHITECTURE.md` cites (cache only) |
+| `entra-docs` | Microsoft identity platform ID token and optional claims references |
 | `eur-lex` | EU legal acts (Official Journal, Dutch) |
 | `fido-ctap` | FIDO Client to Authenticator Protocol 2.2 (cache only) |
 | `iban-registry` | SWIFT IBAN Registry (supplied by the owner, cache only) |

@@ -1,0 +1,1 @@
+- A verified sign-in domain has a switch, "Iedereen met een @domein-account mag declaraties indienen": with it on, everyone your Google Workspace or Microsoft Entra ID vouches for at that domain signs in and submits declaraties without an invitation.
