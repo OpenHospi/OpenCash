@@ -7,6 +7,7 @@
 
 mod confirm;
 mod history;
+mod relaties;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -28,7 +29,7 @@ use crate::encryption;
 use crate::models::beginbalans::first_boekjaar;
 use crate::models::{
     AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, JournalEntryId, KostenplaatsId,
-    LedgerPolicy, SubkostenplaatsId, User, UserId, Vereniging, VerenigingId,
+    LedgerPolicy, RelatieId, SubkostenplaatsId, User, UserId, Vereniging, VerenigingId,
 };
 
 super::id! {
@@ -174,6 +175,8 @@ pub struct XafLine {
     pub kostenplaats_id: Option<KostenplaatsId>,
     pub subkostenplaats_id: Option<SubkostenplaatsId>,
     pub btw_code: Option<String>,
+    /// The relatie carried over with an open saldo, on a debiteuren or crediteuren account.
+    pub relatie_id: Option<RelatieId>,
 }
 
 /// The files the penningmeester reads in: the current boekjaar up to the switch date, the last
@@ -683,6 +686,7 @@ async fn store_file(
             kostenplaats_id: None,
             subkostenplaats_id: None,
             btw_code: None,
+            relatie_id: None,
         }));
     }
     for line in &imported.history {
@@ -710,6 +714,7 @@ async fn store_file(
             kostenplaats_id: None,
             subkostenplaats_id: None,
             btw_code: None,
+            relatie_id: None,
         }));
     }
     for chunk in chunks(rows) {
@@ -722,7 +727,8 @@ async fn store_file(
 /// Takes `count` ids of `sequence`, which go into the ciphertexts before the rows exist.
 async fn next_ids(sequence: &str, count: usize) -> laravel::Result<Vec<i64>> {
     let count = i64::try_from(count)?;
-    db::query!("SELECT nextval({sequence}::regclass) FROM generate_series(1, {count})")
+    // The ids ascend in the order of the rows, which `relaties::carry` reads the lines back in.
+    db::query!("SELECT nextval({sequence}::regclass) AS id FROM generate_series(1, {count}) ORDER BY id")
         .select_as::<i64>()
         .await
 }
