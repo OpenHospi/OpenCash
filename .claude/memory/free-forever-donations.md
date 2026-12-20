@@ -25,6 +25,11 @@ deducts a gift only when the fiscal host itself holds Dutch ANBI status
 (Wet IB 2001 art. 6.33; AWR art. 5b lid 1 onder d), which is one point when
 the host is chosen.
 
+The collective is https://opencollective.com/opencashnl. On 2026-12-20 it
+applied to the Open Collective Europe Foundation (EUR) as fiscal host; the
+application is under review. The site's Doneren stays "Binnenkort" until a
+host accepts it, and then links to that page.
+
 **Why:** owner decisions, 2026-12-14 and 2026-12-20.
 
 **How to apply:** no agent designs pricing, plans, billing, usage limits
