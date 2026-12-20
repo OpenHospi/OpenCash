@@ -17,11 +17,14 @@ use crate::models::{
 
 /// The corrected entry as a memoriaal, with the reason for the correction.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct Correction {
     #[validate(required.message("reason"), max_length(500).message("descriptionLength"))]
     reason: String,
     #[validate(required.message("required"), invalid = "date")]
+    #[schemars(with = "String", extend("format" = "date"))]
     date: Date,
     #[validate(required.message("required"), max_length(500).message("descriptionLength"))]
     description: String,
@@ -63,6 +66,23 @@ pub async fn store(
     Params(id): Params<JournalEntryId>,
     Valid(correction): Valid<Correction>,
 ) -> laravel::Result<Redirect> {
+    let corrected = correct(&user, id, correction, "POST /boekingen/correctie").await?;
+
+    Ok(redirect!(journal_entries::show, corrected.id))
+}
+
+/// Corrects entry `id` as `user` with a reversal and the corrected entry, and returns the latter.
+///
+/// # Errors
+///
+/// Returns a `403` when `user` may not book, a `404` for an entry of another vereniging, and the
+/// errors of [`JournalEntry::correct`].
+pub async fn correct(
+    user: &User,
+    id: JournalEntryId,
+    correction: Correction,
+    source: &str,
+) -> laravel::Result<JournalEntry> {
     user.authorize(LedgerPolicy::book, ()).await?;
     // Another vereniging's entry does not exist here, whatever the form holds.
     JournalEntry::query()
@@ -86,8 +106,7 @@ pub async fn store(
         files: None,
     };
     let entry = booking.entry(user.vereniging_id, Categories::OfKind).await?;
-    let (_, corrected) =
-        JournalEntry::correct(&user, "POST /boekingen/correctie", id, entry, &correction.reason).await?;
+    let (_, corrected) = JournalEntry::correct(user, source, id, entry, &correction.reason).await?;
 
-    Ok(redirect!(journal_entries::show, corrected.id))
+    Ok(corrected)
 }

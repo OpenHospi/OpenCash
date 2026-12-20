@@ -221,6 +221,8 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "assets.vereniging_id:SELECT",
             "audit_records.action:INSERT",
             "audit_records.actor_id:INSERT",
+            // The model writes the column with every record; the rekey job leaves it empty.
+            "audit_records.mcp_grant_id:INSERT",
             "audit_records.source:INSERT",
             "audit_records.subject_id:INSERT",
             "bank_foreign_lines.details:SELECT",

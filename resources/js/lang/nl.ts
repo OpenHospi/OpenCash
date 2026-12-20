@@ -786,6 +786,7 @@ const nl = {
             mollie_settlement: 'Mollie-kosten per uitbetaling',
             mollie_invoice: 'Btw op de Mollie-factuur',
         },
+        via: (client: string) => `via ${client}`,
         rule: (rule: string, name: string) => `${rule}, aangezet door ${name}`,
         document: 'Document',
         debitWhy:

@@ -451,6 +451,16 @@ struct Live {
 }
 
 impl McpGrant {
+    /// Decrypts the name of the client the grant was made for, as its metadata gave it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a key error when the name does not decrypt.
+    pub async fn decrypt_client_name(&self) -> laravel::Result<String> {
+        let record = encryption::record("mcp_grants", self.id, "client_name");
+        encryption::decrypt_text(self.vereniging_id, &record, &self.client_name).await
+    }
+
     /// Returns the clients connected in `vereniging`, the newest first: every one, or those of
     /// `user` alone. A grant counts while it is not revoked, its 90 days run and its refresh token
     /// may still be exchanged.

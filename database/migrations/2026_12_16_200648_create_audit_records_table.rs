@@ -67,6 +67,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("subject_id");
             table.binary("hash");
             table.text("source").nullable();
+            // The MCP grant a change came through; its foreign key is added with mcp_grants.
+            table.big_integer("mcp_grant_id").nullable();
             table.unique(["vereniging_id", "seq"]);
         })
         .await?;

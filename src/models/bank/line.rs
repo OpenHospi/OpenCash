@@ -124,7 +124,8 @@ impl BankValues {
 }
 
 /// What the penningmeester decided about a possible duplicate.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "snake_case")]
 pub enum Duplicate {
     /// The line repeats the stored line; it leaves Te verwerken without an entry.
@@ -157,6 +158,8 @@ pub struct LineDetails {
 /// How the penningmeester books a bank line: the account against the bank, with its kostenplaats,
 /// and the btw tariff the amount includes when the vereniging is btw-plichtig.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct Processing {
     /// The account the line books on; a recurring booking brings its own lines instead.

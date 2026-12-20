@@ -9,10 +9,14 @@
 //! [`super::server`] checked the token's scope and the policy of that page.
 
 mod boekjaren;
+mod bookings;
+mod decisions;
 mod declaraties;
 mod ledger;
+mod records;
 mod reports;
 mod te_verwerken;
+mod writes;
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::schemars::JsonSchema;
@@ -33,6 +37,11 @@ pub enum Page {
     Declaraties,
     /// The user's own declaraties: every member.
     Own,
+    /// Booking (`LedgerPolicy::book`).
+    Book,
+    /// What only the penningmeester does: Te verwerken, relaties, deciding declaraties
+    /// (`LedgerPolicy::configure`).
+    Configure,
 }
 
 /// The scope a token needs for the tool of `name` and the page whose policy guards it, or `None`
@@ -40,6 +49,7 @@ pub enum Page {
 #[must_use]
 pub fn access(name: &str) -> Option<(Scope, Page)> {
     let read = |page| Some((Scope::BoekhoudingLezen, page));
+    let write = |page| Some((Scope::BoekhoudingSchrijven, page));
     match name {
         "list_boekjaren"
         | "list_journal_entries"
@@ -51,6 +61,9 @@ pub fn access(name: &str) -> Option<(Scope, Page)> {
         "list_accounts" => read(Page::Chart),
         "list_declaraties" => read(Page::Declaraties),
         "list_own_declaraties" => Some((Scope::Declaraties, Page::Own)),
+        "save_concept" | "post_booking" | "correct_entry" | "create_subkostenplaats" => write(Page::Book),
+        "book_bank_line" | "decide_duplicate" | "create_relatie" | "update_relatie" | "approve_declaratie"
+        | "reject_declaratie" => write(Page::Configure),
         _ => None,
     }
 }
@@ -58,7 +71,10 @@ pub fn access(name: &str) -> Option<(Scope, Page)> {
 /// Every tool of the server.
 pub(super) fn router() -> ToolRouter<McpServer> {
     McpServer::boekjaren()
+        + McpServer::bookings()
         + McpServer::declaraties()
+        + McpServer::decisions()
+        + McpServer::records()
         + McpServer::ledger()
         + McpServer::reports()
         + McpServer::te_verwerken()

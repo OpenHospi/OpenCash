@@ -12,6 +12,7 @@ use std::sync::Arc;
 use http::StatusCode;
 use laravel::auth::Authorizable;
 use laravel::prelude::*;
+use laravel::validation::InvalidInput;
 use rmcp::handler::server::common::reject_cursor;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::ToolCallContext;
@@ -28,7 +29,7 @@ use url::Url;
 
 use super::Scope;
 use super::tools::{self, Page};
-use crate::models::{DeclaratiePolicy, LedgerPolicy, McpAccess, RolePolicy, User};
+use crate::models::{DeclaratieError, DeclaratiePolicy, LedgerPolicy, McpAccess, McpGrantId, RolePolicy, User};
 
 /// What a tool answers when the user's role does not allow it.
 const REFUSED: &str = "The user's role in this vereniging does not allow this.";
@@ -60,6 +61,12 @@ impl Caller {
         )
     }
 
+    /// The grant the request came through.
+    #[must_use]
+    pub const fn grant(&self) -> McpGrantId {
+        self.access.grant
+    }
+
     /// Tells whether the token's scopes cover `scope`.
     #[must_use]
     pub const fn has(&self, scope: Scope) -> bool {
@@ -86,10 +93,18 @@ impl Caller {
         let job: Job = Box::pin(async move {
             let answered = match vereniging.scope(async move || work(user).await).await {
                 Ok(value) => Ok(value),
-                Err(error) => match error.status() {
-                    StatusCode::FORBIDDEN => Err(REFUSED.to_owned()),
-                    StatusCode::NOT_FOUND => Err("This vereniging holds nothing of that.".to_owned()),
-                    status if status.is_client_error() => Err(format!("The request was refused ({status}).")),
+                Err(error) => match (error.status(), error.downcast_ref::<InvalidInput>()) {
+                    (StatusCode::FORBIDDEN, _) => match error.downcast_ref::<DeclaratieError>() {
+                        Some(own) => Err(format!("Refused: {own}.")),
+                        None => Err(REFUSED.to_owned()),
+                    },
+                    (StatusCode::NOT_FOUND, _) => Err("This vereniging holds nothing of that.".to_owned()),
+                    // The fields and the keys of their messages, as the app's forms receive them.
+                    (_, Some(invalid)) => match serde_json::to_string(invalid) {
+                        Ok(fields) => Err(format!("Invalid input: {fields}")),
+                        Err(failed) => return Some(failed.into()),
+                    },
+                    (status, None) if status.is_client_error() => Err(format!("Refused: {error}.")),
                     _ => return Some(error),
                 },
             };
@@ -125,6 +140,8 @@ async fn allowed(caller: &Caller, page: Page) -> Result<bool, String> {
                 Page::Chart => user.can(RolePolicy::view, ()).await,
                 Page::Declaraties => user.can(DeclaratiePolicy::view_any, ()).await,
                 Page::Own => Ok(true),
+                Page::Book => user.can(LedgerPolicy::book, ()).await,
+                Page::Configure => user.can(LedgerPolicy::configure, ()).await,
             }
         })
         .await
