@@ -2491,6 +2491,8 @@ const en: Messages = {
                 scopes: 'Recommand granted fewer rights than OpenCash needs. Connect again and allow reading and marking as read.',
                 teams: "Choose one team at Recommand: the association's.",
                 taken: 'This Recommand team is linked to another administration already.',
+                otherCompany:
+                    "No company in this Recommand team receives on the association's KvK number or btw-id. Choose the association's team, or fill in the KvK number or btw-id under Association.",
                 refused: 'Recommand refused the link. Try again.',
                 unreachable: 'Recommand could not be reached. Try again later.',
             } as Record<string, string>,

@@ -2483,6 +2483,8 @@ const nl = {
                 scopes: 'Recommand gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en sta lezen en als gelezen markeren toe.',
                 teams: 'Kies bij Recommand één team: dat van de vereniging.',
                 taken: 'Dit Recommand-team is al aan een andere administratie gekoppeld.',
+                otherCompany:
+                    'Geen bedrijf in dit Recommand-team ontvangt op het KvK-nummer of btw-id van de vereniging. Kies het team van de vereniging, of vul het KvK-nummer of btw-id in bij Vereniging.',
                 refused: 'Recommand weigerde de koppeling. Probeer het opnieuw.',
                 unreachable: 'Recommand is niet bereikbaar. Probeer het later opnieuw.',
             } as Record<string, string>,
