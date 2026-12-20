@@ -353,12 +353,20 @@ jobs:
   # Playwright drives the built app in Chromium, light and dark, with the axe
   # scan (WCAG 2.2 A and AA) on every page (.claude/rules/testing.md). The
   # server runs against the TLS PostgreSQL of rust-test (scripts/e2e/serve.sh).
+  # In one job the journeys took 20 to 27 minutes, so they run in shards.
   e2e:
-    name: e2e
+    name: e2e (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      # Every shard runs to the end, so a run reports every failing journey.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -380,14 +388,20 @@ jobs:
       # Built ahead so the journeys' 10-minute server timeout covers the start alone.
       - name: Build the server
         run: cargo build --locked
-      - name: Playwright journeys with the axe scan
-        run: npm run test:e2e
+      # Playwright shards the light project's journeys before the dark one's, so
+      # each colour scheme is sharded on its own: every shard runs the same
+      # journeys in light and in dark, each run in its own output folder.
+      - name: Playwright journeys with the axe scan, light
+        run: npm run test:e2e -- --project=light --shard="$SHARD" --output=test-results/light
+      - name: Playwright journeys with the axe scan, dark
+        if: ${{ !cancelled() }}
+        run: npm run test:e2e -- --project=dark --shard="$SHARD" --output=test-results/dark
       # The trace of each failed journey's retry; open it with `npx playwright show-trace`.
       - name: Upload the Playwright traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
