@@ -256,7 +256,7 @@ fn same_but_loopback_port(registered: &str, uri: &str) -> bool {
 
 /// Returns how many seconds a document may be kept from its `Cache-Control` header: none for
 /// `no-store` or `no-cache`, its `max-age` up to a day, or five minutes without one.
-// NOTE: CIMD-03 6.2; RFC 9111 5.2.2.
+// NOTE: CIMD-03 6.2: the HTTP cache headers decide, under our own upper bound of a day.
 fn cache_age(header: Option<&str>) -> Option<i64> {
     let mut age = MIN_AGE;
     for directive in header.unwrap_or_default().split(',').map(str::trim) {
