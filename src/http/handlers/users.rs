@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    CongressusKey, Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person,
-    Role, RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
+    CongressusKey, Grant, Invitation, InvitationError, InvitationPolicy, Invitee, Issuer, LedgerPolicy, PasskeyReset,
+    Person, Role, RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -165,6 +165,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         }
     }
 
+    // NOTE: decision on #995 (owner, 2026-12-19): a list of addresses only without an issuer.
+    let list = invites.contains(&"declaratieIndiener") && Issuer::of(user.vereniging_id).await?.is_none();
+
     Ok(inertia::render(
         "Settings/Users",
         props! {
@@ -181,6 +184,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             tooFew => Role::too_few(user.vereniging_id).await?,
             startSkipped => skipped_start_items(&user).await?,
             congressus => congressus_roles(&user).await?,
+            list,
         },
     ))
 }
