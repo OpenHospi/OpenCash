@@ -93,9 +93,17 @@ export default function Home({ publisher, signupsOpen }: { publisher: Publisher;
                         </h1>
                         <p className="max-w-xl text-lg text-muted-foreground sm:text-xl">{t.lead}</p>
                         <div className="flex flex-wrap items-center gap-3 pt-2">
-                            <Link href="/sign-in" className={buttonVariants({ size: 'lg', className: 'px-4' })}>
+                            {signupsOpen && <SignUp open />}
+                            <Link
+                                href="/sign-in"
+                                className={buttonVariants({
+                                    variant: signupsOpen ? 'outline' : 'default',
+                                    size: 'lg',
+                                    className: 'px-4',
+                                })}
+                            >
                                 {t.signIn}
-                                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+                                {!signupsOpen && <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />}
                             </Link>
                             <Link
                                 href="/functies"
@@ -104,7 +112,7 @@ export default function Home({ publisher, signupsOpen }: { publisher: Publisher;
                                 {t.features.more}
                             </Link>
                         </div>
-                        <SignUp open={signupsOpen} className="self-start" />
+                        {!signupsOpen && <SignUp open={false} className="self-start" />}
                         <ul className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm font-semibold">
                             {[t.free.title, t.openSource.title, t.privacy.items.hosting[0]].map((fact) => (
                                 <li key={fact} className="flex items-center gap-2">

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, usePage } from '@inertiajs/react';
-import { MenuIcon, type LucideIcon } from 'lucide-react';
+import { ArrowRightIcon, MenuIcon, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
@@ -131,16 +131,31 @@ export function Soon() {
     return <Badge variant="secondary">{t.site.soon}</Badge>;
 }
 
-/** Links to the signup while the OpenCash team has it open; otherwise marks it as coming, linking nowhere. */
-export function SignUp({ open, className = '' }: { open: boolean; className?: string }) {
+/**
+ * Links to the signup as the one primary button while the OpenCash team has it open; otherwise
+ * marks it as coming, linking nowhere.
+ */
+export function SignUp({
+    open,
+    size = 'lg',
+    className = '',
+    onNavigate,
+}: {
+    open: boolean;
+    size?: 'default' | 'lg';
+    className?: string;
+    onNavigate?: () => void;
+}) {
     const t = useMessages();
     if (open) {
         return (
             <Link
                 href="/aanmelden"
-                className={buttonVariants({ variant: 'outline', size: 'lg', className: `px-4 ${className}` })}
+                className={buttonVariants({ size, className: `px-4 ${className}` })}
+                onClick={onNavigate}
             >
                 {t.site.signUp}
+                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
             </Link>
         );
     }
@@ -271,6 +286,8 @@ export function SiteLayout({
     const [open, setOpen] = useState(false);
     const { url } = usePage();
     const path = url.split(/[?#]/)[0];
+    // While the signup is open it is the one primary button, so signing in steps back.
+    const signInVariant = signupsOpen ? 'outline' : 'default';
     const menu = [
         { href: '/functies', label: t.site.nav.features },
         { href: '/prijzen', label: t.site.nav.pricing },
@@ -307,7 +324,7 @@ export function SiteLayout({
                     </nav>
                     <div className="hidden items-center gap-2 lg:flex">
                         <LanguageSwitch />
-                        <Link href="/sign-in" className={buttonVariants()}>
+                        <Link href="/sign-in" className={buttonVariants({ variant: signInVariant })}>
                             {t.site.signIn}
                         </Link>
                     </div>
@@ -339,8 +356,17 @@ export function SiteLayout({
                             </nav>
                             <SheetFooter>
                                 <LanguageSwitch quiet />
-                                <SignUp open={signupsOpen} className="justify-center" />
-                                <Link href="/sign-in" className={buttonVariants()} onClick={() => setOpen(false)}>
+                                <SignUp
+                                    open={signupsOpen}
+                                    size="default"
+                                    className="justify-center"
+                                    onNavigate={() => setOpen(false)}
+                                />
+                                <Link
+                                    href="/sign-in"
+                                    className={buttonVariants({ variant: signInVariant })}
+                                    onClick={() => setOpen(false)}
+                                >
                                     {t.site.signIn}
                                 </Link>
                             </SheetFooter>

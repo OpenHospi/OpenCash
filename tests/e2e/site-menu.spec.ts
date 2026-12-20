@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
 import { screenshot } from './session';
+import { expectPrimary, withSignupsClosed } from './signups';
 
 for (const width of [375, 768]) {
     test(`at ${width} px the site menu opens from a button, traps focus and closes`, async ({ page }, testInfo) => {
@@ -29,8 +30,11 @@ for (const width of [375, 768]) {
         await expect(menu.getByRole('link', { name: 'Functies' })).not.toHaveAttribute('aria-current');
         await expect(menu.getByRole('button', { name: /^Taal kiezen/ })).toBeVisible();
         await expect(menu.getByRole('link', { name: 'Inloggen' })).toHaveAttribute('href', '/sign-in');
-        // scripts/e2e/serve.sh opens the signup, so the menu links to it, as the home page does.
-        await expect(menu.getByRole('link', { name: 'Vereniging aanmelden' })).toHaveAttribute('href', '/aanmelden');
+        // scripts/e2e/serve.sh opens the signup: the menu links to it as the one primary button.
+        const signUp = menu.getByRole('link', { name: 'Vereniging aanmelden' });
+        await expect(signUp).toHaveAttribute('href', '/aanmelden');
+        await expectPrimary(signUp, true);
+        await expectPrimary(menu.getByRole('link', { name: 'Inloggen' }), false);
         expect(await frame.boundingBox()).toEqual(before);
         await expectNoAxeViolations(page);
         await screenshot(page, testInfo, `site-menu-open-${width}`);
@@ -65,5 +69,18 @@ test('the menu button reads in English and the desktop keeps its tabs', async ({
     await expect(page.getByRole('button', { name: 'Open the menu' })).toBeHidden();
     const menu = page.getByRole('banner').getByRole('navigation', { name: 'Site' });
     await expect(menu.getByRole('link', { name: 'Features' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('while the signup is closed, the menu marks it as coming and signing in is primary', async ({ page }) => {
+    await withSignupsClosed(page);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/veiligheid');
+    await page.getByRole('banner').getByRole('button', { name: 'Menu openen' }).click();
+    const menu = page.getByRole('dialog', { name: 'Menu' });
+    await expect(menu.getByText('Vereniging aanmelden')).toBeVisible();
+    await expect(menu.getByText('Binnenkort', { exact: true })).toBeVisible();
+    await expect(menu.getByRole('link', { name: /aanmelden/i })).toHaveCount(0);
+    await expectPrimary(menu.getByRole('link', { name: 'Inloggen' }), true);
     await expectNoAxeViolations(page);
 });
