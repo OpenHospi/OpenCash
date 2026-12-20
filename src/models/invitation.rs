@@ -4,6 +4,7 @@
 use laravel::auth::{Authorizable, policy};
 use laravel::errors::Status;
 use laravel::model::{create, model, update};
+use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
@@ -11,8 +12,8 @@ use laravel::time::civil::Date;
 use crate::config::invitations::InvitationLimits;
 use crate::mail::SendInvitation;
 use crate::models::{
-    AuditAction, AuditRecord, Grant, Passkey, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
-    VerenigingStatus,
+    AddressList, AuditAction, AuditRecord, Grant, Issuer, ListError, Passkey, Person, Role, RoleKind, User, UserId,
+    Vereniging, VerenigingId, VerenigingStatus,
 };
 
 super::id! {
@@ -103,6 +104,51 @@ impl Invitation {
     pub async fn send(actor: &User, person: &Person, grant: Option<Grant>) -> laravel::Result<()> {
         actor.vereniging_id.lock().await?;
         throttle(actor).await?;
+        Self::offer(actor, person, grant).await
+    }
+
+    /// Invites every person of a pasted list into the actor's vereniging without a role, one
+    /// invitation each, and returns how many went out. An address that already has a role or a
+    /// passkey is passed over.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ListError::TooLong`] when the list holds more addresses than the vereniging may
+    /// still send today, a `404` when the vereniging signs in through an issuer, a `403` when
+    /// `actor` may not invite members, and a key error when the data key cannot be unwrapped.
+    // NOTE: decision on #995 (owner, 2026-12-20): only the vereniging's daily limit counts, and a
+    // list that does not fit is refused whole; ASVS 5.0 2.4.1.
+    pub async fn send_list(actor: &User, list: &AddressList) -> laravel::Result<usize> {
+        let vereniging = actor.vereniging_id;
+        vereniging.lock().await?;
+        actor
+            .authorize(InvitationPolicy::create, &Invitee { kind: None, user: None })
+            .await?;
+        Issuer::of(vereniging).await?.is_none().then_some(()).or_abort(404)?;
+        let config = laravel::config();
+        let limit = Limit::per_day(config.section::<InvitationLimits>().per_vereniging);
+        let key = format!("invitations|vereniging:{vereniging}");
+        let room = rate_limit::check(&key, limit)
+            .await?
+            .map_or(0, |quota| quota.remaining());
+        if u32::try_from(list.people().len()).map_or(true, |wanted| wanted > room) {
+            return Err(ListError::TooLong { room }.into());
+        }
+        let mut sent = 0;
+        for person in list.people() {
+            rate_limit::hit(&key, limit).await?;
+            match Self::offer(actor, person, None).await {
+                Ok(()) => sent += 1,
+                Err(error) if matches!(error.downcast_ref(), Some(InvitationError::Taken)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+
+        Ok(sent)
+    }
+
+    /// Invites one person once the limits allowed it.
+    async fn offer(actor: &User, person: &Person, grant: Option<Grant>) -> laravel::Result<()> {
         let index = User::index_of_email(actor.vereniging_id, &person.email).await?;
         let existing = User::query()
             .filter(User::vereniging_id.eq(actor.vereniging_id))

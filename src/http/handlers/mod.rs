@@ -70,6 +70,7 @@ pub mod home;
 pub mod iban_prefill;
 pub mod integrations;
 pub mod invitation_issuer;
+pub mod invitation_lists;
 pub mod invitations;
 pub mod issuer_links;
 pub mod issuer_reauthentications;

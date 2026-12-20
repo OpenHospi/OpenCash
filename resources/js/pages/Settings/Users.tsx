@@ -15,6 +15,7 @@ import {
     UserPlusIcon,
     UserStarIcon,
     UserXIcon,
+    UsersIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -42,6 +43,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -82,8 +84,10 @@ type Props = {
     hardwareKey: boolean;
     /** Whether the penningmeester skipped an item of Aan de slag, which this page shows again. */
     startSkipped: boolean;
-    /** Whether the user may invite members from the Congressus member list. */
+    /** Whether the page links to the roles from Congressus groups. */
     congressus: boolean;
+    /** Whether the user may invite a pasted list of addresses: only without an issuer. */
+    list: boolean;
     /** Fewer than two people hold the penningmeester or a bestuur role. */
     tooFew: boolean;
     errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
@@ -113,6 +117,7 @@ export default function Users({
     hardwareKey,
     startSkipped,
     congressus,
+    list,
     tooFew,
     errors,
 }: Props) {
@@ -120,6 +125,7 @@ export default function Users({
     const sections = useVerenigingSections();
     const format = useFormat();
     const options = { preserveScroll: true };
+    const invited = usePage().flash.invited as number | undefined;
 
     const actions = (person: Person): RowAction[] => {
         const list: RowAction[] = [];
@@ -226,7 +232,7 @@ export default function Users({
             sections={sections}
             current={users}
             action={
-                (invites.length > 0 || congressus) && (
+                (invites.length > 0 || congressus || list) && (
                     <div className="flex flex-wrap gap-2">
                         {congressus && (
                             <Link href={`${users}/congressus-roles`} className={buttonVariants({ variant: 'outline' })}>
@@ -234,6 +240,7 @@ export default function Users({
                                 {t.congressusRoles.button}
                             </Link>
                         )}
+                        {list && <InviteList />}
                         {invites.length > 0 && <Invite invites={invites} />}
                     </div>
                 )
@@ -243,6 +250,12 @@ export default function Users({
                 <Alert>
                     <CircleAlertIcon />
                     <AlertDescription>{t.leden.tooFew}</AlertDescription>
+                </Alert>
+            )}
+            {invited !== undefined && (
+                <Alert>
+                    <MailIcon />
+                    <AlertDescription>{t.leden.listSent(invited)}</AlertDescription>
                 </Alert>
             )}
             {errors.role && (
@@ -366,6 +379,67 @@ export default function Users({
                 </Table>
             </div>
         </SettingsLayout>
+    );
+}
+
+// A pasted list or the text of a CSV file, one invitation without a role per address (#995). The
+// server reads the list; the file never leaves the browser as a file.
+function InviteList() {
+    const t = useMessages();
+    const [open, setOpen] = useState(false);
+    const form = useForm({ addresses: '' });
+    const error = form.errors.addresses && validationMessage(t, form.errors.addresses);
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(opening) => {
+                if (opening) {
+                    form.reset();
+                    form.clearErrors();
+                }
+                setOpen(opening);
+            }}
+            trigger={
+                <Button variant="outline">
+                    <UsersIcon data-icon="inline-start" />
+                    {t.leden.inviteListButton}
+                </Button>
+            }
+            title={t.leden.inviteList}
+            submit={t.leden.inviteListSubmit}
+            onSubmit={() => form.post(`${users}/list`, { preserveScroll: true, onSuccess: () => setOpen(false) })}
+        >
+            <Field data-invalid={error ? true : undefined}>
+                <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor="invite-list">{t.leden.addresses}</FieldLabel>
+                    <Hint text={t.leden.addressesHint} />
+                </div>
+                <Textarea
+                    id="invite-list"
+                    value={form.data.addresses}
+                    onChange={(event) => form.setData('addresses', event.target.value)}
+                    rows={8}
+                    required
+                    spellCheck={false}
+                    placeholder={'piet@example.org\nAnna de Vries, anna@example.org'}
+                    aria-invalid={error ? true : undefined}
+                />
+                <FieldError>{error}</FieldError>
+            </Field>
+            <Field>
+                <FieldLabel htmlFor="invite-list-file">{t.leden.csvFile}</FieldLabel>
+                <Input
+                    id="invite-list-file"
+                    type="file"
+                    accept=".csv,.txt,text/csv,text/plain"
+                    onChange={async (event) => {
+                        const file = event.currentTarget.files?.[0];
+                        if (file) form.setData('addresses', await file.text());
+                    }}
+                />
+            </Field>
+        </FormDialog>
     );
 }
 

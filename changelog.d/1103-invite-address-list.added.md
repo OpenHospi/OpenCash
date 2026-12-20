@@ -1,0 +1,1 @@
+- Without an issuer, the penningmeester or a bestuurslid can paste a list of e-mail addresses or pick a CSV file under Gebruikers en rollen; each new address gets one invitation without a role.
