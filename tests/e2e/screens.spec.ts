@@ -692,6 +692,9 @@ test('a stopped read through Ponto shows why on Bankrekeningen, Te verwerken and
     await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toHaveCount(0);
     await page.goto('/_fixtures/te-verwerken?banner=ponto-onbereikbaar');
     await expect(page.getByText('Ponto is niet bereikbaar')).toBeVisible();
+    await page.goto('/_fixtures/te-verwerken?banner=ponto-valuta');
+    await expect(page.getByText('Een regel in een andere valuta dan de euro')).toBeVisible();
+    await expect(page.getByText('Ponto is niet bereikbaar')).toHaveCount(0);
     await page.goto('/_fixtures/te-verwerken?banner=ponto-verlopen');
     await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
     await page.goto('/_fixtures/instellingen/ponto?state=geblokkeerd');

@@ -125,8 +125,10 @@ async fn status(integration: Integration, vereniging: VerenigingId) -> laravel::
             .map(|connection| connection.account_id.is_none()),
         Integration::Ponto => match PontoConnection::of(vereniging).await? {
             Some(connection) => Some(
-                connection.read_outcome == Some(ReadOutcome::Blocked)
-                    || PontoConsent::due(vereniging, ponto_consent::BANNER).await?.is_some(),
+                matches!(
+                    connection.read_outcome,
+                    Some(ReadOutcome::Blocked | ReadOutcome::ForeignCurrency)
+                ) || PontoConsent::due(vereniging, ponto_consent::BANNER).await?.is_some(),
             ),
             None => None,
         },

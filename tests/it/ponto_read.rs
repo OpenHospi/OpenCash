@@ -8,7 +8,8 @@
 //! days alone.
 
 use app::models::{
-    AuditAction, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, User, VerenigingId,
+    AuditAction, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, ReadOutcome, User,
+    VerenigingId,
 };
 use laravel::db;
 use laravel::http::Method;
@@ -704,7 +705,7 @@ async fn a_read_takes_amounts_exactly_and_shows_pontos_balance(app: Application)
 // and stores nothing of it.
 #[laravel::test(app = with_ponto)]
 async fn a_line_in_another_currency_stores_nothing(app: Application) -> laravel::Result<()> {
-    let (a, _pen) = linked(&app, "A").await?;
+    let (a, pen) = linked(&app, "A").await?;
     let mut dollars = transaction(
         "00000000-0000-4000-8000-0000000071d1",
         "12.5",
@@ -718,6 +719,25 @@ async fn a_line_in_another_currency_stores_nothing(app: Application) -> laravel:
 
     assert!(PontoConnection::read(a, None).await.is_err());
     assert!(lines(a).await?.is_empty());
+
+    // Trying again changes nothing, so the pages name the currency and Koppelingen asks for
+    // attention, where a Ponto that does not answer would only be retried.
+    let outcome = a
+        .scope(async || PontoConnection::of(a).await)
+        .await?
+        .expect("a connection")
+        .read_outcome;
+    assert_eq!(outcome, Some(ReadOutcome::ForeignCurrency));
+    for path in ["/te-verwerken", "/settings/bankrekeningen", SETTINGS] {
+        let page = as_user(app.get(path), a, &pen).await.assert_inertia();
+        let consent = match path {
+            SETTINGS => page.prop("details").expect("details")["consent"].clone(),
+            _ => page.prop("pontoConsent").cloned().expect("a banner"),
+        };
+        assert_eq!(consent["stopped"], "foreign_currency", "{path}");
+    }
+    let page = as_user(app.get(SETTINGS), a, &pen).await.assert_inertia();
+    assert_eq!(page.prop("integration").expect("integration")["status"], "attention");
 
     Ok(())
 }

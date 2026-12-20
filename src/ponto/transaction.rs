@@ -92,13 +92,13 @@ impl Transaction {
     /// # Errors
     ///
     /// Returns [`PontoError::Unreadable`] naming the field Ponto gave in a form the reference does
-    /// not describe, or a currency other than the euro.
+    /// not describe, and [`PontoError::ForeignCurrency`] for a currency other than the euro.
     // NOTE: Ponto Connect v2 API reference, "Transaction": `amount` is positive for money in,
     // `executionDate` is when the bank recorded it, `bankTransactionCode` the ISO 20022 code.
     pub fn to_bank(&self) -> Result<Option<BankTransaction>, PontoError> {
         let attributes = &self.attributes;
         if attributes.currency != "EUR" {
-            return Err(PontoError::Unreadable("currency"));
+            return Err(PontoError::ForeignCurrency);
         }
         let cents = cents(&attributes.amount, "amount")?;
         let Some(amount) = Amount::new(cents.saturating_abs())
