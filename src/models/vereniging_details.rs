@@ -31,7 +31,7 @@ impl Vereniging {
     ///
     /// Returns the database's error, the encryption's error and the queue's error.
     pub async fn change_details(actor: &User, name: &str, notices: &str) -> laravel::Result<bool> {
-        let vereniging = Self::query()
+        let mut vereniging = Self::query()
             .filter(Self::id.eq(actor.vereniging_id))
             .lock_for_update()
             .first_or_fail()
