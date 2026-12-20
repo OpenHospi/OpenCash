@@ -12,6 +12,8 @@ Members and the board can sign in with the sign-in your association already has:
 3. Make an app for OpenCash at your issuer and put that redirect URI in it. For Congressus, see below.
 4. In OpenCash, enter the **Website or issuer URL**, the **Client ID** and the **Client secret** and choose **Save**.
 
+![Association sign-in in the settings](/screenshots/en/inloggen-instellen.webp)
+
 The page then shows **Connected**. With **Disconnect**, members sign in with a passkey again.
 
 ### An app in Congressus

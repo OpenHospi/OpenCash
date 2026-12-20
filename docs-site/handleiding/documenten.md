@@ -5,9 +5,9 @@
 
 Onder **Documenten** staan de bonnen, facturen en andere stukken van de boekhouding. OpenCash bewaart ze versleuteld met de eigen sleutel van je vereniging. Iedereen met een rol leest ze; wie mag boeken, uploadt.
 
-Een document is een PDF of een foto (JPEG, PNG, WebP of HEIC) van hoogstens 10 MB. Je uploadt hoogstens 5 bestanden tegelijk. Een PDF met een wachtwoord en een bestand met bekende malware weigert OpenCash.
+![De pagina Documenten](/screenshots/nl/documenten.webp)
 
-![De pagina Documenten](/screenshots/documenten.png)
+Een document is een PDF of een foto (JPEG, PNG, WebP of HEIC) van hoogstens 10 MB. Je uploadt hoogstens 5 bestanden tegelijk. Een PDF met een wachtwoord en een bestand met bekende malware weigert OpenCash.
 
 ## Uploaden en later boeken
 

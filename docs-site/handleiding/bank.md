@@ -9,6 +9,8 @@ De bankregels komen in OpenCash met een afschrift dat je bij je bank downloadt e
 
 De penningmeester legt elke rekening van de vereniging vast bij **Instellingen**, **Bank- en kasrekeningen**.
 
+![Bankrekeningen in de instellingen](/screenshots/nl/bankrekeningen.webp)
+
 1. Kies **Rekening toevoegen**.
 2. Vul de naam en het **IBAN** in en kies eventueel een **Kostenplaats (optioneel)**, als de rekening van één commissie is.
 3. Vink **Deze rekening staat op naam van de vereniging.** aan en kies **Opslaan**.
