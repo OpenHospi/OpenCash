@@ -3970,6 +3970,7 @@ dependencies = [
  "opencash-pades",
  "opencash-ubl",
  "opencash-xaf",
+ "opencash-xml",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",

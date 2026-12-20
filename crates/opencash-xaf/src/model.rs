@@ -188,4 +188,30 @@ pub struct HistoryLine {
     /// The `vatID` of its `vat`, or for a line on the btw account of a code used in the same
     /// transaction, that code.
     pub vat: Option<String>,
+    /// The `custSupID`, the relatie the line is for.
+    pub relatie: Option<String>,
+}
+
+/// A `customerSupplier`: a debiteur or crediteur of the administration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomerSupplier {
+    /// The `custSupID`.
+    pub id: String,
+    /// The `custSupName`.
+    pub name: Option<String>,
+    /// A `custSupTp` of S, a supplier only.
+    pub supplier: bool,
+    /// The `bankAccNr` of its first `bankAccount`, which XAF 3.2 holds and XAF 4.0 does not.
+    pub bank_account: Option<String>,
+}
+
+/// What a relatie had open at the start of the boekjaar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelatieOpening {
+    /// The `custSupID`.
+    pub relatie: String,
+    /// The `accID` it is open on, which XAF 4.0 does not name.
+    pub account: Option<String>,
+    /// The amount, debit positive and credit negative.
+    pub cents: Cents,
 }

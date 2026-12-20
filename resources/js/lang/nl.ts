@@ -322,7 +322,6 @@ const nl = {
     },
     language: {
         name: 'Nederlands',
-        short: 'NL',
         choose: 'Taal kiezen',
     },
     error: {

@@ -101,6 +101,9 @@ pub enum ErrorKind {
     /// result account.
     #[error("a mixed account without an RGS code that names its side")]
     MixedAccount,
+    /// An `obSbLine` whose `obLineNr` names no `obLine` of the opening balance.
+    #[error("an opening balance line the opening balance does not hold")]
+    UnknownOpeningLine,
     /// An XAF 3.2 file that holds its opening balance both in `openingBalance` and as
     /// transactions of period 0.
     #[error("a second opening balance")]
