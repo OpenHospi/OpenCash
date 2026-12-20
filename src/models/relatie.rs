@@ -50,7 +50,8 @@ pub fn holds_open_items(rgs_code: &str) -> bool {
 }
 
 /// What a relatie is to the vereniging. Only a label: no kind changes what a relatie may do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "lowercase")]
 pub enum RelatieKind {
     Lid,

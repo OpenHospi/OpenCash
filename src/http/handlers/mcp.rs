@@ -13,6 +13,7 @@ use serde::Deserialize;
 
 use crate::http::guards::resource_metadata;
 use crate::mcp::server::{self, Caller};
+use crate::mcp::tools;
 use crate::models::{McpAccess, User};
 
 /// The part of a JSON-RPC request the endpoint reads before rmcp does: the method, and the tool a
@@ -50,7 +51,8 @@ pub async fn store(
     if method == "tools/call"
         && let Some(scope) = tool
             .as_deref()
-            .and_then(server::scope_of)
+            .and_then(tools::access)
+            .map(|(scope, _)| scope)
             .filter(|&scope| !access.scopes.contains(scope))
     {
         log(&request_id, access, &method, tool.as_deref(), 403, started);

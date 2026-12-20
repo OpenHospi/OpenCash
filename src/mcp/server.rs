@@ -9,6 +9,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use http::StatusCode;
 use laravel::auth::Authorizable;
 use laravel::prelude::*;
 use rmcp::handler::server::common::reject_cursor;
@@ -26,8 +27,11 @@ use tokio::sync::{mpsc, oneshot};
 use url::Url;
 
 use super::Scope;
-use super::tools::{LIST_BOEKJAREN, LIST_OWN_DECLARATIES};
-use crate::models::{LedgerPolicy, McpAccess, User};
+use super::tools::{self, Page};
+use crate::models::{DeclaratiePolicy, LedgerPolicy, McpAccess, RolePolicy, User};
+
+/// What a tool answers when the user's role does not allow it.
+const REFUSED: &str = "The user's role in this vereniging does not allow this.";
 
 /// Work a tool hands back to the request's own task, and the error it met there, if any.
 pub type Job = Pin<Box<dyn Future<Output = Option<laravel::Error>> + Send>>;
@@ -66,8 +70,9 @@ impl Caller {
     ///
     /// # Errors
     ///
-    /// Returns a message for the client when the work failed; the request then answers `500` with
-    /// the error itself, so it reaches the error report and never the client.
+    /// Returns a message for the client when the work was refused as the app's page refuses it (a
+    /// `403`, a `404`, another client error), or failed; on a failure the request answers `500`
+    /// with the error itself, so it reaches the error report and never the client.
     // NOTE: rmcp serves each request on a task it spawns with `tokio::spawn`, which has no framework
     // context (laravel-rust `context.md`, "Spawned tasks"), so the work runs back in the request's.
     pub async fn run<T, F, Fut>(&self, work: F) -> Result<T, String>
@@ -79,18 +84,22 @@ impl Caller {
         let (sender, answer) = oneshot::channel();
         let (user, vereniging) = (Arc::clone(&self.user), self.access.vereniging);
         let job: Job = Box::pin(async move {
-            match vereniging.scope(async move || work(user).await).await {
-                Ok(value) => {
-                    // A dropped receiver means the client went away; nothing is left to answer.
-                    let _ = sender.send(value);
-                    None
-                }
-                Err(error) => Some(error),
-            }
+            let answered = match vereniging.scope(async move || work(user).await).await {
+                Ok(value) => Ok(value),
+                Err(error) => match error.status() {
+                    StatusCode::FORBIDDEN => Err(REFUSED.to_owned()),
+                    StatusCode::NOT_FOUND => Err("This vereniging holds nothing of that.".to_owned()),
+                    status if status.is_client_error() => Err(format!("The request was refused ({status}).")),
+                    _ => return Some(error),
+                },
+            };
+            // A dropped receiver means the client went away; nothing is left to answer.
+            let _ = sender.send(answered);
+            None
         });
         let failed = || "OpenCash could not answer this request.".to_owned();
         self.jobs.send(job).map_err(|_| failed())?;
-        answer.await.map_err(|_| failed())
+        answer.await.map_err(|_| failed())?
     }
 }
 
@@ -103,32 +112,22 @@ pub struct McpServer {
 impl Default for McpServer {
     /// Builds the server with every tool; `tools/list` shows a caller only those it may call.
     fn default() -> Self {
-        Self {
-            tools: Self::tool_router(),
-        }
+        Self { tools: tools::router() }
     }
 }
 
-/// The scope a token needs for the tool of `name`, or `None` for a name no tool has.
-#[must_use]
-pub fn scope_of(name: &str) -> Option<Scope> {
-    match name {
-        LIST_BOEKJAREN => Some(Scope::BoekhoudingLezen),
-        LIST_OWN_DECLARATIES => Some(Scope::Declaraties),
-        _ => None,
-    }
-}
-
-/// Tells whether `caller`'s role allows the tool of `name`, by the policy of the app's page for it.
-async fn allowed(caller: &Caller, name: &str) -> Result<bool, String> {
-    match name {
-        LIST_BOEKJAREN => {
-            caller
-                .run(|user| async move { user.can(LedgerPolicy::view, ()).await })
-                .await
-        }
-        _ => Ok(true),
-    }
+/// Tells whether `caller`'s role allows a tool that reads from `page`, by that page's policy.
+async fn allowed(caller: &Caller, page: Page) -> Result<bool, String> {
+    caller
+        .run(move |user| async move {
+            match page {
+                Page::Ledger => user.can(LedgerPolicy::view, ()).await,
+                Page::Chart => user.can(RolePolicy::view, ()).await,
+                Page::Declaraties => user.can(DeclaratiePolicy::view_any, ()).await,
+                Page::Own => Ok(true),
+            }
+        })
+        .await
 }
 
 /// The caller of the request `context` belongs to.
@@ -168,12 +167,13 @@ impl ServerHandler for McpServer {
         let caller = caller(&context)?;
         let mut tools = Vec::new();
         for tool in self.tools.list_all() {
-            let in_scope = scope_of(&tool.name).is_some_and(|scope| caller.has(scope));
-            let allowed = in_scope
-                && allowed(&caller, &tool.name)
+            let shown = match tools::access(&tool.name) {
+                Some((scope, page)) if caller.has(scope) => allowed(&caller, page)
                     .await
-                    .map_err(|message| ErrorData::internal_error(message, None))?;
-            if allowed {
+                    .map_err(|message| ErrorData::internal_error(message, None))?,
+                _ => false,
+            };
+            if shown {
                 tools.push(tool);
             }
         }
@@ -187,7 +187,7 @@ impl ServerHandler for McpServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let caller = caller(&context)?;
-        let Some(scope) = scope_of(&request.name) else {
+        let Some((scope, page)) = tools::access(&request.name) else {
             return Err(ErrorData::invalid_params(
                 format!("No tool is named {}.", request.name),
                 None,
@@ -201,9 +201,9 @@ impl ServerHandler for McpServer {
                 None,
             ));
         }
-        let refusal = match allowed(&caller, &request.name).await {
+        let refusal = match allowed(&caller, page).await {
             Ok(true) => None,
-            Ok(false) => Some("The user's role in this vereniging does not allow this.".to_owned()),
+            Ok(false) => Some(REFUSED.to_owned()),
             Err(message) => Some(message),
         };
         if let Some(refusal) = refusal {

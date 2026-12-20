@@ -32,7 +32,8 @@ pub enum ShowWhen {
 }
 
 /// How the screens name an account: bezitting, schuld, eigen vermogen, baten or lasten.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "camelCase")]
 pub enum AccountKind {
     Bezitting,
