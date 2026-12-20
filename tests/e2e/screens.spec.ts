@@ -550,7 +550,7 @@ for (const [path, row, name] of [
     ['/_fixtures/boekingen/nieuw', null, /^Regel \d+ verwijderen$/],
     ['/_fixtures/instellingen/kostenplaatsen', 'Acties voor Kerstdiner', 'Verwijderen'],
     ['/_fixtures/account/passkeys', /^Acties voor/, 'Verwijderen'],
-    ['/_fixtures/account/sessies', null, 'Overal uitloggen'],
+    ['/_fixtures/account/sessies', null, 'Andere sessies beëindigen'],
     ['/_fixtures/instellingen/export', null, 'Opzeggen'],
     ['/_fixtures/vaste-activa', /^Acties voor/, 'Verwijderen'],
 ] as const) {

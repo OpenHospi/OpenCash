@@ -214,15 +214,42 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
     let section = section.unwrap_or_else(|| "profiel".into());
     let data = match section.as_str() {
         "passkeys" => return Ok(passkeys(&variant)),
+        "herstelcodes" => return Ok(herstelcodes(&variant)),
+        "weergave" => return Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
+        "sessies" => return Ok(sessies(&variant)),
         "profiel" => json!({ "name": "Sam de Penningmeester", "email": "penningmeester@example.org" }),
-        "herstelcodes" => json!({ "left": 8, "total": 10 }),
-        "weergave" | "sessies" => json!({}),
         _ => return Err(laravel::abort(404)),
     };
     Ok(inertia::render(
         "Fixtures/Account",
         props! { shell => shell(&variant), section, data },
     ))
+}
+
+/// The real Herstelcodes: 8 of 10 codes left, or none for `?state=zonder-passkey`.
+fn herstelcodes(variant: &Variant) -> Page {
+    let passkey = variant.state != "zonder-passkey";
+    inertia::render(
+        "Account/Herstelcodes",
+        props! {
+            shell => shell(variant),
+            left => if passkey { 8 } else { 0 },
+            total => if passkey { 10 } else { 0 },
+            confirm => passkey.then(|| json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } })),
+        },
+    )
+}
+
+/// The real Sessies: this browser, a phone and a session whose browser named nothing; only this
+/// one with `?state=alleen-hier`.
+fn sessies(variant: &Variant) -> Page {
+    let session = |platform: Option<&str>, browser: Option<&str>, last: &str, current: bool| json!({ "platform": platform, "browser": browser, "lastActive": last, "current": current });
+    let mut sessions = vec![session(Some("Mac"), Some("Firefox"), "2026-12-20T13:05:00Z", true)];
+    if variant.state != "alleen-hier" {
+        sessions.push(session(Some("iPhone"), Some("Safari"), "2026-12-20T12:48:00Z", false));
+        sessions.push(session(None, None, "2026-12-20T12:40:00Z", false));
+    }
+    inertia::render("Account/Sessies", props! { shell => shell(variant), sessions })
 }
 
 /// The real Passkeys: a synced passkey, an unused one, a security key and one with a long name.

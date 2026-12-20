@@ -431,7 +431,8 @@ impl CongressusInvoice {
         {
             Some(mollie) => {
                 let mut settlement = MollieSettlement::pending(vereniging, mollie).await?;
-                settlement.add(id, invoice.mollie_paid, relatie.map(|relatie| (receivable, relatie)))?;
+                let open = invoice.mollie_paid.checked_sub(invoice.mollie_settled)?;
+                settlement.add(id, open, relatie.map(|relatie| (receivable, relatie)))?;
                 lines.extend(settlement.lines()?);
                 Some(settlement)
             }

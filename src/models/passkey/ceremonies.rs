@@ -14,7 +14,7 @@ use webauthn_rs::prelude::{
 
 use super::{Passkey, PasskeyError, credential_hash, device_bound, lock, owner, registration};
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, Person, User, UserId, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, PasskeyChange, Person, User, UserId, VerenigingId};
 
 /// How many recovery codes a user gets with the first passkey.
 // NOTE: proposal on #57 (10 codes, 120 bits each); ASVS 5.0 6.5.2 lets a secret of 112 bits or
@@ -82,21 +82,46 @@ impl Passkey {
         Self::refuse_a_second(user).await?;
         Self::store(user, credential, name).await?;
 
-        let random = SystemRandom::new();
-        let mut codes = Vec::with_capacity(RECOVERY_CODES);
-        for _ in 0..RECOVERY_CODES {
-            let mut bytes = [0_u8; 15];
-            random.fill(&mut bytes).map_err(|_| PasskeyError::Refused)?;
-            let code: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-            let hash = digest(&SHA256, code.as_bytes()).as_ref().to_vec();
-            db::query!("INSERT INTO recovery_codes (user_id, hash) VALUES ({user.id}, {hash})")
-                .insert()
-                .await?;
-            codes.push(code);
+        issue_recovery_codes(user).await
+    }
+
+    /// Replaces the recovery codes of `user`, who signed in afresh, with a new set: the old codes
+    /// stop working at once. Returns the new codes, which are shown only once.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the user holds no passkey, and the database's error.
+    // NOTE: decision on #1091 (owner, 2026-12-20); ASVS 5.0 7.5.1 and 6.3.7: a new set asks a fresh
+    // sign-in and the user hears of it.
+    pub async fn renew_recovery_codes(user: &User) -> laravel::Result<Vec<String>> {
+        lock(user).await?;
+        if Self::of(user).await?.is_empty() {
+            return Err(PasskeyError::Refused.into());
         }
-        AuditRecord::write(Some(user.id), AuditAction::RecoveryCodesIssued, user.id.into(), None).await?;
+        db::query!("DELETE FROM recovery_codes WHERE user_id = {user.id}")
+            .delete()
+            .await?;
+        let codes = issue_recovery_codes(user).await?;
+        Self::notify(user, PasskeyChange::RecoveryCodesRenewed).await?;
 
         Ok(codes)
+    }
+
+    /// Counts the recovery codes of `user`: those left and those issued.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn recovery_codes_left(user: &User) -> laravel::Result<(i64, i64)> {
+        let row = db::query!(
+            "SELECT count(*) FILTER (WHERE used_at IS NULL) AS left, count(*) AS issued
+               FROM recovery_codes WHERE user_id = {user.id}"
+        )
+        .select_one()
+        .await?
+        .ok_or(PasskeyError::Refused)?;
+
+        Ok((row.try_get("left")?, row.try_get("issued")?))
     }
 
     /// Starts a fresh sign-in of a signed-in user with one of the passkeys the user holds, as a
@@ -276,4 +301,23 @@ impl Passkey {
 
         Ok(Some(due))
     }
+}
+
+/// Makes a set of recovery codes for `user`, stores their hashes and returns the codes.
+async fn issue_recovery_codes(user: &User) -> laravel::Result<Vec<String>> {
+    let random = SystemRandom::new();
+    let mut codes = Vec::with_capacity(RECOVERY_CODES);
+    for _ in 0..RECOVERY_CODES {
+        let mut bytes = [0_u8; 15];
+        random.fill(&mut bytes).map_err(|_| PasskeyError::Refused)?;
+        let code: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        let hash = digest(&SHA256, code.as_bytes()).as_ref().to_vec();
+        db::query!("INSERT INTO recovery_codes (user_id, hash) VALUES ({user.id}, {hash})")
+            .insert()
+            .await?;
+        codes.push(code);
+    }
+    AuditRecord::write(Some(user.id), AuditAction::RecoveryCodesIssued, user.id.into(), None).await?;
+
+    Ok(codes)
 }
