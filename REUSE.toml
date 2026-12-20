@@ -84,9 +84,19 @@ precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "MIT"
 
-# The favicons and the e-mail logo scripts/brand/favicons.sh renders from assets/brand/.
+# The favicons and the e-mail logo scripts/brand/favicons.sh renders from assets/brand/, the
+# link previews of scripts/brand/share-images.mjs and the web app manifest.
 [[annotations]]
-path = ["public/favicon.ico", "public/apple-touch-icon.png", "public/mail/opencash-lockup.png", "public/mail/opencash-lockup-dark.png"]
+path = [
+  "public/favicon.ico",
+  "public/apple-touch-icon.png",
+  "public/icon-192.png",
+  "public/icon-512.png",
+  "public/og/*.png",
+  "public/site.webmanifest",
+  "public/mail/opencash-lockup.png",
+  "public/mail/opencash-lockup-dark.png",
+]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "MIT"

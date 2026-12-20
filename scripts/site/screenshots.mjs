@@ -22,6 +22,7 @@ const desktop = { width: 1440, height: 900 };
 // sidebar folded to its icons, which leaves the screen itself larger.
 const feature = { width: 1280, height: 800 };
 const phone = { width: 390, height: 640 };
+const small = 720;
 const screens = [
     { name: 'overzicht', path: '/_fixtures/home', size: desktop },
     { name: 'boeken', fold: true, path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split', size: feature },
@@ -56,6 +57,11 @@ try {
             const png = path.join(scratch, `${name}-${colorScheme}.png`);
             await page.screenshot({ path: png, animations: 'disabled' });
             execFileSync('cwebp', ['-quiet', '-q', '82', png, '-o', path.join(out, `${name}-${colorScheme}.webp`)]);
+            // A phone downloads a version 720 px wide (the `srcset` of components/site.tsx).
+            if (size.width > small) {
+                const smaller = path.join(out, `${name}-${colorScheme}-${small}.webp`);
+                execFileSync('cwebp', ['-quiet', '-q', '82', '-resize', `${small}`, '0', png, '-o', smaller]);
+            }
             await page.close();
         }
     }

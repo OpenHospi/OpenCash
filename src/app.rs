@@ -10,9 +10,11 @@ use laravel::config::session::Driver;
 use laravel::crypt::Cipher;
 use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
+use laravel::http::layer;
 use laravel::{Application, inertia};
 use sentry::protocol::{Event, Exception, Frame, Level, Stacktrace};
 use sentry::{ClientInitGuard, ClientOptions};
+use tower_http::compression::CompressionLayer;
 
 use crate::config::admin::AdminDashboard;
 use crate::config::proxies::TrustedProxies;
@@ -70,7 +72,12 @@ pub fn configure() -> ApplicationBuilder {
         })
         // The default template joins with a middle dot, which the owner does not want (2026-12-16).
         .with_head(|head, config| {
-            head.defaults(Head::new().title_template(format!("%s - {}", config.app.name)));
+            // Only the public site asks search engines in (site.rs); the app and the dashboard stay out.
+            head.defaults(
+                Head::new()
+                    .title_template(format!("%s - {}", config.app.name))
+                    .hidden_from_robots(),
+            );
         })
         .with_auth(|auth, config| {
             // NOTE: ASVS 5.0 7.4.1: sign-out must end the session on the server, and a cookie
@@ -145,6 +152,9 @@ pub fn configure() -> ApplicationBuilder {
                 "TRUSTED_PROXIES must name the proxy's addresses, never *"
             );
             middleware.trust_proxies(proxies);
+            // NOTE: laravel-rust 0.4 middleware.md, "Tower layers": the app serves the built assets
+            // itself, and a phone on a slow network waits on their size (#1255).
+            middleware.append(layer(CompressionLayer::new()));
             middleware.append(ContentSecurityPolicy {
                 header: if config.app.debug {
                     "content-security-policy-report-only"

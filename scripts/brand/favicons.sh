@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # Writes the favicons under public/ from the brand icon assets/brand/favicon.svg:
 # favicon.svg (a copy), favicon.ico (16, 32 and 48 px) and apple-touch-icon.png
-# (180 px). rsvg-convert renders the sizes; the .ico holds them as PNG images,
+# (180 px), and icon-192.png and icon-512.png for site.webmanifest. rsvg-convert renders the sizes; the .ico holds them as PNG images,
 # which every browser reads since Windows Vista, packed by the few lines of
 # Python below (ICO header, one 16-byte entry per image, then the images).
 # It also writes public/mail/opencash-lockup.png, the light lockup 64 px tall
@@ -21,6 +21,9 @@ trap 'rm -r "$tmp"' EXIT
 
 cp "$svg" "$out/favicon.svg"
 rsvg-convert -w 180 -h 180 "$svg" -o "$out/apple-touch-icon.png"
+for size in 192 512; do
+  rsvg-convert -w "$size" -h "$size" "$svg" -o "$out/icon-$size.png"
+done
 rsvg-convert -h 64 "$root/assets/brand/opencash-lockup-light.svg" -o "$out/mail/opencash-lockup.png"
 rsvg-convert -h 64 "$root/assets/brand/opencash-lockup-dark.svg" -o "$out/mail/opencash-lockup-dark.png"
 for size in 16 32 48; do
