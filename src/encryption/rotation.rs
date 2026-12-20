@@ -97,6 +97,8 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("xaf_lines", "description"),
     ("takeover_requests", "applicant_name"),
     ("takeover_requests", "applicant_email"),
+    ("mcp_grants", "client_id"),
+    ("mcp_grants", "client_name"),
 ];
 
 /// The rows one transaction re-encrypts.
