@@ -10,6 +10,7 @@ mod api;
 mod asset_schedule;
 mod assets;
 mod audit;
+mod backup;
 mod bank_access;
 mod bank_booking;
 mod bank_duplicates;

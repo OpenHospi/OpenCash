@@ -1,0 +1,1 @@
+- Read an XAF 3.2 file when you switch from a package that still exports only 3.2, such as e-Boekhouden.nl or SnelStart.

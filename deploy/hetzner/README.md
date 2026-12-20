@@ -116,14 +116,21 @@ glibc keeps old symbol versions, so it runs on 26.04's newer glibc.
 ## Backups
 
 Every night `opencash-backup` on the app server writes a `pg_dump` of the
-database, a raft snapshot of OpenBao and `canary.txt` for the restore test.
+database, `files.tar.gpg` with the files of the local disk
+(`/var/lib/opencash/storage/app/private`: the documents, kept bank files and
+other uploads, each already sealed under its vereniging's key), a raft
+snapshot of OpenBao and `canary.txt` for the restore test. The files are
+archived after the dump, and a document's files are written before its row
+commits, so every document the dump names is in the archive.
 It takes the snapshot from the OpenBao server over the private network with
 the backup token (`GET sys/storage/raft/snapshot`). The snapshot holds the
 keys encrypted under the unseal key and not the unseal key itself, which
 exists only on the OpenBao server and in the owner's offline copies, so no
-backup can open a key without it. GnuPG encrypts the dump and the snapshot
-with AES-256 in OCB mode, an authenticated mode, under a passphrase made at
-first boot. The files go to:
+backup can open a key without it. GnuPG encrypts the dump, the archive of
+files and the snapshot with AES-256 in OCB mode, an authenticated mode, under
+a passphrase made at first boot. The archive goes up in parts, because Hetzner
+takes at most 5 GB in one PUT (Hetzner Docs, Object Storage overview). The
+files go to:
 
 - the bucket `opencash-backups` (private, no Object Lock) under
   `opencash/<time>/`, the only copy off the server. The bucket's lifecycle
@@ -132,7 +139,8 @@ first boot. The files go to:
 - `/var/backups/opencash/<time>/` on the app server's own disk, for a fast
   restore: only the newest set, so last night's or a later one (owner,
   2026-12-19). The bucket restores in minutes, and the freed disk is room
-  for the database.
+  for the database. The previous set's archive of files goes before the new
+  one is written, so the disk holds the files twice, never three times.
 
 Before the snapshot, the backup writes each vereniging with the Transit key
 version of its data key (`opencash-key-versions`) into
@@ -158,17 +166,28 @@ socket in a folder under `/var/tmp`, with production's `opencash*` roles.
 Only the OpenBao server can unseal a snapshot, so the test sends the
 decrypted snapshot, the canary's ciphertext and the backup token over SSH to
 `restore-test@10.0.0.3`, whose key runs only `opencash-bao-restore-test`.
-That script restores the snapshot into a throwaway OpenBao on
+With them go the id and wrapped data key of the vereniging with the newest
+document, and the app's token, the one token whose policy reaches a
+vereniging key. That script restores the snapshot into a throwaway OpenBao on
 127.0.0.1:8210, unsealed by the server's static key, decrypts the canary
-with the backup token and answers the plaintext. The test then checks that:
+with the backup token, unwraps the data key with the app's token and answers
+both. The archive of files is read as a stream, never kept on the disk. The
+test then checks that:
 
 - the restored `migrations` are production's, or the start of them;
 - `journal_entries`, `journal_lines` and `audit_records` hold no more rows
   than production, which never deletes them;
 - every restored journal entry has its `line_count` lines and sums to zero;
+- every restored document has its folder in the archive of files;
 - the restored OpenBao decrypts `canary.txt` to its text, a fixed text the
   backup encrypted under the transit key `restore-canary` with the backup
-  token, whose policy reaches no vereniging key.
+  token, whose policy reaches no vereniging key;
+- the newest document's first page (or its original) from the archive opens
+  with its vereniging's data key from the restored OpenBao
+  (`/usr/local/lib/opencash/open-document.mjs`, AES-256-GCM with the
+  vereniging, the document and the file as associated data). The plaintext
+  stays in memory and is never written or shown; the data key passes only
+  through pipes, as it does in the running app.
 
 Both servers stop their throwaway and remove its folder on every exit, also
 after a failed check. A failure mails `ALERT_TO` with the unit name only, and
@@ -200,7 +219,7 @@ vereniging-year takes:
 |---|---|---|
 | Database, `pg_total_relation_size` growth of every table | 9.3 MB | the app server's disk |
 | `pg_dump --format=custom`, as the nightly backup takes it | 2.6 MB | the server's disk (last night only) and 35 nights in the backup bucket |
-| Documents and kept bank files | 398 MB (382.4 MB since the 400 KB ceiling of #1166) | the app server's disk |
+| Documents and kept bank files | 398 MB (382.4 MB since the 400 KB ceiling of #1166) | the app server's disk, again in last night's backup there, and 35 nights in the backup bucket |
 
 Of the database, `journal_lines` takes 2.5 MB, `bank_lines` 1.9 MB, `audit_records`
 1.6 MB and `journal_entries` 1.4 MB. Of the documents, the kept pages take 394 MB (the
@@ -212,10 +231,14 @@ plus one, `docs/ARCHITECTURE.md` 4.11):
 
 - **The app server's 80 GB disk:** the 70% alert leaves 56 GB; with 6 GB kept for the
   system, the releases and the logs, 50 GB is left. Documents stay on this disk until
-  OpenCash has customers (owner, 2026-12-20; `docs/ARCHITECTURE.md` 4.10), so one
-  vereniging-year takes 382.4 MB of documents, 9.3 MB of database and 2.6 MB of last
-  night's dump, 394.3 MB: about 127 vereniging-years, some 42 verenigingen with 3 years
-  and 15 with 8. The database alone, at 11.9 MB, would fit 4,200 vereniging-years.
+  OpenCash has customers (owner, 2026-12-20; `docs/ARCHITECTURE.md` 4.10), and last
+  night's backup on the disk holds them once more (#1203), so one vereniging-year takes
+  twice 382.4 MB of documents, 9.3 MB of database and 2.6 MB of last night's dump,
+  776.7 MB: about 64 vereniging-years, some 21 verenigingen with 3 years and 8 with 8.
+  The database alone, at 11.9 MB, would fit 4,200 vereniging-years.
+- **The backup bucket** keeps 35 nightly archives of the files, so while the documents
+  stay on the disk it holds 35 times 382.4 MB, 13.4 GB per vereniging-year, past its
+  included 1 TB at about 75 vereniging-years.
 - **1 TB of Object Storage** (#1167, when documents move there): 382.4 MB of documents
   plus 35 nightly dumps of 2.6 MB, 473 MB per vereniging-year: about 2,110
   vereniging-years, so about 700 verenigingen with 3 years and 260 with 8.
@@ -695,6 +718,29 @@ password and outside `pg_hba.conf`. Once, as `admin`:
    `ADMIN_GOOGLE_HD=openhospi.nl`, the two group addresses and the OAuth client
    of step 12. The app refuses to start without `DB_ADMIN_URL` and `ADMIN_HOST`.
 
+### The files in the backup on a server from before it (#1203)
+
+A server whose backup predates #1203 backs up no documents. Once, as `admin`,
+with `r` a copy of `deploy/hetzner/root/` and `o` of
+`deploy/hetzner/openbao/root/` of the release, then start a backup and the
+restore test by hand:
+
+```sh
+# On the OpenBao server:
+sudo install -m 755 "$o/usr/local/sbin/opencash-bao-restore-test" /usr/local/sbin/
+# On the app server:
+sudo install -m 755 "$r"/usr/local/sbin/opencash-{backup,restore-test} /usr/local/sbin/
+sudo install -D -m 644 "$r/usr/local/lib/opencash/open-document.mjs" /usr/local/lib/opencash/open-document.mjs
+sudo install -m 644 "$r/etc/systemd/system/backup.service" /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start backup.service && sudo systemctl start restore-test.service
+journalctl -u backup.service -u restore-test.service -n 20 --no-pager
+```
+
+The journal ends with `every restored document has its files` and, once a
+vereniging has a document, `document <id> opens with the restored key of
+vereniging <id>`.
+
 ## Restore
 
 - **The bucket answers only the old server** (step 13.4). On a new
@@ -749,6 +795,24 @@ password and outside `pg_hba.conf`. Once, as `admin`:
   triggers and functions, and kept the `CONNECT` grants; a truncated dump
   failed and left the live database as it was. The bucket download and the
   `systemctl` and `systemd-run` lines did not run in the container.
+- **The files:** as root, with `<time>` the same backup as the database, while
+  the services are stopped as above. The archive replaces the whole local disk;
+  the files it lacks (uploaded after the backup) go with it, as their rows went
+  with the database:
+
+  ```sh
+  cd /root/restore
+  install -d -m 750 -o opencash -g opencash /var/lib/opencash/storage/app/private.restored
+  gpg --batch --pinentry-mode loopback --passphrase-file /etc/opencash/backup/passphrase \
+    --decrypt files.tar.gpg |
+    tar -x -C /var/lib/opencash/storage/app/private.restored --strip-components=1 --no-same-owner
+  chown -R opencash:opencash /var/lib/opencash/storage/app/private.restored
+  mv -T /var/lib/opencash/storage/app/private /var/lib/opencash/storage/app/private.replaced
+  mv -T /var/lib/opencash/storage/app/private.restored /var/lib/opencash/storage/app/private
+  ```
+
+  When the app works, remove `private.replaced`. `sha256sum -c SHA256SUMS`
+  above checks the archive with the rest of the set.
 - **OpenBao:** the restore runbook of `docs/operations/openbao.md`, with
   `openbao.snap.gpg` of the same `<time>`, decrypted on the app server as
   above and copied to the OpenBao server, and an offline copy of the unseal
@@ -836,6 +900,14 @@ the certificate for `10.0.0.3` and `127.0.0.1` and refused one for
 `example.com` or `10.0.0.2` under that CA. `opencash-bao-tokens` set the
 three tokens in synthetic files and refused an unknown name, a value that is
 no token and a partial set.
+
+The archive of files (#1203): `tests/it/backup.rs` runs `open-document.mjs`
+on a document the app sealed, with the data key Transit unwraps, and checks
+that another vereniging's key, another row, another file and a changed byte
+fail. The archive in `opencash-backup`, its upload in parts, and the
+streamed `tar --to-command` pass and document check of `opencash-restore-test`
+have not run yet; the first backup and restore test after the install of
+"The files in the backup on a server from before it" are their first run.
 
 Not run anywhere: a real cloud-init boot on Hetzner, either first-boot
 script of the two-server design, the private network and `ufw`'s rule for

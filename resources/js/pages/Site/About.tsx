@@ -10,7 +10,7 @@ import { useMessages } from '@/lang';
 const outbound = 'inline-flex items-center gap-1.5 self-start font-semibold text-primary underline underline-offset-4';
 
 /** Tells who makes OpenCash, how it is paid for and how decisions are made. */
-export default function About({ publisher }: { publisher: Publisher; signupsOpen: boolean }) {
+export default function About({ publisher, signupsOpen }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const page = t.aboutPage;
     const blocks = [
@@ -51,7 +51,7 @@ export default function About({ publisher }: { publisher: Publisher; signupsOpen
     ];
 
     return (
-        <SiteLayout publisher={publisher}>
+        <SiteLayout publisher={publisher} signupsOpen={signupsOpen}>
             <PageTitle title={t.pages.about} lead={t.motto} />
             <div className="mx-auto grid max-w-6xl gap-6 px-6 py-16 md:grid-cols-2 lg:py-24">
                 {blocks.map(({ id, icon, text: [title, body], extra }) => (

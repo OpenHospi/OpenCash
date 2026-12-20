@@ -90,17 +90,20 @@ The XAF 4.0 XSD allows all three: `customerSupplier` with `opBalDesc` and
 
 ## 3. What OpenCash reads today, and the gaps
 
-OpenCash validates against the XAF 4.0 XSD and reads `generalLedger`,
-`vatCodes`, `openingBalance` and `transactions` with `cost` and `project`
+OpenCash validates a 4.0 file against the XAF 4.0 XSD and a 3.2 file against
+the structure its functional specification states, and reads `generalLedger`,
+`vatCodes`, `openingBalance` and `transactions` with `cost` and `project` (in
+3.2 `costID` and `projID`, the RGS code from the taxonomy's `conceptRef`, and
+an opening balance carried as transactions of period 0)
 (`crates/opencash-xaf/src/read.rs`). It reads no `customersSuppliers` and no
 `custSupID` or `invRef`.
 
 | Package | Works now | Gap |
 |---|---|---|
-| Moneybird | Yes, when the penningmeester asks for 4.0 (the API default is 3.2; the help page names no choice) | Download before the jaarafsluiting, or the result accounts may be missing |
+| Moneybird | Yes, in 4.0 or 3.2 | Download before the jaarafsluiting, or the result accounts may be missing |
 | eAccounting | Yes (4.0.3) | None found |
-| e-Boekhouden.nl | Only if its export now offers 4.0, which its page does not show | A 3.2 file is refused |
-| SnelStart | Only if its export now offers 4.0, which its page does not show | A 3.2 or 3.1 file is refused |
+| e-Boekhouden.nl | Yes, with "Versie 3.2" (re-checked 2026-12-20: the page still names 2.0 and 3.2 only) | A 2.0 file is refused with its version |
+| SnelStart | Yes, with "Auditfiles V3.2" (re-checked 2026-12-20: the page still names V3.2 and V3.1 only) | A 3.1 file is refused with its version |
 | Exact Online, Conscribo | Unknown | The version could not be confirmed |
 
 The gaps that follow:
@@ -108,9 +111,9 @@ The gaps that follow:
 1. **A 3.x file is refused with "Dit is geen geldig XAF 4.0-bestand" and a
    line number**, which does not tell the penningmeester to export 4.0. The
    reader can name the version from the root's namespace (#1178).
-2. **Reading XAF 3.2** would serve e-Boekhouden.nl and SnelStart if they
-   still offer only 3.2. It needs the 3.2 XSD from an official source, which
-   ODB no longer publishes (#1180).
+2. **Reading XAF 3.2** serves e-Boekhouden.nl and SnelStart, which still
+   offer only 3.2. ODB no longer publishes the 3.2 XSD, so the reader holds
+   the structure of the 3.2 functional specification as code (#1180).
 3. **Relaties and their openstaande posten** (`customersSuppliers`,
    `custSupID`, `invRef`) are not carried over; the beginbalans has one saldo
    on Debiteuren and one on Crediteuren. Whether to bring the relaties (with

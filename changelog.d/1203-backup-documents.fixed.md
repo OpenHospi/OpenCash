@@ -1,0 +1,1 @@
+- The nightly backup now includes the documents and kept bank files, and the monthly restore test checks that every restored document has its files and that one opens with its vereniging's restored key.

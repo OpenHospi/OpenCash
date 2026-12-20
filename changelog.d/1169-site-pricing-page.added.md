@@ -1,0 +1,1 @@
+- A Prijzen page on the public site says that OpenCash is free, what it costs to run each month, and what Mollie, Ponto and Congressus cost at the provider, with each price's source and the date it was checked.
