@@ -489,6 +489,7 @@ fn start_with_openbao_at(environment: &str, address: &str) -> Application {
                 "postgres://opencash_admin@db.example.test/opencash?sslmode=verify-full",
             ),
             ("ADMIN_HOST", "admin.example.test"),
+            ("SITE_URL", "https://example.test"),
             ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
             ("OPENBAO_ADDR", address),
             ("OPENBAO_TOKEN", "t"),

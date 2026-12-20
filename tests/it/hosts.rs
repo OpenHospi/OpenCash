@@ -69,7 +69,7 @@ async fn each_host_answers_its_own_routes_and_no_other(app: Application) -> lara
         // A guest on the app's root goes to the sign-in.
         app.get(format!("{APP}/"))
             .await
-            .assert_redirect_to(&format!("{APP}/sign-in"));
+            .assert_redirect_to(format!("{APP}/sign-in"));
         app.get(format!("{ADMIN}/sign-in"))
             .await
             .assert_ok()
