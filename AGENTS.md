@@ -133,12 +133,19 @@ Another bookkeeping package is prior art, never the oracle.
 - Lint and format the frontend: `npm run check` / `npm run check:fix`
   (`vp check`).
 - Build frontend assets: `npm run build` (`npm run build:ssr` for SSR).
+- Build the docs site (docs.opencash.nl): in `docs-site/`, `npm ci`, then
+  `npm run types:check` and `npm run build`, as CI does.
 - The local gate before a pull request: `cargo fmt --check`,
   `cargo clippy --all-targets -- -D warnings`, `cargo test`,
-  `npm run types:check`, `npm run check`, `npm run build`.
+  `npm run types:check`, `npm run check`, `npm run build`, and the docs-site
+  `npm run types:check` and `npm run build` when a page it renders changed
+  (`docs/`, `docs-site/`).
+- Generate a migration: `scripts/dev/with-scratch-services.sh <scratch dir>
+  -- laravel make:migration <name>`. The CLI boots the app, which stops at
+  startup without the database URL, OpenBao and `APP_ENV` the wrapper sets.
 - Run the tests and the browser journeys against fresh services of their
   own: `scripts/dev/with-scratch-services.sh <scratch dir> -- cargo test`
-  (or `-- npm run test:e2e`, or `-- laravel make:migration <name>`). It
+  (or `-- npm run test:e2e`). It
   starts a TLS PostgreSQL and a dev OpenBao on free ports, exports
   `DATABASE_URL`, `OPENBAO_ADDR`, `OPENBAO_TOKEN` and
   `OPENBAO_THROWAWAY_ADDR`, and stops both by PID when the command ends.

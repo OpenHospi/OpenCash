@@ -8,7 +8,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{SUBKOSTENPLAATSEN, Variant, numbered, shell};
+use super::{SUBKOSTENPLAATSEN, Variant, minus, numbered, shell, total};
 use crate::models::BudgetWarning;
 
 /// A kostenplaats: id, number, name, whether it is a commissie and whether it is active.
@@ -65,16 +65,16 @@ pub(super) fn places() -> Vec<Value> {
 
 /// The kostenplaatsen with the begrote baten, lasten and saldo of one budget version, and its
 /// Onvoorzien.
-pub(super) fn budget_rows(version: &str) -> (Vec<Value>, i64) {
+pub(super) fn budget_rows(version: &str) -> laravel::Result<(Vec<Value>, i64)> {
     let herbegroting = version == "herbegroting";
     let rows = PLACES
         .iter()
         .map(|&((id, number, name, _, active), figures)| {
             let (baten, lasten) = if herbegroting { (figures.2, figures.3) } else { (figures.0, figures.1) };
-            json!({ "id": id, "number": number, "name": name, "active": active, "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+            Ok(json!({ "id": id, "number": number, "name": name, "active": active, "baten": baten, "lasten": lasten, "saldo": minus(baten, lasten)? }))
         })
-        .collect();
-    (rows, if herbegroting { ONVOORZIEN.1 } else { ONVOORZIEN.0 })
+        .collect::<laravel::Result<_>>()?;
+    Ok((rows, if herbegroting { ONVOORZIEN.1 } else { ONVOORZIEN.0 }))
 }
 
 /// The next free kostenplaats number in the hundred that starts at `from`: the first free ten, else
@@ -304,28 +304,26 @@ fn href(id: u32) -> String {
 }
 
 /// Baten, lasten and saldo of one kostenplaats, from its lines.
-fn totals(id: u32) -> (i64, i64) {
-    SPLIT
-        .iter()
-        .filter(|row| row.0 == id)
-        .fold((0, 0), |(b, l), row| (b + row.2, l + row.3))
+fn totals(id: u32) -> laravel::Result<(i64, i64)> {
+    let rows = || SPLIT.iter().filter(move |row| row.0 == id);
+    Ok((total(rows().map(|row| row.2))?, total(rows().map(|row| row.3))?))
 }
 
 /// The subkostenplaatsen of a kostenplaats with their figures and "Zonder subkostenplaats" last, or null
 /// when the vereniging has them off or the kostenplaats has none.
-fn split(variant: &Variant, id: u32) -> Value {
+fn split(variant: &Variant, id: u32) -> laravel::Result<Value> {
     let rows: Vec<_> = SPLIT
         .iter()
         .filter(|row| row.0 == id && (row.2, row.3) != (0, 0))
         .collect();
     if variant.subkostenplaatsen == "uit" || rows.iter().all(|row| row.1.is_none()) {
-        return Value::Null;
+        return Ok(Value::Null);
     }
     rows.iter()
-        .map(|&&(_, name, baten, lasten)| {
+        .map(|&&(_, name, baten, lasten)| -> laravel::Result<Value> {
             let query = name.map_or("zonder".to_owned(), |name| name.replace(' ', "+"));
             let number = name.and_then(|name| SUBKOSTENPLAATSEN.iter().find(|sub| sub.2 == name)).map(|sub| sub.1);
-            json!({ "number": number, "name": name, "baten": baten, "lasten": lasten, "saldo": baten - lasten, "href": format!("{}?subkostenplaats={query}", href(id)) })
+            Ok(json!({ "number": number, "name": name, "baten": baten, "lasten": lasten, "saldo": minus(baten, lasten)?, "href": format!("{}?subkostenplaats={query}", href(id)) }))
         })
         .collect()
 }
@@ -337,7 +335,7 @@ fn budget(baten: i64, lasten: i64) -> Value {
 
 /// One row of the budget report: the budgets of the versions shown, the realisatie and the
 /// difference of the realised saldo with the last budget shown; the warning on its lasten at 80%.
-fn budget_row(versions: &[&str], figures: Figures, baten: i64, lasten: i64) -> Value {
+fn budget_row(versions: &[&str], figures: Figures, baten: i64, lasten: i64) -> laravel::Result<Value> {
     let pick = |version: &str| {
         if version == "herbegroting" {
             (figures.2, figures.3)
@@ -353,15 +351,18 @@ fn budget_row(versions: &[&str], figures: Figures, baten: i64, lasten: i64) -> V
         })
         .collect();
     let (b, l) = pick(versions.last().copied().unwrap_or("begroting"));
-    let verschil = (baten - lasten) - (b - l);
+    let saldo = minus(baten, lasten)?;
+    let verschil = minus(saldo, minus(b, l)?)?;
     let warning = BudgetWarning::of(l, lasten, 80);
-    json!({ "budgets": budgets, "baten": baten, "lasten": lasten, "saldo": baten - lasten, "verschil": verschil, "warning": warning })
+    Ok(
+        json!({ "budgets": budgets, "baten": baten, "lasten": lasten, "saldo": saldo, "verschil": verschil, "warning": warning }),
+    )
 }
 
 /// The budget report of the boekjaar: per kostenplaats the begrote and realised baten and lasten and
 /// the difference, grouped per hundred, the total on top and the reserveringen below
 /// (docs/ARCHITECTURE.md 4.5). `version` is `begroting`, `herbegroting`, or `vergelijken` for both.
-pub fn report(variant: &Variant, version: &str) -> Value {
+pub fn report(variant: &Variant, version: &str) -> laravel::Result<Value> {
     let versions: &[&str] = match version {
         "herbegroting" => &["herbegroting"],
         "vergelijken" => &["begroting", "herbegroting"],
@@ -371,30 +372,35 @@ pub fn report(variant: &Variant, version: &str) -> Value {
     let (mut baten, mut lasten) = (0, 0);
     let rows: Vec<Value> = PLACES
         .iter()
-        .map(|&((id, number, name, _, active), figures)| {
-            let (b, l) = totals(id);
+        .map(|&((id, number, name, _, active), figures)| -> laravel::Result<Value> {
+            let (b, l) = totals(id)?;
             sum = (
-                sum.0 + figures.0,
-                sum.1 + figures.1,
-                sum.2 + figures.2,
-                sum.3 + figures.3,
+                total([sum.0, figures.0])?,
+                total([sum.1, figures.1])?,
+                total([sum.2, figures.2])?,
+                total([sum.3, figures.3])?,
             );
-            (baten, lasten) = (baten + b, lasten + l);
+            (baten, lasten) = (total([baten, b])?, total([lasten, l])?);
             let group = GROUPS.iter().find(|(from, _)| from[..1] == number[..1]);
-            let mut row = budget_row(versions, figures, b, l);
+            let mut row = budget_row(versions, figures, b, l)?;
             row["group"] = json!(group.map(|&(from, name)| format!("{from} {name}")));
             row["number"] = json!(number);
             row["kostenplaats"] = json!(name);
             row["active"] = json!(active);
             row["href"] = json!(href(id));
-            row["subkostenplaatsen"] = split(variant, id);
-            row
+            row["subkostenplaatsen"] = split(variant, id)?;
+            Ok(row)
         })
-        .collect();
+        .collect::<laravel::Result<_>>()?;
     let onvoorzien = (0, ONVOORZIEN.0, 0, ONVOORZIEN.1);
-    sum = (sum.0, sum.1 + onvoorzien.1, sum.2, sum.3 + onvoorzien.3);
-    let mut total = budget_row(versions, sum, baten, lasten);
-    total["warning"] = Value::Null;
+    sum = (
+        sum.0,
+        total([sum.1, onvoorzien.1])?,
+        sum.2,
+        total([sum.3, onvoorzien.3])?,
+    );
+    let mut totals = budget_row(versions, sum, baten, lasten)?;
+    totals["warning"] = Value::Null;
     let names = |key: &str| {
         if key == "herbegroting" {
             "Herbegroting (H-ALV)"
@@ -402,27 +408,27 @@ pub fn report(variant: &Variant, version: &str) -> Value {
             "Begroting"
         }
     };
-    json!({
+    Ok(json!({
         "version": if versions.len() > 1 { "vergelijken" } else { versions[0] },
         "versions": VERSIONS.map(|(key, _, adopted)| json!({ "key": key, "name": names(key), "adoptedOn": adopted })),
         "shown": versions,
-        "total": total,
+        "total": totals,
         "rows": rows,
-        "onvoorzien": budget_row(versions, onvoorzien, 0, 0),
+        "onvoorzien": budget_row(versions, onvoorzien, 0, 0)?,
         "reserveringen": [
             { "kind": "toevoeging", "reserve": "Bestemmingsreserve lustrum", "budgets": versions.iter().map(|&key| (key.to_owned(), json!(150000))).collect::<serde_json::Map<_, _>>(), "booked": 0 },
         ],
-    })
+    }))
 }
 
 /// The active commissies among the kostenplaatsen, for their cards on the Overzicht.
-pub fn commissies() -> Value {
+pub fn commissies() -> laravel::Result<Value> {
     PLACES
         .iter()
         .filter(|((.., commissie, active), _)| *commissie && *active)
         .map(|&((id, number, name, ..), _)| {
-            let (baten, lasten) = totals(id);
-            json!({ "id": id, "number": number, "name": name, "href": href(id), "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+            let (baten, lasten) = totals(id)?;
+            Ok(json!({ "id": id, "number": number, "name": name, "href": href(id), "baten": baten, "lasten": lasten, "saldo": minus(baten, lasten)? }))
         })
         .collect()
 }
@@ -443,7 +449,7 @@ pub async fn show(
     let Some(&((id, number, name, commissie, active), figures)) = PLACES.iter().find(|(place, _)| place.0 == id) else {
         return Err(laravel::abort(404));
     };
-    let subkostenplaatsen = split(&variant, id);
+    let subkostenplaatsen = split(&variant, id)?;
     let filter =
         (!subkostenplaatsen.is_null() && !drill.subkostenplaats.is_empty()).then_some(drill.subkostenplaats.as_str());
     let lines: Vec<Value> = LINES
@@ -458,15 +464,15 @@ pub async fn show(
             json!({ "id": number[5..].parse::<u32>().ok(), "number": number, "date": date, "description": description, "account": account, "subkostenplaats": subkostenplaats.map(numbered), "cents": cents })
         })
         .collect();
-    let (baten, lasten) = totals(id);
-    let current = budget_row(&["herbegroting"], figures, baten, lasten);
+    let (baten, lasten) = totals(id)?;
+    let current = budget_row(&["herbegroting"], figures, baten, lasten)?;
     Ok(inertia::render(
         "Rapporten/Kostenplaats",
         props! {
             shell => shell(&variant),
             kostenplaats => json!({ "id": id, "number": number, "name": name, "commissie": commissie, "active": active }),
-            totals => json!({ "baten": baten, "lasten": lasten, "saldo": baten - lasten }),
-            budget => json!({ "saldo": figures.2 - figures.3, "left": current["verschil"], "warning": current["warning"] }),
+            totals => json!({ "baten": baten, "lasten": lasten, "saldo": minus(baten, lasten)? }),
+            budget => json!({ "saldo": minus(figures.2, figures.3)?, "left": current["verschil"], "warning": current["warning"] }),
             subkostenplaatsen,
             filter => filter.map(|name| json!({ "name": (name != "zonder").then_some(name) })),
             lines,
