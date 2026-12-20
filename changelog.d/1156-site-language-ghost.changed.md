@@ -1,1 +1,1 @@
-- The language switch is a quiet ghost button, without a border or background until you point at it.
+- The language switch is a quiet ghost button with a globe, the current language in its own words and a chevron.
