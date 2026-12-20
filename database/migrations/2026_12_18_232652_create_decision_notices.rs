@@ -176,11 +176,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp_tz("created_at").use_current();
             table.check(
                 "decision_notices_kind_check",
-                db::raw!("kind IN ('suspended', 'suspension_lifted', 'approved', 'question', 'rejected', 'logo_rejected')"),
+                db::raw!("kind IN ('suspended', 'suspension_lifted', 'approved', 'question', 'rejected', 'logo_rejected',
+                             'kvk_approved', 'kvk_rejected')"),
             );
             table.check(
                 "decision_notices_reason_check",
-                db::raw!("(kind = 'approved') = (reason IS NULL) AND (note IS NULL OR kind = 'rejected')"),
+                db::raw!("(kind IN ('approved', 'kvk_approved')) = (reason IS NULL) AND (note IS NULL OR kind = 'rejected')"),
             );
             table.check(
                 "decision_notices_answer_check",

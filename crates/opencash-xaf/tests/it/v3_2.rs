@@ -14,7 +14,7 @@ use super::{edit, refused_at};
 /// A synthetic XAF 3.2 boekjaar of a vereniging, with the parts e-Boekhouden.nl and SnelStart
 /// fill: a debiteur, RGS concepts in the taxonomy, a mixed account, a basic, a btw code, a
 /// period, an opening balance and two journals with a kostenplaats and btw on a line.
-const FILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+pub(super) const FILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <auditfile xmlns="http://www.auditfiles.nl/XAF/3.2">
 	<header>
 		<fiscalYear>2025-2026</fiscalYear>

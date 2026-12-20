@@ -41,7 +41,8 @@ package's own claim; no real administration was exported or read.
 - **A file may be split.** Toelichting 4.0, section 1.4, "Opdelen in meerdere
   bestanden": the first file holds the header and everything but
   `transactions`; continuation files hold whole transactions and open with the
-  comment `Vervolgbestand x van y`. OpenCash reads one file per year today.
+  comment `Vervolgbestand x van y`. OpenCash joins them back into one file
+  (#1182).
 
 ## 2. Per package
 
@@ -119,9 +120,9 @@ The gaps that follow:
    on Debiteuren and one on Crediteuren. Whether to bring the relaties (with
    their names, e-mail addresses and IBANs) and the open items into OpenCash
    is a product choice for the owner (#1181).
-4. **A split file** (`Vervolgbestand x van y`) is refused, because the
-   continuation files have no header. A vereniging's year is a few megabytes,
-   so a package rarely splits it (#1182).
+4. **A split file** (`Vervolgbestand x van y`): OpenCash takes the first file
+   with its continuation files and joins them (#1182). A vereniging's year is a
+   few megabytes, so a package rarely splits it.
 5. **The order of the steps.** The switch works only while the first boekjaar
    is open and has no booking (`docs/ARCHITECTURE.md`, "Overstap met XAF").
    The Handleiding and the app have to put the XAF first, before anything is

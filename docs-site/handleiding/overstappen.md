@@ -16,6 +16,8 @@ OpenCash leest een XAF-bestand alleen in zolang je eerste boekjaar nog geen enke
 
 Kies bij het exporteren **versie 4.0** als je pakket die heeft, anders **versie 3.2**. OpenCash leest beide. Een bestand van een oudere versie, zoals 3.1 of 2.0, leest OpenCash niet; dat zegt OpenCash bij het inlezen.
 
+Heeft je pakket een jaar over meer bestanden verdeeld (`bestand.xaf`, `bestand-2.xaf` en verder), kies dan alle bestanden van dat jaar tegelijk.
+
 ## Het XAF-bestand maken
 
 Elk pakket heeft eigen schermen. Volg de hulppagina van je pakket; hieronder staat waar de export zit.

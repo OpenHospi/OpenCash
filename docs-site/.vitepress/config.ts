@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type MarkdownIt from 'markdown-it';
+import mermaid from 'mermaid';
 import type { Plugin } from 'vite';
 import { defineConfig, type DefaultTheme } from 'vitepress';
 
@@ -84,6 +85,32 @@ function conceptMark(md: MarkdownIt) {
             state.tokens[open].attrJoin('class', 'concept-mark');
         }
     });
+}
+
+// The diagram types a mermaid fence may use (`.claude/memory/mermaid-diagrams.md`); renderSync
+// draws only a preloaded type, so another type fails the build with a NotLoadedError. The base
+// theme draws every colour from a CSS variable; the default one hard-codes a palette per subgraph.
+mermaid.initialize({ theme: 'base' });
+await mermaid.preload({ types: ['flowchart', 'sequence', 'state'], themes: ['base'] });
+
+/**
+ * Draws each mermaid fence as an inline SVG at build time, so the page needs no script and a fence
+ * that does not parse fails the build. The colours come from the brand tokens through the
+ * diagram's CSS variables (custom.css), so one SVG follows light and dark.
+ */
+function diagrams(md: MarkdownIt) {
+    const fence = md.renderer.rules.fence!;
+    md.renderer.rules.fence = (tokens, index, options, env, self) => {
+        const token = tokens[index];
+        if (token.info.trim() !== 'mermaid') return fence(tokens, index, options, env, self);
+        const page = (env as { relativePath?: string }).relativePath ?? '';
+        try {
+            const { svg } = mermaid.renderSync(token.content, { id: `diagram-${index}` });
+            return `<div class="diagram">${svg}</div>\n`;
+        } catch (error) {
+            throw new Error(`${page}:${(token.map?.[0] ?? 0) + 1}: mermaid: ${(error as Error).message}`);
+        }
+    };
 }
 
 /** Serves the brand's mark and favicon from assets/brand/, the one source of the brand files. */
@@ -278,6 +305,7 @@ export default defineConfig({
         config(md) {
             md.use(repositoryLinks);
             md.use(conceptMark);
+            md.use(diagrams);
         },
     },
     transformPageData(pageData) {

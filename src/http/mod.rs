@@ -2,5 +2,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+pub mod guards;
 pub mod handlers;
 pub mod middleware;

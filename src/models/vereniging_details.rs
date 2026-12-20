@@ -61,6 +61,7 @@ impl Vereniging {
             actor: actor.id,
             name: name_changed,
             notices: notices_changed,
+            kvk: false,
         }
         .dispatch()
         .await?;

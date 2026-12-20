@@ -3,6 +3,7 @@
 
 import { Link, usePage } from '@inertiajs/react';
 
+import { type KvkLookedUp, KvkNumberRequest } from '@/components/kvk-number-request';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -21,10 +22,24 @@ interface Props {
     notices: string | null;
     /** The bestuur changes the name and the address; nobody changes the KvK number here. */
     canEdit: boolean;
+    /** The bestuur of a vereniging without a KvK number may ask the OpenCash team for one. */
+    canAskKvk: boolean;
+    kvkLookedUp: KvkLookedUp | null;
+    kvkAsked: { number: string } | null;
+    kvkRejected: { number: string; reason: string } | null;
 }
 
 /** The vereniging's own details: the name and the address for notices, and its KvK number. */
-export default function Vereniging({ name, kvk, notices, canEdit }: Props) {
+export default function Vereniging({
+    name,
+    kvk,
+    notices,
+    canEdit,
+    canAskKvk,
+    kvkLookedUp,
+    kvkAsked,
+    kvkRejected,
+}: Props) {
     const t = useMessages();
     const v = t.vereniging;
     const changed = usePage().flash.changed === true;
@@ -69,24 +84,26 @@ export default function Vereniging({ name, kvk, notices, canEdit }: Props) {
                         />
                         <FieldError>{error('notices')}</FieldError>
                     </Field>
-                    <Field>
-                        <FieldLabel htmlFor="vereniging-kvk">{v.kvk}</FieldLabel>
-                        <Input
-                            id="vereniging-kvk"
-                            value={kvk ?? v.noKvk}
-                            readOnly
-                            className="max-w-56 tabular-nums"
-                            aria-describedby={kvk === null ? undefined : 'vereniging-kvk-why'}
-                        />
-                        {kvk !== null && (
-                            <FieldDescription id="vereniging-kvk-why">
-                                {v.kvkWhy}{' '}
-                                <Link href="/contact" className="underline underline-offset-4">
-                                    {v.kvkContact}
-                                </Link>
-                            </FieldDescription>
-                        )}
-                    </Field>
+                    {(kvk !== null || (!canAskKvk && !kvkAsked)) && (
+                        <Field>
+                            <FieldLabel htmlFor="vereniging-kvk">{v.kvk}</FieldLabel>
+                            <Input
+                                id="vereniging-kvk"
+                                value={kvk ?? v.noKvk}
+                                readOnly
+                                className="max-w-56 tabular-nums"
+                                aria-describedby={kvk === null ? undefined : 'vereniging-kvk-why'}
+                            />
+                            {kvk !== null && (
+                                <FieldDescription id="vereniging-kvk-why">
+                                    {v.kvkWhy}{' '}
+                                    <Link href="/contact" className="underline underline-offset-4">
+                                        {v.kvkContact}
+                                    </Link>
+                                </FieldDescription>
+                            )}
+                        </Field>
+                    )}
                     {canEdit && (
                         <div className="flex flex-wrap items-center gap-3">
                             <Button type="submit" disabled={form.processing}>
@@ -99,6 +116,13 @@ export default function Vereniging({ name, kvk, notices, canEdit }: Props) {
                     )}
                 </FieldGroup>
             </form>
+            <KvkNumberRequest
+                name={name}
+                canAsk={canAskKvk}
+                lookedUp={kvkLookedUp}
+                asked={kvkAsked}
+                rejected={kvkRejected}
+            />
         </SettingsLayout>
     );
 }
