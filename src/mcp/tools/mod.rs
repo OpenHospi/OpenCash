@@ -12,6 +12,7 @@ mod boekjaren;
 mod bookings;
 mod decisions;
 mod declaraties;
+mod documents;
 mod ledger;
 mod records;
 mod reports;
@@ -60,9 +61,20 @@ pub fn access(name: &str) -> Option<(Scope, Page)> {
         | "get_report" => read(Page::Ledger),
         "list_accounts" => read(Page::Chart),
         "list_declaraties" => read(Page::Declaraties),
-        "list_own_declaraties" => Some((Scope::Declaraties, Page::Own)),
-        "save_concept" | "post_booking" | "correct_entry" | "create_subkostenplaats" => write(Page::Book),
-        "book_bank_line" | "decide_duplicate" | "create_relatie" | "update_relatie" | "approve_declaratie"
+        "list_own_declaraties" | "submit_declaratie" => Some((Scope::Declaraties, Page::Own)),
+        "save_concept"
+        | "post_booking"
+        | "correct_entry"
+        | "create_subkostenplaats"
+        | "upload_document"
+        | "link_document" => write(Page::Book),
+        "book_bank_line"
+        | "decide_duplicate"
+        | "book_congressus_invoice"
+        | "skip_congressus_invoices"
+        | "create_relatie"
+        | "update_relatie"
+        | "approve_declaratie"
         | "reject_declaratie" => write(Page::Configure),
         _ => None,
     }
@@ -74,6 +86,7 @@ pub(super) fn router() -> ToolRouter<McpServer> {
         + McpServer::bookings()
         + McpServer::declaraties()
         + McpServer::decisions()
+        + McpServer::documents()
         + McpServer::records()
         + McpServer::ledger()
         + McpServer::reports()

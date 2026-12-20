@@ -377,7 +377,22 @@ impl Document {
     async fn decode(upload: Upload) -> Result<ReadUpload, DocumentError> {
         let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
         let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
-        let read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable> = match upload.kind.as_deref() {
+        Self::decode_kind(upload.name, upload.kind.as_deref(), bytes).await
+    }
+
+    /// Reads a file an MCP client sent, as [`Document::read`] reads an upload; its kind comes from
+    /// its contents, as the framework detects an upload's.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Document::read`].
+    pub async fn read_sent(name: String, bytes: Vec<u8>) -> Result<ReadUpload, DocumentError> {
+        let kind = infer::get(&bytes).map(|kind| kind.mime_type());
+        Self::decode_kind(name, kind, bytes).await
+    }
+
+    async fn decode_kind(name: String, kind: Option<&str>, bytes: Vec<u8>) -> Result<ReadUpload, DocumentError> {
+        let read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable> = match kind {
             Some("application/pdf") => preview::pdf,
             Some("image/jpeg" | "image/png" | "image/webp") => |bytes, _| preview::photo(&bytes),
             Some("image/heif") => |bytes, _| preview::heic(&bytes),
@@ -388,7 +403,7 @@ impl Document {
             None if opencash_ubl::opens_as_ubl(&bytes) => preview::einvoice,
             _ => return Err(DocumentError::Kind),
         };
-        Self::decode_bytes(upload.name, read, bytes).await
+        Self::decode_bytes(name, read, bytes).await
     }
 
     /// Reads a received e-invoice into what OpenCash keeps of it, as [`Document::read`] reads an
@@ -426,10 +441,7 @@ impl Document {
         files: &[UploadedFile],
         entry: Option<JournalEntryId>,
     ) -> laravel::Result<Vec<Self>> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
-        if let Some(entry) = entry {
-            may_attach(actor, entry).await?;
-        }
+        may_upload(actor, entry).await?;
         let mut reads = Vec::with_capacity(files.len());
         for file in files {
             reads.push(Self::read(file).await?);
@@ -440,6 +452,17 @@ impl Document {
         }
 
         Ok(documents)
+    }
+
+    /// Keeps a file read by [`Document::read_sent`] as a document of `actor`'s vereniging, linked to
+    /// `entry` when given, as [`Document::upload`] keeps an upload.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Document::upload`] but those of reading.
+    pub async fn upload_read(actor: &User, read: &ReadUpload, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
+        may_upload(actor, entry).await?;
+        Self::keep(actor.vereniging_id, actor.id, Some(actor.id), None, read, entry).await
     }
 
     /// Keeps a read upload in `vereniging` as uploaded by `uploaded_by`, linked to `entry` when
@@ -900,6 +923,15 @@ impl Document {
 #[derive(db::FromRow)]
 struct Receipt {
     document_id: DocumentId,
+}
+
+/// Refuses an upload by `actor` unless the role books, and to `entry` unless `actor` may attach to it.
+async fn may_upload(actor: &User, entry: Option<JournalEntryId>) -> laravel::Result<()> {
+    actor.authorize(LedgerPolicy::book, ()).await?;
+    match entry {
+        Some(entry) => may_attach(actor, entry).await,
+        None => Ok(()),
+    }
 }
 
 /// Checks that `entry` is a posted entry of `actor`'s vereniging, and that `actor` is the

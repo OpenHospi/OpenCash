@@ -15,8 +15,8 @@ use super::caller;
 use super::writes::{once, reminded};
 use crate::mcp::server::McpServer;
 use crate::models::{
-    Approval, BankLine, BankLineId, Declaratie, DeclaratieId, DeclaratieStatus, Duplicate, JournalEntryId, Processing,
-    Rejection,
+    Approval, BankLine, BankLineId, CongressusInvoice, CongressusInvoiceId, Declaratie, DeclaratieId, DeclaratieStatus,
+    Duplicate, InvoiceBooking, JournalEntryId, Processing, Rejection, Skipping,
 };
 
 /// The arguments of `book_bank_line`.
@@ -72,6 +72,39 @@ pub struct RejectDeclaratieArguments {
     idempotency_key: String,
     declaratie: DeclaratieId,
     rejection: Rejection,
+}
+
+/// The arguments of `book_congressus_invoice`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct BookCongressusInvoiceArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    /// The Congressus sale invoice of Te verwerken.
+    invoice: CongressusInvoiceId,
+    /// The proposal as it stands, or the accounts per btw percentage and the kostenplaats that
+    /// replace it.
+    booking: InvoiceBooking,
+}
+
+/// The arguments of `skip_congressus_invoices`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct SkipCongressusInvoicesArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    skipping: Skipping,
+}
+
+/// The Congressus invoices that left Te verwerken without an entry.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct SkippedOutput {
+    invoices: Vec<CongressusInvoiceId>,
 }
 
 /// The decision on a possible duplicate.
@@ -156,6 +189,76 @@ impl McpServer {
             move |user| async move {
                 BankLine::decide(&user, "MCP decide_duplicate", line, decision).await?;
                 Ok(DuplicateOutput { line, decision })
+            },
+        )
+        .await
+    }
+
+    /// Books a Congressus sale invoice of Te verwerken on the revenue accounts of its proposal, or
+    /// on the accounts per btw percentage given.
+    #[tool(
+        title = "Congressus-factuur boeken",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn book_congressus_invoice(
+        &self,
+        Parameters(arguments): Parameters<BookCongressusInvoiceArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<EntryOutput>, String> {
+        let BookCongressusInvoiceArguments {
+            idempotency_key,
+            invoice,
+            booking,
+        } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "book_congressus_invoice",
+            move |user| async move {
+                booking.validate().await?;
+                Ok(
+                    CongressusInvoice::book(&user, "MCP book_congressus_invoice", invoice, booking)
+                        .await?
+                        .into(),
+                )
+            },
+        )
+        .await
+    }
+
+    /// Skips Congressus sale invoices of Te verwerken: they leave it without an entry.
+    #[tool(
+        title = "Congressus-facturen overslaan",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn skip_congressus_invoices(
+        &self,
+        Parameters(arguments): Parameters<SkipCongressusInvoicesArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<SkippedOutput>, String> {
+        let SkipCongressusInvoicesArguments {
+            idempotency_key,
+            skipping,
+        } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "skip_congressus_invoices",
+            |user| async move {
+                skipping.validate().await?;
+                let invoices = skipping.invoices.clone();
+                CongressusInvoice::skip(&user, "MCP skip_congressus_invoices", skipping).await?;
+                Ok(SkippedOutput { invoices })
             },
         )
         .await

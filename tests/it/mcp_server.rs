@@ -294,22 +294,27 @@ async fn the_tool_list_follows_the_scopes_and_the_role(app: Application) -> lara
     ] {
         let (token, _) = connect(cast.id, user, Scopes::DEFAULT).await?;
         let mut both = reads.clone();
-        both.push("list_own_declaraties");
+        both.extend(OWN);
         both.sort_unstable();
         assert_eq!(tools(&app, &token).await, both);
         let (token, _) = connect(cast.id, user, scopes("declaraties")).await?;
-        assert_eq!(tools(&app, &token).await, ["list_own_declaraties"]);
+        assert_eq!(tools(&app, &token).await, OWN);
         let (token, _) = connect(cast.id, user, scopes("boekhouding:lezen")).await?;
         assert_eq!(tools(&app, &token).await, reads);
     }
     // A member without a role gets no ledger tool, whatever the token says.
     let (token, _) = connect(cast.id, &cast.lid, Scopes::DEFAULT).await?;
-    assert_eq!(tools(&app, &token).await, ["list_own_declaraties"]);
+    assert_eq!(tools(&app, &token).await, OWN);
     Ok(())
 }
 
+/// The tools of the `declaraties` scope, which every member may call.
+const OWN: [&str; 2] = ["list_own_declaraties", "submit_declaratie"];
+
+// NOTE: MCP 2026-07-28 `server/tools.mdx`, "Tool annotations": the default scopes read, but for the
+// own declaratie a member hands in.
 #[laravel::test]
-async fn every_listed_tool_reads_only_and_has_an_output_schema(app: Application) -> laravel::Result<()> {
+async fn every_listed_tool_says_whether_it_writes_and_has_an_output_schema(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
     let (token, _) = connect(cast.id, &cast.pen, Scopes::DEFAULT).await?;
 
@@ -318,7 +323,8 @@ async fn every_listed_tool_reads_only_and_has_an_output_schema(app: Application)
     let result = &response.json()["result"];
     assert_eq!(result["cacheScope"], json!("private"));
     for tool in result["tools"].as_array().expect("tools") {
-        assert_eq!(tool["annotations"]["readOnlyHint"], json!(true), "{tool}");
+        let writes = tool["name"] == json!("submit_declaratie");
+        assert_eq!(tool["annotations"]["readOnlyHint"], json!(!writes), "{tool}");
         assert_eq!(tool["outputSchema"]["type"], json!("object"), "{tool}");
         assert_eq!(tool["inputSchema"]["type"], json!("object"), "{tool}");
     }

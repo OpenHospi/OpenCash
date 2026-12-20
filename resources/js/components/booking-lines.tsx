@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { CornerDownRightIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -88,10 +88,55 @@ export function LineHeader({
     );
 }
 
+/** Where a field sits on a compact line, which keeps three to six columns. */
+export type LineSpan = 'half' | 'halfStart' | 'halfEnd' | 'third' | 'thirdStart' | 'thirdMid' | 'thirdEndTop';
+
+const spans: Record<LineSpan, string> = {
+    half: '@xs:col-span-3',
+    halfStart: '@xs:col-span-3 @xs:col-start-1',
+    halfEnd: '@xs:col-span-3 @xs:col-start-4',
+    third: '@xs:col-span-2',
+    thirdStart: '@xs:col-span-2 @xs:col-start-1',
+    thirdMid: '@xs:col-span-2 @xs:col-start-3',
+    // The last field of the first row of fields, though it follows the subkostenplaats in a wide row.
+    thirdEndTop: '@xs:col-span-2 @xs:col-start-5 @xs:row-start-2',
+};
+
+/** One field of a line: a column of the row when the form is wide, a place on the compact line otherwise. */
+export function LineCell({ span, children }: { span: LineSpan; children: ReactNode }) {
+    return (
+        <div
+            className={cn('col-span-full min-w-0 @3xl:col-span-1 @3xl:col-start-auto @3xl:row-start-auto', spans[span])}
+        >
+            {children}
+        </div>
+    );
+}
+
+/** The subkostenplaats of a line, under its kostenplaats with a turn arrow while the line is compact. */
+export function SubCell({ span, children }: { span: LineSpan; children: ReactNode }) {
+    return (
+        <LineCell span={span}>
+            <div className="flex items-end gap-1.5 @3xl:block">
+                <CornerDownRightIcon aria-hidden className="mb-2.5 size-4 shrink-0 text-muted-foreground @3xl:hidden" />
+                <div className="min-w-0 flex-1">{children}</div>
+            </div>
+        </LineCell>
+    );
+}
+
+/** The empty subkostenplaats column of a wide line whose kostenplaats has none; a compact line leaves it out. */
+export function NoSubCell() {
+    return (
+        <span aria-hidden className="hidden h-9 leading-9 text-muted-foreground @3xl:block">
+            —
+        </span>
+    );
+}
+
 /**
- * One line: a row under the column headers when the form has the width, otherwise a stack of
- * labelled fields under a header with "Regel 2" and the remove button. Each field is named by its
- * column and the line.
+ * One line: a row under the column headers when the form has the width, otherwise a compact block of
+ * two or three fields a row under a header with "Regel 2" and the remove button.
  */
 export function LineRow({
     id,
@@ -111,7 +156,7 @@ export function LineRow({
         <fieldset
             id={id}
             className={cn(
-                'grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t pt-4 *:data-[slot=field]:col-span-full first-of-type:border-t-0 first-of-type:pt-0 @3xl:items-start @3xl:border-t-0 @3xl:pt-0 @3xl:*:data-[slot=field]:col-span-1',
+                'grid scroll-mb-40 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 border-t pt-3 **:scroll-mb-40 first-of-type:border-t-0 first-of-type:pt-0 @xs:grid-cols-6 @3xl:items-start @3xl:gap-3 @3xl:border-t-0 @3xl:pt-0',
                 columns,
             )}
         >
@@ -121,13 +166,13 @@ export function LineRow({
             </span>
             <span
                 aria-hidden
-                className="row-start-1 self-center text-sm font-medium text-muted-foreground tabular-nums @3xl:row-start-auto @3xl:h-9 @3xl:leading-9"
+                className="col-start-1 row-start-1 self-center text-sm font-medium text-muted-foreground tabular-nums @xs:col-span-5 @3xl:col-span-1 @3xl:col-start-auto @3xl:row-start-auto @3xl:h-9 @3xl:leading-9"
             >
                 <span className="@3xl:hidden">{n.line(number)}</span>
                 <span className="hidden @3xl:inline">{number}</span>
             </span>
             {children}
-            <div className="col-start-2 row-start-1 @3xl:col-start-auto @3xl:row-start-auto">
+            <div className="col-start-2 row-start-1 flex min-h-8 justify-end @xs:col-start-6 @3xl:col-start-auto @3xl:row-start-auto">
                 {onRemove && (
                     <Button
                         type="button"
@@ -144,26 +189,18 @@ export function LineRow({
     );
 }
 
-/** "Regel toevoegen" under the lines, and the totals under the amount column. */
-export function LineFooter({
-    columns,
-    addLine,
-    children,
-}: {
-    columns: string;
-    addLine: () => void;
-    children: ReactNode;
-}) {
+/** "Regel toevoegen" and the totals under the lines, kept in view at the bottom while the lines scroll. */
+export function LineFooter({ addLine, children }: { addLine: () => void; children: ReactNode }) {
     const n = useMessages().newBooking;
     return (
-        <div className={cn('grid grid-cols-1 gap-4 border-t pt-4', columns)}>
-            <div className="@3xl:col-start-2 @3xl:col-end-[-2]">
-                <Button type="button" variant="outline" onClick={addLine}>
-                    <PlusIcon data-icon="inline-start" />
-                    {n.addLine}
-                </Button>
-            </div>
-            <div className="flex flex-col items-end gap-2 @3xl:col-start-2 @3xl:col-end-[-2]">{children}</div>
+        // Wide, the padding lines the button and the totals up with the fields between the line
+        // number and the remove button.
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-start justify-between gap-4 border-t bg-background py-3 @3xl:pr-11 @3xl:pl-9">
+            <Button type="button" variant="outline" onClick={addLine}>
+                <PlusIcon data-icon="inline-start" />
+                {n.addLine}
+            </Button>
+            <div className="flex flex-col items-end gap-2">{children}</div>
         </div>
     );
 }

@@ -17,7 +17,15 @@ import { type Account, AccountSearch } from '@/components/AccountSearch';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
 import { AmountInput } from '@/components/AmountInput';
 import { type Budgets, BudgetNote } from '@/components/budget-note';
-import { LineFooter, LineHeader, LineRow, SimpleSelect } from '@/components/booking-lines';
+import {
+    LineCell,
+    LineFooter,
+    LineHeader,
+    LineRow,
+    NoSubCell,
+    SimpleSelect,
+    SubCell,
+} from '@/components/booking-lines';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
@@ -625,7 +633,9 @@ function Money({
             window.document.getElementById(`${id}-line-${key}`)?.querySelector('input')?.focus(),
         );
     };
-    const columns = subkostenplaatsen
+    const subsOf = (kostenplaats: string) => (subkostenplaatsen?.[kostenplaats]?.length ?? 0) > 0;
+    const withSubs = rows.some((row) => subsOf(row.kostenplaats));
+    const columns = withSubs
         ? btw
             ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_6rem_8rem_7rem_2rem]'
             : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_9rem_2rem]'
@@ -660,7 +670,7 @@ function Money({
                     headers={[
                         { key: 'category', label: n.category },
                         { key: 'kostenplaats', label: t.common.kostenplaats },
-                        ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
+                        ...(withSubs ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
                         ...(btw ? [{ key: 'btw', label: n.btw }] : []),
                         { key: 'amount', label: amountLabel, end: true },
                         ...(btw ? [{ key: 'btwAmount', label: n.btwAmount, end: true }] : []),
@@ -671,73 +681,8 @@ function Money({
                     const named = (column: string) => `${id}-${column} ${rowId}-name`;
                     const path = (name: string) => `lines.${index}.${name}`;
                     const proposed = proposal(row);
-                    return (
-                        <LineRow
-                            key={row.key}
-                            id={rowId}
-                            number={index + 1}
-                            columns={columns}
-                            onRemove={
-                                rows.length > 1
-                                    ? () => setRows((current) => current.filter((other) => other.key !== row.key))
-                                    : undefined
-                            }
-                        >
-                            <AccountSearch
-                                name={`lines[${index}][account]`}
-                                label={n.category}
-                                labelClassName="@3xl:sr-only"
-                                labelledBy={named('category')}
-                                accounts={categories}
-                                defaultNumber={row.account || undefined}
-                                error={error(path('account'))}
-                                onAccount={(account) => update(row.key, { account: account?.number ?? '' })}
-                            />
-                            <NumberedSelect
-                                id={`${id}-kostenplaats-${row.key}`}
-                                name={`lines[${index}][kostenplaats]`}
-                                label={t.common.kostenplaats}
-                                labelClassName="@3xl:sr-only"
-                                labelledBy={named('kostenplaats')}
-                                items={kostenplaatsen}
-                                defaultValue={row.kostenplaats}
-                                onValue={(kostenplaats) => update(row.key, { kostenplaats })}
-                            />
-                            {subkostenplaatsen && (
-                                <SubkostenplaatsSelect
-                                    key={row.kostenplaats}
-                                    id={`${id}-subkostenplaats-${row.key}`}
-                                    name={`lines[${index}][subkostenplaats]`}
-                                    kostenplaats={row.kostenplaats}
-                                    subkostenplaatsen={subkostenplaatsen}
-                                    defaultValue={row.subkostenplaats}
-                                    labelClassName="@3xl:sr-only"
-                                    labelledBy={named('subkostenplaats')}
-                                    onNew={() => onNewSubkostenplaats(row.kostenplaats)}
-                                />
-                            )}
-                            {btw && (
-                                <>
-                                    <SimpleSelect
-                                        id={`${id}-btw-${row.key}`}
-                                        label={n.btw}
-                                        labelClassName="@3xl:sr-only"
-                                        labelledBy={named('btw')}
-                                        items={btwItems}
-                                        defaultValue={row.btw}
-                                        error={error(path('btw'))}
-                                        onValue={(code) => {
-                                            const chosen = btwItems.find((item) => item.value === code);
-                                            if (chosen) reprice(row.key, { btw: chosen.value });
-                                        }}
-                                    />
-                                    <input
-                                        type="hidden"
-                                        name={`lines[${index}][btw]`}
-                                        value={row.btw === 'geen' ? '' : row.btw}
-                                    />
-                                </>
-                            )}
+                    const amount = (
+                        <LineCell span={btw ? 'third' : 'thirdEndTop'}>
                             <AmountInput
                                 name={`lines[${index}][cents]`}
                                 defaultCents={row.cents ?? undefined}
@@ -751,26 +696,108 @@ function Money({
                                 }
                                 onCents={(cents) => reprice(row.key, { cents })}
                             />
-                            {btw &&
-                                (row.btw === 'geen' || (proposed === null && !row.btwTyped) ? (
-                                    <span className="hidden @3xl:block" />
-                                ) : (
-                                    <AmountInput
-                                        key={row.btwVersion}
-                                        name={row.btwTyped ? `lines[${index}][btw_cents]` : undefined}
-                                        defaultCents={(row.btwTyped ? row.btwCents : proposed) ?? undefined}
-                                        label={n.btwAmount}
+                        </LineCell>
+                    );
+                    return (
+                        <LineRow
+                            key={row.key}
+                            id={rowId}
+                            number={index + 1}
+                            columns={columns}
+                            onRemove={
+                                rows.length > 1
+                                    ? () => setRows((current) => current.filter((other) => other.key !== row.key))
+                                    : undefined
+                            }
+                        >
+                            <LineCell span={btw ? 'half' : 'third'}>
+                                <AccountSearch
+                                    name={`lines[${index}][account]`}
+                                    label={n.category}
+                                    labelClassName="@3xl:sr-only"
+                                    labelledBy={named('category')}
+                                    accounts={categories}
+                                    defaultNumber={row.account || undefined}
+                                    error={error(path('account'))}
+                                    onAccount={(account) => update(row.key, { account: account?.number ?? '' })}
+                                />
+                            </LineCell>
+                            <LineCell span={btw ? 'half' : 'third'}>
+                                <NumberedSelect
+                                    id={`${id}-kostenplaats-${row.key}`}
+                                    name={`lines[${index}][kostenplaats]`}
+                                    label={t.common.kostenplaats}
+                                    labelClassName="@3xl:sr-only"
+                                    labelledBy={named('kostenplaats')}
+                                    items={kostenplaatsen}
+                                    defaultValue={row.kostenplaats}
+                                    onValue={(kostenplaats) => update(row.key, { kostenplaats })}
+                                />
+                            </LineCell>
+                            {subkostenplaatsen && subsOf(row.kostenplaats) ? (
+                                <SubCell span={btw ? 'halfEnd' : 'thirdMid'}>
+                                    <SubkostenplaatsSelect
+                                        key={row.kostenplaats}
+                                        id={`${id}-subkostenplaats-${row.key}`}
+                                        name={`lines[${index}][subkostenplaats]`}
+                                        kostenplaats={row.kostenplaats}
+                                        subkostenplaatsen={subkostenplaatsen}
+                                        defaultValue={row.subkostenplaats}
                                         labelClassName="@3xl:sr-only"
-                                        labelledBy={named('btwAmount')}
-                                        required={false}
-                                        error={error(path('btw_cents'))}
-                                        onCents={(cents) => update(row.key, { btwCents: cents, btwTyped: true })}
+                                        labelledBy={named('subkostenplaats')}
+                                        onNew={() => onNewSubkostenplaats(row.kostenplaats)}
                                     />
-                                ))}
+                                </SubCell>
+                            ) : (
+                                withSubs && <NoSubCell />
+                            )}
+                            {!btw && amount}
+                            {btw && (
+                                <>
+                                    <LineCell span="thirdStart">
+                                        <SimpleSelect
+                                            id={`${id}-btw-${row.key}`}
+                                            label={n.btw}
+                                            labelClassName="@3xl:sr-only"
+                                            labelledBy={named('btw')}
+                                            items={btwItems}
+                                            defaultValue={row.btw}
+                                            error={error(path('btw'))}
+                                            onValue={(code) => {
+                                                const chosen = btwItems.find((item) => item.value === code);
+                                                if (chosen) reprice(row.key, { btw: chosen.value });
+                                            }}
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name={`lines[${index}][btw]`}
+                                            value={row.btw === 'geen' ? '' : row.btw}
+                                        />
+                                    </LineCell>
+                                    {amount}
+                                    <LineCell span="third">
+                                        {row.btw === 'geen' || (proposed === null && !row.btwTyped) ? null : (
+                                            <AmountInput
+                                                key={row.btwVersion}
+                                                name={row.btwTyped ? `lines[${index}][btw_cents]` : undefined}
+                                                defaultCents={(row.btwTyped ? row.btwCents : proposed) ?? undefined}
+                                                label={n.btwAmount}
+                                                labelClassName="@3xl:sr-only"
+                                                labelledBy={named('btwAmount')}
+                                                required={false}
+                                                error={error(path('btw_cents'))}
+                                                onCents={(cents) =>
+                                                    update(row.key, { btwCents: cents, btwTyped: true })
+                                                }
+                                            />
+                                        )}
+                                    </LineCell>
+                                </>
+                            )}
                         </LineRow>
                     );
                 })}
-                <LineFooter columns={columns} addLine={addLine}>
+                <LineFooter addLine={addLine}>
                     <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right tabular-nums">
                         <dt className="text-muted-foreground">{n.total}</dt>
                         <dd className="font-semibold">{money(total)}</dd>
@@ -949,7 +976,10 @@ function Memoriaal({
     // whole cents; the server checks the balance again before it posts (docs/ARCHITECTURE.md 4.12).
     const difference = rows.reduce((sum, row) => sum + row.debit - row.credit, 0);
     const balanced = difference === 0 && rows.some((row) => row.debit > 0);
-    const columns = subkostenplaatsen
+    const subsOf = (row: Row) =>
+        (row.kind === 'baten' || row.kind === 'lasten') && (subkostenplaatsen?.[row.kostenplaats]?.length ?? 0) > 0;
+    const withSubs = rows.some(subsOf);
+    const columns = withSubs
         ? '@3xl:grid-cols-[1.5rem_minmax(0,1.8fr)_minmax(0,1.5fr)_minmax(0,1.3fr)_8rem_8rem_2rem]'
         : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem_2rem]';
     const update = (key: number, change: Partial<Row>) =>
@@ -995,7 +1025,7 @@ function Memoriaal({
                             key: 'kostenplaats',
                             label: rows.some((row) => row.openItems) ? n.kostenplaatsOrRelatie : t.common.kostenplaats,
                         },
-                        ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
+                        ...(withSubs ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
                         { key: 'debit', label: n.debit, end: true },
                         { key: 'credit', label: n.credit, end: true },
                     ]}
@@ -1017,25 +1047,27 @@ function Memoriaal({
                                     : undefined
                             }
                         >
-                            <AccountSearch
-                                name={`lines[${index}][account]`}
-                                label={n.account}
-                                labelClassName="@3xl:sr-only"
-                                labelledBy={named('account')}
-                                accounts={accounts}
-                                defaultNumber={row.account || undefined}
-                                error={error(path('account'))}
-                                onAccount={(account) =>
-                                    update(row.key, {
-                                        account: account?.number ?? '',
-                                        kind: account?.kind,
-                                        openItems: account?.openItems,
-                                        relatie: account ? field(lastRelaties[account.value]) : undefined,
-                                    })
-                                }
-                            />
+                            <LineCell span="half">
+                                <AccountSearch
+                                    name={`lines[${index}][account]`}
+                                    label={n.account}
+                                    labelClassName="@3xl:sr-only"
+                                    labelledBy={named('account')}
+                                    accounts={accounts}
+                                    defaultNumber={row.account || undefined}
+                                    error={error(path('account'))}
+                                    onAccount={(account) =>
+                                        update(row.key, {
+                                            account: account?.number ?? '',
+                                            kind: account?.kind,
+                                            openItems: account?.openItems,
+                                            relatie: account ? field(lastRelaties[account.value]) : undefined,
+                                        })
+                                    }
+                                />
+                            </LineCell>
                             {result ? (
-                                <>
+                                <LineCell span="half">
                                     <NumberedSelect
                                         id={`${tableId}-kostenplaats-${row.key}`}
                                         name={`lines[${index}][kostenplaats]`}
@@ -1046,68 +1078,73 @@ function Memoriaal({
                                         defaultValue={row.kostenplaats}
                                         onValue={(kostenplaats) => update(row.key, { kostenplaats })}
                                     />
-                                    {subkostenplaatsen && (
-                                        <SubkostenplaatsSelect
-                                            key={row.kostenplaats}
-                                            id={`${tableId}-subkostenplaats-${row.key}`}
-                                            name={`lines[${index}][subkostenplaats]`}
-                                            kostenplaats={row.kostenplaats}
-                                            subkostenplaatsen={subkostenplaatsen}
-                                            defaultValue={row.subkostenplaats}
-                                            labelClassName="@3xl:sr-only"
-                                            labelledBy={named('subkostenplaats')}
-                                            onNew={() => onNewSubkostenplaats(row.kostenplaats)}
-                                        />
-                                    )}
-                                </>
+                                </LineCell>
+                            ) : row.openItems ? (
+                                <LineCell span="half">
+                                    <NumberedSelect
+                                        key={row.account}
+                                        id={`${tableId}-relatie-${row.key}`}
+                                        name={`lines[${index}][relatie]`}
+                                        label={n.relatie}
+                                        labelClassName="@3xl:sr-only"
+                                        items={relaties}
+                                        defaultValue={row.relatie}
+                                        optional
+                                        placeholder={n.relatieNone}
+                                        onValue={(relatie) => update(row.key, { relatie })}
+                                    />
+                                </LineCell>
                             ) : (
-                                <>
-                                    {row.openItems ? (
-                                        <NumberedSelect
-                                            key={row.account}
-                                            id={`${tableId}-relatie-${row.key}`}
-                                            name={`lines[${index}][relatie]`}
-                                            label={n.relatie}
-                                            labelClassName="@3xl:sr-only"
-                                            items={relaties}
-                                            defaultValue={row.relatie}
-                                            optional
-                                            placeholder={n.relatieNone}
-                                            onValue={(relatie) => update(row.key, { relatie })}
-                                        />
-                                    ) : (
-                                        <span className="hidden @3xl:block" />
-                                    )}
-                                    {subkostenplaatsen && <span className="hidden @3xl:block" />}
-                                </>
+                                <span className="hidden @3xl:block" />
                             )}
-                            <AmountInput
-                                name={`lines[${index}][debit]`}
-                                label={n.debit}
-                                labelClassName="@3xl:sr-only"
-                                labelledBy={named('debit')}
-                                required={false}
-                                defaultCents={row.debit || undefined}
-                                error={
-                                    error(path('debit')) ??
-                                    error(path('kostenplaats')) ??
-                                    error(path('subkostenplaats')) ??
-                                    error(path('rubriek')) ??
-                                    error(path('rgs_mutatie')) ??
-                                    error(path('relatie'))
-                                }
-                                onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
-                            />
-                            <AmountInput
-                                name={`lines[${index}][credit]`}
-                                label={n.credit}
-                                labelClassName="@3xl:sr-only"
-                                labelledBy={named('credit')}
-                                required={false}
-                                defaultCents={row.credit || undefined}
-                                error={error(path('credit'))}
-                                onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
-                            />
+                            {subkostenplaatsen && subsOf(row) ? (
+                                <SubCell span="halfEnd">
+                                    <SubkostenplaatsSelect
+                                        key={row.kostenplaats}
+                                        id={`${tableId}-subkostenplaats-${row.key}`}
+                                        name={`lines[${index}][subkostenplaats]`}
+                                        kostenplaats={row.kostenplaats}
+                                        subkostenplaatsen={subkostenplaatsen}
+                                        defaultValue={row.subkostenplaats}
+                                        labelClassName="@3xl:sr-only"
+                                        labelledBy={named('subkostenplaats')}
+                                        onNew={() => onNewSubkostenplaats(row.kostenplaats)}
+                                    />
+                                </SubCell>
+                            ) : (
+                                withSubs && <NoSubCell />
+                            )}
+                            <LineCell span="halfStart">
+                                <AmountInput
+                                    name={`lines[${index}][debit]`}
+                                    label={n.debit}
+                                    labelClassName="@3xl:sr-only"
+                                    labelledBy={named('debit')}
+                                    required={false}
+                                    defaultCents={row.debit || undefined}
+                                    error={
+                                        error(path('debit')) ??
+                                        error(path('kostenplaats')) ??
+                                        error(path('subkostenplaats')) ??
+                                        error(path('rubriek')) ??
+                                        error(path('rgs_mutatie')) ??
+                                        error(path('relatie'))
+                                    }
+                                    onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
+                                />
+                            </LineCell>
+                            <LineCell span="half">
+                                <AmountInput
+                                    name={`lines[${index}][credit]`}
+                                    label={n.credit}
+                                    labelClassName="@3xl:sr-only"
+                                    labelledBy={named('credit')}
+                                    required={false}
+                                    defaultCents={row.credit || undefined}
+                                    error={error(path('credit'))}
+                                    onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
+                                />
+                            </LineCell>
                             {row.rubriek && (
                                 <p className="col-span-full text-sm text-muted-foreground @3xl:col-start-2 @3xl:-col-end-2 @3xl:row-start-2">
                                     {n.rubriekOf(row.rubriek, t.rapporten.rubrieken[row.rubriek])}
@@ -1120,7 +1157,7 @@ function Memoriaal({
                         </LineRow>
                     );
                 })}
-                <LineFooter columns={columns} addLine={addLine}>
+                <LineFooter addLine={addLine}>
                     <p
                         aria-live="polite"
                         className={cn(

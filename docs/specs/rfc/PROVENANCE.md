@@ -8,9 +8,9 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 change the pin in docs/VERSIONS.md and re-run the script.
 
 - Fetched: 2026-12-20
-- Files: 46
+- Files: 47
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `0b984dab051c47019cbc529dfa3c963d905476eb6f7cd5c9b0d90db538c83600`
+  `PROVENANCE.md` excluded): `10bd1999b7a46f3f22300692b5ea1f56e1a4d3b67b5b0accad2e22ea38812195`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -32,7 +32,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
   (<https://trustee.ietf.org/license-info/IETF-TLP-2.htm>), or TLP 3.0,
   effective 2009-09-12 (<https://trustee.ietf.org/license-info/IETF-TLP-3.htm>);
   section 3.c.i of both grants the same in the same words.
-  RFC 3161, RFC 3207, RFC 3739, RFC 3986, RFC 4180, RFC 4291, RFC 5035, RFC 5280 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
+  RFC 3161, RFC 3207, RFC 3739, RFC 3986, RFC 4180, RFC 4291, RFC 4648, RFC 5035, RFC 5280 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
   Society" (or "The IETF Trust (2008)") and are "subject to the rights,
   licenses and restrictions contained in BCP 78", as their Full Copyright
   Statement says (one from before BCP 78 instead says it "may be copied and
@@ -54,6 +54,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
 | RFC 3986 | Uniform Resource Identifier (URI): Generic Syntax | January 2005 | INTERNET STANDARD | RFC7320, RFC8820 | `3102dae4b68cebe40337730312fcb612297b8928547267e8b3d1ee6002b2d683` |
 | RFC 4180 | Common Format and MIME Type for Comma-Separated Values (CSV) Files | October 2005 | INFORMATIONAL | RFC7111 | `5d9ec035aa40c0108362cb767c9e2d08c30f7225cb2a4715f484cb13c29b5f21` |
 | RFC 4291 | IP Version 6 Addressing Architecture | February 2006 | DRAFT STANDARD | RFC5952, RFC6052, RFC7136, RFC7346, RFC7371, RFC8064 | `4d58dff6b432d5d524bf3a3b7f0337a4177fa65f92ed72f2a92e97b471de48b2` |
+| RFC 4648 | The Base16, Base32, and Base64 Data Encodings | October 2006 | PROPOSED STANDARD | none | `84e14418f795d503be5f34bf23ce4ebaa119e9ec7c9f667d8caeb111385b178f` |
 | RFC 5035 | Enhanced Security Services (ESS) Update: Adding CertID Algorithm Agility | August 2007 | PROPOSED STANDARD | none | `7c4a793911463367bd777e6d6104e52ec709f0c553da237cdf6782ee49b6d32b` |
 | RFC 5280 | Internet X.509 Public Key Infrastructure Certificate and Certificate Revocation List (CRL) Profile | May 2008 | PROPOSED STANDARD | RFC6818, RFC8398, RFC8399, RFC9549, RFC9598, RFC9608, RFC9618, RFC9925, RFC10007 | `a2f2628c0a83b873fc4786abd921f9b2c02395954b655d190bf16b831633345d` |
 | RFC 5321 | Simple Mail Transfer Protocol | October 2008 | DRAFT STANDARD | RFC7504 | `7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634` |

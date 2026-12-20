@@ -115,6 +115,8 @@ pub struct InvoiceProposal {
 /// How the penningmeester confirms an invoice: an account per btw percentage where it differs
 /// from the proposal, the kostenplaats, and whether to remember the accounts.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct InvoiceBooking {
     #[validate(max_items(20).message("tooManyLines"))]
@@ -128,6 +130,8 @@ pub struct InvoiceBooking {
 
 /// The revenue account of one btw percentage.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 pub struct RateAccount {
     /// The percentage as the proposal names it, such as `21` or `9.5`.
     #[validate(required.message("required"), max_length(32).message("required"))]
@@ -146,6 +150,8 @@ pub struct WriteOff {
 
 /// The invoice proposals the penningmeester skips at once.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct Skipping {
     #[validate(required.message("required"), max_items(500).message("tooManyLines"))]

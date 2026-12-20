@@ -1,0 +1,1 @@
+- An MCP client hands in a declaratie of the user with its receipt, keeps documents with or without a boeking and links a waiting document to a boeking, and books or skips the Congressus sale invoices of Te verwerken, each within the role the app gives the user. A file goes as base64 and is read and checked as an upload is, up to 10 MB.

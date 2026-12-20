@@ -241,7 +241,7 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
     ))
 }
 
-/// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`split` or `verschil`),
+/// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`split`, `drie` or `verschil`),
 /// the entry a correction starts from, a concept to go on with, a document to book
 /// from, and whether the vereniging is btw-plichtig (`?btw=nee`).
 #[laravel::query]
@@ -325,6 +325,36 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
     };
     let copy = match query.state.as_str() {
         "split" if kind == "uit" => draft(kind, None, None, None, &split(1250)),
+        "drie" if kind == "uit" => draft(
+            kind,
+            None,
+            None,
+            None,
+            &[
+                Start {
+                    account: "4010",
+                    kostenplaats: Some("310"),
+                    subkostenplaats: Some("310.01"),
+                    btw: Some("laag"),
+                    cents: Some(1500),
+                    ..LINE
+                },
+                Start {
+                    account: "4040",
+                    kostenplaats: Some("100"),
+                    btw: Some("hoog"),
+                    cents: Some(1250),
+                    ..LINE
+                },
+                Start {
+                    account: "4300",
+                    kostenplaats: Some("210"),
+                    btw: Some("hoog"),
+                    cents: Some(745),
+                    ..LINE
+                },
+            ],
+        ),
         "verschil" => draft(kind, None, None, None, &split(1050)),
         _ if kind != "uit" => draft(kind, None, None, None, &[]),
         _ => Value::Null,
