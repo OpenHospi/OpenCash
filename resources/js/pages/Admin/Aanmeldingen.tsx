@@ -157,7 +157,8 @@ export default function Aanmeldingen({
 
 /** The KvK numbers verenigingen ask for after their signup, each to approve or to reject with a reason. */
 function KvkRequests({ base, requests }: { base: string; requests: KvkNumberRequest[] }) {
-    const a = useMessages().admin;
+    const t = useMessages();
+    const a = t.admin;
     const { dateTime } = useFormat();
 
     return (
@@ -170,7 +171,7 @@ function KvkRequests({ base, requests }: { base: string; requests: KvkNumberRequ
                     <TableCaption className="sr-only">{a.kvkRequestsCaption}</TableCaption>
                     <TableHeader className="bg-muted">
                         <TableRow>
-                            <TableHead scope="col">{a.kvkNumber}</TableHead>
+                            <TableHead scope="col">{t.common.name}</TableHead>
                             <TableHead scope="col">{a.kvkRegistered}</TableHead>
                             <TableHead scope="col" className="hidden sm:table-cell">
                                 {a.kvkRequested}

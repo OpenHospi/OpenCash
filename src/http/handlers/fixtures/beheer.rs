@@ -57,6 +57,10 @@ pub async fn aanmeldingen(Query(variant): Query<Variant>) -> Page {
             pending => pending,
             signupsOpen => true,
             questions => json!({ "4": "answered" }),
+            kvkRequests => if variant.state == "empty" { json!([]) } else { json!([
+                { "id": 7, "vereniging_id": 5, "name": "Dispuut Voorbeeld", "kvk_number": "90000002", "kvk_check": "passed", "registered_name": "Dispuut Voorbeeld", "registered_city": "Groningen", "requested_at": "2026-12-19T10:05:00Z", "fast_lane": true, "kvk_extract": "passed", "in_use": false },
+                { "id": 8, "vereniging_id": 6, "name": "Roeivereniging Voorbeeld", "kvk_number": "90000003", "kvk_check": "inactive", "registered_name": "Roeivereniging De Voorbeeld", "registered_city": "Delft", "requested_at": "2026-12-20T08:30:00Z", "fast_lane": false, "kvk_extract": null, "in_use": true },
+            ]) },
         },
     )
 }
