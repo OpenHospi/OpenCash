@@ -12,7 +12,9 @@ test('the landing page is Dutch by default and switches to English with the keyb
     await expect(page.getByText('Gratis boekhouding voor verenigingen met commissies.')).toBeVisible();
     await expectNoAxeViolations(page);
 
-    const trigger = page.locator('header').getByRole('button', { name: 'Taal kiezen, NL' });
+    // The switch names the current language in that language, and so does every option.
+    const trigger = page.locator('header').getByRole('button', { name: 'Taal kiezen, Nederlands' });
+    await expect(trigger).toHaveText('Nederlands');
     await trigger.focus();
     await page.keyboard.press('Enter');
     const dutch = page.getByRole('menuitemradio', { name: 'Nederlands' });
@@ -27,7 +29,7 @@ test('the landing page is Dutch by default and switches to English with the keyb
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByText('Free bookkeeping for associations with committees.')).toBeVisible();
     await expect(page).toHaveTitle('OpenCash: free bookkeeping for associations');
-    await expect(page.locator('header').getByRole('button', { name: 'Choose language, EN' })).toBeFocused();
+    await expect(page.locator('header').getByRole('button', { name: 'Choose language, English' })).toBeFocused();
     await expectNoAxeViolations(page);
 
     await page.reload();
@@ -49,7 +51,7 @@ test('a refused language shows the server message in the page language', async (
     // The menu offers only the languages there are, so the request is changed on its way out.
     await page.route('**/language', (route) => route.continue({ postData: JSON.stringify({ locale: 'de' }) }));
     await page.goto('/');
-    await page.locator('header').getByRole('button', { name: 'Taal kiezen, NL' }).click();
+    await page.locator('header').getByRole('button', { name: 'Taal kiezen, Nederlands' }).click();
     await page.getByRole('menuitemradio', { name: 'English' }).click();
     await expect(page.locator('header').getByRole('alert')).toHaveText('Kies Nederlands of English.');
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
@@ -66,4 +68,13 @@ test('Mijn account › Weergave chooses the language from the same list', async 
         page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: 'English' }),
     ).toBeChecked();
     await expectNoAxeViolations(page);
+});
+
+test('the language switch lights up under the pointer on the muted signup frame too', async ({ page }) => {
+    await page.goto('/aanmelden');
+    const trigger = page.getByRole('button', { name: 'Taal kiezen, Nederlands' });
+    const fill = () => trigger.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const resting = await fill();
+    await trigger.hover();
+    await expect.poll(fill).not.toBe(resting);
 });
