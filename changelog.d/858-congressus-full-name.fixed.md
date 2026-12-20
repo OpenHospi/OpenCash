@@ -1,1 +1,0 @@
-- A member invited from Congressus keeps their full name: the nobility title and the second last name, each title directly before the last name it belongs to.

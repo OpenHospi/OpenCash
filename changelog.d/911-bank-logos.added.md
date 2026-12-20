@@ -1,1 +1,0 @@
-- A bank account shows its bank's logo, recognised from the IBAN, on Bankrekeningen, Te verwerken, the Ponto page and the account picker of Uitbetalen: ING, ABN AMRO, Rabobank, bunq, Triodos, ASN Bank, SNS, RegioBank and Knab. OpenCash serves each logo itself; another bank keeps the plain bank icon.

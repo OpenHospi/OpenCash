@@ -1,1 +1,0 @@
-- A bank line read through Ponto that the bank corrects afterwards takes the new date, amount and text while it waits in Te verwerken. A line already booked keeps its values, and Te verwerken names what the bank changed, with a link to its entry, until the penningmeester marks it seen.

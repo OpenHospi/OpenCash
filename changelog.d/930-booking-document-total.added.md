@@ -1,1 +1,0 @@
-- A booking made from a document starts on the date and the amount typed at upload, shows the amount of the document beside the total and says whether the lines match it; a new line proposes the amount still missing.

@@ -1,1 +1,0 @@
-- The Grootboek and the Saldibalans show each account's saldo of the boekjaar before beside this year's.

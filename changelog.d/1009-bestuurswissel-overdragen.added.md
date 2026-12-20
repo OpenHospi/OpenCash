@@ -1,1 +1,0 @@
-- In a bestuurswissel the new bestuur takes over the role accounts: Gebruikers en rollen can hand a role account over to a new person, who gets a fresh invitation to the same address and keeps the role, and it warns when fewer than two people hold the penningmeester or a bestuur role. The wissel itself needs no record of its own.

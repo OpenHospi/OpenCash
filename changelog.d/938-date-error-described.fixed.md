@@ -1,1 +1,0 @@
-- A screen reader reads the error under a date field as the description of that field.

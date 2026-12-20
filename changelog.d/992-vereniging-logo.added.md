@@ -1,1 +1,0 @@
-- A bestuurslid uploads the vereniging's logo under Instellingen, Logo; members see it at once, and the sign-in list shows it once the OpenCash team approves it in the new "Logo's" queue.

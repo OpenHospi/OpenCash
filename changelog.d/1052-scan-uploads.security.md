@@ -1,1 +1,0 @@
-- Every uploaded document, bank statement and XAF file is scanned for known malware before OpenCash keeps it. A file with malware is refused, and so is every upload while the scanner does not answer.

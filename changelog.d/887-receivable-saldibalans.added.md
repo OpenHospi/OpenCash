@@ -1,1 +1,0 @@
-- The Te ontvangen card on the Overzicht opens the Saldibalans narrowed to the debiteuren, with their totals and a chip that clears the filter.

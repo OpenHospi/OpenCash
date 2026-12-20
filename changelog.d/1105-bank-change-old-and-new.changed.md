@@ -1,1 +1,0 @@
-- Te verwerken shows the old and the new value of each part the bank changed in a booked line read through Ponto, where it named only the parts.

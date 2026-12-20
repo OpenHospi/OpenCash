@@ -1,1 +1,0 @@
-- Someone with an account at more than one vereniging under the same e-mail address switches between them at the top of the sidebar. The first switch to a vereniging asks that vereniging's own sign-in; switching back within the same session takes one click.
