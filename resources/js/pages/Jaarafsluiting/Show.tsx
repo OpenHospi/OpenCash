@@ -118,8 +118,7 @@ export default function Show({
                     {error('boekjaar')}
                 </p>
             )}
-            {/* The action button is wider than the room shadcn's alert keeps for it. */}
-            <Alert className="has-data-[slot=alert-action]:pr-28">
+            <Alert>
                 <CalendarClockIcon />
                 <AlertTitle>{j.due(date(term.due))}</AlertTitle>
                 <AlertDescription>

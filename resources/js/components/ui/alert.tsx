@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
 const alertVariants = cva(
-    "group/alert relative grid w-full gap-0.5 rounded-lg border px-4 py-3 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2.5 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
+    "group/alert relative grid w-full gap-0.5 rounded-lg border px-4 py-3 text-left text-sm has-[>svg]:grid-cols-[auto_1fr] sm:has-data-[slot=alert-action]:grid-cols-[1fr_auto] sm:has-data-[slot=alert-action]:has-[>svg]:grid-cols-[auto_1fr_auto] has-[>svg]:gap-x-2.5 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
     {
         variants: {
             variant: {
@@ -49,7 +49,17 @@ function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) 
 }
 
 function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
-    return <div data-slot="alert-action" className={cn('absolute top-2.5 right-3', className)} {...props} />;
+    // Beside the text on a wide screen, centred on its height; below it on a phone.
+    return (
+        <div
+            data-slot="alert-action"
+            className={cn(
+                'mt-2 max-sm:group-has-[>svg]/alert:col-start-2 sm:col-[-2/-1] sm:row-[1/span_2] sm:mt-0 sm:ml-2 sm:self-center',
+                className,
+            )}
+            {...props}
+        />
+    );
 }
 
 export { Alert, AlertTitle, AlertDescription, AlertAction };
