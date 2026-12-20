@@ -34,8 +34,8 @@ test('a penningmeester sees this session and picks the language and theme', asyn
     await page.goto('/account/weergave');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'account-weergave');
-    await page.getByRole('radio', { name: 'English' }).check();
+    await page.getByRole('radio', { name: 'English' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Appearance' })).toBeVisible();
-    await page.getByRole('radio', { name: 'Dark' }).check();
+    await page.getByRole('radio', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
 });

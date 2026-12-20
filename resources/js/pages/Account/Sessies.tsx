@@ -54,7 +54,7 @@ export default function Sessies({ sessions }: { sessions: Session[] }) {
                 {ended ? m.endedOthers : !others ? m.onlyHere : ''}
             </p>
             {others && (
-                <Button variant="outline" className="self-start" disabled={busy} onClick={endOthers}>
+                <Button variant="destructive" className="self-start" disabled={busy} onClick={endOthers}>
                     {m.endOthers}
                 </Button>
             )}
