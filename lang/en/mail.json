@@ -102,11 +102,11 @@
         "body": ":name changed the details of :vereniging:",
         "fields": {
             "name": "the name",
-            "notices": "the address for notices",
+            "notices": "the general e-mail address of the association",
             "kvk": "requested a KvK number, which applies once the OpenCash team approves it"
         },
         "unexpected": "Not expected? Check the details and contact the board.",
-        "why": "You get this e-mail because you are on the board of :vereniging, or because this is the association's address for notices."
+        "why": "You get this e-mail because you are on the board of :vereniging, or because this is the general e-mail address of the association."
     },
     "recovery_codes_renewed": {
         "subject": "New recovery codes for the account of :name",
@@ -217,7 +217,7 @@
     "notice": {
         "subject": "Notice from OpenCash",
         "intro": "The foundation behind OpenCash sends this notice to the board of :vereniging.",
-        "why": "You get this notice because you hold a board role at :vereniging in OpenCash, or because this is the general address of :vereniging."
+        "why": "You get this notice because you hold a board role at :vereniging in OpenCash, or because this is the general e-mail address of :vereniging."
     },
     "suspended": {
         "subject": "OpenCash has limited the books of :vereniging",
@@ -305,7 +305,7 @@
         "title": "Your KvK number was approved",
         "body": "The OpenCash team approved the KvK number of :vereniging. It now shows under Settings, Vereniging.",
         "reply": "Questions? Reply to this e-mail.",
-        "why": "You get this e-mail because you are on the bestuur of :vereniging, or because this is the vereniging's address for notices."
+        "why": "You get this e-mail because you are on the bestuur of :vereniging, or because this is the general e-mail address of the association."
     },
     "kvk_rejected": {
         "subject": "The KvK number of :vereniging was rejected",
@@ -313,7 +313,7 @@
         "body": "The OpenCash team rejected the KvK number :vereniging asked for. Ask for another number under Settings, Vereniging.",
         "reason": "Reason",
         "reply": "Questions? Reply to this e-mail.",
-        "why": "You get this e-mail because you are on the bestuur of :vereniging, or because this is the vereniging's address for notices."
+        "why": "You get this e-mail because you are on the bestuur of :vereniging, or because this is the general e-mail address of the association."
     },
     "team_answer": {
         "subject": "Answer from :vereniging",
