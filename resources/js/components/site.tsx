@@ -61,26 +61,40 @@ export function Ring({
 export interface Screenshot {
     light: string;
     dark: string;
+    lightSmall?: string;
+    darkSmall?: string;
     width: number;
     height: number;
 }
 
 /**
  * Frames a screenshot as a window of the app, with the image of the active theme; a phone's screen
- * goes without the window's title bar.
+ * goes without the window's title bar. A shot below the fold loads as it scrolls near, so the
+ * browser never fetches the other theme's image.
  */
 export function Shot({
     shot,
     alt,
     phone = false,
+    eager = false,
     className = '',
 }: {
     shot: Screenshot;
     alt: string;
     phone?: boolean;
+    eager?: boolean;
     className?: string;
 }) {
-    const { light, dark, width, height } = shot;
+    const { light, dark, lightSmall, darkSmall, width, height } = shot;
+    const image = {
+        alt,
+        width,
+        height,
+        loading: eager ? 'eager' : 'lazy',
+        // On a phone the 720 px version is sharp at twice the shot's width; a desktop gets the large one.
+        sizes: '(min-width: 1024px) 60vw, 50vw',
+    } as const;
+    const srcSet = (small: string | undefined, large: string) => small && `${small} 720w, ${large} ${width}w`;
     return (
         <figure
             className={`overflow-hidden rounded-xl border bg-card shadow-2xl shadow-primary/15 ring-1 ring-foreground/5 ${className}`}
@@ -92,8 +106,13 @@ export function Shot({
                     ))}
                 </div>
             )}
-            <img src={light} alt={alt} width={width} height={height} className="block h-auto w-full dark:hidden" />
-            <img src={dark} alt={alt} width={width} height={height} className="hidden h-auto w-full dark:block" />
+            <img
+                {...image}
+                src={light}
+                srcSet={srcSet(lightSmall, light)}
+                className="block h-auto w-full dark:hidden"
+            />
+            <img {...image} src={dark} srcSet={srcSet(darkSmall, dark)} className="hidden h-auto w-full dark:block" />
         </figure>
     );
 }

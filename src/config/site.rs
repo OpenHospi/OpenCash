@@ -26,10 +26,10 @@ pub struct Publisher {
 /// The footer's view of the [`Publisher`], with every empty value as `null`.
 #[derive(Serialize)]
 pub struct Identity<'a> {
-    name: Option<&'a str>,
-    kvk: Option<&'a str>,
-    address: Option<&'a str>,
-    email: Option<&'a str>,
+    pub name: Option<&'a str>,
+    pub kvk: Option<&'a str>,
+    pub address: Option<&'a str>,
+    pub email: Option<&'a str>,
 }
 
 fn set(value: &Option<String>) -> Option<&str> {

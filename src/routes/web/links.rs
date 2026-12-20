@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! Pages reached from a link outside OpenCash: the return from an issuer and a signed invitation.
+//! Pages reached from a link outside OpenCash: the return from an issuer, a signed invitation and
+//! the confirmation of a new e-mail address.
 
 use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
-use crate::http::handlers::{invitation_issuer, invitations, issuer_sign_in};
+use crate::http::handlers::{email_confirmations, invitation_issuer, invitations, issuer_sign_in};
 use crate::http::middleware::throttle_sign_in;
 
 /// Registers the routes of this area.
@@ -24,6 +25,15 @@ pub fn routes(route: &mut Router) {
         .middleware(throttle_sign_in);
     route
         .post("/invitations/{user}/issuer", invitation_issuer::store)
+        .middleware(ValidateSignature)
+        .middleware(throttle_sign_in);
+
+    // A new e-mail address is confirmed from its link, signed in or not.
+    route
+        .get("/account/e-mail/{user}", email_confirmations::show)
+        .middleware(ValidateSignature);
+    route
+        .post("/account/e-mail/{user}", email_confirmations::update)
         .middleware(ValidateSignature)
         .middleware(throttle_sign_in);
 }

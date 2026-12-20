@@ -126,7 +126,7 @@ export default function Home({ publisher, signupsOpen }: { publisher: Publisher;
                     </div>
                     <div className="site-rise relative [--site-delay:0.15s] lg:-mr-48">
                         <Ring className="site-draw pointer-events-none absolute -top-16 -left-10 size-56 sm:-top-24 sm:-left-20 sm:size-72 lg:-top-28 lg:-left-36 lg:size-96" />
-                        <Shot shot={screenshots.overzicht} alt={t.shots.overzicht} className="relative" />
+                        <Shot shot={screenshots.overzicht} alt={t.shots.overzicht} eager className="relative" />
                         <Shot
                             shot={screenshots.declaratiesTelefoon}
                             alt={t.shots.telefoon}

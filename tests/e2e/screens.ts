@@ -137,7 +137,7 @@ export const screens: Screen[] = [
     })),
     { slug: 'mcp-bestuur', path: '/_fixtures/instellingen/mcp?role=bestuur' },
     { slug: 'mcp-aspirant', path: '/_fixtures/instellingen/mcp?role=aspirant' },
-    ...['', 'verlopen', 'leeg'].map((state) => ({
+    ...['', 'verlopen', 'webhook', 'leeg'].map((state) => ({
         slug: `congressus${state && `-${state}`}`,
         path: `/_fixtures/instellingen/congressus${state && `?state=${state}`}`,
     })),
@@ -151,6 +151,12 @@ export const screens: Screen[] = [
     ...['profiel', 'passkeys', 'herstelcodes', 'weergave', 'sessies', 'apps'].map((section) => ({
         slug: `account-${section}`,
         path: `/_fixtures/account/${section}`,
+    })),
+    { slug: 'account-e-mail-bevestigen', path: '/_fixtures/account/e-mail' },
+    { slug: 'account-e-mail-bevestigd', path: '/_fixtures/account/e-mail?state=bevestigd' },
+    ...['congressus', 'wacht', 'uitgever'].map((state) => ({
+        slug: `account-profiel-${state}`,
+        path: `/_fixtures/account/profiel?state=${state}`,
     })),
     { slug: 'account-herstelcodes-zonder-passkey', path: '/_fixtures/account/herstelcodes?state=zonder-passkey' },
     { slug: 'account-sessies-alleen-hier', path: '/_fixtures/account/sessies?state=alleen-hier' },

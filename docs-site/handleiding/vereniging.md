@@ -9,7 +9,7 @@ Kies **Instellingen**, **Vereniging**. Je ziet de naam van de vereniging, het al
 
 ## Naam en algemeen e-mailadres wijzigen
 
-De penningmeester en elk bestuurslid wijzigen de naam en het **Algemeen e-mailadres van de vereniging**. Pas ze aan en kies **Opslaan**. Elk bestuurslid krijgt een e-mail met wie wat heeft gewijzigd; het algemene e-mailadres krijgt hem ook.
+De penningmeester en elk bestuurslid wijzigen de naam en het **Algemeen e-mailadres van de vereniging**. Pas ze aan en kies **Opslaan**. Elk bestuurslid krijgt een e-mail met wie wat heeft gewijzigd; het algemene e-mailadres krijgt hem ook, en bij een nieuw adres ook het oude.
 
 Het algemene e-mailadres krijgt elke melding van OpenCash aan het bestuur, zoals een einddatum of een bericht van het OpenCash-team. Kies een adres dat bij een nieuw bestuur blijft, zoals `bestuur@` van je vereniging.
 

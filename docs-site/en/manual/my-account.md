@@ -5,6 +5,14 @@
 
 Open your name at the bottom left and choose **My account**. Your passkeys and recovery codes are on [Passkeys and recovery codes](./passkeys.md).
 
+## Profile
+
+Under **Profile** you change your name. You change your e-mail address with **New e-mail address**: sign in again with your passkey first, or through your association when you have no passkey. OpenCash then sends a link to the new address. Only when you open it and click **Confirm** does your account use the new address. The old address hears of it. The link works for 24 hours; when you ask for another address in the meantime, only the last link works.
+
+![The profile under My account](/screenshots/en/profiel.webp)
+
+When your association takes its members from Congressus, your name and e-mail address come from there. Change them in Congressus then.
+
 ## Appearance
 
 Under **Appearance** you choose the language, Nederlands or English, and the theme: **Light**, **Dark** or **System**. With **System**, OpenCash follows the setting of your device. The language also applies to the e-mails you get; the theme applies only in this browser.

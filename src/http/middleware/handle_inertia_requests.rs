@@ -15,6 +15,12 @@ use crate::models::{SignInAccount, User};
 
 pub struct HandleInertiaRequests;
 
+/// The language a page's address asks for.
+#[laravel::query]
+struct Language {
+    lang: Option<Locale>,
+}
+
 impl inertia::Middleware for HandleInertiaRequests {
     /// Shares the locale, the session's time left and where links to the site and the app start
     /// with every page, and the frame of the app with
@@ -23,6 +29,11 @@ impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let session = request.session()?;
         let config = laravel::config();
+        // A public page's English address carries `?lang=en`, so a crawler without a session reads it
+        // in English and a visitor keeps the language on the next page.
+        if let Some(locale) = request.query::<Language>().await?.lang {
+            session.put("locale", locale);
+        }
         let mut shared = props! {
             locale => Locale::of(request),
             sessionEndsIn => session_ends_in(session)?,

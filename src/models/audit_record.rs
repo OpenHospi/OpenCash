@@ -5,7 +5,7 @@ use laravel::model::{create, model};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{UserId, VerenigingId};
+use crate::models::{McpGrantId, UserId, VerenigingId};
 
 /// What changed. The subject of each action is named with it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -206,6 +206,13 @@ pub enum AuditAction {
     PasskeyRemoved,
     /// A user got new recovery codes; the subject is the user.
     RecoveryCodesIssued,
+    /// A user changed their own name; the subject is the user.
+    NameChanged,
+    /// A user asked to change their e-mail address and was sent the confirmation link; the subject
+    /// is the user.
+    EmailChangeAsked,
+    /// A user confirmed a new e-mail address with the link; the subject is the user.
+    EmailChanged,
     /// A user made a new passkey with a recovery code and an e-mailed code; the subject is the user.
     RecoveryCodeUsed,
     /// A bestuurslid proposed to reset the passkeys of a penningmeester; the subject is the reset.
@@ -464,6 +471,8 @@ pub struct AuditRecord {
     pub subject_id: i64,
     /// The request id, the job id or the console command the change came from.
     pub source: Option<String>,
+    /// The MCP grant of the client the change came through.
+    pub mcp_grant_id: Option<McpGrantId>,
 }
 
 impl AuditRecord {
@@ -484,6 +493,7 @@ impl AuditRecord {
             action,
             subject_id,
             source: source.map(str::to_owned),
+            mcp_grant_id: laravel::context::get_hidden::<McpGrantId>(crate::mcp::GRANT),
         })
         .await
         .map(drop)

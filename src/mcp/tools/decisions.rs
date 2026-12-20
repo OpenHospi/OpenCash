@@ -1,0 +1,254 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The penningmeester's decisions: Te verwerken bank lines and the declaraties of members.
+
+use laravel::validation::Validate;
+use rmcp::handler::server::tool::Extension;
+use rmcp::handler::server::wrapper::Parameters;
+use rmcp::schemars::JsonSchema;
+use rmcp::{Json, tool, tool_router};
+use serde::{Deserialize, Serialize};
+
+use super::bookings::EntryOutput;
+use super::caller;
+use super::writes::{once, reminded};
+use crate::mcp::server::McpServer;
+use crate::models::{
+    Approval, BankLine, BankLineId, Declaratie, DeclaratieId, DeclaratieStatus, Duplicate, JournalEntryId, Processing,
+    Rejection,
+};
+
+/// The arguments of `book_bank_line`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct BookBankLineArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    /// The bank line of Te verwerken.
+    line: BankLineId,
+    booking: Processing,
+}
+
+/// The arguments of `decide_duplicate`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct DecideDuplicateArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    /// The bank line OpenCash marked as a possible duplicate.
+    line: BankLineId,
+    /// `confirmed` when it repeats the stored line and leaves Te verwerken, `kept` when it is a
+    /// payment of its own.
+    decision: Duplicate,
+}
+
+/// The arguments of `approve_declaratie`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct ApproveDeclaratieArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    declaratie: DeclaratieId,
+    /// The booking of the approval; its `overridden` is the reason it is booked although it
+    /// brings a kostenplaats to its warning threshold or over its begroting, given only when a
+    /// call without it was refused for that.
+    approval: Approval,
+}
+
+/// The arguments of `reject_declaratie`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct RejectDeclaratieArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    declaratie: DeclaratieId,
+    rejection: Rejection,
+}
+
+/// The decision on a possible duplicate.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct DuplicateOutput {
+    line: BankLineId,
+    decision: Duplicate,
+}
+
+/// A declaratie that was decided.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct DecidedOutput {
+    id: DeclaratieId,
+    status: DeclaratieStatus,
+    /// The entry that books an approval.
+    entry: Option<JournalEntryId>,
+}
+
+#[tool_router(router = decisions, vis = "pub(super)")]
+impl McpServer {
+    /// Books a bank line of Te verwerken on an account, a recurring booking, an approved
+    /// declaratie it repays or the open item of a relatie, as the penningmeester does on the page.
+    #[tool(
+        title = "Banklijn boeken",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn book_bank_line(
+        &self,
+        Parameters(arguments): Parameters<BookBankLineArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<EntryOutput>, String> {
+        let BookBankLineArguments {
+            idempotency_key,
+            line,
+            booking,
+        } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "book_bank_line",
+            move |user| async move {
+                booking.validate().await?;
+                Ok(BankLine::process(&user, "MCP book_bank_line", line, booking)
+                    .await?
+                    .into())
+            },
+        )
+        .await
+    }
+
+    /// Decides on a bank line OpenCash marked as a possible duplicate of a stored line.
+    #[tool(
+        title = "Dubbele banklijn beoordelen",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn decide_duplicate(
+        &self,
+        Parameters(arguments): Parameters<DecideDuplicateArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<DuplicateOutput>, String> {
+        let DecideDuplicateArguments {
+            idempotency_key,
+            line,
+            decision,
+        } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "decide_duplicate",
+            move |user| async move {
+                BankLine::decide(&user, "MCP decide_duplicate", line, decision).await?;
+                Ok(DuplicateOutput { line, decision })
+            },
+        )
+        .await
+    }
+
+    /// Approves a member's declaratie and books it as owed to the member, on the account,
+    /// kostenplaats and subkostenplaats given. Nobody approves their own declaratie. An approval
+    /// that brings a kostenplaats to its warning threshold or over its begroting is refused until
+    /// it is called again with `approval.overridden`.
+    #[tool(
+        title = "Declaratie goedkeuren",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn approve_declaratie(
+        &self,
+        Parameters(arguments): Parameters<ApproveDeclaratieArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<DecidedOutput>, String> {
+        let ApproveDeclaratieArguments {
+            idempotency_key,
+            declaratie,
+            approval,
+        } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "approve_declaratie",
+            move |user| async move {
+                approval.validate().await?;
+                let spent_on = Declaratie::of(&user, declaratie).await?.spent_on;
+                let overridden = approval
+                    .overridden
+                    .as_deref()
+                    .is_some_and(|reason| !reason.trim().is_empty());
+                let approving = Declaratie::approve(&user, "MCP approve_declaratie", declaratie, approval);
+                let approved = reminded(
+                    user.vereniging_id,
+                    spent_on,
+                    overridden,
+                    "approval.overridden",
+                    approving,
+                )
+                .await?;
+                Ok(DecidedOutput {
+                    id: approved.id,
+                    status: approved.status,
+                    entry: approved.journal_entry_id,
+                })
+            },
+        )
+        .await
+    }
+
+    /// Rejects a member's declaratie with a reason the member reads; nothing is booked. Nobody
+    /// rejects their own declaratie.
+    #[tool(
+        title = "Declaratie afwijzen",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn reject_declaratie(
+        &self,
+        Parameters(arguments): Parameters<RejectDeclaratieArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<DecidedOutput>, String> {
+        let RejectDeclaratieArguments {
+            idempotency_key,
+            declaratie,
+            rejection,
+        } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "reject_declaratie",
+            move |user| async move {
+                rejection.validate().await?;
+                Declaratie::reject(&user, declaratie, rejection).await?;
+                Ok(DecidedOutput {
+                    id: declaratie,
+                    status: DeclaratieStatus::Afgewezen,
+                    entry: None,
+                })
+            },
+        )
+        .await
+    }
+}

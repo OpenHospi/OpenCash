@@ -115,6 +115,21 @@
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
     },
+    "email_confirmation": {
+        "subject": "Bevestig je nieuwe e-mailadres voor OpenCash",
+        "title": "Bevestig je nieuwe e-mailadres",
+        "body": "Je vroeg om dit adres te gebruiken voor je account bij :vereniging. Bevestig het met de knop; de link werkt :hours uur.",
+        "button": "E-mailadres bevestigen",
+        "unexpected": "Niet gevraagd? Dan kun je deze e-mail negeren; je e-mailadres blijft zoals het was.",
+        "why": "Je krijgt deze e-mail omdat iemand dit adres opgaf voor een account bij :vereniging in OpenCash."
+    },
+    "email_changed": {
+        "subject": "Het e-mailadres van :name is gewijzigd",
+        "title": "E-mailadres gewijzigd",
+        "body": "Het account van :name bij :vereniging gebruikt nu een ander e-mailadres. Dit adres krijgt geen e-mail van dit account meer.",
+        "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat dit het oude e-mailadres van je account bij :vereniging is."
+    },
     "unknown_device": {
         "subject": "Nieuwe aanmelding bij :vereniging in OpenCash",
         "title": "Aangemeld op een nieuw apparaat",

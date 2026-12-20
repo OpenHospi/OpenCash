@@ -5,27 +5,42 @@ import { usePage } from '@inertiajs/react';
 
 import { euros } from '@/lib/money';
 
-import en from './en';
-import nl, { type Messages } from './nl';
+import type { Messages } from './nl';
 
 /** Names a language of the interface, as the server shares it in the `locale` prop. */
 export type Locale = 'nl' | 'en';
 
-const messages: Record<Locale, Messages> = { nl, en };
+// Each language is its own chunk, so a visitor downloads only the messages of the page's language.
+const load: Record<Locale, () => Promise<{ default: Messages }>> = {
+    nl: () => import('./nl'),
+    en: () => import('./en'),
+};
+const messages: Partial<Record<Locale, Messages>> = {};
 
-/** Lists every language of the interface, each named in itself ("Nederlands", "English"). */
-export const locales = Object.entries(messages).flatMap(([code, language]) =>
-    isLocale(code) ? [{ code, name: language.language.name }] : [],
-);
+/** Lists every language of the interface, each named in itself, as its `language.name` does. */
+export const locales: { code: Locale; name: string }[] = [
+    { code: 'nl', name: 'Nederlands' },
+    { code: 'en', name: 'English' },
+];
 
 /** Tells whether a value names a language of the interface. */
 export function isLocale(value: string): value is Locale {
-    return value in messages;
+    return value in load;
+}
+
+/** Loads the messages of a language, before a page in it renders. */
+export async function loadMessages(locale: Locale): Promise<void> {
+    messages[locale] ??= (await load[locale]()).default;
 }
 
 /** Returns the messages in the language of the current page. */
 export function useMessages(): Messages {
-    return messages[usePage().props.locale];
+    const { locale } = usePage().props;
+    const loaded = messages[locale];
+    if (!loaded) {
+        throw new Error(`The messages of ${locale} are not loaded`);
+    }
+    return loaded;
 }
 
 /**

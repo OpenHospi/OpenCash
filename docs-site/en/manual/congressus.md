@@ -8,11 +8,11 @@ You connect Congressus in two ways, apart or together:
 - **Sign in with Congressus:** members and the board sign in through your Congressus website. See [Association sign-in](./association-sign-in.md).
 - **The API key:** OpenCash reads the members and the sales invoices from Congressus.
 
-The treasurer sets up both, once the OpenCash team has approved the association. OpenCash only reads; it changes nothing in Congressus.
+The treasurer sets up both, once the OpenCash team has approved the association. OpenCash reads members and invoices and changes nothing in them. The only thing OpenCash creates in Congressus is a webhook, so Congressus reports a changed member at once.
 
 ## Save the API key
 
-1. In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view: Leden and the sales invoices. Make an API key for it (see [Toegang tot de Congressus API](https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api)).
+1. In Congressus Manager, make a user of its own for OpenCash, in a user group of its own. Under **Instellingen** > **Gebruikersgroepen**, tab **Rechten**, give that group **Alleen bekijken** for Leden and the sales invoices, and **Volledige toegang** for Webhooks. Make an API key for it (see [Toegang tot de Congressus API](https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api)).
 2. In OpenCash, open **Settings**, **Integrations**, choose **Connect** at Congressus and paste the **API key**.
 
 ![Congressus under Integrations](/screenshots/en/congressus.webp)
@@ -21,7 +21,7 @@ OpenCash checks the key with Congressus, keeps it encrypted and never shows it a
 
 ## Members
 
-Every night OpenCash reads the members of the **Member statuses** you choose; by default every status except archived and deceased. Each member becomes a [relation](./relations.md) with their member number and IBAN.
+Every night OpenCash reads the members of the **Member statuses** you choose; by default every status except archived and deceased. Each member becomes a [relation](./relations.md) with their member number and IBAN. Congressus reports a changed member at once through the webhook. When Congressus refuses that webhook, the page says so; then give the user group full access to Webhooks.
 
 When you switch on **Members may sign in and submit expense claims**, members of those statuses sign in through your Congressus website, without an invitation. That works only when Congressus is also connected under **Sign-in**. You give a role separately under Users and roles.
 

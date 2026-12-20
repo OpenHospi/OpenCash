@@ -331,6 +331,7 @@ const en: Messages = {
         other: 'This page cannot be shown.',
     },
     validation: {
+        emailUnchanged: 'Enter an e-mail address other than your current one.',
         relatie: 'Pick a relatie of the vereniging, only on a debtors or creditors account.',
         agreementAccepted: 'Confirm that you are authorised and accept the processing agreement and the terms of use.',
         endsBeforeStart: 'Choose an end date that is not before the first booking.',
@@ -779,6 +780,7 @@ const en: Messages = {
             mollie_settlement: 'Mollie costs per payout',
             mollie_invoice: 'Btw on the Mollie invoice',
         },
+        via: (client: string) => `via ${client}`,
         rule: (rule: string, name: string) => `${rule}, turned on by ${name}`,
         document: 'Document',
         debitWhy: 'Debit and credit are the two sides of every entry: what one account gains, another gives.',
@@ -2349,6 +2351,8 @@ const en: Messages = {
             archived: 'archived',
             deceased: 'deceased',
             never: 'No members read yet.',
+            webhookRefused:
+                'Congressus refuses the webhook, so member changes arrive only with the nightly sync. Give the OpenCash user group full access to Webhooks.',
             read: (relaties: number, users: number, at: string) =>
                 `${relaties} ${relaties === 1 ? 'member' : 'members'} read on ${at}; ${users} can sign in.`,
         },
@@ -2505,7 +2509,16 @@ const en: Messages = {
         leaveButton: 'Leave OpenCash',
     },
     myAccount: {
-        readOnlyWhy: 'Your name and e-mail address come from your invitation.',
+        syncedWhy: 'Change this in Congressus.',
+        newEmail: 'New e-mail address',
+        sendLink: 'Send confirmation link',
+        emailWaits: (email: string) => `We sent a link to ${email}. Your address changes when you open it.`,
+        emailConfirmTitle: 'Confirm new e-mail address',
+        emailConfirmLine: (email: string) => `Use ${email} for your account from now on.`,
+        emailConfirm: 'Confirm',
+        emailConfirmedTitle: 'E-mail address confirmed',
+        emailConfirmedLine: 'Your account now uses your new e-mail address.',
+        toOpenCash: 'Go to OpenCash',
         passkeysCaption: 'Passkeys',
         addPasskey: 'Add passkey',
         created: (date: string) => `Created ${date}`,

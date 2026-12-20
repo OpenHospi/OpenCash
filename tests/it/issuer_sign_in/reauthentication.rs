@@ -289,3 +289,55 @@ async fn a_handover_without_auth_time_or_after_five_minutes_is_refused(app: Appl
 
     Ok(())
 }
+
+// NOTE: ASVS 5.0 7.5.1 and decision on #1091 (2026-12-20): a user without a passkey gives a new
+// e-mail address after signing in again at the issuer, and comes back to Profiel.
+#[laravel::test]
+async fn an_issuer_user_gives_a_new_address_after_signing_in_again_there(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let queue = queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    let session = join(&app, &idp, a, "1234", "lid@example.test").await;
+
+    let page = app.get("/account/profiel").with_cookies_from(&session).await;
+    page.assert_inertia()
+        .component("Account/Profiel")
+        .equals("confirm", Value::Null)
+        .equals("issuer", true)
+        .equals("reauthenticated", false);
+    app.post("/account/e-mail")
+        .with_cookies_from(&page)
+        .json(json!({ "email": "nieuw@example.test" }))
+        .await
+        .assert_invalid(&["credential"]);
+
+    let start = app
+        .post("/account/passkeys/issuer")
+        .with_cookies_from(&session)
+        .json(json!({ "email": true }))
+        .await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("1234", &request["nonce"])),
+        info("1234", "lid@example.test"),
+    );
+    let back = callback(&app, &start, &format!("code=c9&state={}", request["state"])).await;
+    back.assert_redirect_to("/account/profiel");
+    let page = app.get("/account/profiel").with_cookies_from(&back).await;
+    page.assert_inertia().equals("reauthenticated", true);
+
+    let asked = app
+        .post("/account/e-mail")
+        .with_cookies_from(&page)
+        .json(json!({ "email": "nieuw@example.test" }))
+        .await;
+    asked.assert_redirect_to("/account/profiel");
+    assert_eq!(queue.pushed::<app::mail::EmailConfirmation>().len(), 1);
+
+    // A later re-authentication for another purpose returns to Passkeys.
+    reauthenticated(&app, &idp, &asked, "1234", json!({}), |_| {}).await;
+
+    Ok(())
+}

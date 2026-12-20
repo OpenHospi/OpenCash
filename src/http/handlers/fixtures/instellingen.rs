@@ -221,23 +221,51 @@ fn export(variant: &Variant) -> Page {
     )
 }
 
-/// The signed-in person's own settings, one section at a time: the real Passkeys page, the copy for
-/// the sections without a page of their own.
+/// The signed-in person's own settings, one section at a time, on their real pages.
 pub async fn account(Params(section): Params<Option<String>>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let section = section.unwrap_or_else(|| "profiel".into());
-    let data = match section.as_str() {
-        "passkeys" => return Ok(passkeys(&variant)),
-        "herstelcodes" => return Ok(herstelcodes(&variant)),
-        "weergave" => return Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
-        "sessies" => return Ok(sessies(&variant)),
-        "apps" => return Ok(apps(&variant)),
-        "profiel" => json!({ "name": "Sam de Penningmeester", "email": "penningmeester@example.org" }),
-        _ => return Err(laravel::abort(404)),
-    };
-    Ok(inertia::render(
-        "Fixtures/Account",
-        props! { shell => shell(&variant), section, data },
-    ))
+    match section.as_deref().unwrap_or("profiel") {
+        "profiel" => Ok(profiel(&variant)),
+        "passkeys" => Ok(passkeys(&variant)),
+        "herstelcodes" => Ok(herstelcodes(&variant)),
+        "weergave" => Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
+        "sessies" => Ok(sessies(&variant)),
+        "apps" => Ok(apps(&variant)),
+        "e-mail" => Ok(email_confirmation(&variant)),
+        _ => Err(laravel::abort(404)),
+    }
+}
+
+/// The real Profiel of a penningmeester with a passkey; `?state=congressus` for a synced member,
+/// `?state=wacht` with a new address that waits for its link, `?state=uitgever` for a user who
+/// signs in through the vereniging's issuer only.
+fn profiel(variant: &Variant) -> Page {
+    let synced = variant.state == "congressus";
+    let issuer = variant.state == "uitgever";
+    inertia::render(
+        "Account/Profiel",
+        props! {
+            shell => shell(variant),
+            name => "Sam de Penningmeester",
+            email => "penningmeester@example.org",
+            pendingEmail => (variant.state == "wacht").then_some("sam@example.org"),
+            synced,
+            confirm => (!synced && !issuer).then(|| json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } })),
+            issuer,
+            reauthenticated => false,
+        },
+    )
+}
+
+/// The real page a confirmation link opens, with its button; `?state=bevestigd` once confirmed.
+fn email_confirmation(variant: &Variant) -> Page {
+    let waits = variant.state != "bevestigd";
+    inertia::render(
+        "Auth/EmailConfirmation",
+        props! {
+            email => waits.then_some("sam@example.org"),
+            action => waits.then_some("/_fixtures/account/e-mail"),
+        },
+    )
 }
 
 /// The real Herstelcodes: 8 of 10 codes left, or none for `?state=zonder-passkey`.
@@ -562,7 +590,7 @@ fn recommand(variant: &Variant) -> Page {
 }
 
 /// The real Congressus page with 42 invoices read and one refused; `?state=verlopen` with the key
-/// expired and `?state=leeg` without a key.
+/// expired, `?state=webhook` with the webhook refused and `?state=leeg` without a key.
 fn congressus(variant: &Variant) -> Page {
     let expired = variant.state == "verlopen";
     let details = (variant.state != "leeg").then(|| {
@@ -580,6 +608,7 @@ fn congressus(variant: &Variant) -> Page {
                 "chosen": null, "signIn": true, "issuer": true,
                 "outcome": if expired { "expired" } else { "synced" },
                 "syncedAt": "2026-12-02T04:00:00Z", "relaties": 214, "users": 187,
+                "webhookRefused": variant.state == "webhook",
             },
         })
     });

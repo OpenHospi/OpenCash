@@ -337,6 +337,7 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
+        emailUnchanged: 'Vul een ander e-mailadres in dan je huidige.',
         relatie: 'Kies een relatie van de vereniging, alleen op een debiteuren- of crediteurenrekening.',
         agreementAccepted:
             'Bevestig dat je bevoegd bent en de verwerkersovereenkomst en de gebruiksvoorwaarden accepteert.',
@@ -785,6 +786,7 @@ const nl = {
             mollie_settlement: 'Mollie-kosten per uitbetaling',
             mollie_invoice: 'Btw op de Mollie-factuur',
         },
+        via: (client: string) => `via ${client}`,
         rule: (rule: string, name: string) => `${rule}, aangezet door ${name}`,
         document: 'Document',
         debitWhy:
@@ -2339,6 +2341,8 @@ const nl = {
             archived: 'gearchiveerd',
             deceased: 'overleden',
             never: 'Nog geen leden gelezen.',
+            webhookRefused:
+                'Congressus weigert de webhook, dus wijzigingen van leden komen pas met de nachtelijke synchronisatie. Geef de gebruikersgroep van OpenCash volledige toegang tot Webhooks.',
             read: (relaties: number, users: number, at: string) =>
                 `${relaties} ${relaties === 1 ? 'lid' : 'leden'} gelezen op ${at}; ${users} ${users === 1 ? 'kan' : 'kunnen'} inloggen.`,
         },
@@ -2497,7 +2501,16 @@ const nl = {
         leaveButton: 'Opzeggen',
     },
     myAccount: {
-        readOnlyWhy: 'Je naam en e-mailadres komen uit je uitnodiging.',
+        syncedWhy: 'Wijzig dit in Congressus.',
+        newEmail: 'Nieuw e-mailadres',
+        sendLink: 'Bevestigingslink sturen',
+        emailWaits: (email: string) => `We stuurden een link naar ${email}. Je adres verandert als je die opent.`,
+        emailConfirmTitle: 'Nieuw e-mailadres bevestigen',
+        emailConfirmLine: (email: string) => `Gebruik ${email} voortaan voor je account.`,
+        emailConfirm: 'Bevestigen',
+        emailConfirmedTitle: 'E-mailadres bevestigd',
+        emailConfirmedLine: 'Je account gebruikt nu je nieuwe e-mailadres.',
+        toOpenCash: 'Naar OpenCash',
         passkeysCaption: 'Passkeys',
         addPasskey: 'Passkey toevoegen',
         created: (date: string) => `Aangemaakt ${date}`,

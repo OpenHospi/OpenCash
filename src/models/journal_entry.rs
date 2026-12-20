@@ -15,7 +15,7 @@ use crate::encryption;
 use crate::models::btw_aangifte::is_aangegeven;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BoekjaarId, BookingKind, Draft, DraftLine, KostenplaatsId,
-    LedgerPolicy, RelatieId, SubkostenplaatsId, User, UserId, VerenigingId, relatie,
+    LedgerPolicy, McpGrantId, RelatieId, SubkostenplaatsId, User, UserId, VerenigingId, relatie,
 };
 
 super::id! {
@@ -219,6 +219,23 @@ impl NewEntry {
             ..self
         }
     }
+
+    /// Adds the reason the booker gave for booking past a reminder, such as a begroting the entry
+    /// goes over, to the reason it keeps; none keeps the entry as it is.
+    #[must_use]
+    pub fn overriding(self, reason: Option<String>) -> Self {
+        let Some(reason) = reason.filter(|reason| !reason.trim().is_empty()) else {
+            return self;
+        };
+        let reason = match self.reason {
+            Some(kept) => format!("{kept}\n{reason}"),
+            None => reason,
+        };
+        Self {
+            reason: Some(reason),
+            ..self
+        }
+    }
 }
 
 /// A posted journal entry. The database numbers it in its boekjaar and refuses to change it.
@@ -253,6 +270,8 @@ pub struct JournalEntry {
     /// The rule that posted the entry without a click; `posted_by` turned it on.
     #[default]
     pub automatic: Option<Automatic>,
+    /// The MCP grant of the client that posted it, which the entry names.
+    pub mcp_grant_id: Option<McpGrantId>,
 }
 
 /// What a new entry answers to.
@@ -503,6 +522,7 @@ impl JournalEntry {
             line_count: entry.line_count,
             opening: entry.opening,
             automatic: entry.automatic,
+            mcp_grant_id: laravel::context::get_hidden::<McpGrantId>(crate::mcp::GRANT),
         })
         .await
         .map_err(|error| {
