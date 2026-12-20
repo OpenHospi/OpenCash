@@ -2551,6 +2551,11 @@ const en: Messages = {
         endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
         apps: {
             caption: 'Connected apps',
+            scopes: {
+                declaraties: 'Submit and view own expense claims',
+                'boekhouding:lezen': 'Read the bookkeeping',
+                'boekhouding:schrijven': 'Change the bookkeeping',
+            },
             none: 'You have no connected apps.',
             hint: (address: string) =>
                 `You connect an app such as Claude from the app itself, with the address ${address}.`,

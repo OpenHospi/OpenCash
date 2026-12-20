@@ -22,8 +22,8 @@ import { useMessages } from '@/lang';
 
 interface Props {
     integration: Integration;
-    /** Every connected client, for the penningmeester while the switch is on. */
-    details: { connections: McpConnection[] } | null;
+    /** Every connected client while the switch is on, for the penningmeester and the aspirant-penningmeester. */
+    details: { connections: McpConnection[]; canRevoke: boolean } | null;
     canEdit: boolean;
 }
 
@@ -38,11 +38,12 @@ export default function Mcp({ integration, details, canEdit }: Props) {
     const [busy, setBusy] = useState(false);
 
     function save(next: boolean) {
-        router.put(
-            integration.action,
-            { on: next },
-            { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
-        );
+        const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
+        if (next) {
+            router.post(integration.action, {}, options);
+        } else {
+            router.delete(integration.action, options);
+        }
     }
 
     return (
@@ -65,7 +66,11 @@ export default function Mcp({ integration, details, canEdit }: Props) {
                         {m.connections}
                     </h3>
                     {details.connections.length > 0 ? (
-                        <McpConnections connections={details.connections} label={m.connections} />
+                        <McpConnections
+                            connections={details.connections}
+                            label={m.connections}
+                            canRevoke={details.canRevoke}
+                        />
                     ) : (
                         <p className="text-sm text-muted-foreground">{m.none}</p>
                     )}
