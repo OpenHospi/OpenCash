@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use app::models::{CongressusSync, RelatieId, User, VerenigingId, relatie::Open};
+use app::models::{AccountId, CongressusSync, JournalLine, RelatieId, User, VerenigingId, relatie::Open};
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
@@ -142,6 +142,20 @@ async fn open(vereniging: VerenigingId) -> laravel::Result<HashMap<Option<Relati
 
 fn settled(open: &HashMap<Option<RelatieId>, Open>, relatie: Option<RelatieId>) -> bool {
     open.get(&relatie).is_none_or(|open| open.settled())
+}
+
+/// The balance of `account` over every line of `vereniging`, with or without a relatie.
+async fn balance(vereniging: VerenigingId, account: AccountId) -> laravel::Result<i64> {
+    check_now().await?;
+    vereniging
+        .scope(async || {
+            let lines = JournalLine::query()
+                .filter(JournalLine::account_id.eq(account))
+                .get()
+                .await?;
+            Ok(lines.iter().map(|line| line.amount.get()).sum())
+        })
+        .await
 }
 
 // NOTE: live read on #1120 (2026-12-20): a Mollie payment reads `payment_type` `external` on the
@@ -367,6 +381,58 @@ async fn marking_the_profile_leaves_earlier_mollie_payments_where_they_are(app: 
         "B marked first, so its payment moves"
     );
     assert!(settled(&open(b).await?, Some(theirs)));
+
+    Ok(())
+}
+
+// NOTE: owner decision of 2026-12-20 on #1171: a payment through the Congressus profile books on
+// Debiteuren only, so the move from a contribution on Debiteuren leden leaves both at zero.
+#[laravel::test(app = crate::mollie::with_mollie)]
+async fn a_paid_contribution_leaves_debiteuren_and_debiteuren_leden_at_zero(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let mine = connected(&app, a, &pen).await?;
+    connected(&app, b, &pen_b).await?;
+    for vereniging in [a, b] {
+        sync(vereniging, vec![contribution(908, None)]).await?;
+    }
+    as_user(book(&app, id_of(a, 908).await?, json!({})), a, &pen)
+        .await
+        .assert_redirect();
+    as_user(book(&app, id_of(b, 908).await?, json!({})), b, &pen_b)
+        .await
+        .assert_redirect();
+    sync(a, vec![contribution(908, Some(through_mollie(8)))]).await?;
+    let leden = account(a, "1210").await?;
+    let movement_a = movement(a, "payment", "tr_Synthetic08", 1_210, date(2026, 10, 8), None).await?;
+    confirm(
+        &app,
+        a,
+        &pen,
+        "2026-10-08",
+        json!([{ "transaction": movement_a, "account": leden }]),
+    )
+    .await
+    .assert_invalid_messages(&[("rows.0.account", "mollieCongressusDebiteuren")]);
+    confirm(
+        &app,
+        a,
+        &pen,
+        "2026-10-08",
+        json!([{ "transaction": movement_a, "account": account(a, "1200").await? }]),
+    )
+    .await
+    .assert_redirect();
+
+    assert_eq!(balance(a, account(a, "1200").await?).await?, 0);
+    assert_eq!(balance(a, leden).await?, 0);
+    assert!(settled(&open(a).await?, Some(mine)));
+    assert_eq!(
+        balance(b, account(b, "1210").await?).await?,
+        1_210,
+        "B's contribution stays open"
+    );
+    assert_eq!(balance(b, account(b, "1200").await?).await?, 0);
 
     Ok(())
 }

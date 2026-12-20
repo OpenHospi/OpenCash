@@ -1745,6 +1745,7 @@ const nl = {
         mollieHandled: 'Afgehandeld',
         mollieRemember: 'Onthouden',
         mollieFixed: 'Op de rekening van de betaling',
+        mollieCongressusFixed: 'Betaalt een Congressus-factuur',
         mollieKinds: {
             payment: 'Betaling',
             refund: 'Terugbetaling',

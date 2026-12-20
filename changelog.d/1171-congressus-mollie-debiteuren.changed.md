@@ -1,0 +1,1 @@
+- A payment through the Congressus profile in Mollie now always books on Debiteuren. Debiteuren leden is no longer offered for it, so no debiteuren account keeps a remainder after a member pays a contribution through Mollie.
