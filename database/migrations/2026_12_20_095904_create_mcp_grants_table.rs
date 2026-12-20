@@ -46,7 +46,8 @@ END $$;
 REVOKE ALL ON FUNCTION mcp_token_vereniging(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mcp_token_vereniging(bytea) TO opencash;
 
-CREATE FUNCTION mcp_end_user_grants() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION mcp_end_user_grants() RETURNS trigger
+    LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     UPDATE mcp_tokens t SET revoked_at = NEW.sessions_ended_at
       FROM mcp_grants g
