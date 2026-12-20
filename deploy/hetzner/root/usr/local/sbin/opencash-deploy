@@ -114,10 +114,9 @@ swap() {
 }
 serves() {
   local answer
-  # As nginx forwards it: in production the app answers only APP_URL's host (laravel-rust 0.4
-  # middleware.md, "Trusting hosts").
+  # As nginx forwards it: the version answers on the app's host only.
   for _ in $(seq 60); do
-    answer="$(curl -fsS --max-time 2 -H "Host: opencash.nl" -H "X-Forwarded-Proto: https" \
+    answer="$(curl -fsS --max-time 2 -H "Host: app.opencash.nl" -H "X-Forwarded-Proto: https" \
       http://127.0.0.1:8000/api/version 2>/dev/null || true)"
     [[ $answer == "{\"version\":\"$1\"}" ]] && return 0
     sleep 1

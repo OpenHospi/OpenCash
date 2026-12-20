@@ -646,7 +646,7 @@ fn apps(variant: &Variant) -> Page {
     };
     inertia::render(
         "Account/Apps",
-        props! { shell => shell(variant), connections, endpoint => "https://opencash.nl/mcp" },
+        props! { shell => shell(variant), connections, endpoint => "https://app.opencash.nl/mcp" },
     )
 }
 

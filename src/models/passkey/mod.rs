@@ -29,6 +29,7 @@ use webauthn_rs::prelude::{
 };
 use webauthn_rs_proto::ResidentKeyRequirement;
 
+use crate::config::site::Site;
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, Person, User, UserId, VerenigingId};
 
@@ -80,11 +81,18 @@ pub struct Passkey {
     pub used_at: Option<Timestamp>,
 }
 
-/// Builds the relying party of `APP_URL`: its host is the RP ID and its origin the only one allowed.
+/// Builds the relying party of `APP_URL`, the only origin allowed. The RP ID is the site's host, so
+/// one passkey serves every host under it; without a site of its own, the app's host.
+// NOTE: WebAuthn Level 3, 4 "RP ID": an RP ID may be a registrable domain suffix of the origin's host.
 #[singleton]
 async fn relying_party() -> laravel::Result<Webauthn> {
-    let origin = Url::parse(&laravel::config().app.url).map_err(|_| PasskeyError::Origin)?;
-    let id = origin.domain().ok_or(PasskeyError::Origin)?;
+    let config = laravel::config();
+    let origin = Url::parse(&config.app.url).map_err(|_| PasskeyError::Origin)?;
+    let hosts = config.section::<Site>().hosts(&config.app.url);
+    let id = match &hosts {
+        Some(hosts) => hosts.site.as_str(),
+        None => origin.domain().ok_or(PasskeyError::Origin)?,
+    };
 
     Ok(WebauthnBuilder::new(id, &origin)
         .and_then(|builder| builder.rp_name("OpenCash").build())

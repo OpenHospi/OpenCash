@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { ArrowRightIcon, MenuIcon, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
+import { HostLink, useHosts } from '@/components/host-link';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -147,16 +148,17 @@ export function SignUp({
     onNavigate?: () => void;
 }) {
     const t = useMessages();
+    const hosts = useHosts();
     if (open) {
         return (
-            <Link
-                href="/aanmelden"
+            <HostLink
+                href={`${hosts.app}/aanmelden`}
                 className={buttonVariants({ size, className: `px-4 ${className}` })}
                 onClick={onNavigate}
             >
                 {t.site.signUp}
                 <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-            </Link>
+            </HostLink>
         );
     }
     return (
@@ -218,15 +220,9 @@ function FooterColumn({ title, links }: { title: string; links: { href: string; 
             <ul className="flex flex-col gap-2">
                 {links.map(({ href, label }) => (
                     <li key={href + label}>
-                        {href.startsWith('/') ? (
-                            <Link href={href} className={`inline-block py-0.5 ${link}`}>
-                                {label}
-                            </Link>
-                        ) : (
-                            <a href={href} className={`inline-block py-0.5 ${link}`}>
-                                {label}
-                            </a>
-                        )}
+                        <HostLink href={href} className={`inline-block py-0.5 ${link}`}>
+                            {label}
+                        </HostLink>
                     </li>
                 ))}
             </ul>
@@ -252,7 +248,7 @@ function MenuLinks({
         <ul className={className}>
             {menu.map(({ href, label }) => (
                 <li key={href}>
-                    <Link
+                    <HostLink
                         href={href}
                         aria-current={path === href ? 'page' : undefined}
                         onClick={onNavigate}
@@ -262,7 +258,7 @@ function MenuLinks({
                         })}
                     >
                         {label}
-                    </Link>
+                    </HostLink>
                 </li>
             ))}
         </ul>
@@ -285,15 +281,16 @@ export function SiteLayout({
     const t = useMessages();
     const [open, setOpen] = useState(false);
     const { url } = usePage();
+    const { site, app } = useHosts();
     const path = url.split(/[?#]/)[0];
     // While the signup is open it is the one primary button, so signing in steps back.
     const signInVariant = signupsOpen ? 'outline' : 'default';
     const menu = [
-        { href: '/functies', label: t.site.nav.features },
-        { href: '/prijzen', label: t.site.nav.pricing },
-        { href: '/veiligheid', label: t.site.nav.security },
-        { href: '/over', label: t.site.nav.about },
-        { href: '/contact', label: t.site.nav.contact },
+        { href: `${site}/functies`, label: t.site.nav.features },
+        { href: `${site}/prijzen`, label: t.site.nav.pricing },
+        { href: `${site}/veiligheid`, label: t.site.nav.security },
+        { href: `${site}/over`, label: t.site.nav.about },
+        { href: `${site}/contact`, label: t.site.nav.contact },
     ];
     const identity = [
         publisher.name,
@@ -311,22 +308,22 @@ export function SiteLayout({
             </a>
             <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-3">
-                    <Link
-                        href="/"
+                    <HostLink
+                        href={`${site}/`}
                         aria-label={t.site.home}
                         className="flex items-center gap-2 rounded-md text-lg font-extrabold tracking-[-0.035em] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
                         <img src={mark} alt="" className="size-8" />
                         OpenCash
-                    </Link>
+                    </HostLink>
                     <nav aria-label={t.site.nav.label} className="hidden lg:block">
                         <MenuLinks menu={menu} path={path} className="flex gap-1" />
                     </nav>
                     <div className="hidden items-center gap-2 lg:flex">
                         <LanguageSwitch />
-                        <Link href="/sign-in" className={buttonVariants({ variant: signInVariant })}>
+                        <HostLink href={`${app}/sign-in`} className={buttonVariants({ variant: signInVariant })}>
                             {t.site.signIn}
-                        </Link>
+                        </HostLink>
                     </div>
                     <Sheet open={open} onOpenChange={setOpen}>
                         <SheetTrigger
@@ -362,13 +359,13 @@ export function SiteLayout({
                                     className="justify-center"
                                     onNavigate={() => setOpen(false)}
                                 />
-                                <Link
-                                    href="/sign-in"
+                                <HostLink
+                                    href={`${app}/sign-in`}
                                     className={buttonVariants({ variant: signInVariant })}
                                     onClick={() => setOpen(false)}
                                 >
                                     {t.site.signIn}
-                                </Link>
+                                </HostLink>
                             </SheetFooter>
                         </SheetContent>
                     </Sheet>
@@ -393,29 +390,35 @@ export function SiteLayout({
                             <FooterColumn
                                 title={t.site.footer.columns.product}
                                 links={[
-                                    { href: '/functies', label: t.site.pages.features },
-                                    { href: '/prijzen', label: t.site.pages.pricing },
-                                    { href: '/veiligheid', label: t.site.pages.security },
-                                    { href: '/sign-in', label: t.site.signIn },
+                                    { href: `${site}/functies`, label: t.site.pages.features },
+                                    { href: `${site}/prijzen`, label: t.site.pages.pricing },
+                                    { href: `${site}/veiligheid`, label: t.site.pages.security },
+                                    { href: `${app}/sign-in`, label: t.site.signIn },
                                 ]}
                             />
                             <FooterColumn
                                 title={t.site.footer.columns.organisation}
                                 links={[
-                                    { href: '/over', label: t.site.pages.about },
-                                    { href: '/contact', label: t.site.pages.contact },
+                                    { href: `${site}/over`, label: t.site.pages.about },
+                                    { href: `${site}/contact`, label: t.site.pages.contact },
                                     { href: repository, label: t.site.pages.github },
                                 ]}
                             />
                             <FooterColumn
                                 title={t.site.footer.columns.legal}
                                 links={[
-                                    { href: '/juridisch/privacyverklaring', label: t.site.pages.privacy },
-                                    { href: '/juridisch/verwerkersovereenkomst', label: t.site.pages.processing },
-                                    { href: '/juridisch/gebruiksvoorwaarden', label: t.site.pages.terms },
-                                    { href: '/juridisch/export', label: t.site.pages.export },
-                                    { href: '/juridisch/toegankelijkheid', label: t.site.pages.accessibility },
-                                    { href: '/juridisch/kwetsbaarheid-melden', label: t.site.pages.vulnerability },
+                                    { href: `${site}/juridisch/privacyverklaring`, label: t.site.pages.privacy },
+                                    {
+                                        href: `${site}/juridisch/verwerkersovereenkomst`,
+                                        label: t.site.pages.processing,
+                                    },
+                                    { href: `${site}/juridisch/gebruiksvoorwaarden`, label: t.site.pages.terms },
+                                    { href: `${site}/juridisch/export`, label: t.site.pages.export },
+                                    { href: `${site}/juridisch/toegankelijkheid`, label: t.site.pages.accessibility },
+                                    {
+                                        href: `${site}/juridisch/kwetsbaarheid-melden`,
+                                        label: t.site.pages.vulnerability,
+                                    },
                                 ]}
                             />
                             <FooterColumn

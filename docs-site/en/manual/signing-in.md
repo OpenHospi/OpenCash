@@ -3,7 +3,7 @@
 
 # Signing in
 
-You sign in at [opencash.nl/sign-in](https://opencash.nl/sign-in). There is no password: you sign in with a passkey, or through your association's own sign-in, such as Congressus, Google Workspace or Microsoft Entra ID.
+You sign in at [app.opencash.nl/sign-in](https://app.opencash.nl/sign-in). There is no password: you sign in with a passkey, or through your association's own sign-in, such as Congressus, Google Workspace or Microsoft Entra ID.
 
 ## With a passkey
 
@@ -29,7 +29,7 @@ When you have an account at more than one association under the same e-mail addr
 
 When you have lost all your passkeys, recover your account with one of your recovery codes.
 
-1. Choose **Lost your passkey?** below the sign-in screen at [opencash.nl/sign-in](https://opencash.nl/sign-in).
+1. Choose **Lost your passkey?** below the sign-in screen at [app.opencash.nl/sign-in](https://app.opencash.nl/sign-in).
 2. Enter your **E-mail address** and a **Recovery code** and choose **Continue**.
 3. Enter the **Code from the e-mail**. That code is valid for 10 minutes.
 4. Create a new passkey.

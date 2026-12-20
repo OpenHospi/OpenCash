@@ -17,6 +17,7 @@ use sentry::{ClientInitGuard, ClientOptions};
 use crate::config::admin::AdminDashboard;
 use crate::config::proxies::TrustedProxies;
 use crate::config::services::{ClamdSocket, OpenBao};
+use crate::config::site::{Hosts, Site};
 use crate::http::middleware::{
     ContentSecurityPolicy, HandleInertiaRequests, keep_admin_apart, read_uploads, scope_to_vereniging,
 };
@@ -44,6 +45,13 @@ pub fn configure() -> ApplicationBuilder {
                 "APP_CIPHER must be AES-256-GCM"
             );
             config.app.cipher = Cipher::Aes256Gcm;
+            // NOTE: ASVS 5.0 3.3.1 and 3.3.3: over https the session cookie carries the `__Host-`
+            // prefix, so the browser holds it Secure, at Path=/ and to its own host only.
+            if config.app.url.starts_with("https://") {
+                config.session.cookie = format!("__Host-{}", config.session.cookie);
+                config.session.secure = Some(true);
+                config.session.path = "/".to_owned();
+            }
             if let Some(address) = env.get::<String>("OPENBAO_ADDR") {
                 assert!(
                     OpenBao::reachable_safely(&address, &config.app.env),
@@ -112,12 +120,44 @@ pub fn configure() -> ApplicationBuilder {
                     });
                 }
             }
-            routing
-                .web(routes::web::routes)
-                .api(routes::api::routes)
-                .channels(routes::channels::routes)
-                .routes(routes::oauth::routes)
-                .health("/up");
+            // NOTE: owner, 2026-12-20 (#1243): the site and the vereniging's app each answer on their
+            // own host only, so the app's session cookie and headers stay on the app's origin.
+            match config.section::<Site>().hosts(&config.app.url) {
+                Some(Hosts { site, app }) => {
+                    let (web, api, oauth) = (app.clone(), app.clone(), app);
+                    routing
+                        .web(move |route| {
+                            route.domain(&site).group(|route| {
+                                routes::web::shared(route);
+                                routes::web::site(route);
+                            });
+                            route.domain(&web).group(|route| {
+                                routes::web::shared(route);
+                                routes::web::app(route);
+                                route.redirect("/", "/sign-in");
+                            });
+                            routes::web::fallback(route);
+                        })
+                        .api(move |route| route.domain(&api).group(routes::api::routes))
+                        .routes(move |route| route.domain(&oauth).group(routes::oauth::routes));
+                }
+                None => {
+                    assert!(
+                        matches!(config.app.env, Environment::Local | Environment::Testing),
+                        "SITE_URL must name the public site, on a host other than APP_URL's, outside APP_ENV=local"
+                    );
+                    routing
+                        .web(|route| {
+                            routes::web::shared(route);
+                            routes::web::site(route);
+                            routes::web::app(route);
+                            routes::web::fallback(route);
+                        })
+                        .api(routes::api::routes)
+                        .routes(routes::oauth::routes);
+                }
+            }
+            routing.channels(routes::channels::routes).health("/up");
             if config.app.env.is_local() {
                 routing.web(routes::fixtures::routes);
             }
@@ -145,6 +185,12 @@ pub fn configure() -> ApplicationBuilder {
                 "TRUSTED_PROXIES must name the proxy's addresses, never *"
             );
             middleware.trust_proxies(proxies);
+            // NOTE: laravel-rust 0.4 middleware.md, "Trusting hosts": production answers only
+            // `APP_URL`'s host and its subdomains, so the site's and the dashboard's hosts are named.
+            if let Some(Hosts { site, app }) = config.section::<Site>().hosts(&config.app.url) {
+                let admin = config.section::<AdminDashboard>().host().map(str::to_owned);
+                middleware.trust_hosts([site, app].into_iter().chain(admin));
+            }
             middleware.append(ContentSecurityPolicy {
                 header: if config.app.debug {
                     "content-security-policy-report-only"
