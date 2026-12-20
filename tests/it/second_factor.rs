@@ -141,6 +141,8 @@ fn open_pages() -> BTreeSet<String> {
         // The public site, the same for everyone.
         "/",
         "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-protected-resource",
+        "/.well-known/oauth-protected-resource/mcp",
         "/.well-known/security.txt",
         "/api/version",
         "/contact",
