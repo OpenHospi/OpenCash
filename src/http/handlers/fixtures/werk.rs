@@ -246,6 +246,7 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
             boekjaar => json!({ "id": 3, "label": "2026-2027", "date": "2026-09-01" }),
             entry => posted.then(|| json!({ "id": 1, "number": "2026-0001" })),
             canEnter => entering,
+            canImportXaf => entering,
             xaf => Value::Null,
             canAddDocument => posted && writes(&variant.role),
             documents => json!([]),

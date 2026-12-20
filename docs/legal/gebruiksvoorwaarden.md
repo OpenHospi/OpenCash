@@ -36,7 +36,7 @@ OpenCash is gratis. Er is geen abonnement, geen betaalde versie en geen proefper
 3. Probeer niet in OpenCash in te breken, bij gegevens van een andere vereniging te komen of de dienst te verstoren. Vind je een zwakke plek, meld die dan via [Kwetsbaarheid melden](/juridisch/kwetsbaarheid-melden).
 4. Ieder gebruikt een eigen account en houdt de eigen passkey voor zich. Het bestuur trekt de toegang in van wie stopt (verwerkersovereenkomst artikel 4 lid 3).
 5. OpenCash bewaart de documenten van jullie administratie, zoals bonnen, facturen, afschriften en contracten. Het is geen opslag voor andere bestanden. Zien wij duidelijk misbruik, dan nemen wij eerst contact op met het bestuur. Pas daarna mogen wij weghalen wat niet bij de administratie hoort. Geboekte administratie en de documenten waar die op steunt, halen wij nooit weg.
-6. Houden jullie je hier niet aan, dan mogen wij de dienst beperken of beëindigen zoals de verwerkersovereenkomst zegt (artikel 15 lid 7 en 8).
+6. Houden jullie je hier niet aan, dan mogen wij de dienst beperken of beëindigen zoals de verwerkersovereenkomst zegt (artikel 15 lid 7, 8 en 9).
 
 ## 6. De software
 

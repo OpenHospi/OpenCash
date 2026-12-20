@@ -199,6 +199,17 @@ pub(crate) async fn stored(disk: &FakeDisk) -> laravel::Result<Vec<Vec<u8>>> {
     Ok(files)
 }
 
+/// The bytes the stored files of `document` take on the fake disk.
+pub(crate) async fn stored_size(disk: &FakeDisk, document: &Document) -> laravel::Result<i64> {
+    let directory = format!("documents/{}/{}", document.vereniging_id, document.id);
+    let paths: Vec<String> = disk.all_files(&directory).try_collect().await?;
+    let mut size = 0;
+    for path in paths {
+        size += disk.get_with_limit(&path, 32 * 1024 * 1024).await?.len();
+    }
+    Ok(i64::try_from(size)?)
+}
+
 /// Whether `haystack` holds any 16 bytes in a row of the start of `plaintext`.
 fn holds(haystack: &[u8], plaintext: &[u8]) -> bool {
     plaintext

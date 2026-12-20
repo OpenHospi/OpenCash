@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use super::bank_import::{imported, lines, number};
 use super::database::check_now;
 use super::declaraties::{DECLARATIES, last, post, submit};
-use super::documents::{form_pdf, long_pdf, pdf, photo, session};
+use super::documents::{form_pdf, long_pdf, pdf, photo, session, stored_size};
 use super::roles::Cast;
 
 async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> {
@@ -326,7 +326,7 @@ async fn the_database_refuses_any_other_change_to_a_posted_entry(app: Applicatio
 // goes; the page stays as a blank page of its size, in the preview and in the PDF as it came.
 #[laravel::test]
 async fn a_page_of_a_pdf_and_a_photo_becomes_blank(app: Application) -> laravel::Result<()> {
-    storage::fake("local")?;
+    let disk = storage::fake("local")?;
     let cast = Cast::new(&app, "A").await?;
     let a = cast.id;
     let posted = entry(&cast).await?;
@@ -354,6 +354,20 @@ async fn a_page_of_a_pdf_and_a_photo_becomes_blank(app: Application) -> laravel:
             after.pixels().all(|pixel| pixel.0.iter().all(|&value| value > 240)),
             "the page is blank"
         );
+        // NOTE: #1165: the stored size follows the files, so the admin's overview matches the disk.
+        let kept = a
+            .scope(async || {
+                Document::query()
+                    .filter(Document::id.eq(document.id))
+                    .first_or_fail()
+                    .await
+            })
+            .await?;
+        assert_ne!(
+            kept.stored_bytes, document.stored_bytes,
+            "the blank page changed the size"
+        );
+        assert_eq!(kept.stored_bytes, stored_size(&disk, document).await?);
     }
     let (original, kind) = a.scope(async || pdf_document.original().await).await?;
     assert_eq!(kind, app::models::FileKind::Pdf);

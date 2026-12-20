@@ -12,6 +12,7 @@ mod notices;
 mod review;
 mod sign_in;
 mod signups;
+mod storage;
 
 use app::config::database::ADMIN_CONNECTION;
 use app::models::{
