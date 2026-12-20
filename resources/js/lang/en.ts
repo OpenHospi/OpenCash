@@ -1822,6 +1822,10 @@ const en: Messages = {
         pontoSkipped: (lines: number, date: string) =>
             `${lines} ${lines === 1 ? 'line' : 'lines'} skipped: from ${date} Ponto reads this account.`,
         caption: 'Bank lines to process',
+        lines: 'Bank lines',
+        allAccounts: 'All accounts',
+        nothingWaiting: 'Nothing to process.',
+        process: 'Process',
         counterparty: 'Counterparty',
         proposal: 'Proposal',
         noProposal: 'No proposal',

@@ -39,6 +39,8 @@ pub struct Variant {
     subkostenplaatsen: String,
     /// The outcome of the last check of a KvK extract on a pending overview, such as `altered`.
     kvk: Option<Outcome>,
+    /// The bank account whose lines alone Te verwerken shows.
+    rekening: Option<u32>,
 }
 
 /// Whether the role reads the whole ledger: the penningmeester, the aspirant-penningmeester, the

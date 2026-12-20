@@ -16,7 +16,7 @@ use super::{
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger, and the
 /// Congressus sale invoices that wait as proposals; with `?state=bankwijziging` a booked line the
 /// bank changed afterwards, with `?state=valuta` a line in another currency, and `?banner=ponto-verlopen` and `?banner=ponto-onbereikbaar` with
-/// reading through Ponto stopped.
+/// reading through Ponto stopped; `?rekening=1` or `2` shows one bank account's lines.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let mut ledger = accounts(4)?;
     for account in &mut ledger {
@@ -78,7 +78,8 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
                 { "id": 2, "name": "Bank Almanakcommissie", "bankCode": "TEST", "iban": "NL61 TEST 0001 2345 67", "open": 0,
                   "figures": { "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0, "gap": false, "ponto": false } },
             ]),
-            lines => bank_lines(&ledger, &variant),
+            rekening => variant.rekening,
+            lines => if variant.rekening == Some(2) { json!([]) } else { json!(bank_lines(&ledger, &variant)) },
             "foreignLines" => if variant.state == "valuta" {
                 json!([{ "id": 41, "account": "Bank", "date": "2026-09-14", "counterparty": "Synthetic Print Ltd",
                          "iban": "GB-SYNTH-0042", "description": "Invoice 77 posters", "currency": "GBP", "amount": "-149.5" }])
@@ -156,6 +157,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             "mollieInvoices" => mollie_invoices,
             "mollieRefused" => mollie_refused,
             "automaticStill" => (variant.state == "stilgezet").then_some("Sam de Penningmeester"),
+            rekening => Value::Null,
             accounts => json!([
                 { "id": 1, "name": "Bank", "bankCode": "RABO", "iban": "NL05 TEST 0417 1643 00", "open": 1,
                   "figures": { "statement": "2026-10-05", "bank": 1234567, "ledger": 1234567, "difference": 0, "gap": false, "ponto": false } },

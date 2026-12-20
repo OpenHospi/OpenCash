@@ -1831,6 +1831,10 @@ const nl = {
         pontoSkipped: (lines: number, date: string) =>
             `${lines} ${lines === 1 ? 'regel' : 'regels'} overgeslagen: vanaf ${date} leest Ponto deze rekening in.`,
         caption: 'Bankregels te verwerken',
+        lines: 'Bankregels',
+        allAccounts: 'Alle rekeningen',
+        nothingWaiting: 'Niets te verwerken.',
+        process: 'Verwerken',
         counterparty: 'Tegenpartij',
         proposal: 'Voorstel',
         noProposal: 'Geen voorstel',

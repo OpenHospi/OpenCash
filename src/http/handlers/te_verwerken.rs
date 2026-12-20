@@ -29,8 +29,23 @@ use crate::rules::{BtwTarief, BtwTariefKind};
 // NOTE: RGS 3.9: BVorTusTovTvp (1106020) holds the items that cannot be placed yet.
 pub const NOG_TE_VERWERKEN: &str = "BVorTusTovTvp";
 
-/// Shows every bank account with its last statement and the waiting lines with their proposals.
-pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
+/// Picks the bank account whose lines alone are shown.
+#[laravel::query]
+pub struct TeVerwerkenQuery {
+    rekening: Option<BankAccountId>,
+}
+
+/// Shows every bank account with its last statement and the waiting lines with their proposals,
+/// of one account when `?rekening=` names it.
+///
+/// # Errors
+///
+/// Returns a `404` when `?rekening=` names no bank account of the vereniging.
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<TeVerwerkenQuery>,
+    request: Request,
+) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
     let english = matches!(Locale::of(&request), Locale::En);
@@ -107,6 +122,14 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         }));
         names.insert(bank.id, label);
     }
+    let rekening = query.rekening;
+    if rekening.is_some_and(|rekening| !names.contains_key(&rekening)) {
+        return Err(laravel::abort(404));
+    }
+    let shown: Vec<BankLine> = waiting
+        .into_iter()
+        .filter(|line| rekening.is_none_or(|rekening| line.bank_account_id == rekening))
+        .collect();
     let can_book = user.can(LedgerPolicy::configure, ()).await?;
     let mut due = Vec::new();
     if can_book {
@@ -150,9 +173,10 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             mollieRefused => mollie_refused,
             automaticStill => automatic_still,
             accounts,
-            lines => lines(vereniging, &waiting, &names).await?,
-            foreignLines => foreign_lines(vereniging, &names).await?,
-            changedByBank => changed_by_bank(vereniging, &names).await?,
+            rekening,
+            lines => lines(vereniging, &shown, &names).await?,
+            foreignLines => foreign_lines(vereniging, rekening, &names).await?,
+            changedByBank => changed_by_bank(vereniging, rekening, &names).await?,
             parked => parked(vereniging).await?,
             invoices => InvoiceProposal::waiting(vereniging).await?,
             receivables => receivables(vereniging).await?,
@@ -280,13 +304,18 @@ pub async fn lines(
 }
 
 /// Describes each waiting line in another currency: its bank account, date, counterparty, texts,
-/// currency and the amount in it as an exact decimal.
+/// currency and the amount in it as an exact decimal; of `rekening` alone when it is given.
 async fn foreign_lines(
     vereniging: VerenigingId,
+    rekening: Option<BankAccountId>,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
     let mut lines = Vec::new();
-    for line in ForeignLine::waiting(vereniging).await? {
+    for line in ForeignLine::waiting(vereniging)
+        .await?
+        .into_iter()
+        .filter(|line| rekening.is_none_or(|rekening| line.bank_account_id == rekening))
+    {
         let details = line.decrypt_details().await?;
         let account = details
             .account
@@ -309,9 +338,10 @@ async fn foreign_lines(
 
 /// Describes each booked line the bank changed afterwards, with each part it changed as the line
 /// has it and as the bank now gives it, and the entry it got, for the penningmeester to correct
-/// with a new entry where needed.
+/// with a new entry where needed; of `rekening` alone when it is given.
 async fn changed_by_bank(
     vereniging: VerenigingId,
+    rekening: Option<BankAccountId>,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
     let party = |details: &LineDetails| {
@@ -322,7 +352,11 @@ async fn changed_by_bank(
         (!parts.is_empty()).then(|| parts.join(" · "))
     };
     let mut lines = Vec::new();
-    for line in BankLine::changed_by_bank(vereniging).await? {
+    for line in BankLine::changed_by_bank(vereniging)
+        .await?
+        .into_iter()
+        .filter(|line| rekening.is_none_or(|rekening| line.bank_account_id == rekening))
+    {
         let Some(bank) = line.bank_values().await? else {
             continue;
         };
