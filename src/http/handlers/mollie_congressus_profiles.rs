@@ -5,6 +5,7 @@
 //! (docs/ARCHITECTURE.md 5.1).
 
 use laravel::auth::Authenticated;
+use laravel::db;
 use laravel::http::RequestId;
 use laravel::prelude::*;
 
@@ -18,7 +19,8 @@ pub async fn store(
     request_id: RequestId,
     Valid(form): Valid<MollieCongressusProfile>,
 ) -> laravel::Result<Redirect> {
-    MollieConnection::choose_congressus_profile(&user, form, &request_id.to_string()).await?;
+    let source = request_id.to_string();
+    db::transaction(async |_| MollieConnection::choose_congressus_profile(&user, form, &source).await).await?;
 
     Ok(redirect!(integrations::show, Integration::Mollie.slug()))
 }
