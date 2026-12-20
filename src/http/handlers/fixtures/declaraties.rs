@@ -14,7 +14,8 @@ use super::{
 };
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger, and the
-/// Congressus sale invoices that wait as proposals.
+/// Congressus sale invoices that wait as proposals; with `?state=bankwijziging` a booked line the
+/// bank changed afterwards.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let mut ledger = accounts(4)?;
     for account in &mut ledger {
@@ -78,6 +79,13 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
             ]),
             lines => bank_lines(&ledger, &variant),
             parked => 0,
+            "changedByBank" => if variant.state == "bankwijziging" {
+                json!([{ "id": 31, "account": "Bank", "date": "2026-09-12", "counterparty": "Drukkerij Synthetisch",
+                         "description": "Factuur 2026-118", "cents": -18_150, "changes": ["amount", "description"],
+                         "entry": 21 }])
+            } else {
+                json!([])
+            },
             invoices,
             receivables => json!({ "ledger": 13210, "congressus": 10210 }),
             "ledgerAccounts" => ledger,
@@ -147,6 +155,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 "recurring": null, "congressus": null, "tarieven": { "hoog": 21, "laag": 9 }, "possibleDuplicate": false,
             }]),
             parked => 0,
+            "changedByBank" => json!([]),
             invoices => json!([]),
             receivables => Value::Null,
             ledgerAccounts => ledger,

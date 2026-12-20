@@ -1564,6 +1564,11 @@ const nl = {
         formats: { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' },
     },
     teVerwerken: {
+        changedByBank: 'Gewijzigd door de bank',
+        bankChanged: (parts: string[]) => `De bank heeft deze regel gewijzigd na verwerking: ${parts.join(', ')}`,
+        bankChanges: { date: 'datum', amount: 'bedrag', counterparty: 'tegenpartij', description: 'omschrijving' },
+        entry: 'Boeking',
+        seen: 'Gezien',
         newRelatie: (name: string) => `Nieuwe relatie: ${name}`,
         mollie: 'Mollie',
         mollieCount: (count: number) => (count === 1 ? '1 regel' : `${count} regels`),

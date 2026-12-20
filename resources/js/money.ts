@@ -46,6 +46,16 @@ export function parseCents(text: string, locale: string, signed = false): number
 }
 
 /**
+ * Reads a number of hours as the locale writes it, by the same rules as an amount ("1.000,5" and
+ * "12.5" in Dutch), and returns it in whole minutes, a half minute up; null when the text is no number.
+ */
+export function parseMinutes(text: string, locale: string): number | null {
+    const hundredths = parseCents(text, locale);
+
+    return hundredths === null ? null : Math.round((hundredths * 3) / 5);
+}
+
+/**
  * Returns whether the text typed in an amount field may stand: only digits, the two separators and,
  * when `signed`, a leading minus, and at most two digits after the decimal separator.
  */

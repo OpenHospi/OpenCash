@@ -1,0 +1,46 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Issues OpenBao's certificate for its private address 10.0.0.3 (and 127.0.0.1,
+# for the restore test's throwaway OpenBao) under a CA only this server holds,
+# and renews it within 30 days of its end. The app server trusts the CA, so the
+# CA may only sign those two addresses and the name openbao.invalid, which
+# nobody can register (RFC 5280 4.2.1.10, RFC 6761 6.4): its key cannot vouch
+# for any other host the app talks to. ECDSA P-256: OpenSSL 3.5 and the app's
+# rustls verify no ML-DSA certificate; the key exchange is the hybrid one.
+set -euo pipefail
+umask 077
+ca=/etc/opencash/openbao-ca
+trust=/usr/local/share/ca-certificates/opencash-openbao-ca.crt
+tls=/etc/openbao/tls
+install -d -m 700 "$ca"
+if [[ ! -s $ca/ca.key ]]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+    -subj "/CN=OpenCash OpenBao CA" -keyout "$ca/ca.key" -out "$ca/ca.crt" \
+    -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" \
+    -addext "nameConstraints=critical,permitted;IP:10.0.0.3/255.255.255.255,permitted;IP:127.0.0.1/255.255.255.255,permitted;DNS:openbao.invalid" \
+    2>/dev/null
+  install -m 644 "$ca/ca.crt" "$trust"
+  update-ca-certificates >/dev/null
+fi
+if [[ -s $tls/server.crt ]] && openssl x509 -checkend 2592000 -noout -in "$tls/server.crt" >/dev/null; then
+  exit 0
+fi
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+install -d -m 700 -o openbao -g openbao "$tls"
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+  -subj "/CN=openbao.invalid" -keyout "$tmp/server.key" -out "$tmp/server.csr" 2>/dev/null
+printf '%s\n' "subjectAltName=IP:10.0.0.3,IP:127.0.0.1" \
+  "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" \
+  "extendedKeyUsage=serverAuth" >"$tmp/server.ext"
+openssl x509 -req -in "$tmp/server.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" \
+  -CAcreateserial -CAserial "$ca/ca.srl" -days 397 -extfile "$tmp/server.ext" \
+  -out "$tmp/server.crt" 2>/dev/null
+install -m 600 -o openbao -g openbao "$tmp/server.key" "$tls/server.key"
+install -m 644 -o openbao -g openbao "$tmp/server.crt" "$tls/server.crt"
+# OpenBao reads its listener's certificate again on SIGHUP, which the reload sends.
+if systemctl is-active --quiet openbao; then
+  systemctl reload openbao
+fi

@@ -1,0 +1,7 @@
+[Unit]
+Description=Start a backup when the database holds a vereniging the last backup does not
+After=postgresql.service
+OnFailure=alert@%n.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/opencash-backup-new-key

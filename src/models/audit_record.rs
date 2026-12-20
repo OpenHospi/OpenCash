@@ -152,6 +152,12 @@ pub enum AuditAction {
     BankLineDuplicateConfirmed,
     /// The penningmeester kept a possible duplicate as a line of its own; the subject is the line.
     BankLineDuplicateKept,
+    /// A waiting line read through Ponto took the values the bank corrected; the subject is the line.
+    BankLineCorrectedByBank,
+    /// A read through Ponto noted what the bank changed in a booked line; the subject is the line.
+    BankLineChangedByBank,
+    /// The penningmeester saw what the bank changed in a booked line; the subject is the line.
+    BankLineBankChangesSeen,
     /// A member submitted a declaratie; the subject is the declaratie.
     DeclaratieSubmitted,
     /// The penningmeester approved and booked a declaratie; the subject is the declaratie.

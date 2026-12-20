@@ -1,5 +1,5 @@
 [Unit]
-Description=Renew the localhost certificates every week
+Description=Renew the localhost certificate every week
 [Timer]
 OnCalendar=weekly
 Persistent=true

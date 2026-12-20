@@ -20,7 +20,7 @@ fail() {
   exit 1
 }
 ((EUID == 0)) || fail "run it with sudo"
-[[ -t 0 ]] || fail "run it in a terminal: ssh -t opencash sudo opencash-bao-root"
+[[ -t 0 ]] || fail "run it in a terminal: ssh -t opencash-openbao sudo opencash-bao-root"
 # shellcheck source=/dev/null
 source /etc/profile.d/openbao.sh
 conf=/etc/openbao/openbao.hcl

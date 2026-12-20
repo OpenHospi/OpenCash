@@ -1,0 +1,37 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Takes the three OpenBao tokens that opencash-bao-init wrote on the OpenBao
+# server from stdin and puts each in the one file that reads it: the app's in
+# app.env, the backup's in backup/backup.env, the deletion's in
+# key-deletion.env. It prints the names it set, never a value.
+# Usage: ssh opencash-openbao sudo cat /root/opencash-tokens.env | ssh opencash sudo opencash-bao-tokens
+set -euo pipefail
+fail() {
+  echo "opencash-bao-tokens: $*" >&2
+  exit 1
+}
+((EUID == 0)) || fail "run it with sudo"
+declare -A file=(
+  [OPENBAO_TOKEN]=/etc/opencash/app.env
+  [BAO_TOKEN]=/etc/opencash/backup/backup.env
+  [OPENBAO_DELETION_TOKEN]=/etc/opencash/key-deletion.env
+)
+declare -A token=()
+while IFS='=' read -r name value; do
+  [[ -n ${file[$name]:-} ]] || fail "an unknown line: ${name:0:40}"
+  [[ $value =~ ^[A-Za-z0-9._-]{20,200}$ ]] || fail "$name is not a token"
+  token[$name]="$value"
+done
+((${#token[@]} == ${#file[@]})) || fail "stdin holds ${#token[@]} of the ${#file[@]} tokens"
+for name in "${!file[@]}"; do
+  grep -q "^$name=" "${file[$name]}" || fail "${file[$name]} has no $name line"
+done
+umask 077
+for name in "${!file[@]}"; do
+  # The token goes through the environment, never into a process's arguments; writing over the
+  # file keeps its owner and mode.
+  updated="$(T="${token[$name]}" awk -v name="$name" 'index($0, name "=") == 1 { print name "=" ENVIRON["T"]; next } { print }' "${file[$name]}")"
+  printf '%s\n' "$updated" >"${file[$name]}"
+  echo "opencash-bao-tokens: $name set in ${file[$name]}"
+done
