@@ -369,7 +369,10 @@ export default defineConfig({
                 },
                 outline: { label: 'Op deze pagina', level: [2, 3] },
                 docFooter: { prev: 'Vorige', next: 'Volgende' },
-                editLink: { pattern: ({ filePath }) => `https://github.com/OpenHospi/OpenCash/edit/main/${filePath}`, text: 'Verbeter deze pagina op GitHub' },
+                editLink: {
+                    pattern: ({ filePath }) => `https://github.com/OpenHospi/OpenCash/edit/main/${filePath}`,
+                    text: 'Verbeter deze pagina op GitHub',
+                },
                 lastUpdated: { text: 'Bijgewerkt op' },
                 darkModeSwitchLabel: 'Weergave',
                 lightModeSwitchTitle: 'Licht',
@@ -399,7 +402,10 @@ export default defineConfig({
                 sidebar: { '/en/manual/': manual },
                 outline: { label: 'On this page', level: [2, 3] },
                 footer: { message: 'OpenCash is free and open source under the MIT licence.' },
-                editLink: { pattern: ({ filePath }) => `https://github.com/OpenHospi/OpenCash/edit/main/${filePath}`, text: 'Improve this page on GitHub' },
+                editLink: {
+                    pattern: ({ filePath }) => `https://github.com/OpenHospi/OpenCash/edit/main/${filePath}`,
+                    text: 'Improve this page on GitHub',
+                },
                 lastUpdated: { text: 'Updated on' },
                 notFound: {
                     title: 'Page not found',
