@@ -19,7 +19,7 @@ const github = 'https://github.com/OpenHospi/OpenCash';
  * written in. Every other file of the repository stays out of the site, docs/specs/ included.
  */
 const technical: { file: string; title: string; lang: 'nl' | 'en'; concept?: boolean }[] = [
-    { file: 'docs/ARCHITECTURE.md', title: 'Architectuur (concept v0)', lang: 'nl' },
+    { file: 'docs/ARCHITECTURE.md', title: 'Architecture (draft)', lang: 'en' },
     { file: 'docs/rules-as-code.md', title: 'Rules as code', lang: 'en' },
     { file: 'docs/operations/database.md', title: 'PostgreSQL', lang: 'en' },
     { file: 'docs/operations/openbao.md', title: 'OpenBao', lang: 'en' },
