@@ -47,8 +47,7 @@ test('the penningmeester turns subkostenplaatsen on and adds, renames and deacti
     await expect(page.getByRole('rowheader', { name: 'Borrel kerst' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Acties voor Borrel kerst' }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Actief' }).click();
-    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', { name: 'Deactiveren' }).click();
     await expect(page.getByRole('rowheader', { name: 'Borrel kerst Inactief' })).toBeVisible();
     await expectNoAxeViolations(page);
 });

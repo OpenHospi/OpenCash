@@ -368,7 +368,7 @@ test('the kostenplaatsen list their numbers as text and change them through the 
     await expect(page.getByRole('menuitem', { name: 'Hernoemen' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('menuitem', { name: 'Nummer wijzigen' })).toBeFocused();
-    await expect(page.getByRole('menuitemcheckbox', { name: 'Actief' })).toBeChecked();
+    await expect(page.getByRole('menuitem', { name: 'Deactiveren' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: /^Verwijderen/ })).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Nummer van Borrel wijzigen' });
@@ -381,7 +381,7 @@ test('the kostenplaatsen list their numbers as text and change them through the 
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(menu).toBeFocused();
     await page.getByRole('button', { name: 'Acties voor Algemeen' }).click();
-    await expect(page.getByRole('menuitemcheckbox', { name: 'Actief' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('menuitem', { name: 'Deactiveren' })).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await page.getByRole('combobox', { name: 'Tonen' }).click();
