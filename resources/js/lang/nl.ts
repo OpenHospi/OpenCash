@@ -508,6 +508,9 @@ const nl = {
         bankUnreadable: 'Dit is geen camt.053-afschrift dat OpenCash kan lezen.',
         xafKind: 'Kies een XAF-bestand (.xaf of .xml).',
         xafSize: 'Een XAF-bestand is hoogstens 32 MB.',
+        xafParts: 'Kies één XAF-bestand, of het eerste bestand met al zijn vervolgbestanden.',
+        xafPartMissing: (number: string) => `Vervolgbestand ${number} ontbreekt.`,
+        xafPartTwice: (number: string) => `Vervolgbestand ${number} is twee keer gekozen.`,
         xafInvalid: (place: string) => {
             const [line, path] = place.split(/:(.*)/s);
             return `Dit is geen geldig XAF-bestand: regel ${line}, ${path || 'het bestand'}.`;

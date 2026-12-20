@@ -137,4 +137,5 @@ mod vrijwilligersregeling;
 mod xaf_import;
 mod xaf_relaties;
 mod xaf_retention;
+mod xaf_split;
 mod year_end;
