@@ -59,6 +59,24 @@ pub struct BankLine {
     pub possible_duplicate_of: Option<BankLineId>,
     /// The penningmeester's decision on a possible duplicate.
     pub duplicate: Option<Duplicate>,
+    /// What the bank changed in a booked line read through Ponto, which keeps its own values.
+    #[default]
+    pub bank_changes: Option<db::Json<Vec<BankChange>>>,
+    /// Whether the penningmeester saw [`BankLine::bank_changes`].
+    #[default]
+    pub bank_changes_seen: bool,
+}
+
+/// A part of a bank line the bank changed after OpenCash read it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BankChange {
+    Date,
+    Amount,
+    /// The counterparty's name or IBAN.
+    Counterparty,
+    /// The texts, the transaction code or the payment references.
+    Description,
 }
 
 /// What the penningmeester decided about a possible duplicate.
@@ -72,7 +90,7 @@ pub enum Duplicate {
 }
 
 /// What a bank line says beyond its date and amount, kept encrypted as one record.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LineDetails {
     /// The line key as `LineKey::to_stored` writes it, so its blind index can be rebuilt.
     pub key: String,
@@ -537,6 +555,139 @@ impl BankLine {
         };
 
         AuditRecord::write(Some(actor.id), action, id.into(), Some(source)).await
+    }
+
+    /// Takes the values Ponto now gives for this line, read before: a waiting line takes them, with
+    /// an audit record; a booked line keeps its own and notes which parts the bank changed. Returns
+    /// whether the line changed, so a read of the same values changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] and the database's error.
+    // NOTE: Ponto Connect v2 API reference, "List Transactions": a transaction keeps its id and
+    // shows its values as last synchronized (`updatedAt`); BW 2:10 lid 1: a booked line stays as
+    // it was booked, and the penningmeester corrects with a new entry.
+    pub(super) async fn take_bank_values(
+        mut self,
+        booked_on: Date,
+        cents: Cents,
+        details: LineDetails,
+        source: &str,
+    ) -> laravel::Result<bool> {
+        let stored = self.decrypt_details().await?;
+        let changed = [
+            (self.booked_on != booked_on, BankChange::Date),
+            (self.cents != cents, BankChange::Amount),
+            (
+                (&stored.counterparty, &stored.iban) != (&details.counterparty, &details.iban),
+                BankChange::Counterparty,
+            ),
+            (
+                (
+                    &stored.description,
+                    &stored.code,
+                    &stored.references,
+                    stored.reversal,
+                    &stored.return_reason,
+                ) != (
+                    &details.description,
+                    &details.code,
+                    &details.references,
+                    details.reversal,
+                    &details.return_reason,
+                ),
+                BankChange::Description,
+            ),
+        ];
+        let changes: Vec<BankChange> = changed
+            .into_iter()
+            .filter_map(|(changed, part)| changed.then_some(part))
+            .collect();
+        let id = self.id;
+        let vereniging = self.vereniging_id;
+
+        if self.journal_entry_id.is_none() {
+            if changes.is_empty() {
+                return Ok(false);
+            }
+            let counterparty_index = match &details.iban {
+                Some(iban) => Some(Self::index_of_counterparty(vereniging, iban).await?),
+                None => None,
+            };
+            let sealed = details.seal(vereniging, id).await?;
+            update!(self {
+                booked_on,
+                cents,
+                details: sealed,
+                counterparty_index,
+            })
+            .await?;
+            AuditRecord::write(None, AuditAction::BankLineCorrectedByBank, id.into(), Some(source)).await?;
+            return Ok(true);
+        }
+        let noted = (!changes.is_empty()).then_some(changes);
+        if self.bank_changes.as_ref().map(|json| &json.0) == noted.as_ref() {
+            return Ok(false);
+        }
+        update!(self {
+            bank_changes: noted.map(db::Json),
+            bank_changes_seen: false,
+        })
+        .await?;
+        AuditRecord::write(None, AuditAction::BankLineChangedByBank, id.into(), Some(source)).await?;
+
+        Ok(true)
+    }
+
+    /// Lists the booked lines of `vereniging` whose changes by the bank the penningmeester has not
+    /// seen, by date.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn changed_by_bank(vereniging: VerenigingId) -> laravel::Result<Vec<Self>> {
+        Self::query()
+            .filter(
+                Self::vereniging_id.eq(vereniging)
+                    & Self::bank_changes.is_not_null()
+                    & Self::bank_changes_seen.eq(false),
+            )
+            .order_by(Self::booked_on)
+            .order_by(Self::id)
+            .get()
+            .await
+    }
+
+    /// Marks what the bank changed in booked line `id` as seen by `actor`, the penningmeester.
+    ///
+    /// # Errors
+    ///
+    /// Aborts with 403 for another role and 404 for a line with nothing to see, and returns the
+    /// database's error.
+    pub async fn see_bank_changes(actor: &User, source: &str, id: BankLineId) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let mut line = Self::query()
+            .filter(
+                Self::vereniging_id.eq(actor.vereniging_id)
+                    & Self::id.eq(id)
+                    & Self::bank_changes.is_not_null()
+                    & Self::bank_changes_seen.eq(false),
+            )
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        update!(line {
+            bank_changes_seen: true
+        })
+        .await?;
+
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::BankLineBankChangesSeen,
+            id.into(),
+            Some(source),
+        )
+        .await
     }
 
     /// Returns the blind index of a line key under the vereniging's current key.
