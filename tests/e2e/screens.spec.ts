@@ -354,7 +354,8 @@ for (const width of [390, 320]) {
                 const box = await control.evaluate((input) => {
                     let cell: Element = input;
                     while (cell.parentElement && !cell.parentElement.matches('fieldset[id]')) cell = cell.parentElement;
-                    return cell.getBoundingClientRect().toJSON() as DOMRect;
+                    const { y, height, width } = cell.getBoundingClientRect();
+                    return { y, height, width };
                 });
                 boxes.push({ field, ...box });
                 // The value is never cut off.
