@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { InboxIcon, MessageCircleQuestionIcon, MessageSquareReplyIcon, ZapIcon } from 'lucide-react';
 
 import type { AdminPerson } from '@/components/admin-sidebar';
 import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { useFormat, useMessages } from '@/lang';
@@ -18,12 +19,13 @@ interface Props {
     pendingCount: number;
     logoCount: number;
     pending: AdminVereniging[];
+    signupsOpen: boolean;
     /** The state of the last question of each signup, by the vereniging's id. */
     questions: Partial<Record<string, 'open' | 'answered'>>;
 }
 
-/** The review queue: the fast lane first, then the oldest signup, with metadata only. */
-export default function Aanmeldingen({ base, admin, pendingCount, logoCount, pending, questions }: Props) {
+/** The switch of the signup, then the review queue: the fast lane first, then the oldest signup, with metadata only. */
+export default function Aanmeldingen({ base, admin, pendingCount, logoCount, pending, signupsOpen, questions }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { dateTime } = useFormat();
@@ -37,6 +39,18 @@ export default function Aanmeldingen({ base, admin, pendingCount, logoCount, pen
             logoCount={logoCount}
             section="aanmeldingen"
         >
+            <div className="flex items-center gap-3">
+                <Switch
+                    checked={signupsOpen}
+                    onCheckedChange={(open) =>
+                        router.put(`${base}/aanmeldingen/open`, { open }, { preserveScroll: true })
+                    }
+                    aria-labelledby="signups-open"
+                />
+                <span id="signups-open" className="font-medium">
+                    {a.signupsOpen}
+                </span>
+            </div>
             {pending.length === 0 ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>

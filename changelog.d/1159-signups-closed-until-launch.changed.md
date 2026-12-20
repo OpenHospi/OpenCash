@@ -1,0 +1,1 @@
+- Signing up a new vereniging is closed until launch. The OpenCash team opens and closes it with the "Aanmelden open" switch on the admin dashboard; while it is closed, /aanmelden shows "Binnenkort".

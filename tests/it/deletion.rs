@@ -401,6 +401,8 @@ async fn the_admin_user_reaches_only_the_definer_triggers_of_its_decisions(_app:
             "admin_audit_records_logo",
             // Records a bezwaar against a rejection and decides it (#840).
             "admin_audit_records_object",
+            // Opens or closes the signup (#1159).
+            "admin_audit_records_signups",
             "admin_audit_records_suspend",
             "admin_audit_records_takeover",
         ]

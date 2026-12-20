@@ -11,6 +11,8 @@ const nl = {
         signIn: 'Inloggen',
         signUp: 'Vereniging aanmelden',
         soon: 'Binnenkort',
+        signUpSoon:
+            'Nieuwe verenigingen kunnen zich nog niet aanmelden. Is jullie vereniging al bij OpenCash? Vraag dan een uitnodiging aan jullie penningmeester.',
         motto: 'Voor studenten, door studenten.',
         lead: 'Gratis boekhouding voor verenigingen met commissies.',
         nav: {
@@ -1312,6 +1314,7 @@ const nl = {
         verenigingen: 'Verenigingen',
         verenigingenCaption: 'Alle verenigingen',
         queueEmpty: 'Geen aanmeldingen in afwachting.',
+        signupsOpen: 'Aanmelden open',
         logos: "Logo's",
         logosEmpty: "Geen logo's in afwachting.",
         logoOf: (vereniging: string) => `Logo van ${vereniging}`,

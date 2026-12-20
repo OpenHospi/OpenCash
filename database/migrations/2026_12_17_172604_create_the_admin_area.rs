@@ -189,7 +189,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                                 'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted', 'vereniging_approved',
                                 'question_asked', 'vereniging_rejected', 'takeover_approved', 'takeover_refused',
                                 'objection_received', 'objection_upheld', 'objection_dismissed', 'logo_approved',
-                                'logo_rejected')"
+                                'logo_rejected', 'signups_opened', 'signups_closed')"
                 ),
             );
             // NOTE: docs/ARCHITECTURE.md 4.1, 4.3, 4.4 and 4.14: only the bestuur suspends, lifts a

@@ -11,7 +11,7 @@ import { useMessages } from '@/lang';
 const action = 'inline-flex items-center gap-1.5 self-start font-semibold text-primary underline underline-offset-4';
 
 /** Names the ways to reach OpenCash; there is no contact form, so no new personal data is collected. */
-export default function Contact({ publisher }: { publisher: Publisher }) {
+export default function Contact({ publisher }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const page = t.contactPage;
     const arrow = <ArrowRightIcon className="size-4" aria-hidden="true" />;
