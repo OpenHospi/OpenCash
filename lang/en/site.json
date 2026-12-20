@@ -7,6 +7,10 @@
         "title": "Features",
         "description": "What OpenCash does: booking, expense claims, the bank, cost centres and budgets, reports, roles, documents and integrations. And what is still to come."
     },
+    "prijzen": {
+        "title": "Pricing",
+        "description": "OpenCash is free, forever. What integrations such as Mollie, Ponto and Congressus cost, you pay to the provider itself."
+    },
     "veiligheid": {
         "title": "Security and privacy",
         "description": "A key of its own for every association, no access for the OpenCash team, hosting in the EU and sign-in without a password."

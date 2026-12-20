@@ -5,10 +5,13 @@
 # here and a throwaway OpenBao on the OpenBao server, checks them and removes
 # both, also when a check fails. The checks: the restored migrations are those
 # production ran, the ledger tables hold no more rows than production, every
-# journal entry balances, and the restored OpenBao decrypts the synthetic
-# canary that the backup encrypted under the transit key restore-canary, which
-# no vereniging uses. The OpenBao half runs on the OpenBao server, because
-# only that server holds the unseal key (opencash-bao-restore-test there). It
+# journal entry balances, every document the database names is in the
+# archive of files, the restored OpenBao decrypts the synthetic canary that
+# the backup encrypted under the transit key restore-canary, which no
+# vereniging uses, and it unwraps the data key of the newest document's
+# vereniging, which opens that document from the archive. The OpenBao half
+# runs on the OpenBao server, because only that server holds the unseal key
+# (opencash-bao-restore-test there). It
 # runs monthly (restore-test.timer); a failure mails ALERT_TO, and
 # opencash-backup-check alerts when no run passed in 35 days.
 set -euo pipefail
@@ -38,8 +41,12 @@ newest="$(aws s3 ls "s3://$BACKUP_BUCKET/opencash/" | awk '$1 == "PRE" {print "o
   grep -E '^opencash/20[0-9T-]+Z/$' | sort | tail -n 1)" || true
 [[ -n $newest ]] || fail "the bucket holds no backup"
 install -d -m 700 "$work/set" "$work/gnupg"
-aws s3 cp --quiet --recursive "s3://$BACKUP_BUCKET/$newest" "$work/set/"
-(cd "$work/set" && sha256sum -c --strict --quiet SHA256SUMS) || fail "$newest does not match its SHA256SUMS"
+# The archive of files is read as a stream further on, so the disk never holds it a third time.
+aws s3 cp --quiet --recursive --exclude files.tar.gpg "s3://$BACKUP_BUCKET/$newest" "$work/set/"
+files_sum="$(awk '$2 == "files.tar.gpg" {print $1}' "$work/set/SHA256SUMS")"
+[[ -n $files_sum ]] || fail "$newest holds no archive of files"
+(cd "$work/set" && grep -v ' files\.tar\.gpg$' SHA256SUMS | sha256sum -c --strict --quiet) ||
+  fail "$newest does not match its SHA256SUMS"
 decrypt() {
   gpg --batch --quiet --no-options --homedir "$work/gnupg" --pinentry-mode loopback \
     --passphrase-file /etc/opencash/backup/passphrase --decrypt "$1"
@@ -83,17 +90,53 @@ unbalanced="$(scratch opencash "SELECT count(*) FROM journal_entries e
   WHERE coalesce(l.lines, 0) <> e.line_count OR coalesce(l.total, 0) <> 0")"
 ((unbalanced == 0)) || fail "$unbalanced restored journal entries do not balance"
 
-# The OpenBao half, over SSH to a key that starts only opencash-bao-restore-test there.
+# The files: one pass over the archive lists every document folder and keeps only the newest
+# document's first page (or its original), sealed as OpenCash wrote it.
+IFS='|' read -r vereniging document file wrapped < <(scratch opencash "SELECT d.vereniging_id, d.id,
+    CASE WHEN d.pages > 0 THEN '1' ELSE 'original' END, k.wrapped
+  FROM documents d JOIN data_keys k ON k.vereniging_id = d.vereniging_id
+  WHERE k.retiring IS NULL ORDER BY d.uploaded_at DESC, d.id DESC LIMIT 1") || true
+install -d -m 700 "$work/files"
+export LIST="$work/files/list" WANT="private/documents/$vereniging/$document/$file" OUT="$work/files/sealed"
+# GNU tar runs it for each member, with the member on stdin and its name in TAR_FILENAME.
+cat >"$work/files/member" <<'SH'
+printf '%s\n' "$TAR_FILENAME" >>"$LIST"
+if [ "$TAR_FILENAME" = "$WANT" ]; then cat >"$OUT"; else cat >/dev/null; fi
+SH
+aws s3 cp --quiet "s3://$BACKUP_BUCKET/${newest}files.tar.gpg" - |
+  tee >(sha256sum | cut -d ' ' -f 1 >"$work/files/sum") | decrypt - |
+  tar -x -f - --to-command="sh $work/files/member" ||
+  fail "the archive of files in $newest does not decrypt"
+wait $!
+[[ $(<"$work/files/sum") == "$files_sum" ]] || fail "the archive of files does not match SHA256SUMS"
+missing="$(comm -23 <(scratch opencash "SELECT 'private/documents/' || vereniging_id || '/' || id FROM documents" | LC_ALL=C sort) \
+  <(touch "$LIST"; awk -F / 'NF >= 4 && $2 == "documents" {print $1 "/" $2 "/" $3 "/" $4}' "$LIST" | LC_ALL=C sort -u) | wc -l)"
+((missing == 0)) || fail "$missing restored documents have no files in the archive"
+echo "opencash-restore-test: every restored document has its files"
+
+# The OpenBao half, over SSH to a key that starts only opencash-bao-restore-test there. The
+# vereniging's data key needs the app's own token: the backup token reaches no vereniging key.
 install -d -m 700 "$work/bao"
 decrypt "$work/set/openbao.snap.gpg" >"$work/bao/openbao.snap"
 mapfile -t canary <"$work/set/canary.txt"
 printf '%s' "${canary[1]}" >"$work/bao/ciphertext"
 printf '%s' "$BAO_TOKEN" >"$work/bao/token"
-plain="$(tar -c -C "$work/bao" openbao.snap ciphertext token |
+printf '%s' "${vereniging:-}" >"$work/bao/vereniging"
+printf '%s' "${wrapped:-}" >"$work/bao/wrapped"
+sed -n 's/^OPENBAO_TOKEN=//p' /etc/opencash/app.env >"$work/bao/app-token"
+answer="$(tar -c -C "$work/bao" openbao.snap ciphertext token vereniging wrapped app-token |
   ssh -T -i /etc/opencash/backup/restore-test.key -o BatchMode=yes \
     -o UserKnownHostsFile=/etc/opencash/backup/known_hosts -o StrictHostKeyChecking=yes \
-    restore-test@10.0.0.3)" || fail "the restored OpenBao refused the snapshot or the canary"
-[[ $plain == "${canary[0]}" ]] || fail "the canary decrypted to other text"
+    restore-test@10.0.0.3)" || fail "the restored OpenBao refused the snapshot, the canary or the data key"
+rm -f "$work/bao/app-token"
+mapfile -t plain <<<"$answer"
+[[ ${plain[0]} == "${canary[0]}" ]] || fail "the canary decrypted to other text"
+if [[ -n ${vereniging:-} ]]; then
+  [[ -s $OUT ]] || fail "the archive holds no $WANT"
+  printf '%s' "${plain[1]:-}" | node /usr/local/lib/opencash/open-document.mjs "$OUT" "$vereniging/documents/$document/$file" ||
+    fail "document $document does not open with the restored key of vereniging $vereniging"
+  echo "opencash-restore-test: document $document opens with the restored key of vereniging $vereniging"
+fi
 
 install -d -m 700 /var/lib/opencash-restore-test
 touch /var/lib/opencash-restore-test/passed

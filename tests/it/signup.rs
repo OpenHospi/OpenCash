@@ -1105,7 +1105,7 @@ async fn signups_are_closed_on_a_fresh_database(app: Application) -> laravel::Re
         .assert_inertia()
         .component("Site/Home")
         .equals("signupsOpen", false);
-    for page in ["/functies", "/juridisch/verwerkersovereenkomst"] {
+    for page in ["/functies", "/prijzen", "/juridisch/verwerkersovereenkomst"] {
         app.get(page).await.assert_inertia().equals("signupsOpen", false);
     }
     for page in [
