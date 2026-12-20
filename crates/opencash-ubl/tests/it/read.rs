@@ -277,3 +277,36 @@ fn reads_a_text_of_many_references_in_linear_time() {
     assert!(changed("<cbc:InvoiceTypeCode>", &note).is_ok());
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
+
+/// The customization of SI-UBL 2.0 (NLCIUS) and of Peppol BIS Billing 3.0, which the Dutch Peppol
+/// Authority's PASR NL §6 has every receiver in the Netherlands accept alike.
+const SI_UBL: &str = "urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0";
+const PEPPOL_BIS: &str = "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
+
+#[test]
+fn reads_si_ubl_and_peppol_bis_invoices_alike() {
+    for customization in [SI_UBL, PEPPOL_BIS] {
+        let invoice = read(INVOICE.replacen(SI_UBL, customization, 1).as_bytes()).unwrap();
+
+        assert_eq!(invoice.payable, cents(22_997), "{customization}");
+        assert_eq!(invoice.breakdown.len(), 2, "{customization}");
+    }
+}
+
+#[test]
+fn refuses_unbalanced_si_ubl_and_peppol_bis_invoices_alike() {
+    let gross = r#"<cbc:TaxInclusiveAmount currencyID="EUR">229.97</cbc:TaxInclusiveAmount>"#;
+    for customization in [SI_UBL, PEPPOL_BIS] {
+        let broken = INVOICE.replacen(SI_UBL, customization, 1).replacen(
+            gross,
+            r#"<cbc:TaxInclusiveAmount currencyID="EUR">229.98</cbc:TaxInclusiveAmount>"#,
+            1,
+        );
+
+        assert_eq!(
+            unbalanced(read(broken.as_bytes())),
+            ("BR-CO-15", "BT-112"),
+            "{customization}"
+        );
+    }
+}

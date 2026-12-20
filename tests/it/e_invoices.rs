@@ -463,3 +463,30 @@ async fn a_credit_note_proposes_the_purchase_booking_on_the_other_sides(app: App
         .equals("document.purchase.form.lines.4.debit", 17_550);
     Ok(())
 }
+
+// NOTE: PASR NL §6 (Dutch Peppol Authority): a receiver in the Netherlands accepts SI-UBL 2.0
+// (NLCIUS) and Peppol BIS Billing 3.0 alike, so the upload takes both and refuses either unbalanced.
+#[laravel::test]
+async fn si_ubl_and_peppol_bis_invoices_are_kept_and_refused_alike(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let si_ubl = "urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0";
+    let peppol_bis = "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
+
+    for (number, customization) in [("S-1", si_ubl), ("P-1", peppol_bis)] {
+        let xml = invoice(number, None).replacen(si_ubl, customization, 1);
+        let broken = xml.replace(
+            r#"<cbc:PayableAmount currencyID="EUR">175.50</cbc:PayableAmount>"#,
+            r#"<cbc:PayableAmount currencyID="EUR">175.49</cbc:PayableAmount>"#,
+        );
+        upload(&app, a, &pen, broken)
+            .await
+            .assert_invalid_messages(&[("files", "invoiceUnbalanced|PayableAmount (BT-115)")]);
+        upload(&app, a, &pen, xml).await.assert_redirect();
+    }
+    a.scope(async || {
+        assert_eq!(Document::query().count().await?, 2);
+        Ok(())
+    })
+    .await
+}
