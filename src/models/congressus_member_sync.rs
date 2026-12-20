@@ -3,23 +3,35 @@
 
 //! The member sync of a vereniging with a Congressus key (#995): the members of the chosen statuses
 //! become relaties and, while the vereniging lets them sign in through its Congressus issuer, users
-//! without a role. It runs daily and whenever a signed webhook call says something changed.
+//! without a role. It runs each night in the vereniging's slot; a signed member webhook call reads
+//! only the members it names.
 
 use std::collections::HashSet;
 
 use laravel::db;
+use laravel::prelude::*;
 use laravel::queue::{IntoMiddleware, Queueable, job};
 
-use crate::congressus::members::Member;
+use crate::congressus::members::{Member, MemberStatus};
 use crate::congressus::{self, Congressus, CongressusError};
 use crate::models::{
-    CongressusKey, CongressusWebhook, Issuer, IssuerKind, Relatie, SyncOutcome, User, Vereniging, VerenigingId, today,
+    CongressusKey, CongressusWebhook, Issuer, IssuerKind, Leaving, Relatie, SyncOutcome, User, Vereniging,
+    VerenigingId, today,
 };
 
 /// The job that syncs one vereniging's members. It waits on the queue with the vereniging's id only.
 #[derive(Debug, Queueable)]
 pub struct CongressusMemberSync {
     pub vereniging: VerenigingId,
+}
+
+/// The job that reads one member a member webhook call named. It waits on the queue with the ids
+/// only.
+#[derive(Debug, Queueable)]
+pub struct CongressusMemberChange {
+    pub vereniging: VerenigingId,
+    /// The member's id in Congressus.
+    pub member: i64,
 }
 
 /// What the run read from the key before it calls Congressus.
@@ -32,18 +44,20 @@ struct Settings {
 
 impl CongressusMemberSync {
     /// Queues the sync of every approved vereniging with a Congressus key that has not reached its
-    /// read-only days.
+    /// read-only days and whose night slot falls in the coming hour, delayed to that minute.
     ///
     /// # Errors
     ///
     /// Returns the database's or the queue's error.
-    pub async fn dispatch_all() -> laravel::Result<()> {
+    pub async fn dispatch_due() -> laravel::Result<()> {
         let today = today()?;
         let due = db::query!("SELECT verenigingen_with_congressus_key({today})")
             .select_as::<VerenigingId>()
             .await?;
         for vereniging in due {
-            Self { vereniging }.dispatch().await?;
+            if let Some(wait) = congressus::due_within_the_hour(vereniging)? {
+                Self { vereniging }.dispatch().delay(wait.minutes()).await?;
+            }
         }
 
         Ok(())
@@ -93,6 +107,59 @@ impl CongressusMemberSync {
             .scope(async || CongressusKey::record_member_sync(vereniging, outcome).await)
             .await
     }
+}
+
+impl CongressusMemberChange {
+    /// Reads the member and keeps its relatie and user while its status counts; a member Congressus
+    /// removed or whose status no longer counts is marked as left.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CongressusError::RateLimited`], `Unreachable`, `Failed`, `Unreadable` or `Gate`, so
+    /// the job waits and retries; a [`crate::encryption::KeyError`], and the database's error.
+    pub async fn run(vereniging: VerenigingId, member: i64) -> laravel::Result<()> {
+        let Some(settings) = vereniging.scope(async || settings(vereniging).await).await? else {
+            return Ok(());
+        };
+        let read = match settings.congressus.member(member).await {
+            Ok(read) => Some(read),
+            // NOTE: Congressus API v30 OpenAPI, `GET /v30/members/{obj_id}`: `404` for a member the
+            // administration no longer holds.
+            Err(CongressusError::Failed(404)) => None,
+            // NOTE: the night's member sync records an expired or refused key on Koppelingen.
+            Err(CongressusError::Expired | CongressusError::Refused(_)) => return Ok(()),
+            Err(error) => return Err(error.into()),
+        };
+        vereniging
+            .scope(
+                async || match read.filter(|read| counts(read, settings.statuses.as_deref())) {
+                    Some(read) => {
+                        let user = User::keep_member(vereniging, &read, settings.admit).await?;
+                        Relatie::keep_member(vereniging, &read, user.map(|user| user.id))
+                            .await
+                            .map(drop)
+                    }
+                    None => {
+                        let index = User::index_of_congressus_member(vereniging, member).await?;
+                        User::leave_members(vereniging, Leaving::Only(&index)).await?;
+                        Relatie::leave_members(vereniging, Leaving::Only(&index)).await
+                    }
+                },
+            )
+            .await
+    }
+}
+
+/// Whether the member counts for the sync: not removed, and in a chosen status or, without a choice,
+/// in a status that is neither archived nor deceased.
+// NOTE: Congressus API v30 OpenAPI, schemas `Member` (`deleted`, `status`) and `MembershipStatus`
+// (`status_id`, `archived`, `deceased`): the default the full sync reads by `default_statuses`.
+fn counts(member: &Member, statuses: Option<&[i64]>) -> bool {
+    !member.deleted
+        && member.status.is_some_and(|status: MemberStatus| match statuses {
+            Some(statuses) => statuses.contains(&status.status_id),
+            None => !status.archived && !status.deceased,
+        })
 }
 
 async fn settings(vereniging: VerenigingId) -> laravel::Result<Option<Settings>> {
@@ -157,9 +224,9 @@ async fn keep(vereniging: VerenigingId, members: &[Member], complete: bool, admi
         tracing::warn!(vereniging = %vereniging, "Congressus listed more members than the sync reads");
         return Ok(());
     }
-    User::leave_members(vereniging, &kept).await?;
+    User::leave_members(vereniging, Leaving::AllBut(&kept)).await?;
 
-    Relatie::leave_members(vereniging, &kept).await
+    Relatie::leave_members(vereniging, Leaving::AllBut(&kept)).await
 }
 
 // NOTE: Congressus API v30, "Rate limiting" and "Webhooks": one queued sync per vereniging takes a
@@ -184,5 +251,30 @@ impl CongressusMemberSync {
 
     async fn handle(self) -> laravel::Result<()> {
         Self::run(self.vereniging).await
+    }
+}
+
+// NOTE: Congressus API v30, "Webhooks": Congressus may call more than once for one change; one queued
+// read per member takes them all, the debounce keeping the latest dispatch, so a call during a run
+// is read again afterwards.
+#[job(
+    name = "congressus.member_change",
+    queue = "congressus",
+    debounce_for = 1.minutes(),
+    max_wait = 10.minutes(),
+    retry_for = 2.hours(),
+    timeout = 5.minutes(),
+)]
+impl CongressusMemberChange {
+    fn debounce_id(&self) -> String {
+        format!("{}:{}", self.vereniging, self.member)
+    }
+
+    fn middleware(&self) -> impl IntoMiddleware {
+        congressus::polite
+    }
+
+    async fn handle(self) -> laravel::Result<()> {
+        Self::run(self.vereniging, self.member).await
     }
 }

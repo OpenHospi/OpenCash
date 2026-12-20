@@ -377,25 +377,27 @@ impl User {
         .map(drop)
     }
 
-    /// Marks every user of a Congressus member who is not in `kept` as left and ends the sessions of
+    /// Marks the users of the Congressus members `leaving` names as left and ends the sessions of
     /// those without a role, with an audit record each.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
     // NOTE: ASVS 5.0 7.4.2: a member who leaves the list is a disabled account, so the sessions end.
-    pub async fn leave_members(vereniging: VerenigingId, kept: &HashSet<Vec<u8>>) -> laravel::Result<()> {
-        let members = Self::query()
+    pub async fn leave_members(vereniging: VerenigingId, leaving: Leaving<'_>) -> laravel::Result<()> {
+        let mut members = Self::query()
             .filter(Self::vereniging_id.eq(vereniging) & Self::left_at.is_null())
-            .filter(!Self::congressus_member_index.is_null())
-            .get()
-            .await?;
+            .filter(!Self::congressus_member_index.is_null());
+        if let Leaving::Only(index) = leaving {
+            members = members.filter(Self::congressus_member_index.eq(index));
+        }
+        let members = members.get().await?;
         let now = laravel::now().timestamp();
         for mut user in members {
-            if user
+            if !user
                 .congressus_member_index
-                .as_ref()
-                .is_some_and(|index| kept.contains(index))
+                .as_deref()
+                .is_some_and(|index| leaving.leaves(index))
             {
                 continue;
             }
@@ -580,5 +582,25 @@ impl SignInAccount {
         db::query!("SELECT vereniging_id, user_id, name, approved_logo_url(vereniging_id) AS logo FROM sign_in_accounts({address})")
             .select_as::<Self>()
             .await
+    }
+}
+
+/// Which Congressus members a member sync marks as left, by member index.
+#[derive(Clone, Copy, Debug)]
+pub enum Leaving<'a> {
+    /// Every member but these: the full sync, which read the whole list.
+    AllBut(&'a HashSet<Vec<u8>>),
+    /// This one member: a member webhook named it and it no longer counts.
+    Only(&'a Vec<u8>),
+}
+
+impl Leaving<'_> {
+    /// Whether the member of `index` leaves.
+    #[must_use]
+    pub fn leaves(self, index: &[u8]) -> bool {
+        match self {
+            Self::AllBut(kept) => !kept.contains(index),
+            Self::Only(one) => one.as_slice() == index,
+        }
     }
 }

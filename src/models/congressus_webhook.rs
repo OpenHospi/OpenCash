@@ -19,7 +19,7 @@ use laravel::url;
 use crate::congressus::Congressus;
 use crate::congressus::webhooks::{self, SIGNALS};
 use crate::encryption;
-use crate::models::{CongressusMemberSync, CongressusRoleWatch, VerenigingId, today};
+use crate::models::{CongressusMemberChange, CongressusMemberSync, CongressusRoleWatch, VerenigingId, today};
 
 /// Why a webhook could not be registered.
 #[derive(Debug, thiserror::Error, Status)]
@@ -151,7 +151,8 @@ impl CongressusWebhook {
     }
 
     /// Checks a call at the URL of `token` against its webhook's signing secret and queues the role
-    /// watch or the member sync of its vereniging, by the webhook's signal. A webhook whose registration runs answers without acting.
+    /// watch, or the read of the members it names, of its vereniging, by the webhook's signal. A
+    /// webhook whose registration runs answers without acting.
     ///
     /// # Errors
     ///
@@ -201,9 +202,17 @@ impl CongressusWebhook {
             .or_abort(401)?;
 
         // NOTE: Congressus API v30 OpenAPI, "Webhooks": each webhook carries one signal, so a member
-        // change starts the member sync and a group membership change the role watch.
+        // change reads the members it names, or starts the member sync, and a group membership
+        // change the role watch.
         if signal == "member" {
-            CongressusMemberSync { vereniging }.dispatch().await?;
+            match webhooks::named(body) {
+                Some(members) => {
+                    for member in members {
+                        CongressusMemberChange { vereniging, member }.dispatch().await?;
+                    }
+                }
+                None => CongressusMemberSync { vereniging }.dispatch().await.map(drop)?,
+            }
         } else {
             CongressusRoleWatch { vereniging }.dispatch().await?;
         }

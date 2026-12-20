@@ -4,7 +4,7 @@
 //! The relaties of a vereniging: the members, suppliers and sponsors its debiteuren and
 //! crediteuren name, so the open items add up per relatie.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use laravel::auth::Authorizable;
 use laravel::db;
@@ -22,7 +22,8 @@ use crate::encryption;
 use crate::models::declaratie::TE_BETALEN_DECLARATIES;
 use crate::models::report::RECEIVABLE;
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, BankLine, JournalEntryId, LedgerPolicy, REDACTED, User, UserId, VerenigingId,
+    AccountId, AuditAction, AuditRecord, BankLine, JournalEntryId, Leaving, LedgerPolicy, REDACTED, User, UserId,
+    VerenigingId,
 };
 
 super::id! {
@@ -387,23 +388,24 @@ impl Relatie {
             .await
     }
 
-    /// Marks every active relatie of a Congressus member who is not in `kept` inactive; its lines
+    /// Marks the active relaties of the Congressus members `leaving` names inactive; their lines
     /// stay.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn leave_members(vereniging: VerenigingId, kept: &HashSet<Vec<u8>>) -> laravel::Result<()> {
-        let members = Self::query()
+    pub async fn leave_members(vereniging: VerenigingId, leaving: Leaving<'_>) -> laravel::Result<()> {
+        let mut members = Self::query()
             .filter(Self::vereniging_id.eq(vereniging) & Self::inactive.eq(false))
-            .filter(!Self::congressus_member_index.is_null())
-            .get()
-            .await?;
-        for mut relatie in members {
-            if relatie
+            .filter(!Self::congressus_member_index.is_null());
+        if let Leaving::Only(index) = leaving {
+            members = members.filter(Self::congressus_member_index.eq(index));
+        }
+        for mut relatie in members.get().await? {
+            if !relatie
                 .congressus_member_index
-                .as_ref()
-                .is_some_and(|index| kept.contains(index))
+                .as_deref()
+                .is_some_and(|index| leaving.leaves(index))
             {
                 continue;
             }
