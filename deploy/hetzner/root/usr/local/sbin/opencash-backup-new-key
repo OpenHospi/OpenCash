@@ -1,0 +1,18 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Starts backup.service when the database holds a vereniging the last backup
+# did not, so a backup holds its Transit key within minutes: the app makes
+# that key before it stores the vereniging. It compares ids only, with the
+# list opencash-backup took before its snapshot, and waits for the first
+# backup. The sign-in-lookup key, made once at the first sign-in, waits for
+# the nightly run.
+set -euo pipefail
+seen=/var/lib/opencash-backup/verenigingen
+[[ -f $seen ]] || exit 0
+now="$(runuser -u postgres -- psql -X -A -t -q -v ON_ERROR_STOP=1 -d opencash \
+  -c 'SELECT id FROM verenigingen' | LC_ALL=C sort)"
+if [[ -n $(LC_ALL=C comm -23 <(printf '%s\n' "$now") "$seen") ]]; then
+  echo "opencash-backup-new-key: a vereniging the last backup does not hold; starting backup.service"
+  systemctl start --no-block backup.service
+fi

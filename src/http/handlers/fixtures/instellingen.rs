@@ -35,7 +35,6 @@ pub async fn vereniging(
         ),
         "gebruikers" => users(&variant),
         "kostenplaatsen" => kostenplaatsen(&variant),
-        "congressus-leden" => congressus_leden(&variant),
         "congressus-rollen" => congressus_rollen(&variant),
         "begroting" => begroting(budget.versie, &variant)?,
         "boekjaren" => boekjaren(&variant),
@@ -314,33 +313,6 @@ fn kostenplaatsen(variant: &Variant) -> Page {
     )
 }
 
-/// The real Leden uit Congressus: the members of a status (the default), none picked yet
-/// (`?state=leeg`), or Congressus unreachable (`?state=fout`).
-fn congressus_leden(variant: &Variant) -> Page {
-    let picked = variant.state != "leeg" && variant.state != "fout";
-    let members = picked.then(|| {
-        json!([
-            { "id": 11, "name": "Eva Visser", "email": "eva@example.org", "known": true },
-            { "id": 12, "name": "Noor van Dijk", "email": "noor@example.org", "known": false },
-            { "id": 13, "name": "Sem Bakker", "email": null, "known": false },
-            { "id": 14, "name": "Tess de Vries", "email": "tess@example.org", "known": false },
-        ])
-    });
-
-    inertia::render(
-        "Settings/CongressusInvite",
-        props! {
-            shell => shell(variant),
-            statuses => json!([{ "id": 1, "name": "Lid" }, { "id": 2, "name": "Reünist" }]),
-            filters => json!([{ "id": 7, "name": "Nieuwe leden" }]),
-            selection => picked.then(|| json!({ "by": "status", "id": 1 })),
-            members,
-            more => false,
-            error => (variant.state == "fout").then_some("congressusUnreachable"),
-        },
-    )
-}
-
 /// Rollen uit Congressus with a mapped bestuur folder whose functions the penningmeester picks, the
 /// kascommissie of last year mapped with the new year's group suggested, four open proposals and a
 /// role whose membership ended; empty (`leeg`) or with Congressus unreachable (`fout`).
@@ -409,7 +381,8 @@ fn congressus_rollen(variant: &Variant) -> Page {
 
 /// The real Bankrekeningen, with Almanakcommissie owning a bank account and one bank account of the
 /// ledger not registered yet; `?banner=ponto` with the bank's consent for Ponto ending in 10 days,
-/// `?banner=ponto-verlopen` with it ended.
+/// `?banner=ponto-verlopen` with it ended, `ponto-geblokkeerd` and `ponto-onbereikbaar` with reading
+/// stopped, and `ponto-weg` with an account Ponto no longer reads.
 fn bankrekeningen(variant: &Variant) -> Page {
     let kostenplaatsen: Vec<Value> = super::kostenplaatsen::places()
         .into_iter()
@@ -423,8 +396,9 @@ fn bankrekeningen(variant: &Variant) -> Page {
         props! {
             shell => shell(variant),
             accounts => json!([
-                { "id": 1, "name": "Bank", "bankCode": "RABO", "iban": "NL05 TEST 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30" },
-                { "id": 2, "name": "Bank Almanakcommissie", "bankCode": "TEST", "iban": "NL61 TEST 0001 2345 67", "ledger": "1101", "kostenplaats": almanak, "statement": "2026-09-30" },
+                { "id": 1, "name": "Bank", "bankCode": "RABO", "iban": "NL05 TEST 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30", "ponto": "linked" },
+                { "id": 2, "name": "Bank Almanakcommissie", "bankCode": "TEST", "iban": "NL61 TEST 0001 2345 67", "ledger": "1101", "kostenplaats": almanak, "statement": "2026-09-30",
+                  "ponto": (variant.banner == "ponto-weg").then_some("gone") },
             ]),
             ledgerAccounts => json!([{ "value": "4", "number": "1110", "name": "Spaarrekening" }]),
             kostenplaatsen,
@@ -432,6 +406,8 @@ fn bankrekeningen(variant: &Variant) -> Page {
             pontoConsent => match variant.banner.as_str() {
                 "ponto" => json!({ "endsAt": "2026-12-29T09:00:00Z", "account": 1, "lapsed": false }),
                 "ponto-verlopen" => json!({ "endsAt": "2026-12-18T09:00:00Z", "account": 1, "lapsed": true }),
+                "ponto-geblokkeerd" => json!({ "endsAt": null, "account": null, "lapsed": false, "stopped": "blocked", "readAt": "2026-12-18T15:00:00Z" }),
+                "ponto-onbereikbaar" => json!({ "endsAt": null, "account": null, "lapsed": false, "stopped": "unreachable", "readAt": "2026-12-18T15:00:00Z" }),
                 _ => Value::Null,
             },
         },
@@ -528,16 +504,23 @@ fn koppelingen(variant: &Variant) -> Page {
 
 /// The real Ponto page with four accounts, one of each status; `?state=bijna` with the bank's
 /// consent ending in 10 days, `?state=inlezen` while a read runs, `?state=vernieuwen` after Ponto
-/// refused the refresh token and
-/// `?state=leeg` shows Ponto not connected.
+/// refused the refresh token, `geblokkeerd` and `onbereikbaar` after a read Ponto blocked or did not
+/// answer, and `?state=leeg` shows Ponto not connected.
 fn ponto(variant: &Variant) -> Page {
     let renew = variant.state == "vernieuwen";
     let consent = match variant.state.as_str() {
         "bijna" => json!({ "endsAt": "2026-12-29T09:00:00Z", "account": 1, "lapsed": false }),
         "vernieuwen" => json!({ "endsAt": null, "account": null, "lapsed": true }),
+        "geblokkeerd" => {
+            json!({ "endsAt": null, "account": null, "lapsed": false, "stopped": "blocked", "readAt": "2026-12-02T09:00:00Z" })
+        }
+        "onbereikbaar" => {
+            json!({ "endsAt": null, "account": null, "lapsed": false, "stopped": "unreachable", "readAt": "2026-12-02T09:00:00Z" })
+        }
         _ => Value::Null,
     };
-    let attention = !consent.is_null();
+    // Koppelingen asks for the penningmeester only where they act: a consent to renew, a blocked organisation.
+    let attention = !consent.is_null() && variant.state != "onbereikbaar";
     let details = (variant.state != "leeg").then(|| json!({
         "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
         "readAt": "2026-12-02T09:00:00Z", "reading": variant.state == "inlezen", "reauthorize": renew,
@@ -576,6 +559,17 @@ fn congressus(variant: &Variant) -> Page {
             "syncOutcome": if expired { "expired" } else { "synced" },
             "syncedAt": "2026-12-01T04:00:00Z", "syncAttemptedAt": "2026-12-02T04:00:00Z",
             "refused": [{ "id": 1017, "field": "price_incl" }], "invoices": 42,
+            "members": {
+                "statuses": if expired { Value::Null } else { json!([
+                    { "id": 1, "name": "Lid", "archived": false, "deceased": false },
+                    { "id": 2, "name": "Erelid", "archived": false, "deceased": false },
+                    { "id": 3, "name": "Oud-lid", "archived": true, "deceased": false },
+                ]) },
+                "statusesError": expired.then_some("congressusExpired"),
+                "chosen": null, "signIn": true, "issuer": true,
+                "outcome": if expired { "expired" } else { "synced" },
+                "syncedAt": "2026-12-02T04:00:00Z", "relaties": 214, "users": 187,
+            },
         })
     });
     let status = match (&details, expired) {

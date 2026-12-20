@@ -35,10 +35,13 @@ for (const path of [
     '/_fixtures/rapporten/grootboek',
     '/_fixtures/rapporten/saldibalans',
     '/_fixtures/rapporten/btw',
+    '/_fixtures/rapporten/reserves',
 ]) {
     test(`every amount on ${path} is whole on a 390 px phone`, async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(path);
+        // The amounts are measured once the page drew its heading.
+        await page.locator('h1').first().waitFor();
         await page.evaluate(() => document.fonts.ready);
         const cut = await page.evaluate(() =>
             Array.from(document.querySelectorAll('main td, main th'))
@@ -662,6 +665,20 @@ test('the bank consent for Ponto shows its end and the button that renews it', a
     await expect(page.getByText('Toestemming van de bank loopt af')).toBeVisible();
     await page.goto('/_fixtures/instellingen/ponto');
     await expect(page.getByText('Toestemming van de bank loopt af')).toHaveCount(0);
+});
+
+test('a stopped read through Ponto shows why on Bankrekeningen, Te verwerken and the Ponto page', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-geblokkeerd');
+    await expect(page.getByText('Ponto heeft jullie organisatie geblokkeerd')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toHaveCount(0);
+    await page.goto('/_fixtures/te-verwerken?banner=ponto-onbereikbaar');
+    await expect(page.getByText('Ponto is niet bereikbaar')).toBeVisible();
+    await page.goto('/_fixtures/te-verwerken?banner=ponto-verlopen');
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/ponto?state=geblokkeerd');
+    await expect(page.getByText('Ponto heeft jullie organisatie geblokkeerd')).toBeVisible();
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-weg');
+    await expect(page.getByText('Niet meer via Ponto')).toBeVisible();
 });
 
 test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {

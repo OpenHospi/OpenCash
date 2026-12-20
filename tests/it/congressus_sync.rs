@@ -101,6 +101,18 @@ async fn kept(vereniging: VerenigingId) -> laravel::Result<Vec<CongressusInvoice
         .await
 }
 
+/// Moves the clock to the start of the hour, tomorrow night, that holds `vereniging`'s night slot.
+pub(crate) fn at_night_slot(app: &Application, vereniging: VerenigingId) -> laravel::Result<()> {
+    let hour = 1 + app::congressus::night_slot(vereniging) / 60;
+    let start = app::models::today()?
+        .tomorrow()?
+        .at(i8::try_from(hour)?, 0, 0, 0)
+        .in_tz("Europe/Amsterdam")?;
+    app.travel_to(start);
+
+    Ok(())
+}
+
 async fn key(vereniging: VerenigingId) -> laravel::Result<CongressusKey> {
     Ok(vereniging
         .scope(async || CongressusKey::of(vereniging).await)
@@ -431,7 +443,9 @@ async fn another_vereniging_never_sees_or_starts_the_sync(app: Application) -> l
 }
 
 #[laravel::test]
-async fn the_daily_run_queues_only_approved_verenigingen_with_a_key(app: Application) -> laravel::Result<()> {
+async fn the_night_run_queues_only_approved_verenigingen_with_a_key_in_their_slot(
+    app: Application,
+) -> laravel::Result<()> {
     let _http = congressus(page(Vec::new(), None));
     let (a, pen_a) = vereniging(&app, "A").await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
@@ -448,12 +462,24 @@ async fn the_daily_run_queues_only_approved_verenigingen_with_a_key(app: Applica
     })
     .await?;
     let queue = queue::fake();
+    let slot = app::congressus::night_slot(a);
 
-    CongressusSync::dispatch_all().await?;
+    // The night of b and c: neither is queued, whichever hour their slot is in.
+    for hour in 1..=5 {
+        app.travel_to(
+            app::models::today()?
+                .tomorrow()?
+                .at(hour, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        CongressusSync::dispatch_due().await?;
+    }
 
     queue.assert_pushed_times::<CongressusSync>(1);
-    queue.assert_pushed_where::<CongressusSync>(|job| job.vereniging == a);
-    queue.assert_pushed_where::<CongressusSync>(|job| job.vereniging != b && job.vereniging != c);
+    queue.assert_not_pushed_where::<CongressusSync>(|job| job.vereniging == b || job.vereniging == c);
+    queue.assert_pushed_where::<CongressusSync>(|job| {
+        job.vereniging == a && job.queue() == "congressus" && job.delay() == (slot % 60).minutes()
+    });
 
     Ok(())
 }
@@ -461,7 +487,7 @@ async fn the_daily_run_queues_only_approved_verenigingen_with_a_key(app: Applica
 // NOTE: docs/ARCHITECTURE.md 4.11 (#809): a vereniging past its end date reads only, so the daily
 // run queues nothing for it.
 #[laravel::test]
-async fn the_daily_run_skips_a_vereniging_past_its_end(app: Application) -> laravel::Result<()> {
+async fn the_night_run_skips_a_vereniging_past_its_end(app: Application) -> laravel::Result<()> {
     let _http = congressus(page(Vec::new(), None));
     let (a, pen_a) = vereniging(&app, "A").await?;
     with_key(&app, a, &pen_a).await;
@@ -469,8 +495,9 @@ async fn the_daily_run_skips_a_vereniging_past_its_end(app: Application) -> lara
     a.scope(async || Vereniging::liquidated(a, yesterday, "vereffenaar").await)
         .await?;
     let queue = queue::fake();
+    at_night_slot(&app, a)?;
 
-    CongressusSync::dispatch_all().await?;
+    CongressusSync::dispatch_due().await?;
 
     queue.assert_pushed_times::<CongressusSync>(0);
 

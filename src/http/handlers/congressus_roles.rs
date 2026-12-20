@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::congressus::groups::{self, Source};
 use crate::congressus::{Congressus, CongressusError};
-use crate::http::handlers::{congressus_invitations, home};
+use crate::http::handlers::home;
 use crate::models::{
     CongressusKey, CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposedRole, RolePolicy,
     User, today,
@@ -81,7 +81,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         Some(congressus) => match sources_of(congressus).await {
             Ok(sources) => Some(sources),
             Err(refused) => {
-                error = Some(congressus_invitations::reason(&refused));
+                error = Some(refused.key());
                 None
             }
         },
@@ -117,7 +117,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 }
                 Err(failed) => match failed.downcast_ref::<CongressusError>() {
                     Some(refused) => {
-                        error.get_or_insert_with(|| congressus_invitations::reason(refused));
+                        error.get_or_insert_with(|| refused.key());
                         None
                     }
                     None => return Err(failed),
@@ -202,7 +202,7 @@ pub async fn store(
     };
     let listed = match listed {
         Ok(listed) => listed,
-        Err(error) => invalid!(source => congressus_invitations::reason(&error)),
+        Err(error) => invalid!(source => error.key()),
     };
     let id = match source {
         MappedSource::Group(id) | MappedSource::Folder(id) => id,
@@ -261,7 +261,7 @@ pub async fn update(
             .await?;
         let listed = match congressus.groups(&[]).await {
             Ok(listed) => listed.items,
-            Err(error) => invalid!(source => congressus_invitations::reason(&error)),
+            Err(error) => invalid!(source => error.key()),
         };
         // NOTE: #1013: OpenCash only suggests the group of a new year; the penningmeester moves the
         // mapping, and only to that group.

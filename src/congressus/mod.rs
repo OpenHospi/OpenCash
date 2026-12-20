@@ -89,6 +89,19 @@ pub enum CongressusError {
     Gate(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
+impl CongressusError {
+    /// Returns the key of the message a page shows when Congressus gave no answer.
+    #[must_use]
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::Expired => "congressusExpired",
+            Self::Refused(_) => "congressusRefused",
+            Self::RateLimited(_) => "congressusBusy",
+            Self::Unreachable(_) | Self::Unreadable | Self::Failed(_) | Self::Gate(_) => "congressusUnreachable",
+        }
+    }
+}
+
 /// Calls the Congressus API with a vereniging's API key, one request at a time per vereniging.
 pub struct Congressus {
     vereniging: VerenigingId,
@@ -267,6 +280,40 @@ pub fn gap(remaining: Option<&str>, limit: Option<&str>, reset: Option<&str>, no
     let spread = Duration::from_millis(left.saturating_mul(1000) / remaining.max(1));
 
     spread.max(MIN_GAP)
+}
+
+/// The night window the daily reads run in: from 01:00 Europe/Amsterdam, this many minutes.
+const NIGHT_MINUTES: i64 = 300;
+
+/// The minute after 01:00 Europe/Amsterdam, from 0 to 299, at which the daily read of
+/// `vereniging` starts, the same every night.
+// NOTE: decided on #1054 (owner, 2026-12-19): the daily reads spread over 01:00 to 06:00 by a
+// hash of the vereniging id, so the verenigingen never all ask Congressus at once.
+#[must_use]
+pub fn night_slot(vereniging: VerenigingId) -> i64 {
+    // SplitMix64's finaliser, so neighbouring ids land far apart.
+    let mut mixed = i64::from(vereniging)
+        .cast_unsigned()
+        .wrapping_add(0x9E37_79B9_7F4A_7C15);
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    mixed ^= mixed >> 31;
+
+    i64::try_from(mixed % NIGHT_MINUTES.cast_unsigned()).unwrap_or(0)
+}
+
+/// How many minutes from now the daily read of `vereniging` is due, when it is due within the
+/// hour that starts now; `None` otherwise. An hourly scheduler entry asks this.
+///
+/// # Errors
+///
+/// Returns the error of a clock without the Europe/Amsterdam zone.
+pub fn due_within_the_hour(vereniging: VerenigingId) -> laravel::Result<Option<i64>> {
+    let now = laravel::now().in_tz("Europe/Amsterdam")?;
+    let minute = (i64::from(now.hour()) - 1) * 60 + i64::from(now.minute());
+    let wait = night_slot(vereniging) - minute;
+
+    Ok((0..60).contains(&wait).then_some(wait))
 }
 
 /// Seconds to add to a wait, from 0 to [`MAX_JITTER_SECONDS`].

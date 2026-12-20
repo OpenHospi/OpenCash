@@ -4,7 +4,7 @@
 //! The relaties of a vereniging: the members, suppliers and sponsors its debiteuren and
 //! crediteuren name, so the open items add up per relatie.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::auth::Authorizable;
 use laravel::db;
@@ -17,6 +17,7 @@ use opencash_bank::Iban;
 use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 
+use crate::congressus::members::Member;
 use crate::encryption;
 use crate::models::declaratie::TE_BETALEN_DECLARATIES;
 use crate::models::report::RECEIVABLE;
@@ -28,6 +29,9 @@ super::id! {
     /// Identifies a relatie of a vereniging.
     RelatieId
 }
+
+/// The source of the audit records the Congressus member sync writes.
+const MEMBER_SYNC: &str = "congressus.member_sync";
 
 /// The RGS code of the crediteuren.
 // NOTE: RGS 3.9: BSchCre holds the crediteuren (schulden aan leveranciers en handelskredieten).
@@ -75,6 +79,9 @@ pub struct Relatie {
     pub user_id: Option<UserId>,
     /// A member who left Congressus.
     pub inactive: bool,
+    /// The member's number at the association, encrypted as record `relaties/<id>/member_number`.
+    #[default]
+    pub member_number: Option<Vec<u8>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -238,6 +245,7 @@ impl Relatie {
             iban_index: None,
             congressus_member: None,
             congressus_member_index: None,
+            member_number: None,
             user_id: None,
         })
         .await?;
@@ -264,6 +272,160 @@ impl Relatie {
         let Some(iban) = &self.iban else { return Ok(None) };
         let record = encryption::record("relaties", self.id, "iban");
         encryption::decrypt_text(self.vereniging_id, &record, iban)
+            .await
+            .map(Some)
+    }
+
+    /// Keeps the relatie of a Congressus member as the member sync reads it: finds it by the member id,
+    /// else by the member's user, else adds it as a lid; takes the name, the member number and the
+    /// IBAN Congressus holds, links `user` when the relatie has none, and marks it active.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) and the database's error.
+    // NOTE: #973 (owner, 2026-12-19): one relatie per member, unique by member id, so the sync and
+    // a booking for the member find the same record.
+    pub async fn keep_member(vereniging: VerenigingId, member: &Member, user: Option<UserId>) -> laravel::Result<Self> {
+        let index = User::index_of_congressus_member(vereniging, member.id).await?;
+        let mut found = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::congressus_member_index.eq(&index))
+            .lock_for_update()
+            .first()
+            .await?;
+        if let (None, Some(user)) = (&found, user) {
+            found = Self::query()
+                .filter(Self::vereniging_id.eq(vereniging) & Self::user_id.eq(user))
+                .filter(Self::congressus_member_index.is_null())
+                .lock_for_update()
+                .first()
+                .await?;
+        }
+        let iban = member.iban.as_deref().and_then(|typed| {
+            let compact: String = typed.split_whitespace().collect();
+            Iban::parse(&compact.to_ascii_uppercase()).ok()
+        });
+        let id = match &found {
+            Some(relatie) => relatie.id,
+            // The id comes first, because it is bound into the ciphertexts.
+            None => db::query!("SELECT nextval('relaties_id_seq')")
+                .scalar::<RelatieId>()
+                .await?
+                .or_abort(500)?,
+        };
+        let seal = async |column: &str, value: &str| {
+            encryption::encrypt(
+                vereniging,
+                &encryption::record("relaties", id, column),
+                value.as_bytes(),
+            )
+            .await
+        };
+        let Some(mut relatie) = found else {
+            let (iban, iban_index) = sealed_iban(vereniging, id, iban.as_ref()).await?;
+            let added = create!(Self {
+                id,
+                vereniging_id: vereniging,
+                kind: RelatieKind::Lid,
+                name: seal("name", &member.name).await?,
+                iban,
+                iban_index,
+                congressus_member: Some(seal("congressus_member", &member.id.to_string()).await?),
+                congressus_member_index: Some(index),
+                member_number: match &member.username {
+                    Some(number) => Some(seal("member_number", number).await?),
+                    None => None,
+                },
+                user_id: user,
+                inactive: false,
+            })
+            .await?;
+            AuditRecord::write(None, AuditAction::RelatieAdded, id.into(), Some(MEMBER_SYNC)).await?;
+            return Ok(added);
+        };
+        let number = relatie.decrypt_member_number().await?;
+        let unchanged = !relatie.inactive
+            && relatie.congressus_member_index.as_ref() == Some(&index)
+            && (relatie.user_id.is_some() || user.is_none())
+            && relatie.decrypt_name().await? == member.name
+            && relatie.decrypt_iban().await?.as_deref() == iban.as_ref().map(Iban::as_str)
+            && number == member.username;
+        if unchanged {
+            return Ok(relatie);
+        }
+        let (iban, iban_index) = sealed_iban(vereniging, id, iban.as_ref()).await?;
+        let user_id = relatie.user_id.or(user);
+        update!(relatie {
+            name: seal("name", &member.name).await?,
+            iban,
+            iban_index,
+            congressus_member: Some(seal("congressus_member", &member.id.to_string()).await?),
+            congressus_member_index: Some(index),
+            member_number: match &member.username {
+                Some(number) => Some(seal("member_number", number).await?),
+                None => None,
+            },
+            user_id,
+            inactive: false,
+        })
+        .await?;
+        AuditRecord::write(None, AuditAction::RelatieChanged, id.into(), Some(MEMBER_SYNC)).await?;
+
+        Ok(relatie)
+    }
+
+    /// Finds the relatie of Congressus member `member`, which the member sync made.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) and the database's error.
+    pub async fn for_member(vereniging: VerenigingId, member: i64) -> laravel::Result<Option<Self>> {
+        let index = User::index_of_congressus_member(vereniging, member).await?;
+
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::congressus_member_index.eq(index))
+            .first()
+            .await
+    }
+
+    /// Marks every active relatie of a Congressus member who is not in `kept` inactive; its lines
+    /// stay.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn leave_members(vereniging: VerenigingId, kept: &HashSet<Vec<u8>>) -> laravel::Result<()> {
+        let members = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::inactive.eq(false))
+            .filter(!Self::congressus_member_index.is_null())
+            .get()
+            .await?;
+        for mut relatie in members {
+            if relatie
+                .congressus_member_index
+                .as_ref()
+                .is_some_and(|index| kept.contains(index))
+            {
+                continue;
+            }
+            let id = relatie.id;
+            update!(relatie { inactive: true }).await?;
+            AuditRecord::write(None, AuditAction::RelatieChanged, id.into(), Some(MEMBER_SYNC)).await?;
+        }
+
+        Ok(())
+    }
+
+    /// Decrypts the member number, if the relatie has one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt for this relatie.
+    pub async fn decrypt_member_number(&self) -> laravel::Result<Option<String>> {
+        let Some(sealed) = &self.member_number else {
+            return Ok(None);
+        };
+        let record = encryption::record("relaties", self.id, "member_number");
+        encryption::decrypt_text(self.vereniging_id, &record, sealed)
             .await
             .map(Some)
     }
@@ -545,6 +707,21 @@ impl Relatie {
             .await?;
         if let Some(found) = found {
             return Ok(found.id);
+        }
+        // NOTE: #995 (owner, 2026-12-19): the member sync made the member's relatie by member id
+        // before the user existed; that relatie becomes the user's, never a second one.
+        if let Some(index) = &user.congressus_member_index {
+            let synced = Self::query()
+                .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::congressus_member_index.eq(index.clone()))
+                .filter(Self::user_id.is_null())
+                .first()
+                .await?;
+            if let Some(mut synced) = synced {
+                let id = synced.id;
+                update!(synced { user_id: Some(user.id) }).await?;
+                AuditRecord::write(Some(actor.id), AuditAction::RelatieChanged, id.into(), None).await?;
+                return Ok(id);
+            }
         }
         let name = user.person().await?.name;
         let form = RelatieForm {

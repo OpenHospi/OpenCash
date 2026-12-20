@@ -1,10 +1,10 @@
-# OpenBao as docs/operations/openbao.md describes it, on localhost.
+# OpenBao as docs/operations/openbao.md describes it, on the private network only.
 storage "raft" {
   path    = "/var/lib/openbao/data"
   node_id = "bao-1"
 }
 listener "tcp" {
-  address         = "127.0.0.1:8200"
+  address         = "10.0.0.3:8200"
   cluster_address = "127.0.0.1:8201"
   tls_cert_file   = "/etc/openbao/tls/server.crt"
   tls_key_file    = "/etc/openbao/tls/server.key"
@@ -19,7 +19,7 @@ audit "file" "file" {
     file_path = "/var/log/openbao/audit.log"
   }
 }
-api_addr      = "https://127.0.0.1:8200"
+api_addr      = "https://10.0.0.3:8200"
 cluster_addr  = "https://127.0.0.1:8201"
 # The packaged unit grants no CAP_IPC_LOCK and turns swap off instead.
 disable_mlock = true

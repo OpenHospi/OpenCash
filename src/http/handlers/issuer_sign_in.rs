@@ -279,6 +279,7 @@ pub async fn show(
             let reason = match error.downcast_ref::<IssuerError>() {
                 Some(IssuerError::NotInvited) => "not_invited",
                 Some(IssuerError::OtherAccount) => "other_account",
+                Some(IssuerError::NoAccess) => "no_access",
                 _ if error.is::<InvitationError>() => "invitation_used",
                 _ if error.is::<OidcError>() => "refused",
                 _ => return Err(error),
@@ -420,6 +421,9 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
     let (mut issuer, tokens, token) = answer(callback, pending).await?;
     let info = oidc::userinfo(&issuer.userinfo_endpoint, &tokens.access_token, &token.subject).await?;
     let (mut user, notice) = issuer.account(&token, pending.invitation).await?;
+    if !user.admitted().await? {
+        return Err(IssuerError::NoAccess.into());
+    }
     issuer.keep_iban(&mut user, &info).await?;
     if let Some(refresh_token) = &tokens.refresh_token {
         IssuerGrant::keep(&user, refresh_token).await?;

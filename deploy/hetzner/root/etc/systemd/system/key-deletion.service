@@ -2,7 +2,7 @@
 Description=Delete each vereniging that left, its key first, with the only token that deletes a key
 ConditionPathExists=/opt/opencash/current/opencash
 OnFailure=alert@%n.service
-After=network-online.target postgresql.service openbao.service
+After=network-online.target postgresql.service
 Wants=network-online.target
 [Service]
 Type=oneshot

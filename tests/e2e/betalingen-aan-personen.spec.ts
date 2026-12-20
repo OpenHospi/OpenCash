@@ -25,8 +25,17 @@ test('the penningmeester records a payment to a member, sees the warning at the 
     await dialog.getByLabel('Datum').fill('2026-10-01');
     await dialog.getByRole('textbox', { name: 'Bedrag' }).fill('250');
     await dialog.getByLabel('Eerste maand').fill('2026-09');
-    await expectNoAxeViolations(page);
+    // Hours are read as Dutch writes them; text that holds no number is refused at the field.
+    const hours = dialog.getByRole('textbox', { name: 'Uren' });
+    await hours.fill('twaalf');
     await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(dialog.getByText('Vul een aantal uren van meer dan 0 in.')).toBeVisible();
+    await expect(hours).toHaveAttribute('aria-invalid', 'true');
+    await expectNoAxeViolations(page);
+    await hours.fill('1.000,5');
+    const saved = page.waitForRequest((request) => request.method() === 'POST');
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    expect((await saved).postDataJSON()).toMatchObject({ minutes: 60030 });
     await expect(dialog).toBeHidden();
 
     // The server counts the month and names the limit; the page shows its verdict.

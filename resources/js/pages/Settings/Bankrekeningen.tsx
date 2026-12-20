@@ -10,6 +10,7 @@ import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
 import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -28,6 +29,8 @@ interface BankAccount {
     ledger: string;
     kostenplaats: Numbered | null;
     statement: string | null;
+    /** `linked` while Ponto reads the account, `gone` once Ponto no longer serves it. */
+    ponto: 'linked' | 'gone' | null;
 }
 
 interface Props {
@@ -79,7 +82,20 @@ export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatse
                                         <div className="flex items-start gap-2">
                                             <BankLogo code={account.bankCode} />
                                             <div>
-                                                <div className="font-medium">{account.name}</div>
+                                                <div className="flex flex-wrap items-center gap-2 font-medium">
+                                                    {account.name}
+                                                    {account.ponto && (
+                                                        <Badge
+                                                            variant={
+                                                                account.ponto === 'gone' ? 'destructive' : 'secondary'
+                                                            }
+                                                        >
+                                                            {account.ponto === 'gone'
+                                                                ? t.koppelingen.ponto.deprecated
+                                                                : b.viaPonto}
+                                                        </Badge>
+                                                    )}
+                                                </div>
                                                 <div className="text-muted-foreground tabular-nums">{account.iban}</div>
                                             </div>
                                         </div>

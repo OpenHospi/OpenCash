@@ -1,0 +1,49 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Initialises OpenBao once, for the owner, in a terminal: enables Transit,
+# writes the three policies, makes the app's, the backup's and the deletion's
+# periodic tokens into /root/opencash-tokens.env for opencash-bao-tokens on the
+# app server, and revokes the root token. The recovery key and the unseal key
+# go to the terminal only, once, for the owner's two offline copies; nothing
+# secret goes to a log. opencash-bao-watch alerts on the root token's use, so
+# a run mails ALERT_TO.
+# Usage: ssh -t opencash-openbao sudo opencash-bao-init
+set -euo pipefail
+umask 077
+fail() {
+  echo "opencash-bao-init: $*" >&2
+  exit 1
+}
+((EUID == 0)) || fail "run it with sudo"
+[[ -t 1 ]] || fail "run it in a terminal: ssh -t opencash-openbao sudo opencash-bao-init"
+# shellcheck source=/dev/null
+source /etc/profile.d/openbao.sh
+tokens=/root/opencash-tokens.env
+[[ ! -e $tokens ]] || fail "$tokens exists: hand it to the app server and remove it first"
+bao status -format=json | jq -e '.initialized == false' >/dev/null || fail "OpenBao is initialised already"
+
+# With a static seal, init hands out recovery keys; one share, no Shamir scheme.
+init="$(bao operator init -recovery-shares=1 -recovery-threshold=1 -format=json)"
+BAO_TOKEN="$(jq -r .root_token <<<"$init")"
+export BAO_TOKEN
+recovery="$(jq -r '.recovery_keys_b64[0]' <<<"$init")"
+unset init
+trap 'bao token revoke -self >/dev/null 2>&1 || echo "opencash-bao-init: revoke the root token by hand" >&2' EXIT
+for _ in $(seq 60); do
+  bao status -format=json 2>/dev/null | jq -e '.sealed == false' >/dev/null && break
+  sleep 1
+done
+bao secrets enable transit >/dev/null
+for policy in opencash-app opencash-backup opencash-key-delete; do
+  bao policy write "$policy" "/etc/openbao/policies/$policy.hcl" >/dev/null
+done
+# An explicit policy and no default policy, or the token inherits root (OpenBao docs, token create).
+token() { bao token create -policy="$1" -no-default-policy -orphan -period=768h -field=token; }
+printf 'OPENBAO_TOKEN=%s\nBAO_TOKEN=%s\nOPENBAO_DELETION_TOKEN=%s\n' \
+  "$(token opencash-app)" "$(token opencash-backup)" "$(token opencash-key-delete)" >"$tokens"
+echo "opencash-bao-init: initialised; the app server's tokens are in $tokens"
+printf '\nStore both in your two password-manager places, then clear this screen.\n'
+printf '\n  Recovery key:              %s\n' "$recovery"
+unset recovery
+printf '  Unseal key (base64 -d):   %s\n\n' "$(base64 -w0 /etc/openbao/unseal/unseal-1.key)"

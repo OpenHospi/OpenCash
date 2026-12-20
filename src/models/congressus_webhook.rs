@@ -19,7 +19,7 @@ use laravel::url;
 use crate::congressus::Congressus;
 use crate::congressus::webhooks::{self, SIGNALS};
 use crate::encryption;
-use crate::models::{CongressusRoleWatch, VerenigingId, today};
+use crate::models::{CongressusMemberSync, CongressusRoleWatch, VerenigingId, today};
 
 /// Why a webhook could not be registered.
 #[derive(Debug, thiserror::Error, Status)]
@@ -151,7 +151,7 @@ impl CongressusWebhook {
     }
 
     /// Checks a call at the URL of `token` against its webhook's signing secret and queues the role
-    /// watch of its vereniging. A webhook whose registration runs answers without acting.
+    /// watch or the member sync of its vereniging, by the webhook's signal. A webhook whose registration runs answers without acting.
     ///
     /// # Errors
     ///
@@ -171,23 +171,25 @@ impl CongressusWebhook {
             .into_iter()
             .next()
             .or_abort(401)?;
-        let secret = vereniging
+        let (signal, secret) = vereniging
             .scope(async || {
                 let found = Self::query()
                     .filter(Self::vereniging_id.eq(vereniging) & Self::token_hash.eq(token_hash))
                     .first()
                     .await?
                     .or_abort(401)?;
-                match found.signing_secret {
-                    Some(sealed) => encryption::decrypt(
-                        vereniging,
-                        &encryption::record("congressus_webhooks", found.id, "signing_secret"),
-                        &sealed,
-                    )
-                    .await
-                    .map(Some),
-                    None => Ok(None),
-                }
+                let secret = match found.signing_secret {
+                    Some(sealed) => Some(
+                        encryption::decrypt(
+                            vereniging,
+                            &encryption::record("congressus_webhooks", found.id, "signing_secret"),
+                            &sealed,
+                        )
+                        .await?,
+                    ),
+                    None => None,
+                };
+                Ok((found.signal, secret))
             })
             .await?;
         let Some(secret) = secret else {
@@ -198,7 +200,13 @@ impl CongressusWebhook {
             .then_some(())
             .or_abort(401)?;
 
-        CongressusRoleWatch { vereniging }.dispatch().await?;
+        // NOTE: Congressus API v30 OpenAPI, "Webhooks": each webhook carries one signal, so a member
+        // change starts the member sync and a group membership change the role watch.
+        if signal == "member" {
+            CongressusMemberSync { vereniging }.dispatch().await?;
+        } else {
+            CongressusRoleWatch { vereniging }.dispatch().await?;
+        }
 
         Ok(())
     }

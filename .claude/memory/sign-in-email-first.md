@@ -1,6 +1,6 @@
 ---
 name: sign-in-email-first
-description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's OIDC issuer; joining is by invitation only, with no per-vereniging link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15)
+description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's OIDC issuer; an account comes from an invitation or the synced Congressus member list, with no per-vereniging link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15, 2026-12-19)
 metadata:
   type: project
 ---
@@ -15,8 +15,15 @@ or any generic issuer); the vereniging registers that app itself. OpenCash
 registers no platform-wide Google or Microsoft app. Without an issuer
 the user signs in with a passkey (WebAuthn with user verification), which
 is how the first penningmeester signs up: confirm the e-mail address by a
-link, then create a passkey and receive recovery codes. Joining is by invitation only (owner, 2026-12-18, #707): a sign-in at an
-issuer without an invitation creates no account. The address lookup finds
+link, then create a passkey and receive recovery codes. An account comes
+from an invitation or from the member list (owner, 2026-12-19, #995): the
+Congressus member sync makes a user without a role, and no mail, for each
+member of the chosen statuses while "Leden mogen inloggen en declaraties
+indienen" is on; that member signs in through the Congressus issuer, linked
+by the member id, which is the `sub`, never by the e-mail address. Leaving
+the statuses or switching it off ends that access; a role holder always
+signs in, and a role is given apart from the list with one passkey
+invitation. Otherwise a sign-in at an issuer creates no account. The address lookup finds
 gmail and university addresses too, so there is one sign-in screen and no
 link per vereniging; nothing lives under `/v/`. The invitation offers the
 vereniging's issuer next to the passkey, and that sign-in links the account

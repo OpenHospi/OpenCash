@@ -1,0 +1,76 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# The OpenBao half of the app server's monthly opencash-restore-test, which runs
+# it over SSH as restore-test with a key that can start nothing else. Stdin is
+# a tar of openbao.snap (the decrypted snapshot of the newest backup),
+# ciphertext (the canary encrypted under restore-canary) and token (the backup
+# token). It restores the snapshot into a throwaway OpenBao on 127.0.0.1:8210,
+# unsealed by this server's static key, which never leaves it, decrypts the
+# canary there with the backup token, whose policy reaches no vereniging key,
+# prints the plaintext and removes everything, also on a failure.
+set -euo pipefail
+umask 077
+fail() {
+  echo "opencash-bao-restore-test: $*" >&2
+  exit 1
+}
+work="$(mktemp -d /var/tmp/opencash-bao-restore-test.XXXXXX)"
+bao_pid=
+cleanup() {
+  if [[ -n $bao_pid ]]; then
+    kill "$bao_pid" 2>/dev/null || true
+    wait "$bao_pid" 2>/dev/null || true
+  fi
+  rm -r -f "$work"
+}
+trap cleanup EXIT
+chmod 711 "$work"
+install -d -m 700 "$work/in"
+# Only the three names, at most 1 GiB; GNU tar refuses a member name with ..
+head -c $((1024 * 1024 * 1024)) |
+  tar -x -C "$work/in" --no-same-owner --no-same-permissions openbao.snap ciphertext token ||
+  fail "stdin is not the tar opencash-restore-test sends"
+
+install -d -m 700 -o openbao -g openbao "$work/bao"
+cat >"$work/bao.hcl" <<HCL
+storage "raft" {
+  path    = "$work/bao"
+  node_id = "restore-test"
+}
+listener "tcp" {
+  address         = "127.0.0.1:8210"
+  cluster_address = "127.0.0.1:8211"
+  tls_cert_file   = "/etc/openbao/tls/server.crt"
+  tls_key_file    = "/etc/openbao/tls/server.key"
+  tls_min_version = "tls13"
+}
+seal "static" {
+  current_key_id = "unseal-1"
+  current_key    = "file:///etc/openbao/unseal/unseal-1.key"
+}
+api_addr      = "https://127.0.0.1:8210"
+cluster_addr  = "https://127.0.0.1:8211"
+disable_mlock = true
+HCL
+chown openbao:openbao "$work/bao.hcl"
+setpriv --reuid=openbao --regid=openbao --init-groups bao server -config="$work/bao.hcl" >"$work/bao.log" 2>&1 &
+bao_pid=$!
+export BAO_ADDR=https://127.0.0.1:8210 BAO_CACERT=/usr/local/share/ca-certificates/opencash-openbao-ca.crt
+unset BAO_TOKEN
+up() {
+  for _ in $(seq 60); do
+    [[ $(bao status -format=json 2>/dev/null | jq -r "$1") == true ]] && return 0
+    sleep 1
+  done
+  return 1
+}
+up '.initialized == false' || fail "the throwaway OpenBao did not start"
+root_token="$(bao operator init -recovery-shares=1 -recovery-threshold=1 -format=json | jq -r .root_token)"
+up '.sealed == false' || fail "the throwaway OpenBao did not unseal"
+BAO_TOKEN="$root_token" bao operator raft snapshot restore -force "$work/in/openbao.snap" ||
+  fail "the snapshot did not restore"
+up '.sealed == false' || fail "the restored OpenBao did not unseal with the static key"
+BAO_TOKEN="$(<"$work/in/token")" bao write -field=plaintext transit/decrypt/restore-canary \
+  ciphertext="$(<"$work/in/ciphertext")" | base64 -d ||
+  fail "the restored OpenBao refused to decrypt the canary"

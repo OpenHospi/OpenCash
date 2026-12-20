@@ -1,0 +1,1 @@
+- Betalingen aan personen reads hours as you write them, so Dutch 1.000 is one thousand hours and 12.5 is twelve and a half, and text that holds no number is refused at the field.

@@ -20,8 +20,8 @@ use crate::config::mollie::Mollie;
 use crate::http::handlers::{congressus_keys, mollie_connections, ponto_connections};
 use crate::integrations::Integration;
 use crate::models::{
-    CongressusKey, IntegrationPolicy, MollieConnection, PontoConnection, PontoConsent, RolePolicy, SyncOutcome, User,
-    VerenigingId, ponto_consent,
+    CongressusKey, IntegrationPolicy, MollieConnection, PontoConnection, PontoConsent, ReadOutcome, RolePolicy,
+    SyncOutcome, User, VerenigingId, ponto_consent,
 };
 use crate::ponto::PontoClient;
 
@@ -124,7 +124,10 @@ async fn status(integration: Integration, vereniging: VerenigingId) -> laravel::
             .await?
             .map(|connection| connection.account_id.is_none()),
         Integration::Ponto => match PontoConnection::of(vereniging).await? {
-            Some(_) => Some(PontoConsent::due(vereniging, ponto_consent::BANNER).await?.is_some()),
+            Some(connection) => Some(
+                connection.read_outcome == Some(ReadOutcome::Blocked)
+                    || PontoConsent::due(vereniging, ponto_consent::BANNER).await?.is_some(),
+            ),
             None => None,
         },
         Integration::Congressus => CongressusKey::of(vereniging)

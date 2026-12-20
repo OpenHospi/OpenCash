@@ -14,7 +14,10 @@ use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, Locale, PasskeyError, Role, VerenigingId};
+use std::collections::HashSet;
+
+use crate::congressus::members::Member;
+use crate::models::{AuditAction, AuditRecord, CongressusKey, Locale, PasskeyError, Role, VerenigingId};
 
 /// The field of the blind index of a Congressus member id, for a user and a relatie alike.
 pub const CONGRESSUS_MEMBER_INDEX: &str = "users.congressus_member";
@@ -61,8 +64,30 @@ pub struct User {
     pub sign_in_index: Option<Vec<u8>>,
     /// The Congressus member id, encrypted as record `users/<id>/congressus_member`.
     pub congressus_member: Option<Vec<u8>>,
-    /// The blind index of `congressus_member`, which matches a group membership to the user.
+    /// The blind index of `congressus_member`, which the member sync and a Congressus `sub` find
+    /// the user by.
     pub congressus_member_index: Option<Vec<u8>>,
+    /// How the user came in.
+    #[default]
+    pub admitted_by: Admission,
+    /// When the Congressus member sync last found the member outside the chosen statuses.
+    #[default]
+    pub left_at: Option<Timestamp>,
+}
+
+/// The source of the audit records the Congressus member sync writes.
+const MEMBER_SYNC: &str = "congressus.member_sync";
+
+/// How a user came into the vereniging.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Admission {
+    /// An invitation, which a passkey or the issuer accepted.
+    #[default]
+    Invitation,
+    /// The Congressus member sync, without a mail: the member signs in through the issuer while
+    /// the vereniging lets members sign in and the member is in the chosen statuses.
+    Congressus,
 }
 
 /// The decrypted person fields of a [`User`].
@@ -213,8 +238,8 @@ impl User {
         encryption::blind_index(vereniging, CONGRESSUS_MEMBER_INDEX, member.to_string().as_bytes()).await
     }
 
-    /// Links the user to a Congressus member, so the member's group memberships find the user,
-    /// unless another user of the vereniging is that member already.
+    /// Links the user to a Congressus member, so the member sync and the member's sign-in find the
+    /// user, unless another user of the vereniging is that member already.
     ///
     /// # Errors
     ///
@@ -235,6 +260,177 @@ impl User {
             congressus_member: Some(sealed),
             congressus_member_index: Some(index),
         })
+        .await
+        .map(drop)
+    }
+
+    /// Tells whether the user may sign in now: a role holder always, a user the member sync admitted
+    /// only while the vereniging keeps its Congressus key, lets members sign in, and finds the member
+    /// in the chosen statuses.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: decision on #995 (owner, 2026-12-19): the member list is the access list, and a role is
+    // given apart from it.
+    pub async fn admitted(&self) -> laravel::Result<bool> {
+        if self.admitted_by == Admission::Invitation {
+            return Ok(true);
+        }
+        let role = Role::current()
+            .filter(Role::vereniging_id.eq(self.vereniging_id) & Role::user_id.eq(self.id))
+            .exists()
+            .await?;
+        if role {
+            return Ok(true);
+        }
+        let sign_in = CongressusKey::of(self.vereniging_id)
+            .await?
+            .is_some_and(|key| key.members_sign_in);
+
+        Ok(sign_in && self.left_at.is_none())
+    }
+
+    /// Finds the user of Congressus member `member`, or, when `admit` holds, makes one without a role
+    /// and without a mail from the member's name and e-mail address. Brings back a member who left,
+    /// and keeps the name and the address current. A member without an address, or whose address
+    /// another user of the vereniging has, gets no user.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) and the database's error.
+    // NOTE: ASVS 5.0 6.8.1: the user is found by the member id, which is the issuer's `sub`; an
+    // address that another user has links nothing.
+    pub async fn keep_member(vereniging: VerenigingId, member: &Member, admit: bool) -> laravel::Result<Option<Self>> {
+        let index = Self::index_of_congressus_member(vereniging, member.id).await?;
+        let found = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::congressus_member_index.eq(&index))
+            .first()
+            .await?;
+        // An address another user of the vereniging has is no address for this member.
+        let email = match member.email.as_deref().filter(|email| usable(email)) {
+            Some(email) => {
+                let email_index = Self::index_of_email(vereniging, email).await?;
+                let taken = Self::query()
+                    .filter(Self::vereniging_id.eq(vereniging) & Self::email_index.eq(&email_index))
+                    .filter(!Self::id.is_in(found.iter().map(|user| user.id).collect::<Vec<_>>()))
+                    .exists()
+                    .await?;
+                (!taken).then_some((email, email_index))
+            }
+            None => None,
+        };
+        match (found, email) {
+            (Some(mut user), email) => {
+                user.take_member(&member.name, email).await?;
+                Ok(Some(user))
+            }
+            (None, Some((email, _))) if admit => {
+                let id = Self::next_id().await?;
+                let mut user = Self::register_as(id, vereniging, &member.name, email).await?;
+                user.keep_congressus_member(member.id).await?;
+                update!(user {
+                    admitted_by: Admission::Congressus
+                })
+                .await?;
+                AuditRecord::write(None, AuditAction::MemberAdmitted, id.into(), Some(MEMBER_SYNC)).await?;
+                Ok(Some(user))
+            }
+            (None, _) => Ok(None),
+        }
+    }
+
+    /// Brings a member back who left, and takes the name and, when given, the address Congressus
+    /// holds now.
+    async fn take_member(&mut self, name: &str, email: Option<(&str, Vec<u8>)>) -> laravel::Result<()> {
+        let person = self.person().await?;
+        let moved = email.filter(|(email, _)| !email.eq_ignore_ascii_case(&person.email));
+        if self.left_at.is_none() && person.name == name && moved.is_none() {
+            return Ok(());
+        }
+        let vereniging = self.vereniging_id;
+        let name = encryption::encrypt(
+            vereniging,
+            &encryption::record("users", self.id, "name"),
+            name.as_bytes(),
+        )
+        .await?;
+        let Some((email, email_index)) = moved else {
+            return update!(self { name, left_at: None }).await.map(drop);
+        };
+        let sign_in_index = Some(encryption::sign_in_index(&email.to_lowercase()).await?);
+        let email = encryption::encrypt(
+            vereniging,
+            &encryption::record("users", self.id, "email"),
+            email.as_bytes(),
+        )
+        .await?;
+
+        update!(self {
+            name,
+            email,
+            email_index,
+            sign_in_index,
+            left_at: None,
+        })
+        .await
+        .map(drop)
+    }
+
+    /// Marks every user of a Congressus member who is not in `kept` as left and ends the sessions of
+    /// those without a role, with an audit record each.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: ASVS 5.0 7.4.2: a member who leaves the list is a disabled account, so the sessions end.
+    pub async fn leave_members(vereniging: VerenigingId, kept: &HashSet<Vec<u8>>) -> laravel::Result<()> {
+        let members = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::left_at.is_null())
+            .filter(!Self::congressus_member_index.is_null())
+            .get()
+            .await?;
+        let now = laravel::now().timestamp();
+        for mut user in members {
+            if user
+                .congressus_member_index
+                .as_ref()
+                .is_some_and(|index| kept.contains(index))
+            {
+                continue;
+            }
+            let role = Role::current()
+                .filter(Role::vereniging_id.eq(vereniging) & Role::user_id.eq(user.id))
+                .exists()
+                .await?;
+            let sessions_ended_at = if role { user.sessions_ended_at } else { Some(now) };
+            let id = user.id;
+            update!(user {
+                left_at: Some(now),
+                sessions_ended_at,
+            })
+            .await?;
+            AuditRecord::write(None, AuditAction::MemberLeft, id.into(), Some(MEMBER_SYNC)).await?;
+        }
+
+        Ok(())
+    }
+
+    /// Ends the sessions of every user without a role the member sync admitted, when the vereniging
+    /// stops letting members sign in.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn end_member_sessions(vereniging: VerenigingId) -> laravel::Result<()> {
+        let now = laravel::now().timestamp();
+        db::query!(
+            "UPDATE users u SET sessions_ended_at = {now}
+              WHERE u.vereniging_id = {vereniging} AND u.admitted_by = 'congressus'
+                AND NOT EXISTS (SELECT 1 FROM roles r
+                                 WHERE r.vereniging_id = u.vereniging_id AND r.user_id = u.id AND r.ended_at IS NULL)"
+        )
+        .update()
         .await
         .map(drop)
     }
@@ -336,6 +532,24 @@ impl User {
             .first()
             .await
     }
+}
+
+/// Whether an address can take mail: one `@` between a local part and a domain with a dot, no space,
+/// and at most 254 characters.
+// NOTE: RFC 5321 section 4.5.3.1.3: a path holds at most 256 octets, so an address at most 254.
+#[must_use]
+pub fn usable(email: &str) -> bool {
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
+
+    email.len() <= 254
+        && !local.is_empty()
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && !domain.contains('@')
+        && !email.chars().any(char::is_whitespace)
 }
 
 impl From<&Person> for Address {

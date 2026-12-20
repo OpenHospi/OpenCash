@@ -19,6 +19,7 @@ use crate::models::{
 use crate::ponto::{self, PontoClient, PontoError, Tokens, UserInfo};
 use opencash_bank::Iban;
 use opencash_money::Cents;
+use serde::{Deserialize, Serialize};
 
 /// The source an audit record names for what Ponto's list registers.
 const SOURCE: &str = "ponto";
@@ -43,12 +44,46 @@ pub struct PontoConnection {
     /// When OpenCash last read every account through.
     #[default]
     pub read_at: Option<Timestamp>,
-    /// Ponto refused the refresh token, so the penningmeester renews the consent at Ponto.
+    /// How the last read ended; none before the first.
     #[default]
-    pub reauthorize: bool,
+    pub read_outcome: Option<ReadOutcome>,
     /// The end of the bank's consent the penningmeester was mailed about.
     #[default]
     pub consent_mailed_for: Option<Timestamp>,
+}
+
+/// How the last read of a vereniging through Ponto ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum ReadOutcome {
+    /// Every linked account was read.
+    Read,
+    /// Ponto refused the refresh token: the integration was revoked or lay unused for 90 days.
+    RefusedToken,
+    /// Ponto blocked the organisation, often for an unpaid invoice.
+    Blocked,
+    /// Ponto did not answer, or not in a form OpenCash reads.
+    Unreachable,
+    /// Ponto refused a call of the read.
+    Refused,
+}
+
+impl ReadOutcome {
+    /// The outcome of a read that `error` ended, given how the read before it ended: a blocked
+    /// organisation stays blocked until a read goes through, and a server error of Ponto counts as
+    /// Ponto not answering.
+    #[must_use]
+    pub fn of(error: &PontoError, before: Option<Self>) -> Option<Self> {
+        match error {
+            PontoError::NotConfigured | PontoError::Unsigned(_) => None,
+            error if error.grant_refused() => Some(Self::RefusedToken),
+            _ if before == Some(Self::Blocked) => Some(Self::Blocked),
+            PontoError::Refused { status, .. } if *status < 500 => Some(Self::Refused),
+            PontoError::Refused { .. } | PontoError::Unreachable(_) | PontoError::Unreadable(_) => {
+                Some(Self::Unreachable)
+            }
+        }
+    }
 }
 
 /// An account in the integration's scope, linked to the registered bank account of its IBAN.
@@ -113,6 +148,12 @@ pub enum PontoConnectionError {
 }
 
 impl PontoConnection {
+    /// Whether Ponto refused the refresh token, so only linking Ponto again lets OpenCash read.
+    #[must_use]
+    pub fn reauthorize(&self) -> bool {
+        self.read_outcome == Some(ReadOutcome::RefusedToken)
+    }
+
     /// Returns the Ponto connection of `vereniging`, if it has one.
     ///
     /// # Errors
@@ -192,7 +233,7 @@ impl PontoConnection {
             update!(connection {
                 refresh_token,
                 organization_name,
-                reauthorize: false,
+                read_outcome: None,
             })
             .await?;
             PontoAccount::sync(&connection, accounts).await?;

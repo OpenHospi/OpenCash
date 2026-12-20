@@ -64,6 +64,9 @@ pub enum IssuerError {
     #[error("the issuer's account or the invited user is linked to another account")]
     #[status(403)]
     OtherAccount,
+    #[error("the user's access as a member ended")]
+    #[status(403)]
+    NoAccess,
     #[error("a new connection needs its client secret")]
     #[status(422)]
     SecretMissing,
@@ -221,8 +224,9 @@ impl Issuer {
         .map(drop)
     }
 
-    /// Returns the user the issuer's subject signs in as. A subject without an account signs in only
-    /// through an open invitation, which links the subject to the invited user and is accepted.
+    /// Returns the user the issuer's subject signs in as. A subject without an account signs in
+    /// through an open invitation, which links the subject to the invited user and is accepted, or,
+    /// at a Congressus issuer, as the user the member sync keeps for the member the subject names.
     ///
     /// # Errors
     ///
@@ -231,8 +235,8 @@ impl Issuer {
     /// account, an [`InvitationError`](crate::models::InvitationError) for a used or voided invitation, a [`KeyError`](encryption::KeyError) when the
     /// data key cannot be unwrapped, and the database's error.
     // NOTE: ASVS 5.0 6.8.1 and OIDC Core 1.0 section 5.7: an account is keyed by issuer plus `sub`, and
-    // an e-mail address links nothing. Owner decision on #707 and #709 (2026-12-18): joining is by
-    // invitation only, so no sign-in makes an account.
+    // an e-mail address links nothing. Owner decision on #995 (2026-12-19): the member list is the
+    // access list, and a Congressus `sub` is the member id (verified against the demo on #995).
     pub async fn account(&self, token: &IdToken, invitation: Option<Invited>) -> laravel::Result<(User, Notice)> {
         let vereniging = self.vereniging_id;
         let subject = format!("{}\n{}", self.issuer, token.subject);
@@ -243,9 +247,15 @@ impl Issuer {
             .first()
             .await?;
         let Some(invited) = invitation else {
-            return known
-                .map(|user| (user, Notice::Send))
-                .ok_or_else(|| IssuerError::NotInvited.into());
+            if let Some(user) = known {
+                return Ok((user, Notice::Send));
+            }
+            let mut user = self.member(token).await?.ok_or(IssuerError::NotInvited)?;
+            if user.issuer_subject_index.is_some() {
+                return Err(IssuerError::OtherAccount.into());
+            }
+            self.keep_subject(&mut user, &subject, &indexes).await?;
+            return Ok((user, Notice::Skip));
         };
 
         let open = Invitation::open(invited.user, invited.invitation).await?;
@@ -287,8 +297,30 @@ impl Issuer {
             return Err(IssuerError::OtherAccount.into());
         }
         self.keep_subject(user, &subject, &indexes).await?;
+        if let (IssuerKind::Congressus, None, Ok(member)) =
+            (self.kind, &user.congressus_member_index, token.subject.parse::<i64>())
+        {
+            user.keep_congressus_member(member).await?;
+        }
 
         Passkey::notify(user, PasskeyChange::IssuerLinked).await
+    }
+
+    /// Returns the user the member sync keeps for the Congressus member the token's `sub` names; none
+    /// at another issuer.
+    async fn member(&self, token: &IdToken) -> laravel::Result<Option<User>> {
+        if self.kind != IssuerKind::Congressus {
+            return Ok(None);
+        }
+        let Ok(member) = token.subject.parse::<i64>() else {
+            return Ok(None);
+        };
+        let index = User::index_of_congressus_member(self.vereniging_id, member).await?;
+
+        User::query()
+            .filter(User::vereniging_id.eq(self.vereniging_id) & User::congressus_member_index.eq(index))
+            .first()
+            .await
     }
 
     /// Keeps the issuer's `subject` on `user`, encrypted and with its blind index, with an audit

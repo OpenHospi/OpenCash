@@ -323,8 +323,8 @@ const en: Messages = {
             'Congressus refuses this key. Check in Congressus Manager that it is right and has the rights.',
         congressusUnreachable: 'Congressus cannot be reached. Try again later.',
         congressusBusy: 'Congressus asks to wait. Try again in a minute.',
-        selection: 'Choose a member status or a filter.',
-        members: 'Choose up to 2000 members to invite.',
+        statuses: 'Choose at least one member status.',
+        noAccess: 'You can no longer sign in. Ask your treasurer.',
         passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
         unknownVereniging: 'You can no longer sign in through this association. Choose again.',
         recoveryCode: 'Enter one of your recovery codes.',
@@ -1884,28 +1884,6 @@ const en: Messages = {
             `${name} left the group in Congressus on ${date}. The ${role} role stays until you change it.`,
         notConnected: 'Connect Congressus under Integrations first.',
     },
-    congressusInvite: {
-        button: 'From Congressus',
-        title: 'Invite members from Congressus',
-        selection: 'Members',
-        pick: 'Choose a member status or filter',
-        statuses: 'Member status',
-        filters: 'Saved filters',
-        all: 'Choose all members',
-        known: 'Already has an account',
-        noEmail: 'No e-mail address',
-        empty: 'No members found.',
-        more: 'Congressus holds more members than this list shows. Choose a smaller selection.',
-        invite: (count: number) => (count === 1 ? 'Invite 1 member' : `Invite ${count} members`),
-        result: (sent: number, skipped: number, waiting: number) =>
-            [
-                `${sent} ${sent === 1 ? 'invitation' : 'invitations'} sent.`,
-                skipped > 0 ? `${skipped} skipped: already has a role or account.` : '',
-                waiting > 0 ? `${waiting} go out by themselves in the coming days.` : '',
-            ]
-                .filter(Boolean)
-                .join(' '),
-    },
     leden: {
         hardwareKey: 'Hardware security key for every role',
         hardwareKeyWhy:
@@ -1923,6 +1901,8 @@ const en: Messages = {
             declaratieIndiener: 'Expense claimant',
             kascommissie: 'Kascommissie',
         },
+        giveRole: 'Give a role',
+        giveRoleTitle: (name: string) => `Give ${name} a role`,
         changeRole: 'Change role',
         changeRoleTitle: (name: string) => `Change the role of ${name}`,
         appointedOn: 'Appointed by the ALV on',
@@ -2066,6 +2046,7 @@ const en: Messages = {
         none: 'No bank accounts yet.',
         changeKostenplaats: 'Change cost centre',
         kostenplaatsOf: (name: string) => `Cost centre of ${name}`,
+        viaPonto: 'Through Ponto',
     },
     inloggen: {
         prefillIban: 'Prefill the IBAN from Congressus',
@@ -2107,6 +2088,17 @@ const en: Messages = {
         lapsedTitle: 'Reading through Ponto stopped',
         lapsed: "The bank's consent has ended. Renew it to read again.",
         renew: 'Renew consent',
+        stoppedTitles: {
+            blocked: 'Ponto blocked your organisation',
+            unreachable: 'Ponto cannot be reached',
+            refused: 'Ponto refuses the read',
+        },
+        stopped: {
+            blocked: 'Contact Ponto. Until then OpenCash reads no new lines.',
+            unreachable: 'OpenCash tries again later.',
+            refused: 'OpenCash tries again later.',
+        },
+        since: (date: string) => ` Last read on ${date}.`,
     },
     koppelingen: {
         names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },
@@ -2142,6 +2134,19 @@ const en: Messages = {
                 ? 'Congressus sent 1 invoice in a form OpenCash refuses:'
                 : `Congressus sent ${count} invoices in a form OpenCash refuses:`,
         syncRefusedInvoice: (id: number | null, field: string) => `Invoice ${id ?? 'without id'}: ${field}`,
+        members: {
+            title: 'Members',
+            signIn: 'Members may sign in and submit expense claims',
+            signInHint:
+                'Members with these statuses sign in through your Congressus website, without an invitation. You give a role separately under Users and roles.',
+            noIssuer: 'Also connect Congressus under Sign-in, or members only become relations.',
+            statuses: 'Member statuses',
+            archived: 'archived',
+            deceased: 'deceased',
+            never: 'No members read yet.',
+            read: (relaties: number, users: number, at: string) =>
+                `${relaties} ${relaties === 1 ? 'member' : 'members'} read on ${at}; ${users} can sign in.`,
+        },
         syncOutcomes: {
             expired: 'The Congressus key has expired; extend it in Congressus Manager and save it again.',
             refused: 'Congressus refuses the key. Check in Congressus Manager that it has the rights.',
@@ -2308,6 +2313,7 @@ const en: Messages = {
         issuer: {
             refused: 'Signing in through your association did not work. Please try again.',
             not_invited: 'You have no invitation yet. Ask your treasurer.',
+            no_access: 'You can no longer sign in. Ask your treasurer.',
             other_account: 'This account is linked to another account in OpenCash already.',
             invitation_used: 'This invitation was used already, or a newer one replaced it.',
         },
@@ -2378,6 +2384,7 @@ const en: Messages = {
         iban: 'IBAN',
         kinds: { lid: 'Member', leverancier: 'Supplier', sponsor: 'Sponsor', overig: 'Other' },
         inactive: 'No longer a member',
+        memberNumber: (number: string) => `Member number ${number}`,
         receivable: 'Receivable',
         payable: 'Payable',
         overig: 'Other',

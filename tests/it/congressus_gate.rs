@@ -209,3 +209,32 @@ async fn a_list_longer_than_the_cap_is_an_outcome_never_a_silent_cut(app: Applic
 
     Ok(())
 }
+
+// NOTE: decided on #1054 (owner, 2026-12-19): the daily reads spread over 01:00 to 06:00 Europe/
+// Amsterdam by a hash of the vereniging id.
+#[test]
+fn the_night_slots_spread_the_verenigingen_over_five_hours() {
+    let mut per_hour = [0_u32; 5];
+    for id in 1..=1_000 {
+        let slot = congressus::night_slot(app::models::VerenigingId::from(id));
+        assert!((0..300).contains(&slot), "{slot}");
+        assert_eq!(slot, congressus::night_slot(app::models::VerenigingId::from(id)));
+        per_hour[usize::try_from(slot / 60).expect("an hour")] += 1;
+    }
+
+    assert!(per_hour.iter().all(|count| (150..=250).contains(count)), "{per_hour:?}");
+}
+
+#[laravel::test]
+async fn a_vereniging_is_due_only_in_the_hour_of_its_slot(app: Application) -> laravel::Result<()> {
+    let vereniging = app::models::VerenigingId::from(42);
+    let slot = congressus::night_slot(vereniging);
+    let night = app::models::today()?.tomorrow()?;
+    for hour in 0..=7 {
+        app.travel_to(night.at(hour, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+        let expected = (i64::from(hour) == 1 + slot / 60).then_some(slot % 60);
+        assert_eq!(congressus::due_within_the_hour(vereniging)?, expected, "{hour}:00");
+    }
+
+    Ok(())
+}
