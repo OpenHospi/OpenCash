@@ -23,7 +23,7 @@ use crate::models::declaratie::TE_BETALEN_DECLARATIES;
 use crate::models::report::RECEIVABLE;
 use crate::models::{
     AccountId, AuditAction, AuditRecord, BankLine, JournalEntryId, Leaving, LedgerPolicy, REDACTED, User, UserId,
-    VerenigingId,
+    VerenigingId, typed_iban,
 };
 
 super::id! {
@@ -36,7 +36,7 @@ const MEMBER_SYNC: &str = "congressus.member_sync";
 
 /// The RGS code of the crediteuren.
 // NOTE: RGS 3.9: BSchCre holds the crediteuren (schulden aan leveranciers en handelskredieten).
-const CREDITEUREN: &str = "BSchCre";
+pub(crate) const CREDITEUREN: &str = "BSchCre";
 
 /// The RGS codes of the accounts whose lines name a relatie: the debiteuren, the receivables from
 /// leden, the crediteuren and the declaraties still to pay to leden.
@@ -694,6 +694,60 @@ async fn sealed_iban(
 }
 
 impl Relatie {
+    /// Finds the relatie of the seller of an e-invoice: the one with the IBAN it asks payment to,
+    /// else the one with its name.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error and a [`KeyError`](encryption::KeyError).
+    pub async fn of_seller(
+        vereniging: VerenigingId,
+        seller: &opencash_ubl::Seller,
+    ) -> laravel::Result<Option<RelatieId>> {
+        if let Some(iban) = seller.account.as_deref().and_then(typed_iban) {
+            let index = BankLine::index_of_counterparty(vereniging, iban.as_str()).await?;
+            let found = Self::query()
+                .filter(Self::vereniging_id.eq(vereniging) & Self::iban_index.eq(index))
+                .order_by(Self::id)
+                .first()
+                .await?;
+            if let Some(found) = found {
+                return Ok(Some(found.id));
+            }
+        }
+        let name = seller.name.trim().to_lowercase();
+        // The oldest of two relaties with one name wins, as `by_iban` takes the oldest.
+        Ok(Self::names(vereniging)
+            .await?
+            .into_iter()
+            .filter(|(_, known)| known.trim().to_lowercase() == name)
+            .map(|(id, _)| id)
+            .min_by_key(|id| i64::from(*id)))
+    }
+
+    /// Returns the relatie of the seller of an e-invoice, and adds one of kind
+    /// [`RelatieKind::Leverancier`] under its name and IBAN the first time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and the errors of
+    /// [`Relatie::of_seller`] and [`Relatie::add`].
+    // NOTE: #973 (owner, 2026-12-19): sources fill in the relatie themselves; an e-invoice names its
+    // seller (EN 16931 BT-27) and the account it asks payment to (BT-84).
+    pub async fn for_seller(actor: &User, seller: &opencash_ubl::Seller) -> laravel::Result<RelatieId> {
+        if let Some(found) = Self::of_seller(actor.vereniging_id, seller).await? {
+            return Ok(found);
+        }
+        let iban = seller.account.as_deref().and_then(typed_iban);
+        let form = RelatieForm {
+            name: &seller.name,
+            kind: RelatieKind::Leverancier,
+            iban: iban.as_ref(),
+        };
+
+        Ok(Self::add(actor, form).await?.id)
+    }
+
     /// Returns the relatie of `user`, a member of the actor's vereniging, and adds one of kind
     /// [`RelatieKind::Lid`] under the member's name the first time a booking needs it.
     ///

@@ -49,12 +49,11 @@ pub(super) async fn documents(
             .filter(Document::vereniging_id.eq(vereniging) & Document::id.eq(row.id))
             .first_or_fail()
             .await?;
-        let (bytes, media_type) = document.original().await?;
+        let (bytes, kind) = document.original().await?;
         // NOTE: XAF 4.0 (XmlAuditfileFinancieel4.0.xsd, trLine/docRef, a string of at most 255):
         // the file carries the reference the audit file of #107 names.
         let doc_ref = format!("D{}", row.id);
-        let extension = if media_type == "application/pdf" { "pdf" } else { "jpg" };
-        let file = format!("documenten/{doc_ref}.{extension}");
+        let file = format!("documenten/{doc_ref}.{}", kind.extension());
         archive.add(&file, &bytes, false).await?;
         if let Some(entry) = row.entry_id {
             refs.entry(entry).or_default().push(doc_ref.clone());

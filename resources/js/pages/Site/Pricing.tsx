@@ -77,7 +77,15 @@ function Marker({ note }: { note: Note }) {
 }
 
 /** Tells that OpenCash is free, what it costs to run, and what integrations cost at their provider. */
-export default function Pricing({ publisher, prices }: { publisher: Publisher; prices: Prices }) {
+export default function Pricing({
+    publisher,
+    signupsOpen,
+    prices,
+}: {
+    publisher: Publisher;
+    signupsOpen: boolean;
+    prices: Prices;
+}) {
     const t = useMessages().site;
     const page = t.pricingPage;
     const own = page.own;
@@ -154,7 +162,7 @@ export default function Pricing({ publisher, prices }: { publisher: Publisher; p
     ];
 
     return (
-        <SiteLayout publisher={publisher}>
+        <SiteLayout publisher={publisher} signupsOpen={signupsOpen}>
             <PageTitle title={t.pages.pricing} lead={page.lead} />
             <div className="mx-auto flex max-w-6xl flex-col gap-20 px-6 py-16 lg:py-24">
                 <div className="grid gap-6 md:grid-cols-2">

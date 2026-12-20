@@ -29,10 +29,8 @@ for (const width of [375, 768]) {
         await expect(menu.getByRole('link', { name: 'Functies' })).not.toHaveAttribute('aria-current');
         await expect(menu.getByRole('button', { name: /^Taal kiezen/ })).toBeVisible();
         await expect(menu.getByRole('link', { name: 'Inloggen' })).toHaveAttribute('href', '/sign-in');
-        // Signup opens at go-live: the menu shows it as coming, like the home page, and links nowhere.
-        await expect(menu.getByText('Vereniging aanmelden')).toBeVisible();
-        await expect(menu.getByText('Binnenkort', { exact: true })).toBeVisible();
-        await expect(menu.getByRole('link', { name: /aanmelden/i })).toHaveCount(0);
+        // scripts/e2e/serve.sh opens the signup, so the menu links to it, as the home page does.
+        await expect(menu.getByRole('link', { name: 'Vereniging aanmelden' })).toHaveAttribute('href', '/aanmelden');
         expect(await frame.boundingBox()).toEqual(before);
         await expectNoAxeViolations(page);
         await screenshot(page, testInfo, `site-menu-open-${width}`);

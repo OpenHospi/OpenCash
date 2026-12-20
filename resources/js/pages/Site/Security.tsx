@@ -18,7 +18,7 @@ import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/comp
 import { useMessages } from '@/lang';
 
 /** Shows how OpenCash keeps a vereniging's bookkeeping its own, with the texts behind it. */
-export default function Security({ publisher }: { publisher: Publisher }) {
+export default function Security({ publisher, signupsOpen }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const items = t.securityPage.items;
     const safeguards: { icon: LucideIcon; text: string[]; code?: boolean }[] = [
@@ -38,7 +38,7 @@ export default function Security({ publisher }: { publisher: Publisher }) {
     ];
 
     return (
-        <SiteLayout publisher={publisher}>
+        <SiteLayout publisher={publisher} signupsOpen={signupsOpen}>
             <PageTitle title={t.pages.security} lead={t.securityPage.lead} />
             <div className="mx-auto flex max-w-6xl flex-col gap-16 px-6 py-16 lg:py-24">
                 <ul className="grid gap-4 md:grid-cols-2">

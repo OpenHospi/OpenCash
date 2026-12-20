@@ -31,8 +31,8 @@ interface Unlinked {
     name: string;
     /** The day it was uploaded. */
     date: string;
-    /** The address of its first preview page and of its file. */
-    preview: string;
+    /** The address of its first preview page, null for an e-invoice without a PDF, and of its file. */
+    preview: string | null;
     file: string;
     /** What the uploader typed: the amount in cents, the date and the counterparty. */
     cents: number | null;
@@ -127,14 +127,20 @@ export default function Index({ canBook, kostenplaatsen, filters, inbox, archive
                         <ItemGroup className="gap-3">
                             {inbox.map((document) => (
                                 <Item key={document.id} variant="outline" className="flex-wrap">
-                                    <ItemMedia variant="image" className="size-16">
-                                        <img
-                                            src={document.preview}
-                                            alt={d.preview(document.name)}
-                                            loading="lazy"
-                                            className="bg-white object-cover object-top"
-                                        />
-                                    </ItemMedia>
+                                    {document.preview ? (
+                                        <ItemMedia variant="image" className="size-16">
+                                            <img
+                                                src={document.preview}
+                                                alt={d.preview(document.name)}
+                                                loading="lazy"
+                                                className="bg-white object-cover object-top"
+                                            />
+                                        </ItemMedia>
+                                    ) : (
+                                        <ItemMedia variant="icon">
+                                            <FileTextIcon />
+                                        </ItemMedia>
+                                    )}
                                     <ItemContent className="min-w-48">
                                         <ItemTitle className="break-all">{document.name}</ItemTitle>
                                         <ItemDescription>
@@ -458,7 +464,7 @@ function Upload() {
                 <Input
                     id="upload"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.xml,application/xml,text/xml"
                     multiple
                     required
                     aria-invalid={error ? true : undefined}

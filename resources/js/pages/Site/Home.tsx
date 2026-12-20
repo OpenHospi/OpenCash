@@ -28,7 +28,7 @@ import {
     Shot,
     ShotPanel,
     SiteLayout,
-    SignUpSoon,
+    SignUp,
     Soon,
     repository,
     type Publisher,
@@ -39,7 +39,7 @@ import { useMessages } from '@/lang';
 import { screenshots } from '@/lib/site-screenshots';
 
 /** The home page of opencash.nl; the route sends a signed-in user to the app. */
-export default function Home({ publisher }: { publisher: Publisher }) {
+export default function Home({ publisher, signupsOpen }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const groups = t.featuresPage.groups;
     const features = [
@@ -78,7 +78,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
     ];
 
     return (
-        <SiteLayout publisher={publisher}>
+        <SiteLayout publisher={publisher} signupsOpen={signupsOpen}>
             <section
                 aria-labelledby="motto"
                 className="relative overflow-hidden bg-linear-to-b from-muted to-background"
@@ -104,7 +104,7 @@ export default function Home({ publisher }: { publisher: Publisher }) {
                                 {t.features.more}
                             </Link>
                         </div>
-                        <SignUpSoon />
+                        <SignUp open={signupsOpen} className="self-start" />
                         <ul className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm font-semibold">
                             {[t.free.title, t.openSource.title, t.privacy.items.hosting[0]].map((fact) => (
                                 <li key={fact} className="flex items-center gap-2">

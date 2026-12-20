@@ -15,7 +15,7 @@ use laravel::url;
 use serde::{Deserialize, Serialize};
 
 use crate::config::site::Publisher;
-use crate::models::Locale;
+use crate::models::{Locale, Signup};
 
 /// A page of the public site besides the home page and the legal texts.
 #[derive(Clone, Copy)]
@@ -72,11 +72,11 @@ impl SitePage {
         }
     }
 
-    fn render(self, publisher: &Publisher, request: &Request) -> laravel::Result<Page> {
+    async fn render(self, publisher: &Publisher, request: &Request) -> laravel::Result<Page> {
         describe(request, self.slug())?;
         Ok(inertia::render(
             self.component(),
-            props! { publisher => publisher.identity() },
+            props! { publisher => publisher.identity(), signupsOpen => Signup::are_open().await? },
         ))
     }
 }
@@ -203,13 +203,13 @@ pub async fn home(publisher: Section<Publisher>, request: Request) -> laravel::R
     describe(&request, "home")?;
     Ok(inertia::render(
         "Site/Home",
-        props! { publisher => publisher.identity() },
+        props! { publisher => publisher.identity(), signupsOpen => Signup::are_open().await? },
     ))
 }
 
 /// Shows what OpenCash does and what is planned.
 pub async fn features(publisher: Section<Publisher>, request: Request) -> laravel::Result<Page> {
-    SitePage::Features.render(&publisher, &request)
+    SitePage::Features.render(&publisher, &request).await
 }
 
 /// The prices the pricing page names, in euro cents, as read on `checked` from each provider's own
@@ -280,17 +280,17 @@ pub async fn pricing(publisher: Section<Publisher>, request: Request) -> laravel
 
 /// Shows how OpenCash protects a vereniging's bookkeeping.
 pub async fn security(publisher: Section<Publisher>, request: Request) -> laravel::Result<Page> {
-    SitePage::Security.render(&publisher, &request)
+    SitePage::Security.render(&publisher, &request).await
 }
 
 /// Shows who makes OpenCash and how it is paid for and governed.
 pub async fn about(publisher: Section<Publisher>, request: Request) -> laravel::Result<Page> {
-    SitePage::About.render(&publisher, &request)
+    SitePage::About.render(&publisher, &request).await
 }
 
 /// Shows the ways to reach OpenCash.
 pub async fn contact(publisher: Section<Publisher>, request: Request) -> laravel::Result<Page> {
-    SitePage::Contact.render(&publisher, &request)
+    SitePage::Contact.render(&publisher, &request).await
 }
 
 /// Shows a legal text from the repository's own file, so the site never holds a copy.
@@ -304,6 +304,7 @@ pub async fn legal(
         "Site/Legal",
         props! {
             publisher => publisher.identity(),
+            signupsOpen => Signup::are_open().await?,
             text => document.text(Locale::of(&request)),
         },
     ))

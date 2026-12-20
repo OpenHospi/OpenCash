@@ -20,7 +20,7 @@ import { useMessages } from '@/lang';
 import { screenshots } from '@/lib/site-screenshots';
 
 /** Shows what OpenCash does now, each part with a screenshot, and what is planned. */
-export default function Features({ publisher }: { publisher: Publisher }) {
+export default function Features({ publisher, signupsOpen }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const page = t.featuresPage;
     const groups: { key: keyof typeof page.groups; icon: LucideIcon; shot: Screenshot }[] = [
@@ -36,7 +36,7 @@ export default function Features({ publisher }: { publisher: Publisher }) {
     const tones = ['tint', 'cobalt', 'tint', 'coral'] as const;
 
     return (
-        <SiteLayout publisher={publisher}>
+        <SiteLayout publisher={publisher} signupsOpen={signupsOpen}>
             <PageTitle title={t.pages.features} lead={page.lead} />
             <div className="mx-auto flex max-w-6xl flex-col gap-20 px-6 py-16 lg:gap-28 lg:py-24">
                 {groups.map(({ key, icon, shot }, index) => {

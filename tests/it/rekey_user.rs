@@ -26,6 +26,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         // The SHA-256 of a random URL token, which holds no data of the vereniging.
         ("congressus_webhooks", "token_hash"),
         ("declaraties", "iban_index"),
+        ("documents", "invoice_key_index"),
         ("known_devices", "hash"),
         ("mollie_codings", "recognition"),
         ("mollie_transactions", "recognition"),
@@ -253,6 +254,10 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "documents.counterparty:SELECT",
             "documents.counterparty:UPDATE",
             "documents.id:SELECT",
+            "documents.invoice_key:SELECT",
+            "documents.invoice_key:UPDATE",
+            "documents.invoice_key_index:SELECT",
+            "documents.invoice_key_index:UPDATE",
             "documents.name:SELECT",
             "documents.name:UPDATE",
             "documents.vereniging_id:SELECT",

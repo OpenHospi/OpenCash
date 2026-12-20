@@ -639,3 +639,42 @@ async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Applicat
     })
     .await
 }
+
+// NOTE: the index of an e-invoice's seller and number keeps the same invoice out twice, so a new
+// key rebuilds it from the encrypted key it indexes.
+#[laravel::test]
+async fn replacing_the_data_key_keeps_an_e_invoice_out_twice(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "replacing_the_data_key_keeps_an_e_invoi", 4, &[], async |app| {
+        let _disk = storage::fake("local")?;
+        let (a, pen) = vereniging(app, "A", "pen@example.test").await?;
+        let upload = async || {
+            app.post("/documenten")
+                .acting_as(&pen)
+                .with_session(session(a))
+                .attach(
+                    "files[]",
+                    Attachment::from_data(super::e_invoices::invoice("F-1", None).into_bytes(), "factuur.xml"),
+                )
+                .await
+        };
+        upload().await.assert_redirect();
+        let before = a.scope(async || Document::query().first_or_fail().await).await?;
+
+        let _queue = queue::fake();
+        replace(app, a, false).await;
+        app.travel(16.minutes());
+        replace(app, a, true).await;
+
+        let after = app
+            .scope(async || a.scope(async || Document::query().first_or_fail().await).await)
+            .await?;
+        assert_ne!(
+            after.invoice_key_index, before.invoice_key_index,
+            "the index is rebuilt"
+        );
+        assert_ne!(after.invoice_key, before.invoice_key, "the key is re-encrypted");
+        upload().await.assert_invalid_messages(&[("files", "invoiceDuplicate")]);
+        Ok(())
+    })
+    .await
+}

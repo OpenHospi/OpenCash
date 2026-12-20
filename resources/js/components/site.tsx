@@ -131,9 +131,19 @@ export function Soon() {
     return <Badge variant="secondary">{t.site.soon}</Badge>;
 }
 
-/** Shows signing up a vereniging, which opens at go-live, marked as coming and linking nowhere. */
-export function SignUpSoon({ className = '' }: { className?: string }) {
+/** Links to the signup while the OpenCash team has it open; otherwise marks it as coming, linking nowhere. */
+export function SignUp({ open, className = '' }: { open: boolean; className?: string }) {
     const t = useMessages();
+    if (open) {
+        return (
+            <Link
+                href="/aanmelden"
+                className={buttonVariants({ variant: 'outline', size: 'lg', className: `px-4 ${className}` })}
+            >
+                {t.site.signUp}
+            </Link>
+        );
+    }
     return (
         <p
             className={`inline-flex min-h-10 items-center gap-2 rounded-md border border-dashed border-input px-4 py-1 text-sm font-medium ${className}`}
@@ -248,7 +258,15 @@ function MenuLinks({
  * Frames every public page: the skip link, the header with the site menu (a menu button below the
  * desktop width), and the footer.
  */
-export function SiteLayout({ publisher, children }: { publisher: Publisher; children: ReactNode }) {
+export function SiteLayout({
+    publisher,
+    signupsOpen,
+    children,
+}: {
+    publisher: Publisher;
+    signupsOpen: boolean;
+    children: ReactNode;
+}) {
     const t = useMessages();
     const [open, setOpen] = useState(false);
     const { url } = usePage();
@@ -321,7 +339,7 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                             </nav>
                             <SheetFooter>
                                 <LanguageSwitch quiet />
-                                <SignUpSoon className="justify-center" />
+                                <SignUp open={signupsOpen} className="justify-center" />
                                 <Link href="/sign-in" className={buttonVariants()} onClick={() => setOpen(false)}>
                                     {t.site.signIn}
                                 </Link>
