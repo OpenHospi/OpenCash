@@ -27,6 +27,10 @@
 #   peppol-providers       the API, terms and pricing pages of the Peppol
 #                          service providers docs/research/peppol-providers.md
 #                          compares
+#   retention-guidance     the Belastingdienst brochure on the fiscal
+#                          bewaarplicht, the Ondernemersplein page on
+#                          invoices and the Nationaal Archief's preferred
+#                          formats, behind docs/research/document-storage.md
 #
 # Every file is pinned below by URL and sha256, and each tree by the digest
 # its row of docs/VERSIONS.md records. These sites put a fresh nonce or
@@ -62,7 +66,7 @@ cd "$root"
 # shellcheck disable=SC1091 # shellcheck is not run with -x; the library is checked on its own
 . "$root/scripts/vendor/lib/corpus.sh"
 
-trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources ponto-connect peppol-network peppol-providers)
+trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources ponto-connect peppol-network peppol-providers retention-guidance)
 
 # The docs/VERSIONS.md row that pins tree $1.
 row_of() {
@@ -76,6 +80,7 @@ row_of() {
     ponto-connect) echo "Ponto Connect documentation" ;;
     peppol-network) echo "Peppol network sources" ;;
     peppol-providers) echo "Peppol service provider documentation" ;;
+    retention-guidance) echo "Retention guidance documents" ;;
     *) die "no tree $1" ;;
   esac
 }
@@ -166,6 +171,9 @@ peppol-providers b2brouter/docs-introduction.html f84011957cd9dcd64f8380ebf68970
 peppol-providers b2brouter/prijzen.html b665f25f45c3d073c93f5378c92f220ee328345713817db8310ab0c29c3fd1c2 https://www.b2brouter.net/be/nl/prijzen/ main
 peppol-providers econnect/prijzen.html 88a7330b5aed3b0806d9b04e87e01ea9112a321bbb78f7f6bc1b767c0ea3b680 https://econnect.eu/nl/prijzen main
 peppol-providers econnect/docs-getting-started.html e4505f402bea1b586577331f8a831614f88ff0a362c5e0108155f8a2e7a27427 https://econnect.eu/en/docs/developers/getting-started
+retention-guidance belastingdienst/geautomatiseerde_administratie_en_fiscale_bewaarplicht_al0401z14fd.pdf 7e1e494d3c835bb336c0ff3a9d5246f2e4437a13d9a88890d1ab24f54edc98ff https://download.belastingdienst.nl/belastingdienst/docs/geautomatiseerde_administratie_en_fiscale_bewaarplicht_al0401z14fd.pdf
+retention-guidance ondernemersplein/facturen-maken-en-versturen.html ee1c856adb465a85c810c71ad5134b0f04db6ee75ee51150dfffa4d0b659a43c https://ondernemersplein.overheid.nl/wetten-en-regels/facturen-maken-en-versturen/ main
+retention-guidance nationaal-archief/preferred-and-acceptable-formats.pdf 889846e6486658aed786b541050dafc146a818b69b39e5c7515560a49b28d165 https://www.nationaalarchief.nl/sites/default/files/field-file/National%20Archives%20of%20the%20Netherlands%20preferred%20and%20acceptable%20formats.pdf
 FILES
 }
 
@@ -414,6 +422,28 @@ ABOUT
   (`docs/research/peppol-providers.md`, #1155)
 - Licence: none of these sites grants reuse of its text, so it is cache
   only.
+ABOUT
+      ;;
+    retention-guidance)
+      cat << 'ABOUT'
+# Provenance: retention and file format guidance (cache only)
+
+- Sources: Belastingdienst, "Uw geautomatiseerde administratie en de
+  fiscale bewaarplicht", `AL 040 - 1Z*14FD` (July 2026), linked from
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/themaoverstijgend/brochures_en_publicaties/uw_geautomatiseerde_administratie_en_de_fiscale_bewaarplicht>;
+  it supersedes al0401z13fd, whose URL answers 404. The Ondernemersplein
+  page "Facturen maken en versturen", published by the Rijksdienst voor
+  Ondernemend Nederland (RVO). Nationaal Archief, "National Archives of the
+  Netherlands preferred and acceptable formats", version 1.0 (November
+  2016), the English translation of the Dutch list
+- What it is read for: whether a re-encoded receipt photo may stand in for
+  the paper (section 2.2.2 of the brochure) and its format
+  (`docs/research/document-storage.md`)
+- Licence: the Belastingdienst puts its text under CC0 but excepts images,
+  and the PDF embeds them; the Ondernemersplein disclaimer forbids copying
+  without KVK's written consent; the Nationaal Archief's terms allow reuse
+  "tenzij anders vermeld" under no named licence, and the PDF embeds its
+  logo. All three are cache only.
 ABOUT
       ;;
   esac
