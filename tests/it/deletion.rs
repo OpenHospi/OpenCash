@@ -11,7 +11,8 @@ use app::encryption::rotation::RotateTransitKey;
 use app::mail::DeletionConfirmedMail;
 use app::models::Locale;
 use app::models::{
-    AdminAction, AdminAuditRecord, ExitError, MollieConnection, Person, User, Vereniging, VerenigingId, today,
+    AdminAction, AdminAuditRecord, ExitError, MollieConnection, Person, PontoConnection, User, Vereniging,
+    VerenigingId, today,
 };
 use app::mollie::{Organization, Tokens};
 use laravel::db;
@@ -209,6 +210,45 @@ async fn the_deletion_revokes_the_mollie_connection_first(app: Application) -> l
             request.method() == Method::DELETE
                 && request.url() == "https://api.mollie.com/oauth2/tokens"
                 && request.data()["token"] == "refresh_SyntheticRefreshToken01"
+        });
+        assert!(!exists(gone).await?);
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: Ponto Connect v2 services, "Billing", and FAQ "How can I revoke an integration if my refresh
+// token is expired?": the exit deletion ends the integration at Ponto by its organisation id.
+#[laravel::test]
+async fn the_deletion_ends_the_ponto_integration_first(app: Application) -> laravel::Result<()> {
+    let settings = crate::ponto::ponto_settings();
+    let envs: Vec<(&str, &str)> = settings.iter().map(|(name, value)| (*name, value.as_str())).collect();
+    with_own_database(&app, "the_deletion_ends_ponto", 4, &envs, async |own| {
+        let gone = liquidated(own).await?;
+        let tokens: app::ponto::Tokens = serde_json::from_value(crate::ponto::tokens(app::ponto::SCOPES))?;
+        let organization: app::ponto::UserInfo = serde_json::from_value(
+            json!({ "sub": crate::ponto::ORGANIZATION, "name": "Synthetische Studievereniging", "onboardingComplete": true }),
+        )?;
+        let ponto = laravel::resolve::<app::ponto::PontoClient>().await?;
+        gone.scope(async || {
+            let pen = User::query().first_or_fail().await?;
+            accepted(pen.id).await?;
+            PontoConnection::connect(&pen, &ponto, &tokens, &organization, &[], "test").await
+        })
+        .await?;
+        let http = crate::ponto::ponto(crate::ponto::tokens(app::ponto::SCOPES), crate::ponto::ORGANIZATION, vec![]);
+
+        Vereniging::delete_departed().await?;
+
+        http.assert_sent(|request: &Request| {
+            request.method() == Method::DELETE
+                && request.url()
+                    == format!(
+                        "https://{}/organizations/{}/integration",
+                        crate::ponto::API,
+                        crate::ponto::ORGANIZATION
+                    )
         });
         assert!(!exists(gone).await?);
 

@@ -10,7 +10,7 @@ use app::listeners::note_role_sign_in;
 use app::mail::{DormancyMail, DormancyMailing};
 use app::models::Locale;
 use app::models::dormancy;
-use app::models::{MollieConnection, User, Vereniging, VerenigingId};
+use app::models::{MollieConnection, PontoConnection, User, Vereniging, VerenigingId};
 use laravel::auth::events::LoggedIn;
 use laravel::db;
 use laravel::mail;
@@ -22,6 +22,7 @@ use serde_json::json;
 
 use crate::declaraties::submit;
 use crate::mollie::{GRANTED, connect, mollie, tokens, with_mollie};
+use crate::ponto::{self, ORGANIZATION, with_ponto};
 use crate::roles::{Cast, as_user};
 use crate::sign_in::{enrolled, invited};
 
@@ -257,6 +258,35 @@ async fn the_mollie_connection_ends_when_it_sleeps(app: Application) -> laravel:
     dormancy::run().await?;
     assert!(connection().await?.is_none());
     http.assert_sent(|request| request.url() == "https://api.mollie.com/oauth2/tokens");
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.11 and Ponto Connect v2 services, "Billing": a dormant vereniging's
+// Ponto integration ends at Ponto, so Ponto stops billing it, before OpenCash forgets the link.
+#[laravel::test(app = with_ponto)]
+async fn the_ponto_integration_ends_when_it_sleeps(app: Application) -> laravel::Result<()> {
+    let a = Cast::new(&app, "A").await?;
+    {
+        let _http = ponto::ponto(ponto::tokens(app::ponto::SCOPES), ORGANIZATION, vec![]);
+        ponto::connect(&app, a.id, &a.pen).await;
+    }
+    let _queue = queue::fake();
+    at(&app, date(2027, 1, 15), 10, 0, 0)?;
+    sign_in(&app, &a.pen).await?;
+    let connection = async || a.id.scope(async || PontoConnection::of(a.id).await).await;
+
+    at(&app, date(2029, 1, 14), 12, 0, 0)?;
+    dormancy::run().await?;
+    assert!(connection().await?.is_some(), "a day before 24 months: still linked");
+    let http = ponto::ponto(ponto::tokens(app::ponto::SCOPES), ORGANIZATION, vec![]);
+    at(&app, date(2029, 1, 15), 12, 0, 0)?;
+    dormancy::run().await?;
+    assert!(connection().await?.is_none());
+    http.assert_sent(|request| {
+        request.method() == laravel::http::Method::DELETE
+            && request.url() == format!("https://{}/organizations/{ORGANIZATION}/integration", ponto::API)
+    });
 
     Ok(())
 }

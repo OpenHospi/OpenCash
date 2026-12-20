@@ -591,7 +591,7 @@ impl<'a> Listed<'a> {
                 .as_deref()
                 .map(|balance| ponto::cents(balance, "currentBalance"))
                 .transpose()?,
-            balance_at: timestamp(&attributes.synchronized_at, "synchronizedAt")?,
+            balance_at: timestamp(&account.meta.synchronized_at, "synchronizedAt")?,
         })
     }
 }

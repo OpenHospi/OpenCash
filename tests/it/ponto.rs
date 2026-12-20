@@ -86,18 +86,29 @@ fn certificate() -> &'static Certificate {
     })
 }
 
+/// The settings of a synthetic Ponto Connect application whose private key is `key`.
+fn settings(key: &std::path::Path, passphrase: &str) -> Vec<(&'static str, String)> {
+    let path = |path: &std::path::Path| path.to_str().expect("UTF-8").to_owned();
+    vec![
+        ("PONTO_CLIENT_ID", CLIENT_ID.to_owned()),
+        ("PONTO_CLIENT_SECRET", CLIENT_SECRET.to_owned()),
+        ("PONTO_APPLICATION_ID", APPLICATION_ID.to_owned()),
+        ("PONTO_CERTIFICATE_PATH", path(&certificate().certificate)),
+        ("PONTO_PRIVATE_KEY_PATH", path(key)),
+        ("PONTO_PRIVATE_KEY_PASSPHRASE", passphrase.to_owned()),
+        ("PONTO_CA_CHAIN_PATH", String::new()),
+        ("PONTO_API_URL", "https://api.ponto.example.test/".to_owned()),
+        ("PONTO_AUTHORIZATION_URL", AUTHORIZE.to_owned()),
+    ]
+}
+
+/// The settings of [`with_ponto`], for an application on a database of its own.
+pub(crate) fn ponto_settings() -> Vec<(&'static str, String)> {
+    settings(&certificate().key, "")
+}
+
 fn configured(key: &std::path::Path, passphrase: &str) -> laravel::foundation::ApplicationBuilder {
-    let files = certificate();
-    app::testing::configure()
-        .with_env("PONTO_CLIENT_ID", CLIENT_ID)
-        .with_env("PONTO_CLIENT_SECRET", CLIENT_SECRET)
-        .with_env("PONTO_APPLICATION_ID", APPLICATION_ID)
-        .with_env("PONTO_CERTIFICATE_PATH", files.certificate.to_str().expect("UTF-8"))
-        .with_env("PONTO_PRIVATE_KEY_PATH", key.to_str().expect("UTF-8"))
-        .with_env("PONTO_PRIVATE_KEY_PASSPHRASE", passphrase)
-        .with_env("PONTO_CA_CHAIN_PATH", "")
-        .with_env("PONTO_API_URL", "https://api.ponto.example.test/")
-        .with_env("PONTO_AUTHORIZATION_URL", AUTHORIZE)
+    app::testing::configure().with_envs(settings(key, passphrase))
 }
 
 pub(crate) fn with_ponto() -> Application {

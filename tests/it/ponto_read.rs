@@ -11,6 +11,7 @@ use app::models::{
     AuditAction, BankChange, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, User,
     VerenigingId,
 };
+use laravel::db;
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
 use laravel::queue;
@@ -19,12 +20,13 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::bank_import::{Line, camt, iban, lines, number, register, upload};
+use crate::database::{unique_id, with_own_database};
 use crate::ponto::{
     ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, REFRESH, SETTINGS, SYNCHRONIZATION, account, accounts,
     actions, connect, connection, idempotency_key, ponto, ponto_after, tokens, with_ponto,
 };
 use crate::roles::{Cast, as_user};
-use crate::verenigingen::vereniging;
+use crate::verenigingen::{accepted, vereniging};
 use crate::year_end::close_ticked;
 
 const SCOPES: &str = "ai name offline_access";
@@ -564,4 +566,140 @@ async fn a_refused_ponto_call_reaches_the_log_and_sentry_without_ledger_or_perso
     }
 
     Ok(())
+}
+
+// NOTE: Ponto Connect v2 API reference, "Transaction" and "Account": an amount is read exactly from
+// the JSON text, Te verwerken sets the books against Ponto's `currentBalance` with its date, and
+// services, "Remark about pending transactions": pending transactions are never read.
+#[laravel::test(app = with_ponto)]
+async fn a_read_takes_amounts_exactly_and_shows_pontos_balance(app: Application) -> laravel::Result<()> {
+    let (a, pen) = linked(&app, "A").await?;
+    let mut synchronized = account(ACCOUNT, &iban(1));
+    synchronized["meta"]["synchronizedAt"] = json!("2026-10-06T09:00:00.000Z");
+    let page = json!({ "data": [transaction(
+        "00000000-0000-4000-8000-0000000071c1",
+        "-465.33",
+        "2026-10-05T08:35:24.000Z",
+    )], "links": {}, "meta": { "paging": { "limit": 100 } } });
+    let http = ponto_after(
+        client::fake().with(&format!("{API}/accounts/*/transactions*"), page),
+        tokens(SCOPES),
+        ORGANIZATION,
+        vec![synchronized],
+    );
+    PontoConnection::read(a, None).await?;
+
+    let stored: Vec<i64> = lines(a).await?.iter().map(|line| line.cents.get()).collect();
+    assert_eq!(stored, [-46_533]);
+    http.assert_not_sent(|request: &Request| request.url().contains("pending"));
+    let page = as_user(app.get("/te-verwerken"), a, &pen).await;
+    let inertia = page.assert_inertia();
+    let figures = &inertia.prop("accounts").expect("accounts")[0]["figures"];
+    assert_eq!(figures["bank"], -46_533);
+    assert_eq!(figures["ponto"], true);
+    assert_eq!(figures["statement"], "2026-10-06");
+
+    Ok(())
+}
+
+// NOTE: reliability.md, "Currency is EUR": a line in another currency stops the read of its account
+// and stores nothing of it.
+#[laravel::test(app = with_ponto)]
+async fn a_line_in_another_currency_stores_nothing(app: Application) -> laravel::Result<()> {
+    let (a, _pen) = linked(&app, "A").await?;
+    let mut dollars = transaction(
+        "00000000-0000-4000-8000-0000000071d1",
+        "12.5",
+        "2026-10-05T08:35:24.000Z",
+    );
+    dollars["attributes"]["currency"] = json!("USD");
+    let _http = reading(vec![
+        transaction("00000000-0000-4000-8000-0000000071d2", "10", "2026-10-04T08:35:24.000Z"),
+        dollars,
+    ]);
+
+    assert!(PontoConnection::read(a, None).await.is_err());
+    assert!(lines(a).await?.is_empty());
+
+    Ok(())
+}
+
+// NOTE: Ponto Connect v2 services, "Token Basics": a refresh token works once. Two reads of one
+// vereniging at once take the row lock in turn, so the second refreshes with the token the first
+// received, and a second queued read of the same vereniging is dropped.
+#[laravel::test(app = with_ponto)]
+async fn two_reads_at_once_never_spend_one_refresh_token_twice(app: Application) -> laravel::Result<()> {
+    {
+        let queue = queue::fake();
+        let (a, _pen) = linked(&app, "A").await?;
+        for _ in 0..2 {
+            PontoRead {
+                vereniging: a,
+                customer_ip: None,
+            }
+            .dispatch()
+            .await?;
+        }
+        assert_eq!(queue.pushed::<PontoRead>().len(), 1);
+    }
+
+    let settings = crate::ponto::ponto_settings();
+    let envs: Vec<(&str, &str)> = settings.iter().map(|(name, value)| (*name, value.as_str())).collect();
+    with_own_database(&app, "two_ponto_reads_at_once", 4, &envs, async |own| {
+        // An id no other test uses, as the vereniging gets its own key in the shared OpenBao.
+        let start = unique_id();
+        db::query!("SELECT setval('verenigingen_id_seq', {start})")
+            .statement()
+            .await?;
+        own.command_args(["vereniging:create", "Twee", "Pen", "twee@example.test", "2026-09-01"])
+            .await
+            .assert_successful();
+        let a = db::query!("SELECT last_value FROM verenigingen_id_seq")
+            .scalar::<VerenigingId>()
+            .await?
+            .expect("a vereniging");
+        let pen = a
+            .scope(async || {
+                let pen = User::query().first_or_fail().await?;
+                accepted(pen.id).await?;
+                Ok::<_, laravel::Error>(pen)
+            })
+            .await?;
+        let granted: app::ponto::Tokens = serde_json::from_value(tokens(SCOPES))?;
+        let organization: app::ponto::UserInfo = serde_json::from_value(
+            json!({ "sub": ORGANIZATION, "name": "Synthetische Studievereniging", "onboardingComplete": true }),
+        )?;
+        let ponto = laravel::resolve::<app::ponto::PontoClient>().await?;
+        a.scope(async || PontoConnection::connect(&pen, &ponto, &granted, &organization, &[], "test").await)
+            .await?;
+        let issued = |n: u32| {
+            let mut answer = tokens(SCOPES);
+            answer["refresh_token"] = json!(format!("SyntheticPontoRefreshToken0{n}.signature"));
+            answer
+        };
+        let http = ponto_after(
+            client::fake(),
+            client::sequence().push(issued(2)).push(issued(3)),
+            ORGANIZATION,
+            vec![],
+        );
+
+        let (first, second) = tokio::join!(PontoConnection::read(a, None), PontoConnection::read(a, None));
+        first?;
+        second?;
+
+        let spent: Vec<String> = http
+            .sent()
+            .iter()
+            .filter(|request| request.url().ends_with("/oauth2/token"))
+            .map(|request| request.data()["refresh_token"].as_str().unwrap_or_default().to_owned())
+            .collect();
+        assert_eq!(
+            spent,
+            [REFRESH.to_owned(), "SyntheticPontoRefreshToken02.signature".to_owned()]
+        );
+
+        Ok(())
+    })
+    .await
 }
