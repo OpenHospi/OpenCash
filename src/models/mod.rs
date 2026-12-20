@@ -21,6 +21,7 @@ mod congressus_collection;
 mod congressus_invoice;
 mod congressus_key;
 pub mod congressus_member_sync;
+mod congressus_mollie;
 mod congressus_proposal;
 mod congressus_webhook;
 pub mod decision;

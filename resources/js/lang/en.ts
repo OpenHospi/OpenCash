@@ -2452,7 +2452,7 @@ const en: Messages = {
                 'Is the start of the financial year right? Enter the opening balance or read in the XAF of your previous package.',
             congressus: 'Members then sign in through your Congressus site.',
             mollie: "Receive members' payments in your own Mollie account.",
-            bank: 'Upload a camt.053 or MT940 file from your bank.',
+            bank: 'Upload a camt.053 file from your bank.',
             bestuur: 'Give at least one other board member access.',
         },
     },

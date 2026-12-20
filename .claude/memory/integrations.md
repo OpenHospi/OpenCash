@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: Integrations: Mollie (own payments), Congressus (sign-in, members and invoices only, through few polite requests; contributie and SEPA direct debit which Congressus makes, optional API key; no roles from groups, no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-16, 2026-12-19)
+description: Integrations: Mollie (own payments), Congressus (sign-in, members and invoices only, through few polite requests; contributie and SEPA direct debit which Congressus makes, optional API key; no roles from groups, no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging; e-invoices received over Peppol through the vereniging's own service provider, never an own Access Point (owner 2026-12-14, 2026-12-16, 2026-12-19, 2026-12-20)
 metadata:
   type: project
 ---
@@ -58,6 +58,23 @@ Bank data arrives by manual statement upload first ([[bank-manual-upload-first]]
 The PSD2 link goes through Ponto Connect (Isabel NV; owner, 2026-12-16;
 #181): each vereniging contracts with Ponto and pays Ponto itself, and the
 post-quantum rule does not apply to that link ([[post-quantum-required]]); the vereniging links it once with OAuth and PKCE over mTLS, and unlinking ends the integration at Ponto (`docs/ARCHITECTURE.md` 5.2).
+
+E-invoices arrive over Peppol through the vereniging's own Peppol service
+provider (owner, 2026-12-20, #1155; `docs/ARCHITECTURE.md` 5.3): OpenCash runs
+no Access Point and no PKI, because access goes only through a certified
+provider (peppol.nl, "Aansluiten op Peppol als softwareleverancier") and the
+provider holds the contract with the end user (Peppol Service Provider
+Agreement v4.0.2 §9.2). Each vereniging contracts with and pays an NPa-listed
+provider and links it under Koppelingen (OAuth where offered, else an API key
+encrypted per vereniging); the provider is the vereniging's own processor,
+not an OpenCash sub-processor. Received invoices go through the same reader
+and duplicate check as the UBL upload (#28), once per provider document id.
+Only a vereniging with a KvK number (0106) or btw-nummer (9944) links Peppol
+(NL PASR §1; no IBAN or GLN registration); the others upload. The link is
+outside the post-quantum rule, as for Ponto. Sending over Peppol is not
+planned: Congressus makes the sales invoices; revisit when the 2030
+e-invoicing law passes. Recommand is built against first
+(`docs/research/peppol-providers.md`).
 
 **Why:** owner decision, 2026-12-14.
 
