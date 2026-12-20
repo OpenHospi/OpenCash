@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { PlusIcon, SettingsIcon, Trash2Icon, UserPenIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -33,6 +33,7 @@ import {
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 import { useForm } from '@/lib/form';
+import { parseMinutes } from '@/money';
 
 type Grond = keyof Messages['personen']['gronden'];
 
@@ -375,6 +376,7 @@ interface RecordForm {
 function Record({ members, ontvangers }: { members: Choice[]; ontvangers: Choice[] }) {
     const t = useMessages();
     const p = t.personen;
+    const { locale } = usePage().props;
     const [open, setOpen] = useState(false);
     const form = useForm<RecordForm>({
         who: 'member',
@@ -390,6 +392,7 @@ function Record({ members, ontvangers }: { members: Choice[]; ontvangers: Choice
     });
     const errors: Partial<Record<string, string>> = form.errors;
     const error = (field: string) => errors[field] && validationMessage(t, errors[field]);
+    const hoursError = error('hours') || error('minutes');
     const kinds = (Object.keys(p.kinds) as Kind[]).map((value) => ({ value, label: p.kinds[value] }));
     const whos = [
         { value: 'member', label: p.member },
@@ -414,8 +417,12 @@ function Record({ members, ontvangers }: { members: Choice[]; ontvangers: Choice
             submit={t.common.save}
             disabled={form.processing}
             onSubmit={() => {
+                const minutes = parseMinutes(form.data.hours, locale);
+                if (form.data.hours.trim() !== '' && minutes === null) {
+                    form.setError('hours', 'minutes');
+                    return;
+                }
                 form.transform((data) => {
-                    const hours = Number.parseFloat(data.hours.replace(',', '.'));
                     return {
                         member: data.who === 'member' ? Number(data.member) || null : null,
                         ontvanger: data.who === 'known' ? Number(data.ontvanger) || null : null,
@@ -426,7 +433,7 @@ function Record({ members, ontvangers }: { members: Choice[]; ontvangers: Choice
                         first_month: data.first_month && `${data.first_month}-01`,
                         last_month:
                             (data.last_month || data.first_month) && `${data.last_month || data.first_month}-01`,
-                        minutes: Number.isFinite(hours) ? Math.round(hours * 60) : null,
+                        minutes,
                     };
                 });
                 form.post(REGISTER, { preserveScroll: true, onSuccess: () => setOpen(false) });
@@ -536,7 +543,7 @@ function Record({ members, ontvangers }: { members: Choice[]; ontvangers: Choice
                     <FieldError>{error('last_month')}</FieldError>
                 </Field>
             </div>
-            <Field data-invalid={error('minutes') ? true : undefined}>
+            <Field data-invalid={hoursError ? true : undefined}>
                 <FieldLabel htmlFor="payment-hours">{p.hours}</FieldLabel>
                 <Input
                     id="payment-hours"
@@ -544,8 +551,10 @@ function Record({ members, ontvangers }: { members: Choice[]; ontvangers: Choice
                     className="max-w-24"
                     value={form.data.hours}
                     onChange={(event) => form.setData('hours', event.currentTarget.value)}
+                    aria-invalid={hoursError ? true : undefined}
+                    aria-describedby={hoursError ? 'payment-hours-error' : undefined}
                 />
-                <FieldError>{error('minutes')}</FieldError>
+                <FieldError id="payment-hours-error">{hoursError}</FieldError>
             </Field>
         </FormDialog>
     );
