@@ -121,6 +121,7 @@ own test environment through the same client code, one command per provider:
 ```sh
 scripts/dev/live-checks.sh mollie
 scripts/dev/live-checks.sh congressus
+scripts/dev/live-checks.sh ponto
 ```
 
 They read the provider keys from the environment file of the main checkout
@@ -128,7 +129,10 @@ They read the provider keys from the environment file of the main checkout
 stay the scratch ones. A check whose key is missing prints a `skipped:` line
 and makes no request, and a Mollie key that is not a test-mode key (`test_`)
 or an organisation token that is not `access_` stops the run before any
-request. The Congressus checks need the key of a demo administration that
+request. One Mollie check gives four test payments their final status (paid,
+failed, canceled, expired) at the test checkout with a headless browser
+(`scripts/dev/mollie-checkout.mjs`), so it needs `npm ci`; without Playwright
+it skips. The Congressus checks need the key of a demo administration that
 holds synthetic data only: they add synthetic members, a group with its
 memberships, a product and a sent sale invoice to it, and print field names,
 never values. The sign-in check also needs the demo's OpenID Connect app and a
