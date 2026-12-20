@@ -2608,6 +2608,8 @@ const en: Messages = {
         onlyHere: 'You are only signed in here.',
         endedOthers: 'Your other sessions have ended.',
         endOthers: 'End other sessions',
+        endOthersTitle: 'End other sessions?',
+        endOthersConfirm: 'Sign in again with a passkey first. Every other device must then sign in again.',
         issuerLink: 'Sign in through your association',
         issuerLinkButton: 'Link',
         issuerLinked: 'Linked',

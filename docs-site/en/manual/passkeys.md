@@ -24,7 +24,7 @@ In the **...** menu of a passkey, choose **Change name** or **Remove**. To remov
 
 ## Sign out on other devices
 
-After a change to your passkeys, the page shows **End other sessions**. Choose it when your other devices should sign in again. You see where you are signed in under [Sessions](./my-account.md#sessions).
+After a change to your passkeys, the page shows **End other sessions**. It takes you to [Sessions](./my-account.md#sessions), where you see where you are signed in and make your other devices sign in again.
 
 ## Link sign-in through your association
 

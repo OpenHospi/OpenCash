@@ -174,11 +174,7 @@ export default function Passkeys({
                     <Alert>
                         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                             {m.endOthersLine}
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => router.delete('/sessions/others', { preserveScroll: true })}
-                            >
+                            <Button variant="outline" size="sm" render={<Link href="/account/sessies" />}>
                                 {m.endOthers}
                             </Button>
                         </AlertDescription>

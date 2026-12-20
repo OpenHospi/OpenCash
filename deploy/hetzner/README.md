@@ -24,10 +24,11 @@ on the app server.
 In both trees a file sits under its path on the server (`root/etc/...` is
 `/etc/...`); a file both servers get alike is a link from `openbao/root/` to
 `root/`. `scripts/checks/cloud-init.sh --write` packs each tree into
-`files.tar.gz` inside its cloud-init file, and the first boot checks its
+`files.tar.xz` inside its cloud-init file, and the first boot checks its
 sha256, unpacks it over `/` and runs `opencash-first-boot` or
-`opencash-bao-first-boot`. Each file stays well under the 32 KiB of user data
-Hetzner takes; the check holds it within 28 KiB. Backups go to a copy on the
+`opencash-bao-first-boot`. Each file stays under the 32 KiB of user data
+Hetzner takes (Hetzner Cloud API, "Create a Server", `user_data`); the check
+holds it within 28 KiB. xz packs the scripts about a tenth smaller than gzip. Backups go to a copy on the
 app server and to the bucket `opencash-backups` in Object Storage in
 Nuremberg (NBG1).
 
@@ -665,9 +666,10 @@ Every file is on the app server unless the row names the OpenBao server.
 
 ## Changing a running server
 
-Each server keeps the archive it booted from. `sudo tar -dzf
-/var/lib/opencash-setup/files.tar.gz -C /` lists every file that differs from
-it. To bring a running server to a newer `root/` or `openbao/root/`, decode
+Each server keeps the archive it booted from. `sudo tar -df
+/var/lib/opencash-setup/files.tar.* -C /` lists every file that differs from
+it (a server from before #1281 has `files.tar.gz`, a newer one
+`files.tar.xz`; tar reads both). To bring a running server to a newer `root/` or `openbao/root/`, decode
 that version's archive from its cloud-init file, compare it the same way,
 install the changed files, and reload what reads them (`systemctl
 daemon-reload`, nginx, OpenBao); a first-boot script never runs twice.
