@@ -2,11 +2,13 @@
 # SPDX-FileCopyrightText: Cadasto B.V.
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT AND Apache-2.0
-# The linked-issue guard: a pull request names the issue it closes, so every
-# change on main traces back to a tracked requirement or defect.
+# The linked-issue guard: a pull request names the issue it closes or delivers
+# part of, so every change on main traces back to a tracked requirement or
+# defect.
 #
 # The description holds a closing keyword GitHub links on: close, closes,
-# closed, fix, fixes, fixed, resolve, resolves or resolved (any case), then a
+# closed, fix, fixes, fixed, resolve, resolves or resolved (any case), or
+# `Refs` or `Part of` for a pull request that leaves its issue open, then a
 # space or a colon, then `#<n>`, `<owner>/<repo>#<n>` or the issue URL.
 #
 # Usage:
@@ -21,7 +23,7 @@
 # Keywords: https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue
 set -euo pipefail
 
-readonly KEYWORDS='(close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved)'
+readonly KEYWORDS='(close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved|refs|part of)'
 readonly TARGET='(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+)'
 
 usage() {
@@ -36,10 +38,10 @@ check() {
   # one does not count.
   body="$(printf '%s' "$body" | perl -0pe 's/<!--.*?-->//gs')"
   if printf '%s\n' "$body" | grep -iE "(^|[^A-Za-z])${KEYWORDS}:? +${TARGET}" >/dev/null; then
-    echo "linked-issue: the description links the issue it closes."
+    echo "linked-issue: the description links its issue."
     return 0
   fi
-  echo "::error::the pull-request description links no issue: add 'Closes #<n>', or apply the 'no-issue' label when no issue tracks the change." >&2
+  echo "::error::the pull-request description links no issue: add 'Closes #<n>' (or 'Refs #<n>' when the issue stays open), or apply the 'no-issue' label when no issue tracks the change." >&2
   return 1
 }
 
@@ -59,7 +61,12 @@ self_test() {
   expect 0 "Resolves: #7"
   expect 0 "closes OpenHospi/OpenCash#42"
   expect 0 "Closes https://github.com/OpenHospi/OpenCash/issues/42"
+  expect 0 "Refs #12"
+  expect 0 "Part of OpenHospi/OpenCash#42"
+  expect 0 "refs: #7"
   expect 1 "Relates to #12"
+  expect 1 "prefs #12"
+  expect 1 "Part #12"
   expect 1 "Closes #NNN"
   expect 1 $'<!-- Closes #12 -->\nNo link here.'
   expect 1 "encloses #12"

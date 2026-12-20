@@ -7,6 +7,8 @@
 
 Closes #NNN
 
+<!-- A pull request that delivers part of an issue that stays open names it with `Refs #NNN` instead. -->
+
 ## Checklist
 
 - [ ] Every commit is signed off under the [Developer Certificate of Origin](https://github.com/OpenHospi/OpenCash/blob/main/DCO) (`git commit -s`).
