@@ -303,6 +303,18 @@ precedence = "override"
 SPDX-FileCopyrightText = "Vernum Projecten B.V."
 SPDX-License-Identifier = "Apache-2.0"
 
+[[annotations]]
+path = "docs/specs/si-ubl/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Stichting Simplerinvoicing"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "docs/specs/si-ubl/schematron/si-ubl-2.0/CenPC434/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2016-2018 Oriol Bausà, Andreas Pelekies, Philip Helger"
+SPDX-License-Identifier = "Apache-2.0"
+
 # The PROVENANCE.md files again, after the tree globs above that also match
 # them: the last matching table wins.
 [[annotations]]
@@ -318,6 +330,7 @@ path = [
   "docs/specs/entra-docs/PROVENANCE.md",
   "docs/specs/hetzner-deploy-action/PROVENANCE.md",
   "docs/specs/clamav-docs/PROVENANCE.md",
+  "docs/specs/si-ubl/PROVENANCE.md",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "OpenHospi"
