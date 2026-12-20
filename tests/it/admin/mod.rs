@@ -7,6 +7,7 @@
 
 pub(crate) mod database_user;
 mod decisions;
+mod kvk_numbers;
 mod logos;
 mod notices;
 mod review;

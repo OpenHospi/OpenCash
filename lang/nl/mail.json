@@ -102,7 +102,8 @@
         "body": ":name heeft de gegevens van :vereniging gewijzigd:",
         "fields": {
             "name": "de naam",
-            "notices": "het adres voor meldingen"
+            "notices": "het adres voor meldingen",
+            "kvk": "een KvK-nummer aangevraagd, dat geldt zodra het OpenCash-team het goedkeurt"
         },
         "unexpected": "Niet verwacht? Bekijk de gegevens en neem contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het adres voor meldingen van de vereniging is."
@@ -298,6 +299,21 @@
         "reason": "Reden",
         "reply": "Vragen? Antwoord op deze e-mail.",
         "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+    },
+    "kvk_approved": {
+        "subject": "Het KvK-nummer van :vereniging is goedgekeurd",
+        "title": "Jullie KvK-nummer is goedgekeurd",
+        "body": "Het OpenCash-team heeft het KvK-nummer van :vereniging goedgekeurd. Het staat nu onder Instellingen, Vereniging.",
+        "reply": "Vragen? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het adres voor meldingen van de vereniging is."
+    },
+    "kvk_rejected": {
+        "subject": "Het KvK-nummer van :vereniging is afgewezen",
+        "title": "Jullie KvK-nummer is afgewezen",
+        "body": "Het OpenCash-team heeft het KvK-nummer dat :vereniging aanvroeg afgewezen. Een ander nummer vraag je aan onder Instellingen, Vereniging.",
+        "reason": "Reden",
+        "reply": "Vragen? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat dit het adres voor meldingen van de vereniging is."
     },
     "team_answer": {
         "subject": "Antwoord van :vereniging",

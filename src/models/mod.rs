@@ -37,6 +37,7 @@ mod kasopname;
 mod known_device;
 mod kostenplaats;
 mod kvk_extract;
+mod kvk_number_request;
 mod leaving;
 mod locale;
 mod mcp_grant;
@@ -79,8 +80,8 @@ pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use address_list::{AddressList, ListError};
 pub use admin::{
-    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminLogo, AdminNotice,
-    AdminQuestion, AdminRole, AdminTakeoverRequest, AdminVereniging, RejectionReason,
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminKvkNumberRequest, AdminLogo,
+    AdminNotice, AdminQuestion, AdminRole, AdminTakeoverRequest, AdminVereniging, RejectionReason,
 };
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
@@ -139,6 +140,7 @@ pub use kasopname::{Count, KAS, KASVERSCHILLEN, Kasopname, KasopnameError, Kasop
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use kvk_extract::{KvkExtract, KvkExtractPolicy};
+pub use kvk_number_request::{KvkNumberDecision, KvkNumberRefusal, KvkNumberRequest, KvkNumberRequestPolicy};
 pub use leaving::{ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
 pub use locale::Locale;
 pub use mcp_grant::{

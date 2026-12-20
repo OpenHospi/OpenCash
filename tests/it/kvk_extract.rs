@@ -662,3 +662,69 @@ async fn an_extract_of_90_days_passes_and_one_of_91_does_not(app: Application) -
 
     Ok(())
 }
+
+// NOTE: decision on #1205 (owner, 2026-12-20): a passing signed extract of the number a vereniging
+// asks for later moves its request up the team's queue, as at signup.
+#[laravel::test]
+async fn an_extract_of_the_number_asked_for_later_moves_the_request_up(app: Application) -> laravel::Result<()> {
+    with_own_database(
+        &app,
+        "kvk_extract_request",
+        4,
+        &[("KVK_TRUSTED_LIST", test_anchor())],
+        async |app| {
+            let _http = kvk_answers(found());
+            let cast = Cast::new(app, "A").await?;
+            upload(app, &cast, &cast.pen, extract("90000001").pdf())
+                .await
+                .assert_forbidden();
+
+            let looked_up = as_user(
+                app.post("/settings/vereniging/kvk-nummer")
+                    .json(serde_json::json!({ "kvk": "90000001" })),
+                cast.id,
+                &cast.pen,
+            )
+            .await;
+            let kept = looked_up
+                .session("kvk_number_lookup")
+                .cloned()
+                .expect("a looked-up number");
+            as_user(
+                app.post("/settings/vereniging/kvk-nummer/aanvraag")
+                    .with_session(serde_json::json!({ "kvk_number_lookup": kept })),
+                cast.id,
+                &cast.pen,
+            )
+            .await
+            .assert_redirect();
+            let page = as_user(app.get(HOME), cast.id, &cast.pen).await;
+            page.assert_inertia().equals("kvkUittreksel.outcome", Value::Null);
+            let review = async || {
+                db::using_connection(ADMIN_CONNECTION, async {
+                    db::query!(
+                        "SELECT fast_lane::text || ' ' || coalesce(kvk_extract, '-') FROM admin_kvk_number_requests"
+                    )
+                    .scalar::<String>()
+                    .await
+                })
+                .await
+            };
+            assert_eq!(review().await?.as_deref(), Some("false -"));
+
+            upload(app, &cast, &cast.pen, extract("90000002").pdf())
+                .await
+                .assert_redirect_to(HOME);
+            assert_eq!(review().await?.as_deref(), Some("false other_kvk_number"));
+            upload(app, &cast, &cast.pen, extract("90000001").pdf())
+                .await
+                .assert_redirect_to(HOME);
+            assert_eq!(review().await?.as_deref(), Some("true passed"));
+            let page = as_user(app.get(HOME), cast.id, &cast.pen).await;
+            assert_eq!(page.assert_inertia().prop("kvkUittreksel"), Some(&Value::Null));
+
+            Ok(())
+        },
+    )
+    .await
+}

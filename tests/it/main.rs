@@ -65,6 +65,7 @@ mod known_devices;
 mod koppelingen;
 mod kostenplaatsen;
 mod kvk_extract;
+mod kvk_number_requests;
 mod language;
 mod leaving;
 mod live;
