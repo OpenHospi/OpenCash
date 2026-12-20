@@ -220,8 +220,9 @@ macro_rules! id {
         $(#[$doc])*
         #[derive(
             Clone, Copy, Debug, PartialEq, Eq, Hash,
-            serde::Serialize, serde::Deserialize, laravel::prelude::Newtype,
+            serde::Serialize, serde::Deserialize, laravel::prelude::Newtype, rmcp::schemars::JsonSchema,
         )]
+        #[schemars(crate = "rmcp::schemars")]
         pub struct $name(i64);
 
         impl std::fmt::Display for $name {

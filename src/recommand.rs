@@ -18,10 +18,12 @@ use crate::ponto::Pkce;
 
 /// The issuer Recommand names in `iss` on the way back (RFC 9207 section 2).
 pub const ISSUER: &str = "https://app.recommand.eu";
-/// The permissions OpenCash asks: read the documents and mark them read, nothing else.
-// NOTE: Recommand docs, "OAuth for apps", "Which permissions an app can get": "to read invoices and
-// mark them as read, request exchange.documents.read exchange.documents.mark_as_read".
-pub const SCOPES: &str = "exchange.documents.read exchange.documents.mark_as_read";
+/// The permissions OpenCash asks: read the documents and mark them read, read the companies for
+/// their Peppol IDs, and add and delete its own webhook; nothing else.
+// NOTE: Recommand docs, "OAuth for apps", "Which permissions an app can get", and the OpenAPI
+// security of `GET /api/v1/companies`, `POST /api/v1/webhooks` and `DELETE /api/v1/webhooks/{id}`.
+pub const SCOPES: &str = "exchange.documents.read exchange.documents.mark_as_read exchange.companies.read \
+                          exchange.webhooks.write exchange.webhooks.delete";
 /// The path of the client ID metadata document under the app's address; its full URL is OpenCash's
 /// client id at Recommand.
 pub const CLIENT_DOCUMENT: &str = "/api/oauth/recommand/client.json";
@@ -123,9 +125,6 @@ pub struct Received {
     /// The Peppol address of the sender, such as `0106:12345678`.
     #[serde(default)]
     pub sender_id: Option<String>,
-    /// The Peppol address the vereniging received it on.
-    #[serde(default)]
-    pub receiver_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -133,6 +132,36 @@ struct Inbox {
     #[serde(default)]
     success: bool,
     documents: Vec<Received>,
+}
+
+#[derive(Deserialize)]
+struct Companies {
+    #[serde(default)]
+    success: bool,
+    companies: Vec<Company>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Company {
+    #[serde(default)]
+    enterprise_number_scheme: Option<String>,
+    #[serde(default)]
+    enterprise_number: Option<String>,
+    #[serde(default)]
+    is_smp_recipient: bool,
+}
+
+#[derive(Deserialize)]
+struct Created {
+    #[serde(default)]
+    success: bool,
+    webhook: Webhook,
+}
+
+#[derive(Deserialize)]
+struct Webhook {
+    id: String,
 }
 
 #[derive(Deserialize)]
@@ -297,6 +326,65 @@ pub async fn mark_read(access: &Access, id: &str) -> Result<(), RecommandError> 
         .post("/v1/documents/{id}/mark-as-read")
         .url_parameters([("id", id)])
         .body(r#"{"read":true}"#, "application/json");
+
+    send(request).await.map(drop)
+}
+
+/// Lists the Peppol IDs, `scheme:number`, of the team's companies that receive over Peppol.
+///
+/// # Errors
+///
+/// Returns a [`RecommandError`] when Recommand refuses or does not answer.
+// NOTE: Recommand OpenAPI, `GET /api/v1/companies`: every company of the team, each with its
+// `enterpriseNumberScheme` (a Peppol scheme such as 0106), `enterpriseNumber` and
+// `isSmpRecipient`, false for a company that only sends.
+pub async fn peppol_ids(access: &Access) -> Result<Vec<String>, RecommandError> {
+    let listed: Companies = json(api(access).get("/v1/companies"), "companies").await?;
+    if !listed.success {
+        return Err(RecommandError::Unreadable("companies"));
+    }
+
+    Ok(listed
+        .companies
+        .into_iter()
+        .filter(|company| company.is_smp_recipient)
+        .filter_map(|company| {
+            Some(format!(
+                "{}:{}",
+                company.enterprise_number_scheme?, company.enterprise_number?
+            ))
+        })
+        .collect())
+}
+
+/// Registers a webhook that posts the team's events to `url`, signed with `secret`, and returns
+/// its id.
+///
+/// # Errors
+///
+/// Returns a [`RecommandError`] when Recommand refuses or does not answer.
+// NOTE: Recommand OpenAPI, `POST /api/v1/webhooks`: `url`, and `secret` to sign each delivery in
+// `X-Signature` with HMAC-SHA256; without `companyId` it gets the events of every company.
+pub async fn add_webhook(access: &Access, url: &str, secret: &str) -> Result<String, RecommandError> {
+    let request = api(access)
+        .post("/v1/webhooks")
+        .json(serde_json::json!({ "url": url, "secret": secret }));
+    let created: Created = json(request, "webhook").await?;
+    if !created.success {
+        return Err(RecommandError::Unreadable("webhook"));
+    }
+
+    Ok(created.webhook.id)
+}
+
+/// Deletes webhook `id`, so Recommand posts no more events to OpenCash.
+///
+/// # Errors
+///
+/// Returns a [`RecommandError`] when Recommand refuses or does not answer.
+// NOTE: Recommand OpenAPI, `DELETE /api/v1/webhooks/{webhookId}`.
+pub async fn delete_webhook(access: &Access, id: &str) -> Result<(), RecommandError> {
+    let request = api(access).delete("/v1/webhooks/{id}").url_parameters([("id", id)]);
 
     send(request).await.map(drop)
 }

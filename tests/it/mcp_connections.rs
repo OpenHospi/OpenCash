@@ -10,12 +10,13 @@ use app::mcp::Scopes;
 use app::mcp::client::McpClient;
 use app::models::{
     AuditAction, AuditRecord, McpGrant, McpGrantId, McpToken, OAuthError, Redemption, Refresh, User, Vereniging,
-    VerenigingId,
+    VerenigingId, VerenigingStatus,
 };
 use aws_lc_rs::digest::{SHA256, digest};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::mail;
+use laravel::model::update;
 use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -93,7 +94,8 @@ async fn refresh(connected: &Connected) -> laravel::Result<Result<(), OAuthError
 }
 
 async fn switch(app: &Application, cast: &Cast, user: &User, on: bool) -> TestResponse {
-    as_user(app.put(SWITCH).json(json!({ "on": on })), cast.id, user).await
+    let request = if on { app.post(SWITCH) } else { app.delete(SWITCH) };
+    as_user(request, cast.id, user).await
 }
 
 async fn enabled(id: VerenigingId) -> laravel::Result<bool> {
@@ -276,7 +278,13 @@ async fn each_user_sees_the_own_connections_and_the_penningmeester_every_one(app
     let every = connections(&page, "details.connections");
     let users: Vec<_> = every.iter().map(|connection| connection["user"].clone()).collect();
     assert_eq!(users, [json!("lid"), json!("Pen")]);
-    for viewer in [&cast.bestuurslid, &cast.aspirant] {
+    assert_eq!(page.assert_inertia().prop("details.canRevoke"), Some(&json!(true)));
+    // NOTE: #1223: the aspirant-penningmeester reads what the penningmeester reads, and ends nothing.
+    let aspirant = as_user(app.get(PAGE), cast.id, &cast.aspirant).await;
+    assert_eq!(connections(&aspirant, "details.connections").len(), 2);
+    assert_eq!(aspirant.assert_inertia().prop("details.canRevoke"), Some(&json!(false)));
+    assert_eq!(aspirant.assert_inertia().prop("canEdit"), Some(&json!(false)));
+    for viewer in [&cast.bestuurslid] {
         let shown = as_user(app.get(PAGE), cast.id, viewer).await;
         assert_eq!(shown.assert_inertia().prop("details"), Some(&Value::Null));
         assert_eq!(shown.assert_inertia().prop("canEdit"), Some(&json!(false)));
@@ -374,6 +382,51 @@ async fn a_role_change_a_revoked_role_a_passkey_reset_and_signing_out_everywhere
         .assert_redirect();
     assert_eq!(ended(cast.id, &[lid.grant, pen.grant]).await?, [true, false]);
     assert_eq!(refresh(&lid).await?, Err(OAuthError::InvalidGrant));
+
+    // NOTE: #1223: "Andere sessies beëindigen" is the button for when something is wrong.
+    as_user(app.delete("/sessions/others"), cast.id, &cast.pen)
+        .await
+        .assert_redirect();
+    assert_eq!(ended(cast.id, &[pen.grant]).await?, [true]);
+
+    Ok(())
+}
+
+async fn suspend(id: VerenigingId) -> laravel::Result<()> {
+    id.scope(async || {
+        let mut row = Vereniging::find_or_fail(id).await?;
+        update!(row {
+            status: VerenigingStatus::Suspended
+        })
+        .await
+        .map(drop)
+    })
+    .await
+}
+
+// NOTE: #1223: reducing access is never refused, also in a vereniging that reads only; switching on
+// stays refused there.
+#[laravel::test]
+async fn a_read_only_vereniging_still_ends_connections_and_switches_off(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    switch(&app, &cast, &cast.pen, true).await.assert_redirect();
+    let lid = connect(cast.id, &cast.lid, "lid").await?;
+    let bestuurslid = connect(cast.id, &cast.bestuurslid, "bestuur").await?;
+    suspend(cast.id).await?;
+
+    as_user(app.delete(format!("/mcp-grants/{}", lid.grant)), cast.id, &cast.lid)
+        .await
+        .assert_redirect();
+    assert_eq!(ended(cast.id, &[lid.grant, bestuurslid.grant]).await?, [true, false]);
+    for user in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
+        switch(&app, &cast, user, false).await.assert_forbidden();
+    }
+    switch(&app, &cast, &cast.pen, false).await.assert_redirect_to(PAGE);
+    assert!(!enabled(cast.id).await?);
+    assert_eq!(ended(cast.id, &[bestuurslid.grant]).await?, [true]);
+
+    switch(&app, &cast, &cast.pen, true).await.assert_forbidden();
+    assert!(!enabled(cast.id).await?);
 
     Ok(())
 }

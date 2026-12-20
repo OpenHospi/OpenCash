@@ -89,3 +89,26 @@ async fn a_missing_or_doubled_continuation_file_is_refused_with_its_number(app: 
     assert!(!a.scope(async || XafSwitch::query().exists().await).await?);
     Ok(())
 }
+
+/// A file of `megabytes` MB that is no XAF.
+fn filler(megabytes: usize) -> Vec<u8> {
+    vec![b' '; megabytes * 1024 * 1024]
+}
+
+#[laravel::test]
+async fn the_form_takes_two_years_of_32_mb_each(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let post = async |megabytes: usize| {
+        app.post("/beginbalans/xaf")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .form([("switched_on", "2027-01-01")])
+            .attach("closed[]", Attachment::from_data(filler(megabytes), "afgesloten.xaf"))
+            .attach("current[]", Attachment::from_data(filler(megabytes), "lopend.xaf"))
+            .await
+    };
+
+    post(31).await.assert_invalid(&["closed"]);
+    post(33).await.assert_status(413);
+    Ok(())
+}

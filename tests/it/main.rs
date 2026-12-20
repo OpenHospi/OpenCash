@@ -78,6 +78,7 @@ mod mail_content;
 mod mailables;
 mod mcp_connections;
 mod mcp_oauth;
+mod mcp_read_tools;
 mod mcp_server;
 mod mollie;
 mod mollie_automatic;

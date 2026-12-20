@@ -51,7 +51,7 @@ async fn switch(id: VerenigingId, on: bool) -> laravel::Result<()> {
 
 /// Connects the synthetic client for `user` with `scopes`, as the consent page and the token
 /// endpoint do, and returns the access token and the refresh token.
-async fn connect(id: VerenigingId, user: &User, scopes: Scopes) -> laravel::Result<(String, String)> {
+pub(crate) async fn connect(id: VerenigingId, user: &User, scopes: Scopes) -> laravel::Result<(String, String)> {
     switch(id, true).await?;
     let client = McpClient {
         id: CLIENT.to_owned(),
@@ -74,12 +74,12 @@ async fn connect(id: VerenigingId, user: &User, scopes: Scopes) -> laravel::Resu
     Ok((issued.access_token, issued.refresh_token))
 }
 
-fn scopes(text: &str) -> Scopes {
+pub(crate) fn scopes(text: &str) -> Scopes {
     Scopes::parse(text).expect("known scopes")
 }
 
 /// A request to `/mcp` with the token and every metadata header a client sends.
-fn rpc(app: &Application, token: &str, method: &str, params: Value) -> TestRequest {
+pub(crate) fn rpc(app: &Application, token: &str, method: &str, params: Value) -> TestRequest {
     let mut params = params;
     params["_meta"] = json!({
         "io.modelcontextprotocol/protocolVersion": VERSION,
@@ -100,7 +100,7 @@ fn rpc(app: &Application, token: &str, method: &str, params: Value) -> TestReque
         .header("accept", ACCEPT)
 }
 
-async fn tools(app: &Application, token: &str) -> Vec<String> {
+pub(crate) async fn tools(app: &Application, token: &str) -> Vec<String> {
     let response = rpc(app, token, "tools/list", json!({})).await;
     response.assert_ok();
     response.json()["result"]["tools"]
@@ -111,7 +111,7 @@ async fn tools(app: &Application, token: &str) -> Vec<String> {
         .collect()
 }
 
-async fn call(app: &Application, token: &str, tool: &str) -> TestResponse {
+pub(crate) async fn call(app: &Application, token: &str, tool: &str) -> TestResponse {
     rpc(app, token, "tools/call", json!({ "name": tool, "arguments": {} })).await
 }
 
@@ -273,13 +273,34 @@ async fn discovery_names_the_revision_and_the_tools_capability(app: Application)
 #[laravel::test]
 async fn the_tool_list_follows_the_scopes_and_the_role(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
-    for user in [&cast.pen, &cast.bestuurslid, &cast.kascommissie, &cast.aspirant] {
+    let ledger = [
+        "get_journal_entry",
+        "get_report",
+        "list_accounts",
+        "list_boekjaren",
+        "list_declaraties",
+        "list_journal_entries",
+        "list_kostenplaatsen",
+        "list_relaties",
+        "list_te_verwerken",
+    ];
+    // The chart of accounts is not the kascommissie's, the members' declaraties not a bestuurslid's.
+    let without = |tool: &str| ledger.iter().copied().filter(|name| *name != tool).collect::<Vec<_>>();
+    for (user, reads) in [
+        (&cast.pen, ledger.to_vec()),
+        (&cast.aspirant, ledger.to_vec()),
+        (&cast.bestuurslid, without("list_declaraties")),
+        (&cast.kascommissie, without("list_accounts")),
+    ] {
         let (token, _) = connect(cast.id, user, Scopes::DEFAULT).await?;
-        assert_eq!(tools(&app, &token).await, ["list_boekjaren", "list_own_declaraties"]);
+        let mut both = reads.clone();
+        both.push("list_own_declaraties");
+        both.sort_unstable();
+        assert_eq!(tools(&app, &token).await, both);
         let (token, _) = connect(cast.id, user, scopes("declaraties")).await?;
         assert_eq!(tools(&app, &token).await, ["list_own_declaraties"]);
         let (token, _) = connect(cast.id, user, scopes("boekhouding:lezen")).await?;
-        assert_eq!(tools(&app, &token).await, ["list_boekjaren"]);
+        assert_eq!(tools(&app, &token).await, reads);
     }
     // A member without a role gets no ledger tool, whatever the token says.
     let (token, _) = connect(cast.id, &cast.lid, Scopes::DEFAULT).await?;

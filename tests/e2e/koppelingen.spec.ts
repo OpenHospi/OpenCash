@@ -133,19 +133,18 @@ test('a webhook Mollie refused shows a notice, and only the penningmeester retri
     await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toHaveCount(0);
 });
 
-test('the Recommand page shows the Peppol address, the webhook to the penningmeester and why it stops', async ({
+test('the Recommand page shows the Peppol ID, no webhook to copy, and why fetching stops', async ({
     page,
 }, testInfo) => {
     await page.goto('/_fixtures/instellingen/recommand');
     await expect(page.getByText('Ontvangt op 0106:12345678')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Niet ingelezen' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Sleutel' })).toHaveValue(/^[0-9a-f]{64}$/);
+    await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Nu ophalen' })).toBeEnabled();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'koppelingen-recommand');
 
     await page.goto('/_fixtures/instellingen/recommand?role=aspirant');
-    await expect(page.getByRole('textbox', { name: 'Sleutel' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Nu ophalen' })).toHaveCount(0);
 
     await page.goto('/_fixtures/instellingen/recommand?state=ophalen');

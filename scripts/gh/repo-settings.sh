@@ -15,7 +15,8 @@
 #     organisation-admin bypass, and no
 #     force push or deletion;
 #   * the `release-branches` ruleset on `release/**`: the `main` rules
-#     without the merge queue;
+#     without the merge queue, and deletable: the protected `v*` tag keeps
+#     the release, so the branch goes once its pull request merged;
 #   * the `release-tags` ruleset: a `v*` tag is never moved or deleted;
 #   * the `release` environment: deployments from `v*` tags only, with
 #     OPENCASH_RELEASE_REVIEWER (default rubentalstra) as required reviewer;
@@ -215,7 +216,6 @@ JSON
   "bypass_actors": [],
   "conditions": { "ref_name": { "include": ["refs/heads/release/**"], "exclude": [] } },
   "rules": [
-    { "type": "deletion" },
     { "type": "non_fast_forward" },
     { "type": "required_linear_history" },
     { "type": "required_signatures" },

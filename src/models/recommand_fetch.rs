@@ -250,19 +250,30 @@ impl RecommandConnection {
             recommand::mark_read(&access, &received.id).await.map_err(failed)?;
         }
 
-        let peppol_id = documents
-            .iter()
-            .rev()
-            .find_map(|received| received.receiver_id.as_deref());
+        let peppol_ids = recommand::peppol_ids(&access).await.map_err(failed)?.join(", ");
         vereniging
             .scope(async || {
                 let mut connection = Self::of(vereniging).await?.or_abort(404)?;
                 let id = connection.id;
-                let peppol_id = match peppol_id {
-                    Some(address) => Some(seal(vereniging, id, "peppol_id", address.as_bytes()).await?),
-                    None => connection.peppol_id.take(),
+                // NOTE: no specification governs this: our own design. Each fetch registers
+                // OpenCash's webhook until one is, so a registration that failed is retried.
+                let webhook_id = match connection.webhook_id.take() {
+                    Some(webhook) => webhook,
+                    None => {
+                        let secret = connection
+                            .decrypt_text("webhook_secret", &connection.webhook_secret)
+                            .await?;
+                        // NOTE: the path of `recommand_webhooks::store` in src/routes/api.rs.
+                        let url = laravel::url::to(&format!("/api/webhooks/recommand/{id}"));
+                        recommand::add_webhook(&access, &url, &secret).await.map_err(failed)?
+                    }
+                };
+                let peppol_id = match peppol_ids.is_empty() {
+                    true => None,
+                    false => Some(seal(vereniging, id, "peppol_id", peppol_ids.as_bytes()).await?),
                 };
                 update!(connection {
+                    webhook_id: Some(webhook_id),
                     peppol_id,
                     fetched_at: Some(laravel::now()),
                     fetch_outcome: Some(FetchOutcome::Fetched),

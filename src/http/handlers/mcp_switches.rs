@@ -9,22 +9,18 @@ use laravel::prelude::*;
 
 use crate::http::handlers::integrations;
 use crate::integrations::Integration;
-use crate::models::{IntegrationPolicy, User, switch_mcp};
+use crate::models::{User, switch_mcp};
 
-/// Where the switch goes.
-#[laravel::input]
-#[validate(authorize(IntegrationPolicy::connect))]
-pub struct Switch {
-    on: bool,
+/// Switches the MCP-koppeling on.
+pub async fn store(Authenticated(user): Authenticated<User>, request_id: RequestId) -> laravel::Result<Redirect> {
+    switch_mcp(&user, true, &request_id.to_string()).await?;
+
+    Ok(redirect!(integrations::show, Integration::Mcp.slug()))
 }
 
-/// Switches the MCP-koppeling; off ends every connected client at once.
-pub async fn update(
-    Authenticated(user): Authenticated<User>,
-    request_id: RequestId,
-    Valid(input): Valid<Switch>,
-) -> laravel::Result<Redirect> {
-    switch_mcp(&user, input.on, &request_id.to_string()).await?;
+/// Switches the MCP-koppeling off, which ends every connected client at once.
+pub async fn destroy(Authenticated(user): Authenticated<User>, request_id: RequestId) -> laravel::Result<Redirect> {
+    switch_mcp(&user, false, &request_id.to_string()).await?;
 
     Ok(redirect!(integrations::show, Integration::Mcp.slug()))
 }

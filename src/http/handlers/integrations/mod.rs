@@ -86,7 +86,7 @@ pub async fn show(
         Integration::Mollie => mollie::details(&user, can_edit, &request_id.to_string(), &request).await?,
         Integration::Ponto => ponto::details(&user).await?,
         Integration::Congressus => congressus::details(user.vereniging_id).await?,
-        Integration::Recommand => recommand::details(&user, can_edit).await?,
+        Integration::Recommand => recommand::details(&user).await?,
         Integration::Mcp => mcp::details(&user).await?,
     };
 
@@ -114,7 +114,7 @@ fn action(integration: Integration) -> laravel::Result<String> {
         Integration::Ponto => route!(ponto_connections::store),
         Integration::Congressus => route!(congressus_keys::store),
         Integration::Recommand => route!(recommand_connections::store),
-        Integration::Mcp => route!(mcp_switches::update),
+        Integration::Mcp => route!(mcp_switches::store),
     }
 }
 
