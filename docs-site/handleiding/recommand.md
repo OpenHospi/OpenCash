@@ -15,7 +15,7 @@ Maak het account bij Recommand aan op het algemene of bestuursadres van de veren
 
 1. Open **Instellingen**, **Koppelingen** en kies bij Recommand (Peppol) **Koppelen**.
 2. Log in bij Recommand met het account van de vereniging. Kies één team, dat van de vereniging, en sta toe dat OpenCash documenten leest en als gelezen markeert, de bedrijven van het team leest en zijn eigen webhook aanmaakt en verwijdert. Meer vraagt OpenCash niet.
-3. Je komt terug in OpenCash. Die haalt de facturen meteen op.
+3. Je komt terug in OpenCash. Die controleert dat een bedrijf in het team ontvangt op het KvK-nummer of btw-id van de vereniging, en haalt dan de facturen meteen op. Is dat niet zo, dan koppelt OpenCash niets en zegt de pagina dat.
 
 ![Recommand onder Koppelingen](/screenshots/nl/recommand.webp)
 
