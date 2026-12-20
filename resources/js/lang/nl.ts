@@ -1276,7 +1276,8 @@ const nl = {
         btwHint: 'Doet jullie vereniging aangifte omzetbelasting? Kijk het na bij de Belastingdienst.',
         yes: 'Ja',
         no: 'Nee',
-        addressHint: 'Een adres van de vereniging, zoals bestuur@ of info@, niet van één persoon. Het krijgt de belangrijke meldingen, ook na een bestuurswissel.',
+        addressHint:
+            'Een adres van de vereniging, zoals bestuur@ of info@, niet van één persoon. Het krijgt de belangrijke meldingen, ook na een bestuurswissel.',
         free: 'Gratis, voor altijd',
         motto: 'Voor studenten, door studenten.',
         points: [

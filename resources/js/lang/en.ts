@@ -1268,7 +1268,8 @@ const en: Messages = {
         btwHint: 'Does your association file btw returns? Check with the Belastingdienst.',
         yes: 'Yes',
         no: 'No',
-        addressHint: 'An address of the association, such as board@ or info@, not of one person. It gets the important notices, also after a change of board.',
+        addressHint:
+            'An address of the association, such as board@ or info@, not of one person. It gets the important notices, also after a change of board.',
         free: 'Free, forever',
         motto: 'Voor studenten, door studenten.',
         points: [
