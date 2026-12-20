@@ -8,11 +8,10 @@
 use std::collections::HashSet;
 
 use laravel::db;
-use laravel::prelude::*;
-use laravel::queue::{Attempt, Queueable, job};
+use laravel::queue::{IntoMiddleware, Queueable, job};
 
 use crate::congressus::members::Member;
-use crate::congressus::{Congressus, CongressusError};
+use crate::congressus::{self, Congressus, CongressusError};
 use crate::models::{
     CongressusKey, CongressusWebhook, Issuer, IssuerKind, Relatie, SyncOutcome, User, Vereniging, VerenigingId, today,
 };
@@ -56,11 +55,12 @@ impl CongressusMemberSync {
     ///
     /// # Errors
     ///
-    /// Returns [`CongressusError::Unreachable`], `Failed` or `Unreadable` after recording the
-    /// outage, so the job retries; a [`crate::encryption::KeyError`], and the database's error.
-    pub async fn run(vereniging: VerenigingId) -> laravel::Result<Option<u64>> {
+    /// Returns [`CongressusError::RateLimited`], and `Unreachable`, `Failed`, `Unreadable` or
+    /// `Gate` after recording the outage, so the job waits and retries; a
+    /// [`crate::encryption::KeyError`], and the database's error.
+    pub async fn run(vereniging: VerenigingId) -> laravel::Result<()> {
         let Some(settings) = vereniging.scope(async || settings(vereniging).await).await? else {
-            return Ok(None);
+            return Ok(());
         };
         // NOTE: docs/ARCHITECTURE.md 4.4: the daily sync reads Congressus itself, so a webhook
         // Congressus refuses only delays the news; the next run registers it again.
@@ -74,11 +74,14 @@ impl CongressusMemberSync {
                     .await?;
                 SyncOutcome::Synced
             }
-            Err(CongressusError::RateLimited(seconds)) => return Ok(Some(seconds)),
+            Err(error @ CongressusError::RateLimited(_)) => return Err(error.into()),
             Err(CongressusError::Expired) => SyncOutcome::Expired,
             Err(CongressusError::Refused(_)) => SyncOutcome::Refused,
             Err(
-                error @ (CongressusError::Unreachable(_) | CongressusError::Failed(_) | CongressusError::Unreadable),
+                error @ (CongressusError::Unreachable(_)
+                | CongressusError::Failed(_)
+                | CongressusError::Unreadable
+                | CongressusError::Gate(_)),
             ) => {
                 vereniging
                     .scope(async || CongressusKey::record_member_sync(vereniging, SyncOutcome::Unreachable).await)
@@ -88,9 +91,7 @@ impl CongressusMemberSync {
         };
         vereniging
             .scope(async || CongressusKey::record_member_sync(vereniging, outcome).await)
-            .await?;
-
-        Ok(None)
+            .await
     }
 }
 
@@ -161,20 +162,27 @@ async fn keep(vereniging: VerenigingId, members: &[Member], complete: bool, admi
     Relatie::leave_members(vereniging, &kept).await
 }
 
-// NOTE: Congressus API v30, "Rate limiting" and "Webhooks": calls come in bursts and retry; one
-// queued sync per vereniging takes them all; the debounce keeps the latest dispatch, so a call
-// during a run is never lost, and the daily run retries a failure.
-#[job(name = "congressus.member_sync", debounce_for = 2.minutes(), max_wait = 15.minutes(), tries = 3, backoff = [1.minutes(), 5.minutes()], timeout = 10.minutes())]
+// NOTE: Congressus API v30, "Rate limiting" and "Webhooks": one queued sync per vereniging takes a
+// burst of calls, the debounce keeping the latest dispatch; the `polite` middleware waits out a 429
+// or an outage, and the daily run retries a failure.
+#[job(
+    name = "congressus.member_sync",
+    queue = "congressus",
+    debounce_for = 2.minutes(),
+    max_wait = 15.minutes(),
+    retry_for = 2.hours(),
+    timeout = 30.minutes(),
+)]
 impl CongressusMemberSync {
     fn debounce_id(&self) -> VerenigingId {
         self.vereniging
     }
 
-    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
-        if let Some(seconds) = Self::run(self.vereniging).await? {
-            attempt.release(i64::try_from(seconds)?.seconds());
-        }
+    fn middleware(&self) -> impl IntoMiddleware {
+        congressus::polite
+    }
 
-        Ok(())
+    async fn handle(self) -> laravel::Result<()> {
+        Self::run(self.vereniging).await
     }
 }
