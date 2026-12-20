@@ -40,7 +40,7 @@ for (const locale of ['nl', 'en']) {
     h1::first-letter { text-transform: uppercase; }
     p { margin: 24px 0 0; font-size: 36px; font-weight: 600; color: #1838f0; }
 </style>
-${lockup.replace(/<!--[\s\S]*?-->/g, '')}
+${lockup}
 <div><h1>${escape(claim)}</h1><p>${escape(motto)}</p></div>`);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.join(root, `public/og/opencash-${locale}.png`) });
