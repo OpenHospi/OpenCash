@@ -281,7 +281,11 @@ pub async fn lines(
 
 /// Describes each waiting line in another currency: its bank account, date, counterparty, texts,
 /// currency and the amount in it as an exact decimal.
-async fn foreign_lines(
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when the details do not decrypt.
+pub async fn foreign_lines(
     vereniging: VerenigingId,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
@@ -310,7 +314,11 @@ async fn foreign_lines(
 /// Describes each booked line the bank changed afterwards, with each part it changed as the line
 /// has it and as the bank now gives it, and the entry it got, for the penningmeester to correct
 /// with a new entry where needed.
-async fn changed_by_bank(
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when the values do not decrypt.
+pub async fn changed_by_bank(
     vereniging: VerenigingId,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {

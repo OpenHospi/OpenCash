@@ -150,6 +150,8 @@ pub struct ProposedRow {
 
 /// The day's proposal as the penningmeester confirms it.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct MollieDayBooking {
     #[validate(required.message("required"), max_items(5000).message("tooManyLines"))]
@@ -158,6 +160,8 @@ pub struct MollieDayBooking {
 
 /// The coding of one movement; a refund or chargeback of a booked payment needs none.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 pub struct MollieDayRow {
     #[validate(required.message("required"))]
     pub transaction: MollieTransactionId,
