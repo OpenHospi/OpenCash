@@ -96,7 +96,7 @@ test('a booking from a document starts on its typed date and amount and says whe
     await upload.getByRole('button', { name: 'Uploaden' }).click();
     await expect(upload).toBeHidden();
 
-    await page.getByRole('button', { name: /bon-supermarkt\.pdf/ }).click();
+    await page.getByRole('button', { name: 'Acties voor bon-supermarkt.pdf' }).click();
     await page.getByRole('menuitem', { name: 'Boeken vanuit document' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Datum', exact: true })).toHaveText('4 oktober 2026');
