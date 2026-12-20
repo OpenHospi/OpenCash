@@ -137,6 +137,14 @@ and `CONGRESSUS_TEST_MEMBER_*` variables). It listens on port 8766 and signs
 the member in with a headless browser (`scripts/dev/congressus-sign-in.mjs`).
 The browser fills the password from the environment and keeps no trace.
 
+`scripts/dev/live-checks.sh congressus-journey` runs the browser journey of
+the same demo (`tests/e2e/congressus-demo.spec.ts`) on port 8766 with the same
+keys: the penningmeester connects the demo as the issuer, adds the API key and
+starts the sync with Nu ophalen, and a synced demo member signs in without an
+invitation and hands in a declaratie. It takes about four minutes, because the
+member sync waits out its two-minute debounce, and keeps no trace, screenshot
+or video.
+
 A change under `.github/` or to a shell script also passes the repository
 tooling:
 
