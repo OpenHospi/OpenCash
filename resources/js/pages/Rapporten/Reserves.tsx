@@ -141,7 +141,9 @@ export default function Reserves({ reserves, transfers, kostenplaatsen, today, c
                         <Table aria-labelledby="transfers">
                             <TableHeader className="bg-muted">
                                 <TableRow>
-                                    <TableHead scope="col">{t.common.date}</TableHead>
+                                    <TableHead scope="col" className="hidden sm:table-cell">
+                                        {t.common.date}
+                                    </TableHead>
                                     <TableHead scope="col">{r.from}</TableHead>
                                     <TableHead scope="col">{r.target}</TableHead>
                                     <TableHead scope="col" className="hidden md:table-cell">
@@ -158,12 +160,20 @@ export default function Reserves({ reserves, transfers, kostenplaatsen, today, c
                             <TableBody>
                                 {transfers.map((move) => (
                                     <TableRow key={move.id}>
-                                        <TableCell className="tabular-nums">{date(move.date)}</TableCell>
+                                        <TableCell className="hidden tabular-nums sm:table-cell">
+                                            {date(move.date)}
+                                        </TableCell>
                                         <TableHead scope="row" className="font-normal whitespace-normal">
                                             {move.from}
+                                            <span className="block text-xs text-muted-foreground tabular-nums sm:hidden">
+                                                {date(move.date)}
+                                            </span>
                                         </TableHead>
                                         <TableCell className="whitespace-normal">
-                                            {move.to} <Badge variant="outline">{r.kind[move.kind]}</Badge>
+                                            {move.to}{' '}
+                                            <Badge variant="outline" className="h-auto whitespace-normal">
+                                                {r.kind[move.kind]}
+                                            </Badge>
                                         </TableCell>
                                         <TableCell className="hidden whitespace-normal md:table-cell">
                                             {move.reason}
@@ -204,20 +214,20 @@ function ReserveRow({ reserve, columns, actions }: { reserve: Reserve; columns: 
                         >
                             <ChevronRightIcon className="transition-transform group-data-panel-open/trigger:rotate-90" />
                         </CollapsibleTrigger>
-                        <div className="flex flex-col">
+                        <div className="flex min-w-0 flex-col">
                             <span className="flex flex-wrap items-center gap-2">
                                 <span>
                                     <span className="text-muted-foreground tabular-nums">{reserve.number}</span>{' '}
                                     {reserve.name}
                                 </span>
                                 {reserve.unusedSince && (
-                                    <Badge variant="outline">
+                                    <Badge variant="outline" className="h-auto whitespace-normal">
                                         <ClockIcon data-icon="inline-start" />
                                         {r.unused(reserve.unusedSince)}
                                     </Badge>
                                 )}
                                 {reserve.floor && (
-                                    <Badge variant="outline">
+                                    <Badge variant="outline" className="h-auto whitespace-normal">
                                         {reserve.floor.below && <CircleAlertIcon data-icon="inline-start" />}
                                         {reserve.floor.below
                                             ? r.below(money(reserve.floor.cents))
