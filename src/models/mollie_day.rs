@@ -13,6 +13,7 @@ use laravel::validation::{InvalidInput, invalid};
 use opencash_money::{Cents, Side};
 use serde::Serialize;
 
+use super::congressus_mollie::MollieSettlement;
 use super::congressus_proposal::{DEBITEUREN, DEBITEUREN_LEDEN};
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, Automatic, Booking, BookingKind, BookingLine, Categories,
@@ -83,13 +84,15 @@ pub enum Origin {
 /// Congressus API key, and the Debiteuren accounts those payments settle, the default first.
 // NOTE: owner decision of 2026-12-18 on #61: with a Congressus key, a payment Congressus created
 // books Mollie-saldo aan Debiteuren and never on revenue; without a key nothing changes.
-struct CongressusProfile {
+pub(crate) struct CongressusProfile {
     profile: String,
-    debiteuren: Vec<AccountId>,
+    pub(crate) debiteuren: Vec<AccountId>,
 }
 
 impl CongressusProfile {
-    async fn of(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
+    /// The Congressus profile the penningmeester marked, with its debiteuren accounts, the
+    /// default first; `None` without a marked profile or a Congressus key.
+    pub(crate) async fn of(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
         let Some(profile) = MollieConnection::of(vereniging)
             .await?
             .and_then(|connection| connection.congressus_profile)
@@ -349,7 +352,20 @@ impl MollieTransaction {
         if entries.is_empty() {
             invalid!(rows => "mollieDayChanged");
         }
+        let settlement = match congressus.as_ref().and_then(|congressus| congressus.debiteuren.first()) {
+            Some(&mollie) => {
+                let settlement = MollieSettlement::pending(vereniging, mollie).await?;
+                if let Some(booking) = settlement.booking(on, description.clone())? {
+                    entries.push(booking.entry(vereniging, Categories::Either).await?);
+                }
+                Some(settlement)
+            }
+            None => None,
+        };
         let posted = JournalEntry::post(actor, source, NewEntry::joined(entries, saldo)?.automatic(automatic)).await?;
+        if let Some(settlement) = settlement {
+            settlement.record(vereniging).await?;
+        }
 
         let remembered: Vec<(Vec<u8>, Coding)> = movements
             .iter()
