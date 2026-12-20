@@ -1,0 +1,84 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Sends each sealed file of the local disk to the bucket once, encrypted under
+# the backup passphrase; `list` writes the set's files.list, `prune` removes the
+# objects no set in the bucket lists. deploy/hetzner/README.md, "Backups".
+set -euo pipefail
+umask 077
+fail() {
+  echo "opencash-backup-files: $*" >&2
+  exit 1
+}
+storage="${STORAGE:-/var/lib/opencash/storage/app}"
+sets="${STATE:-/var/lib/opencash-backup}/sets"
+passphrase="${BACKUP_PASSPHRASE:-/etc/opencash/backup/passphrase}"
+[[ -n ${BACKUP_BUCKET:-} ]] || fail "run it from opencash-backup"
+install -d -m 700 "$sets"
+work="$(mktemp -d)"
+trap 'rm -r -f "$work"' EXIT
+
+list() {
+  local stamp="$1" out="$2" path key sum
+  aws s3api get-bucket-lifecycle-configuration --bucket "$BACKUP_BUCKET" |
+    jq -e '[.Rules[] | select(.Status == "Enabled")] | length > 0 and all(.Filter.Prefix == "opencash/")' >/dev/null ||
+    fail "the lifecycle rule must cover opencash/ only (backup-lifecycle.json)"
+  install -d -m 700 "$work/gnupg"
+  (cd "$storage" && find private -type f -printf '%p\t%T@\t%s\n') | LC_ALL=C sort >"$work/found"
+  # OpenCash names every file by ids, which keeps the tab-separated list whole.
+  awk -F '\t' '$1 !~ /^private\/[A-Za-z0-9\/._-]+$/ {exit 1}' "$work/found" || fail "a file name is not made of ids"
+  awk -F '\t' -v OFS='\t' '{print $1, "files/" $1 "/" $2 "-" $3}' "$work/found" >"$work/wanted"
+  local previous
+  previous="$(find "$sets" -maxdepth 1 -type f -name '20*Z' -printf '%f\n' | LC_ALL=C sort | tail -n 1)"
+  if [[ -n $previous ]]; then previous="$sets/$previous"; else previous=/dev/null; fi
+  awk -F '\t' -v OFS='\t' -v kept="$work/kept" -v fresh="$work/fresh" -v stamp="$stamp" '
+    FILENAME == ARGV[1] {file = $2; sub(/\.[^.\/]*$/, "", file); up[file] = $2 OFS $3; next}
+    $2 in up {print $1, up[$2] > kept; next}
+    {print $1, $2 "." stamp > fresh}' "$previous" "$work/wanted"
+  touch "$work/kept" "$work/fresh" "$work/sent"
+  while IFS=$'\t' read -r path key; do
+    # A file removed since the listing is left out.
+    if ! gpg --batch --quiet --no-options --homedir "$work/gnupg" --pinentry-mode loopback \
+      --passphrase-file "$passphrase" --symmetric --cipher-algo AES256 --force-ocb \
+      --compress-algo none --yes --output "$work/object" "$storage/$path" 2>"$work/gpg-error"; then
+      [[ -e $storage/$path ]] && fail "$(cat "$work/gpg-error")"
+      continue
+    fi
+    sum="$(sha256sum "$work/object" | cut -d ' ' -f 1)"
+    aws s3api put-object --bucket "$BACKUP_BUCKET" --key "$key" --body "$work/object" \
+      --content-md5 "$(openssl md5 -binary "$work/object" | base64)" >/dev/null
+    printf '%s\t%s\t%s\n' "$path" "$key" "$sum" >>"$work/sent"
+  done <"$work/fresh"
+  LC_ALL=C sort "$work/kept" "$work/sent" >"$out"
+  cp "$out" "$sets/$stamp"
+  echo "opencash-backup-files: $(wc -l <"$work/sent") files sent"
+}
+
+prune() {
+  local stamp="$1" set key
+  aws s3 ls --recursive "s3://$BACKUP_BUCKET/opencash/" | awk '{print $4}' |
+    grep -E '^opencash/20[0-9T-]+Z/files\.list$' | cut -d / -f 2 | LC_ALL=C sort >"$work/sets" || true
+  # A listing that misses the set just sent is no listing to delete by.
+  grep -qxF "$stamp" "$work/sets" || fail "the bucket does not list set $stamp"
+  while IFS= read -r set; do
+    [[ -f $sets/$set ]] && continue
+    aws s3 cp --quiet "s3://$BACKUP_BUCKET/opencash/$set/files.list" "$sets/$set.part"
+    mv "$sets/$set.part" "$sets/$set"
+  done <"$work/sets"
+  find "$sets" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | comm -23 - "$work/sets" |
+    while IFS= read -r set; do rm -f "$sets/$set"; done
+  (cd "$sets" && cut -f 2 -- *) | LC_ALL=C sort -u >"$work/listed"
+  # The listing fails on an empty prefix; an empty listing removes nothing.
+  { aws s3 ls --recursive "s3://$BACKUP_BUCKET/files/" || true; } | awk '{print $4}' | LC_ALL=C sort >"$work/objects"
+  LC_ALL=C comm -23 "$work/objects" "$work/listed" >"$work/unlisted"
+  while IFS= read -r key; do
+    aws s3 rm --quiet "s3://$BACKUP_BUCKET/$key"
+  done <"$work/unlisted"
+  echo "opencash-backup-files: $(wc -l <"$work/unlisted") objects removed"
+}
+
+case "${1:-} $#" in
+  "list 3") list "$2" "$3" ;;
+  "prune 2") prune "$2" ;;
+  *) fail "usage: opencash-backup-files list <time> <out> | prune <time>" ;;
+esac
