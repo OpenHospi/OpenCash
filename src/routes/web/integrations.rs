@@ -20,7 +20,8 @@ pub fn routes(route: &mut Router) {
     route.delete("/integrations/congressus", congressus_keys::destroy);
     route.post("/integrations/congressus/sync", congressus_syncs::store);
     route.put("/integrations/congressus/members", congressus_members::update);
-    route.put("/integrations/mcp", mcp_switches::update);
+    route.post("/integrations/mcp", mcp_switches::store);
+    route.delete("/integrations/mcp", mcp_switches::destroy);
     route.post("/integrations/mollie", mollie_connections::store);
     route.delete("/integrations/mollie", mollie_connections::destroy);
     route.get("/integrations/mollie/callback", mollie_authorizations::show);

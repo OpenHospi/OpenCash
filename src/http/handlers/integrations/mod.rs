@@ -107,7 +107,7 @@ fn action(integration: Integration) -> laravel::Result<String> {
         Integration::Mollie => route!(mollie_connections::store),
         Integration::Ponto => route!(ponto_connections::store),
         Integration::Congressus => route!(congressus_keys::store),
-        Integration::Mcp => route!(mcp_switches::update),
+        Integration::Mcp => route!(mcp_switches::store),
     }
 }
 

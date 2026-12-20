@@ -646,6 +646,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/boekingen/terugkerend/{recurring}",
         // The Congressus API key, which is no bookkeeping.
         "/integrations/congressus",
+        // The MCP-koppeling switched off, which ends access and keeps no bookkeeping.
+        "/integrations/mcp",
         // The Mollie connection, whose tokens are no bookkeeping.
         "/integrations/mollie",
         // The Ponto link, whose token and account list are no bookkeeping.

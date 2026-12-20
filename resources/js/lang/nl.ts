@@ -2438,6 +2438,11 @@ const nl = {
         endOthersLine: 'Je passkeys zijn gewijzigd. Log ook uit op je andere apparaten.',
         apps: {
             caption: 'Gekoppelde apps',
+            scopes: {
+                declaraties: 'Eigen declaraties indienen en bekijken',
+                'boekhouding:lezen': 'De boekhouding lezen',
+                'boekhouding:schrijven': 'De boekhouding wijzigen',
+            },
             none: 'Je hebt geen apps gekoppeld.',
             hint: (address: string) => `Een app zoals Claude koppel je vanuit de app zelf, met het adres ${address}.`,
             by: (user: string) => `Voor ${user}`,
