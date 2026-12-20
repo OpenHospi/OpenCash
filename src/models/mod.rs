@@ -32,6 +32,7 @@ mod invitation;
 mod issuer;
 mod issuer_grant;
 mod journal_entry;
+mod kasopname;
 mod known_device;
 mod kostenplaats;
 mod kvk_extract;
@@ -132,6 +133,7 @@ pub use invitation::{
 pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{Automatic, JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
+pub use kasopname::{Count, KAS, KASVERSCHILLEN, Kasopname, KasopnameError, KasopnameId};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use kvk_extract::{KvkExtract, KvkExtractPolicy};

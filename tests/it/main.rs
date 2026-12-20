@@ -56,6 +56,7 @@ mod issuer_revocation;
 mod issuer_sign_in;
 mod jaarstukken;
 mod journal;
+mod kasopnames;
 mod kept_documents;
 mod key_rotation;
 mod known_devices;

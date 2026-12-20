@@ -78,6 +78,7 @@ pub mod jaarafsluiting;
 pub mod jaarstukken;
 pub mod jaarstukken_terms;
 pub mod journal_entries;
+pub mod kasopnames;
 pub mod kostenplaats_accounts;
 pub mod kostenplaatsen;
 pub mod kostenplaatsgroepen;
