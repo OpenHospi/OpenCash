@@ -152,6 +152,7 @@ fn open_pages() -> BTreeSet<String> {
         // The member's own pages.
         "/account/herstelcodes",
         "/account/passkeys",
+        "/account/profiel",
         "/account/sessies",
         "/account/weergave",
         "/declaraties",

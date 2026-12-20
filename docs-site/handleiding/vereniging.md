@@ -9,7 +9,7 @@ Kies **Instellingen**, **Vereniging**. Je ziet de naam van de vereniging, het ad
 
 ## Naam en adres voor meldingen wijzigen
 
-De penningmeester en elk bestuurslid wijzigen de naam en het adres voor meldingen. Pas ze aan en kies **Opslaan**. Elk bestuurslid krijgt een e-mail met wie wat heeft gewijzigd; het adres voor meldingen krijgt hem ook.
+De penningmeester en elk bestuurslid wijzigen de naam en het adres voor meldingen. Pas ze aan en kies **Opslaan**. Elk bestuurslid krijgt een e-mail met wie wat heeft gewijzigd; het adres voor meldingen krijgt hem ook, en bij een nieuw adres ook het oude.
 
 Het adres voor meldingen krijgt elke melding van OpenCash aan het bestuur, zoals een einddatum of een bericht van het OpenCash-team. Kies een adres dat bij een nieuw bestuur blijft, zoals `bestuur@` van je vereniging.
 

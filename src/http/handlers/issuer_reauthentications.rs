@@ -5,18 +5,20 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::prelude::*;
 
-use crate::http::handlers::{account_handovers, issuer_sign_in};
+use crate::http::handlers::{account_handovers, email_changes, issuer_sign_in};
 use crate::models::User;
 
-/// What the re-authentication is for: a first passkey, or the handover of the account.
+/// What the re-authentication is for: a first passkey, the handover of the account, or a new
+/// e-mail address.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Purpose {
     handover: Option<bool>,
+    email: Option<bool>,
 }
 
 /// Sends a user who signs in through the vereniging's issuer there to sign in again, so they may add
-/// a first passkey or hand the account over; a user without an issuer identity gets a `404`.
+/// a first passkey, hand the account over or give a new e-mail address; a user without an issuer identity gets a `404`.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     session: Session,
@@ -27,6 +29,11 @@ pub async fn store(
         session.put(account_handovers::ASKED, true);
     } else {
         session.forget(account_handovers::ASKED);
+    }
+    if purpose.email == Some(true) {
+        session.put(email_changes::ASKED, true);
+    } else {
+        session.forget(email_changes::ASKED);
     }
     issuer_sign_in::reauthenticate(&user, &session, &inertia)
         .await?

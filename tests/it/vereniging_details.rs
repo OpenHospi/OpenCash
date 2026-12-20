@@ -80,6 +80,7 @@ async fn details(vereniging: VerenigingId) -> laravel::Result<(String, Option<St
 #[laravel::test]
 async fn a_bestuurslid_changes_the_details_and_the_bestuur_hears_of_it(app: Application) -> laravel::Result<()> {
     let queue = queue::fake();
+    let mail = mail::fake();
     let (a, _, [bestuur, ..]) = with_bestuur(&app).await?;
 
     page(&app, a, &bestuur)
@@ -121,14 +122,16 @@ async fn a_bestuurslid_changes_the_details_and_the_bestuur_hears_of_it(app: Appl
         })
         .await?;
     assert_eq!(audited, 1);
+    // The old address for notices hears of the change at once (decision on #1091).
+    mail.assert_sent_times::<VerenigingDetailsMail>(1);
+    mail.assert_sent_to::<VerenigingDetailsMail>("bestuur@example.test");
 
     let pushed = queue.pushed::<VerenigingDetailsNotice>();
     assert_eq!(pushed.len(), 1);
     let job = pushed[0].job();
     assert!(job.name && job.notices);
-    let mail = mail::fake();
     app.job(VerenigingDetailsNotice { ..*job }).await.assert_succeeded();
-    mail.assert_sent_times::<VerenigingDetailsMail>(3);
+    mail.assert_sent_times::<VerenigingDetailsMail>(4);
     for to in [
         "pen@example.test",
         "Bestuurslid@example.test",

@@ -9,7 +9,7 @@ Choose **Settings**, **Association**. You see the name of the association, the a
 
 ## Change the name and the address for notices
 
-The treasurer and every board member change the name and the address for notices. Edit them and choose **Save**. Every board member gets an e-mail saying who changed what; the address for notices gets it too.
+The treasurer and every board member change the name and the address for notices. Edit them and choose **Save**. Every board member gets an e-mail saying who changed what; the address for notices gets it too, and after a new address the old one as well.
 
 The address for notices gets every notice from OpenCash to the board, such as an end date or a message from the OpenCash team. Choose an address that stays with a new board, such as your association's `board@`.
 

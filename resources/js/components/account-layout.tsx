@@ -6,9 +6,9 @@ import type { ReactNode } from 'react';
 import { SettingsLayout } from '@/components/settings-layout';
 import { useMessages } from '@/lang';
 
-export type AccountSection = 'passkeys' | 'herstelcodes' | 'weergave' | 'sessies';
+export type AccountSection = 'profiel' | 'passkeys' | 'herstelcodes' | 'weergave' | 'sessies';
 
-const sections: AccountSection[] = ['passkeys', 'herstelcodes', 'weergave', 'sessies'];
+const sections: AccountSection[] = ['profiel', 'passkeys', 'herstelcodes', 'weergave', 'sessies'];
 
 /** The signed-in person's own settings, in the layout of the vereniging's. */
 export function AccountLayout({

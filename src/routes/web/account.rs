@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! A user's own account: recovery codes, passkeys, appearance and sessions.
+//! A user's own account: the profile, recovery codes, passkeys, appearance and sessions.
 
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_handovers, account_passkeys, account_sessions, appearance, issuer_links, issuer_reauthentications,
-    other_sessions, recovery_code_sets, recovery_codes, second_factor, sessions, sign_in, vereniging_switch_passkeys,
-    vereniging_switches,
+    account_handovers, account_passkeys, account_sessions, appearance, email_changes, issuer_links,
+    issuer_reauthentications, other_sessions, profiles, recovery_code_sets, recovery_codes, second_factor, sessions,
+    sign_in, vereniging_switch_passkeys, vereniging_switches,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -16,6 +16,11 @@ use crate::http::middleware::throttle_sign_in;
 pub fn routes(route: &mut Router) {
     route.get("/recovery-codes", recovery_codes::show);
     route.get("/account/passkeys", account_passkeys::index);
+    route.get("/account/profiel", profiles::index);
+    route.put("/account/profiel", profiles::update);
+    route
+        .post("/account/e-mail", email_changes::store)
+        .middleware(throttle_sign_in);
     route.get("/account/herstelcodes", recovery_code_sets::index);
     route
         .post("/account/herstelcodes", recovery_code_sets::store)

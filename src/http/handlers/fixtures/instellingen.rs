@@ -208,22 +208,37 @@ fn export(variant: &Variant) -> Page {
     )
 }
 
-/// The signed-in person's own settings, one section at a time: the real Passkeys page, the copy for
-/// the sections without a page of their own.
+/// The signed-in person's own settings, one section at a time, on their real pages.
 pub async fn account(Params(section): Params<Option<String>>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let section = section.unwrap_or_else(|| "profiel".into());
-    let data = match section.as_str() {
-        "passkeys" => return Ok(passkeys(&variant)),
-        "herstelcodes" => return Ok(herstelcodes(&variant)),
-        "weergave" => return Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
-        "sessies" => return Ok(sessies(&variant)),
-        "profiel" => json!({ "name": "Sam de Penningmeester", "email": "penningmeester@example.org" }),
-        _ => return Err(laravel::abort(404)),
-    };
-    Ok(inertia::render(
-        "Fixtures/Account",
-        props! { shell => shell(&variant), section, data },
-    ))
+    match section.as_deref().unwrap_or("profiel") {
+        "profiel" => Ok(profiel(&variant)),
+        "passkeys" => Ok(passkeys(&variant)),
+        "herstelcodes" => Ok(herstelcodes(&variant)),
+        "weergave" => Ok(inertia::render("Account/Weergave", props! { shell => shell(&variant) })),
+        "sessies" => Ok(sessies(&variant)),
+        _ => Err(laravel::abort(404)),
+    }
+}
+
+/// The real Profiel of a penningmeester with a passkey; `?state=congressus` for a synced member,
+/// `?state=wacht` with a new address that waits for its link, `?state=uitgever` for a user who
+/// signs in through the vereniging's issuer only.
+fn profiel(variant: &Variant) -> Page {
+    let synced = variant.state == "congressus";
+    let issuer = variant.state == "uitgever";
+    inertia::render(
+        "Account/Profiel",
+        props! {
+            shell => shell(variant),
+            name => "Sam de Penningmeester",
+            email => "penningmeester@example.org",
+            pendingEmail => (variant.state == "wacht").then_some("sam@example.org"),
+            synced,
+            confirm => (!synced && !issuer).then(|| json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } })),
+            issuer,
+            reauthenticated => false,
+        },
+    )
 }
 
 /// The real Herstelcodes: 8 of 10 codes left, or none for `?state=zonder-passkey`.

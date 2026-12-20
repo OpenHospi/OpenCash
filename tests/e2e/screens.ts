@@ -138,6 +138,10 @@ export const screens: Screen[] = [
         slug: `account-${section}`,
         path: `/_fixtures/account/${section}`,
     })),
+    ...['congressus', 'wacht', 'uitgever'].map((state) => ({
+        slug: `account-profiel-${state}`,
+        path: `/_fixtures/account/profiel?state=${state}`,
+    })),
     { slug: 'account-herstelcodes-zonder-passkey', path: '/_fixtures/account/herstelcodes?state=zonder-passkey' },
     { slug: 'account-sessies-alleen-hier', path: '/_fixtures/account/sessies?state=alleen-hier' },
     ...[1, 2, 3, 4, 5, 6].map((step) => ({

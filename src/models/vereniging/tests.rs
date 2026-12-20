@@ -11,6 +11,7 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
         MailKind::Invitation,
         MailKind::SignupCode,
         MailKind::RecoveryCode,
+        MailKind::EmailConfirmation,
         MailKind::UnknownDevice,
         MailKind::FailedSecondFactor,
         MailKind::PasskeyChanged,

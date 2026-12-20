@@ -39,6 +39,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("verenigingen", "role_address"),
     ("users", "name"),
     ("users", "email"),
+    ("users", "pending_email"),
     ("users", "locale"),
     ("users", "issuer_subject"),
     ("users", "issuer_iban"),

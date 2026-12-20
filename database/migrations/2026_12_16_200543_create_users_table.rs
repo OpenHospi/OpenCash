@@ -48,6 +48,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("congressus_member_index").nullable();
             // The platform-wide blind index of the e-mail address, under OpenBao's `sign-in-lookup` key.
             table.binary("sign_in_index").nullable();
+            // A new e-mail address that waits for its confirmation link, encrypted as record
+            // `users/<id>/pending_email`, and when it was asked; the link names that moment.
+            table.binary("pending_email").nullable();
+            table.timestamp_tz("pending_email_at").nullable();
             table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "email_index"]);
             table.check(
@@ -62,6 +66,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "users_locale_check",
                 db::raw!("locale IS NULL OR (length(locale) >= 29 AND get_byte(locale, 0) = 1)"),
+            );
+            table.check(
+                "users_pending_email_check",
+                db::raw!("(pending_email IS NULL) = (pending_email_at IS NULL) AND (pending_email IS NULL OR (length(pending_email) >= 29 AND get_byte(pending_email, 0) = 1))"),
             );
             table.check(
                 "users_issuer_subject_check",
