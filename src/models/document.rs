@@ -191,6 +191,8 @@ pub struct Document {
     /// Whether the document is current with no end yet ("nog lopend").
     #[default]
     pub current_open: bool,
+    /// The bytes its file and preview pages take in the file storage, encrypted.
+    pub stored_bytes: i64,
     /// The seller and number of an e-invoice, encrypted as record `documents/<id>/invoice_key`.
     pub invoice_key: Option<Vec<u8>>,
     /// The blind index of `invoice_key`, unique per vereniging.
@@ -445,6 +447,21 @@ impl Document {
             Some(invoice) => Some(Received::of(vereniging, id, invoice).await?),
             None => None,
         };
+        let files = kept
+            .original
+            .iter()
+            .map(|original| ("original".to_owned(), original))
+            .chain(
+                kept.pages
+                    .iter()
+                    .enumerate()
+                    .map(|(index, page)| ((index + 1).to_string(), page)),
+            );
+        let mut sealed = Vec::with_capacity(kept.pages.len() + 1);
+        for (file, plaintext) in files {
+            let bytes = encryption::encrypt(vereniging, &encryption::record("documents", id, &file), plaintext).await?;
+            sealed.push((file, bytes));
+        }
         let created = create!(Self {
             id,
             vereniging_id: vereniging,
@@ -458,6 +475,7 @@ impl Document {
             counterparty: invoice.as_ref().map(|invoice| invoice.counterparty.clone()),
             invoice_key: invoice.as_ref().map(|invoice| invoice.key.clone()),
             invoice_key_index: invoice.map(|invoice| invoice.index),
+            stored_bytes: i64::try_from(sealed.iter().map(|(_, bytes)| bytes.len()).sum::<usize>())?,
         })
         .await;
         let document = match created {
@@ -474,11 +492,8 @@ impl Document {
                 Ok(())
             })?;
         }
-        if let Some(original) = &kept.original {
-            document.put("original", original).await?;
-        }
-        for (index, page) in kept.pages.iter().enumerate() {
-            document.put(&(index + 1).to_string(), page).await?;
+        for (file, bytes) in sealed {
+            storage::put(&document.path(&file), bytes).await?;
         }
         AuditRecord::write(Some(actor.id), AuditAction::DocumentUploaded, id.into(), None).await?;
         if entry.is_some() {
@@ -769,7 +784,8 @@ impl Document {
     }
 
     /// Empties page `number` of the PDF as it came and replaces its preview, when it has one, with a
-    /// white page of its size; a photo's one page is its whole file.
+    /// white page of its size, and records the size the files now take; a photo's one page is its
+    /// whole file.
     ///
     /// # Errors
     ///
@@ -794,10 +810,24 @@ impl Document {
             }
         }
 
-        match blank {
-            Some(blank) => self.put(&page, &blank).await,
-            None => Ok(()),
+        if let Some(blank) = blank {
+            self.put(&page, &blank).await?;
         }
+        let mut stored_bytes = 0;
+        for file in std::iter::once("original".to_owned()).chain((1..=self.pages).map(|page| page.to_string())) {
+            stored_bytes += match storage::size(&self.path(&file)).await {
+                Err(error) if error.is::<NotFound>() => 0,
+                size => size?,
+            };
+        }
+        let (vereniging, id, stored_bytes) = (self.vereniging_id, self.id, i64::try_from(stored_bytes)?);
+        db::query!(
+            "UPDATE documents SET stored_bytes = {stored_bytes} WHERE vereniging_id = {vereniging} AND id = {id}"
+        )
+        .update()
+        .await?;
+
+        Ok(())
     }
 
     /// Moves the stored file and preview pages to the vereniging's current data key, during a data
