@@ -1,0 +1,19 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.vereniging_details -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":name", actor)|replace(":vereniging", vereniging) }}</p>
+<ul>
+{%- for field in changed %}
+<li>{{ m.fields[field] }}</li>
+{%- endfor %}
+</ul>
+{{ mail.button(t.open, link) }}
+<p>{{ m.unexpected }}</p>
+{% endblock %}

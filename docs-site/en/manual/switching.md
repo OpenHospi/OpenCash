@@ -14,7 +14,7 @@ OpenCash reads an XAF file only while your first financial year has no entry at 
 - The **XAF of the last closed financial year**, for the opening balance and last year's figures.
 - When you switch in the middle of the year, also the **XAF of this financial year**, up to the day before your first day in OpenCash.
 
-Always choose **version 4.0** when you export. From 1 January 2027 the Belastingdienst accepts only XAF 4.0, and OpenCash reads only that version. When your package offers only 3.2 or older, OpenCash says so when you read the file.
+Choose **version 4.0** when you export if your package offers it, otherwise **version 3.2**. OpenCash reads both. OpenCash does not read a file of an older version, such as 3.1 or 2.0, and says so when you read it in.
 
 ## Making the XAF file
 

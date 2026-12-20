@@ -171,6 +171,7 @@ const handleiding: DefaultTheme.SidebarItem[] = [
     {
         text: 'Beheer',
         items: [
+            { text: 'Gegevens van de vereniging', link: '/handleiding/vereniging' },
             { text: 'Gebruikers en rollen', link: '/handleiding/gebruikers-en-rollen' },
             { text: 'Mijn account', link: '/handleiding/mijn-account' },
             { text: 'Passkeys en herstelcodes', link: '/handleiding/passkeys' },
@@ -229,6 +230,7 @@ const manual: DefaultTheme.SidebarItem[] = [
     {
         text: 'Administration',
         items: [
+            { text: 'Association details', link: '/en/manual/association' },
             { text: 'Users and roles', link: '/en/manual/users-and-roles' },
             { text: 'My account', link: '/en/manual/my-account' },
             { text: 'Passkeys and recovery codes', link: '/en/manual/passkeys' },

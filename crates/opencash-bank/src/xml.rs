@@ -9,8 +9,11 @@ use opencash_xml::{Options, Tree, line_of};
 
 use crate::error::{ErrorKind, Location, ReadError};
 
-/// The largest file the reader takes; a daily statement is a few kilobytes.
-pub const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
+/// The largest file the reader takes: a year of daily statements of one account fits.
+// NOTE: the synthetic bank profiles hold at most 2.2 kB per entry and 2.8 kB per statement
+// around them; a vereniging books a few thousand lines a year, so 5,000 lines and 365
+// statements come to about 12 MB.
+pub const MAX_FILE_BYTES: usize = 16 * 1024 * 1024;
 
 const OPTIONS: Options = Options {
     // camt.053 nests about fifteen levels.

@@ -10,6 +10,7 @@ import { useMessages } from '@/lang';
 export function useVerenigingSections(canViewUsers = true) {
     const sections = useMessages().settings.vereniging.sections;
     const all = [
+        { href: '/settings/vereniging', label: sections.vereniging, staff: true },
         { href: '/settings/users', label: sections.gebruikers, staff: true },
         { href: '/settings/kostenplaatsen', label: sections.kostenplaatsen, staff: false },
         { href: '/settings/begroting', label: sections.begroting, staff: false },

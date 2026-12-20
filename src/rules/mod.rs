@@ -105,6 +105,20 @@ impl BtwTarief {
 
         Ok(btw.magnitude())
     }
+
+    /// Returns the btw over an amount without it, `excl × percent / 100`, rounded to whole cents
+    /// with a half cent away from zero, so a negative amount gives the btw that lowers it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Overflow`] for an amount too large to multiply by the tariff.
+    // NOTE: Uitvoeringsbesluit OB 1968 art. 5a: the tax is rounded arithmetically to cents.
+    pub fn btw_over(&self, excl: Cents) -> Result<Cents, Overflow> {
+        let product = excl.get().checked_mul(self.percent).ok_or(Overflow)?;
+        let hundred = NonZeroI64::new(100).ok_or(Overflow)?;
+
+        Cents::new(product)?.div_round_half_away_from_zero(hundred)
+    }
 }
 
 /// The herziening of the deduction of the btw on a fixed asset (Uitvoeringsbeschikking OB 1968

@@ -11,9 +11,10 @@ use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-use laravel::validation::invalid;
+use laravel::validation::{Field, RuleError, ValidationRule, invalid};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use tokio::io::AsyncReadExt;
 
 use crate::http::handlers::{journal_entries, te_verwerken};
 use crate::models::Locale;
@@ -48,8 +49,44 @@ pub struct ArchiveQuery {
     tegenpartij: Option<String>,
 }
 
-// NOTE: laravel-rust 0.4 validation.md, "Files": `mimes` checks the contents, never the name; an
-// XML file is known by its declaration, and the e-invoice reader refuses any other XML.
+/// Passes a file whose contents are a PDF, a photo or XML, or text that opens with the root of a
+/// UBL invoice or credit note, as an e-invoice without its XML declaration does.
+// NOTE: laravel-rust 0.4 validation.md, "Files": `mimes` checks the contents, never the name, and
+// knows XML only by its declaration, which XML 1.0 section 2.8 makes optional; the e-invoice
+// reader refuses any XML but a UBL invoice or credit note of EN 16931.
+struct DocumentOrInvoice;
+
+/// How much of an undetected file is read to find its root element.
+const ROOT_LOOKAHEAD: u64 = 64 * 1024;
+
+impl ValidationRule for DocumentOrInvoice {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let Some(value) = field.value else { return Ok(()) };
+        let files = match value.as_array() {
+            Some(items) => items.iter().filter_map(|item| item.as_file()).collect(),
+            None => value.as_file().into_iter().collect::<Vec<_>>(),
+        };
+        for file in files {
+            let kept = match file.extension() {
+                Some(kind) => ["pdf", "jpg", "png", "webp", "heif", "xml"].contains(&kind),
+                None => {
+                    let mut head = Vec::new();
+                    tokio::fs::File::open(file.path())
+                        .await?
+                        .take(ROOT_LOOKAHEAD)
+                        .read_to_end(&mut head)
+                        .await?;
+                    opencash_ubl::opens_as_ubl(&head)
+                }
+            };
+            if !kept {
+                return Err(field.reject("documentOrInvoiceKind"));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// The files of one upload, each a PDF, a photo or a received e-invoice.
 #[laravel::input]
 #[validate(authenticated)]
@@ -57,7 +94,7 @@ pub struct Upload {
     #[validate(
         required.message("required"),
         max_items(5).message("documentCount"),
-        mimes("pdf", "jpg", "png", "webp", "heif", "xml").message("documentOrInvoiceKind"),
+        DocumentOrInvoice,
         max_kilobytes(10240).message("documentSize")
     )]
     pub files: Vec<UploadedFile>,
