@@ -58,6 +58,9 @@ pub struct CongressusKey {
     /// When the last member sync read every member.
     #[default]
     pub members_synced_at: Option<Timestamp>,
+    /// Whether Congressus refused the last webhook registration for lack of a right.
+    #[default]
+    pub webhook_refused: bool,
 }
 
 impl CongressusKey {
@@ -213,6 +216,30 @@ impl CongressusKey {
         update!(key {
             member_sync_outcome: Some(outcome),
             members_synced_at,
+        })
+        .await
+        .map(drop)
+    }
+
+    /// Records whether Congressus refused the webhook registration for lack of a right.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn record_webhook(vereniging: VerenigingId, refused: bool) -> laravel::Result<()> {
+        let Some(mut key) = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?
+        else {
+            return Ok(());
+        };
+        if key.webhook_refused == refused {
+            return Ok(());
+        }
+        update!(key {
+            webhook_refused: refused
         })
         .await
         .map(drop)

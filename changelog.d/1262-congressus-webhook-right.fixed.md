@@ -1,0 +1,1 @@
+- The Congressus page under Koppelingen says when Congressus refuses the webhook for lack of a right, and the manual names the Webhooks right the OpenCash user group needs.
