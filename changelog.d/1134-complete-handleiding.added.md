@@ -1,0 +1,1 @@
+- The Handleiding at docs.opencash.nl now covers every part of OpenCash in Dutch and English: signing in and signing up, bank statements and Ponto, Te verwerken, relaties, declaraties, documents, the kas, vaste activa, payments to people, Mollie, Congressus, btw and vpb, the jaarafsluiting, export and leaving, and security and privacy.
