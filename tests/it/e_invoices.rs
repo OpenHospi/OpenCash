@@ -3,7 +3,10 @@
 
 //! Received e-invoices (UBL) kept as documents, with the purchase booking OpenCash proposes.
 
-use app::models::{BtwPlicht, BtwStatus, Document, Grant, JournalEntry, Relatie, User, VerenigingId};
+use app::models::report::btw_figures;
+use app::models::{
+    BtwPlicht, BtwStatus, Document, Grant, JournalEntry, JournalLine, Relatie, Role, User, VerenigingId,
+};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use laravel::http::client::Attachment;
@@ -141,9 +144,7 @@ async fn an_e_invoice_is_kept_as_it_came_and_books_nothing(app: Application) -> 
     }
     a.scope(async || {
         assert_eq!(JournalEntry::query().count().await?, 0, "nothing is booked on upload");
-        let relaties = Relatie::query().get().await?;
-        assert_eq!(relaties.len(), 1, "the seller becomes a relatie");
-        assert_eq!(relaties[0].decrypt_name().await?, "Drukkerij Voorbeeld B.V.");
+        assert_eq!(Relatie::query().count().await?, 0, "the seller waits for the booking");
         Ok(())
     })
     .await
@@ -177,18 +178,13 @@ async fn an_e_invoice_proposes_its_purchase_booking_per_rate(app: Application) -
     upload(&app, a, &pen, invoice("F-2026-0042", None))
         .await
         .assert_redirect();
-    let (document, relatie) = a
-        .scope(async || {
-            Ok((
-                Document::query().first_or_fail().await?.id,
-                Relatie::query().first_or_fail().await?.id,
-            ))
-        })
+    let document = a
+        .scope(async || Ok(Document::query().first_or_fail().await?.id))
         .await?;
     let voorbelasting = number(a, "1610").await?;
     let crediteuren = number(a, "1400").await?;
     let line =
-        |account: Option<_>, debit: Option<i64>, credit: Option<i64>, rubriek: Option<&str>, relatie: Option<_>| {
+        |account: Option<_>, debit: Option<i64>, credit: Option<i64>, rubriek: Option<&str>, relatie: Option<i64>| {
             json!({
                 "account": account, "kostenplaats": null, "subkostenplaats": null, "cents": null,
                 "debit": debit, "credit": credit, "btw": null, "btw_cents": null, "rubriek": rubriek,
@@ -201,7 +197,7 @@ async fn an_e_invoice_proposes_its_purchase_booking_per_rate(app: Application) -
         .with_session(session(a))
         .await
         .assert_inertia()
-        .equals("document.purchase.reverseCharge", false)
+        .equals("document.purchase.reverseCharge", Value::Null)
         .equals("document.purchase.form.kind", "memoriaal")
         .equals("document.purchase.form.date", "2026-11-03")
         .equals(
@@ -215,7 +211,7 @@ async fn an_e_invoice_proposes_its_purchase_booking_per_rate(app: Application) -
                 line(Some(voorbelasting), Some(2_100), None, Some("5b"), None),
                 line(None, Some(5_000), None, Some("5b"), None),
                 line(Some(voorbelasting), Some(450), None, Some("5b"), None),
-                line(Some(crediteuren), None, Some(17_550), None, Some(relatie)),
+                line(Some(crediteuren), None, Some(17_550), None, None),
             ]),
         );
     a.scope(async || {
@@ -264,7 +260,7 @@ async fn the_same_e_invoice_is_kept_once_per_vereniging(app: Application) -> lar
     upload(&app, b, &pen_b, invoice("F-1", None)).await.assert_redirect();
     a.scope(async || {
         assert_eq!(Document::query().count().await?, 2);
-        assert_eq!(Relatie::query().count().await?, 1, "the seller is one relatie");
+        assert_eq!(Relatie::query().count().await?, 0, "an upload adds no relatie");
         Ok(())
     })
     .await?;
@@ -367,9 +363,7 @@ async fn hostile_or_foreign_xml_is_refused(app: Application) -> laravel::Result<
 }
 
 #[laravel::test]
-async fn only_bookers_upload_an_e_invoice_and_only_the_penningmeester_adds_its_seller(
-    app: Application,
-) -> laravel::Result<()> {
+async fn only_bookers_upload_an_e_invoice(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
     let (readers, outsider) = a
@@ -464,8 +458,10 @@ async fn a_credit_note_proposes_the_purchase_booking_on_the_other_sides(app: App
     Ok(())
 }
 
-// NOTE: PASR NL §6 (Dutch Peppol Authority): a receiver in the Netherlands accepts SI-UBL 2.0
-// (NLCIUS) and Peppol BIS Billing 3.0 alike, so the upload takes both and refuses either unbalanced.
+// NOTE: PASR NL §6 (OpenPeppol, "Peppol Authority Specific Requirements" of the Netherlands; pinned
+// as `openpeppol/nl-pasr.pdf` by scripts/vendor/cached-pages.sh, cache only): a receiver in the
+// Netherlands is registered for NLCIUS, currently SI-UBL 2.0, next to Peppol BIS Billing 3.0, so the
+// upload takes both and refuses either unbalanced.
 #[laravel::test]
 async fn si_ubl_and_peppol_bis_invoices_are_kept_and_refused_alike(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
@@ -489,4 +485,393 @@ async fn si_ubl_and_peppol_bis_invoices_are_kept_and_refused_alike(app: Applicat
         Ok(())
     })
     .await
+}
+
+/// The proposal of `document` as `actor` sees it.
+async fn proposal(app: &Application, a: VerenigingId, actor: &User, document: impl std::fmt::Display) -> Value {
+    app.get(format!("/boekingen/nieuw?document={document}"))
+        .acting_as(actor)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .prop("document.purchase")
+        .cloned()
+        .expect("a proposal")
+}
+
+/// Posts the proposal of `document` as `actor`, with `cost` on every line that names no account.
+async fn book(
+    app: &Application,
+    a: VerenigingId,
+    actor: &User,
+    document: impl std::fmt::Display,
+) -> laravel::Result<TestResponse> {
+    let cost = number(a, "4090").await?;
+    let mut form = proposal(app, a, actor, &document).await["form"].clone();
+    for line in form["lines"].as_array_mut().expect("lines") {
+        if line["account"].is_null() {
+            line["account"] = json!(cost);
+        }
+    }
+    form["document"] = json!(document.to_string());
+    Ok(app
+        .post("/boekingen")
+        .acting_as(actor)
+        .with_session(session(a))
+        .json(form)
+        .await)
+}
+
+async fn first_document(a: VerenigingId) -> laravel::Result<app::models::DocumentId> {
+    a.scope(async || Ok(Document::query().order_by(Document::id).first_or_fail().await?.id))
+        .await
+}
+
+// NOTE: #1192 (2026-12-20): the seller becomes a relatie when the purchase is booked, once, and the
+// next invoice of the seller proposes it (#973: sources fill in the relatie themselves).
+#[laravel::test]
+async fn booking_an_e_invoice_adds_its_seller_once_and_names_it(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    upload(&app, a, &pen, invoice("F-1", None)).await.assert_redirect();
+    let document = first_document(a).await?;
+
+    book(&app, a, &pen, document).await?.assert_redirect_to("/boekingen");
+    let crediteuren = number(a, "1400").await?;
+    let relatie = a
+        .scope(async || {
+            let relaties = Relatie::query().get().await?;
+            assert_eq!(relaties.len(), 1, "the booking adds the seller");
+            assert_eq!(relaties[0].decrypt_name().await?, "Drukkerij Voorbeeld B.V.");
+            let entry = JournalEntry::query().first_or_fail().await?;
+            let named = JournalLine::query()
+                .filter(JournalLine::journal_entry_id.eq(entry.id) & JournalLine::account_id.eq(crediteuren))
+                .first_or_fail()
+                .await?;
+            assert_eq!(
+                named.relatie_id,
+                Some(relaties[0].id),
+                "the crediteuren line names the seller"
+            );
+            assert_eq!(
+                Document::query().first_or_fail().await?.journal_entry_id,
+                Some(entry.id)
+            );
+            Ok(relaties[0].id)
+        })
+        .await?;
+
+    upload(&app, a, &pen, invoice("F-2", None)).await.assert_redirect();
+    let second = a
+        .scope(async || Ok(Document::query().order_by(Document::id).get().await?[1].id))
+        .await?;
+    let proposed = proposal(&app, a, &pen, second).await;
+    assert_eq!(proposed["form"]["lines"][2]["relatie"], json!(relatie));
+    book(&app, a, &pen, second).await?.assert_redirect_to("/boekingen");
+    a.scope(async || {
+        assert_eq!(Relatie::query().count().await?, 1, "the seller stays one relatie");
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_refused_booking_of_an_e_invoice_adds_no_relatie(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    upload(&app, a, &pen, invoice("F-1", None)).await.assert_redirect();
+    let document = first_document(a).await?;
+    let mut form = proposal(&app, a, &pen, document).await["form"].clone();
+    let cost = number(a, "4090").await?;
+    form["lines"][0]["account"] = json!(cost);
+    form["lines"][1]["account"] = json!(cost);
+    // One cent short, so the entry does not balance.
+    form["lines"][0]["debit"] = json!(12_099);
+    form["document"] = json!(document.to_string());
+
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(form)
+        .await
+        .assert_invalid(&["lines"]);
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 0);
+        assert_eq!(Relatie::query().count().await?, 0, "a refused booking adds no relatie");
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_booker_who_is_not_the_penningmeester_books_an_e_invoice_without_adding_a_relatie(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let booker = a
+        .scope(async || {
+            let booker = member("bestuurslid").await?;
+            give_role(&pen, booker.id, Grant::Bestuur).await?;
+            Role::set_may_book(&pen, booker.id, true).await?;
+            Ok(booker)
+        })
+        .await?;
+    upload(&app, a, &booker, invoice("F-1", None)).await.assert_redirect();
+    let document = first_document(a).await?;
+
+    book(&app, a, &booker, document).await?.assert_redirect_to("/boekingen");
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 1);
+        assert_eq!(
+            Relatie::query().count().await?,
+            0,
+            "only the penningmeester adds a relatie"
+        );
+        Ok(())
+    })
+    .await
+}
+
+/// A synthetic invoice of 100.00 whose btw is shifted to the buyer: category `category` (AE or
+/// K) at 0 %, from a seller with btw identification number `vat_id`, or none.
+fn shifted(number: &str, category: &str, vat_id: Option<&str>) -> String {
+    let scheme = vat_id.map_or_else(String::new, |id| {
+        format!("<cac:PartyTaxScheme><cbc:CompanyID>{id}</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>")
+    });
+    let tax = format!(
+        "<cac:TaxCategory><cbc:ID>{category}</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>"
+    );
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+    xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+    xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0</cbc:CustomizationID>
+  <cbc:ID>{number}</cbc:ID>
+  <cbc:IssueDate>2026-11-03</cbc:IssueDate>
+  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+  <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+  <cac:AccountingSupplierParty><cac:Party>{scheme}
+    <cac:PartyLegalEntity><cbc:RegistrationName>Druckerei Beispiel GmbH</cbc:RegistrationName></cac:PartyLegalEntity>
+  </cac:Party></cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty><cac:Party>
+    <cac:PartyTaxScheme><cbc:CompanyID>NL000000000B01</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+    <cac:PartyLegalEntity><cbc:RegistrationName>Studievereniging Voorbeeld</cbc:RegistrationName></cac:PartyLegalEntity>
+  </cac:Party></cac:AccountingCustomerParty>
+  <cac:TaxTotal>
+    <cbc:TaxAmount currencyID="EUR">0.00</cbc:TaxAmount>
+    <cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">0.00</cbc:TaxAmount>{tax}</cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:LegalMonetaryTotal>
+    <cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="EUR">100.00</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="EUR">100.00</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="EUR">100.00</cbc:PayableAmount>
+  </cac:LegalMonetaryTotal>
+  <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode="C62">1</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount>
+    <cac:Item><cbc:Name>Banner</cbc:Name><cac:ClassifiedTaxCategory><cbc:ID>{category}</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item>
+    <cac:Price><cbc:PriceAmount currencyID="EUR">100.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
+</Invoice>
+"#
+    )
+}
+
+// NOTE: Wet OB 1968 art. 1 onder b, art. 12 lid 2 to 5, art. 15 lid 1 onder b and c 2°;
+// Belastingdienst, "Verlegde btw aftrekken" (2a), "Aangifte doen van goederen en diensten uit een
+// ander EU-land" (4b) and "Btw-aangifte als u diensten afneemt van leveranciers uit landen buiten
+// de EU" (4a): the buyer states the shifted btw in its rubriek and deducts it in 5b.
+#[laravel::test]
+async fn shifted_btw_is_proposed_in_its_rubriek_at_the_general_tariff(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    btw_plichtig(a, &pen).await?;
+    let te_betalen = number(a, "1600").await?;
+    let voorbelasting = number(a, "1610").await?;
+    let crediteuren = number(a, "1400").await?;
+
+    for (index, (category, vat_id, rubriek)) in [
+        ("K", Some("DE000000000"), "4b"),
+        ("AE", Some("NL000000000B02"), "2a"),
+        ("AE", Some("BE0000000000"), "4b"),
+        ("AE", Some("EL000000000"), "4b"),
+        ("AE", Some("GB000000000"), "4a"),
+        ("AE", Some("US000000000"), "4a"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        upload(&app, a, &pen, shifted(&format!("R-{index}"), category, vat_id))
+            .await
+            .assert_redirect();
+        let document = a
+            .scope(async || Ok(Document::query().order_by(Document::id).get().await?[index].id))
+            .await?;
+        let proposed = proposal(&app, a, &pen, document).await;
+        let side = |line: &Value| {
+            (
+                line["account"].clone(),
+                line["debit"].clone(),
+                line["credit"].clone(),
+                line["rubriek"].clone(),
+            )
+        };
+        let lines: Vec<_> = proposed["form"]["lines"]
+            .as_array()
+            .expect("lines")
+            .iter()
+            .map(side)
+            .collect();
+        assert_eq!(proposed["reverseCharge"], json!("proposed"), "{category} {vat_id:?}");
+        assert_eq!(
+            lines,
+            [
+                (Value::Null, json!(10_000), Value::Null, json!(rubriek)),
+                (json!(te_betalen), Value::Null, json!(2_100), json!(rubriek)),
+                (json!(voorbelasting), json!(2_100), Value::Null, json!("5b")),
+                (json!(crediteuren), Value::Null, json!(10_000), Value::Null),
+            ],
+            "{category} {vat_id:?}"
+        );
+    }
+
+    let first = first_document(a).await?;
+    book(&app, a, &pen, first).await?.assert_redirect_to("/boekingen");
+    let mut figures = a
+        .scope(async || btw_figures(a, date(2026, 11, 1), date(2026, 11, 30)).await)
+        .await?
+        .into_iter()
+        .map(|figure| (figure.rubriek, figure.omzet.get(), figure.btw.get()))
+        .collect::<Vec<_>>();
+    figures.sort();
+    assert_eq!(
+        figures,
+        [("4b".to_owned(), 10_000, 2_100), ("5b".to_owned(), 0, 2_100)],
+        "the acquisition counts in 4b and its btw again in 5b"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn shifted_btw_is_left_to_the_penningmeester_when_the_proposal_cannot_tell(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("local")?;
+    // Without btw-plicht no rubriek is booked.
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    upload(&app, a, &pen_a, shifted("R-1", "K", Some("DE000000000")))
+        .await
+        .assert_redirect();
+    // Reverse charge without the seller's btw identification number names no rubriek.
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    btw_plichtig(b, &pen_b).await?;
+    upload(&app, b, &pen_b, shifted("R-2", "AE", None))
+        .await
+        .assert_redirect();
+
+    for (vereniging, pen) in [(a, &pen_a), (b, &pen_b)] {
+        let document = first_document(vereniging).await?;
+        let proposed = proposal(&app, vereniging, pen, document).await;
+        assert_eq!(proposed["reverseCharge"], json!("open"));
+        let lines = proposed["form"]["lines"].as_array().expect("lines");
+        assert_eq!(lines.len(), 2);
+        assert!(lines.iter().all(|line| line["rubriek"].is_null()));
+        assert_eq!(lines[0]["debit"], json!(10_000));
+        assert_eq!(lines[1]["credit"], json!(10_000));
+    }
+    Ok(())
+}
+
+// NOTE: EN 16931 BR-CO-16: the amount due is BT-112 − BT-113 + BT-114, so the crediteuren take
+// BT-115, the prepaid amount comes off Vooruitbetaalde kosten and the rounding is a line of its own.
+#[laravel::test]
+async fn a_prepaid_and_a_rounding_amount_make_the_proposal_match_the_amount_due(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let xml = invoice("F-1", None).replace(
+        r#"<cbc:PayableAmount currencyID="EUR">175.50</cbc:PayableAmount>"#,
+        r#"<cbc:PrepaidAmount currencyID="EUR">50.00</cbc:PrepaidAmount><cbc:PayableRoundingAmount currencyID="EUR">0.50</cbc:PayableRoundingAmount><cbc:PayableAmount currencyID="EUR">126.00</cbc:PayableAmount>"#,
+    );
+    upload(&app, a, &pen, xml).await.assert_redirect();
+    let document = first_document(a).await?;
+    let vooruitbetaald = number(a, "1240").await?;
+    let crediteuren = number(a, "1400").await?;
+
+    let proposed = proposal(&app, a, &pen, document).await;
+    let lines = proposed["form"]["lines"].as_array().expect("lines");
+    let tail: Vec<_> = lines[lines.len() - 3..]
+        .iter()
+        .map(|line| (line["account"].clone(), line["debit"].clone(), line["credit"].clone()))
+        .collect();
+    assert_eq!(
+        tail,
+        [
+            (Value::Null, json!(50), Value::Null),
+            (json!(vooruitbetaald), Value::Null, json!(5_000)),
+            (json!(crediteuren), Value::Null, json!(12_600)),
+        ]
+    );
+    book(&app, a, &pen, document).await?.assert_redirect_to("/boekingen");
+    a.scope(async || {
+        assert_eq!(
+            JournalEntry::query().count().await?,
+            1,
+            "the proposal balances and posts"
+        );
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: XML 1.0 (Fifth Edition) section 2.8: the XML declaration is optional, so an e-invoice
+// without it is kept; other text without a declaration is still no document OpenCash keeps.
+#[laravel::test]
+async fn an_e_invoice_without_an_xml_declaration_is_kept(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let declared = invoice("F-1", None);
+    let bare = declared.split_once("?>\n").expect("a declaration").1.to_owned();
+
+    upload(&app, a, &pen, bare.clone()).await.assert_redirect();
+    let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    assert_eq!(document.cents.map(|cents| cents.get()), Some(17_550));
+    let file = app
+        .get(format!("/documenten/{}/bestand", document.id))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    assert_eq!(file.bytes().as_ref(), bare.as_bytes(), "kept byte for byte");
+
+    let doctype = format!(
+        "<!DOCTYPE Invoice [<!ENTITY a \"b\">]>\n{}",
+        invoice("F-2", None).split_once("?>\n").expect("a declaration").1
+    );
+    let undeclared_entity = invoice("F-3", None)
+        .split_once("?>\n")
+        .expect("a declaration")
+        .1
+        .replace("<cbc:ID>F-3</cbc:ID>", "<cbc:ID>&x;</cbc:ID>");
+    for (bytes, message) in [
+        (doctype, "documentOrInvoiceKind"),
+        (
+            "<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:camt.053.001.02\"/>".to_owned(),
+            "documentOrInvoiceKind",
+        ),
+        ("Factuur;Bedrag\nF-4;175,50".to_owned(), "documentOrInvoiceKind"),
+        (undeclared_entity, "invoiceKind"),
+    ] {
+        upload(&app, a, &pen, bytes)
+            .await
+            .assert_invalid_messages(&[("files", message)]);
+    }
+    a.scope(async || {
+        assert_eq!(Document::query().count().await?, 1);
+        Ok(())
+    })
+    .await?;
+    assert!(!stored(&disk).await?.is_empty());
+    Ok(())
 }

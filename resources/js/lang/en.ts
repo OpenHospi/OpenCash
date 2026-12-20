@@ -638,6 +638,8 @@ const en: Messages = {
         fromDocument: 'Book from document',
         reverseCharge:
             'The VAT of this e-invoice is shifted to the association. Fill in the rubriek and the VAT yourself.',
+        reverseChargeProposed:
+            'The VAT of this e-invoice is shifted to the association. It is calculated at the general rate; check the rate.',
         rubriekOf: (rubriek: string, name: string) => `Btw box ${rubriek}: ${name}`,
         differenceOf: (amount: string) => `Difference ${amount}`,
         correcting: (number: string) => `You are correcting ${number}`,

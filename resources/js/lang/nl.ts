@@ -644,6 +644,8 @@ const nl = {
         documentHint: 'Foto of PDF',
         fromDocument: 'Boeken vanuit document',
         reverseCharge: 'De btw van deze e-factuur is naar de vereniging verlegd. Vul de rubriek en de btw zelf in.',
+        reverseChargeProposed:
+            'De btw van deze e-factuur is naar de vereniging verlegd. De btw is berekend met het algemene tarief; controleer het tarief.',
         rubriekOf: (rubriek: string, name: string) => `Btw-rubriek ${rubriek}: ${name}`,
         differenceOf: (amount: string) => `Verschil ${amount}`,
         correcting: (number: string) => `Je corrigeert ${number}`,
