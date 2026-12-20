@@ -33,7 +33,7 @@ When the treasurer switches on **Book automatically**, OpenCash books each past 
 
 ## Mollie and Congressus
 
-When Congressus uses your Mollie account for invoice payments, choose that profile under **Congressus website profile** and choose **Save profile**. With a [Congressus](./congressus.md) connection, OpenCash then books those payments on the receivables, so they pay the invoice and do not count as revenue a second time.
+When Congressus uses your Mollie account for invoice payments, choose that profile under **Congressus website profile** and choose **Save profile**. With a [Congressus](./congressus.md) connection, OpenCash then books those payments on the receivables, so they pay the invoice and do not count as revenue a second time. The member's [relation](./relations.md) is settled by itself: booking the invoice, or the next Mollie day, moves what the member paid through Mollie off their open item.
 
 ## Disconnect
 

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { Link } from '@inertiajs/react';
+
 import { AuthFrame } from '@/components/auth-frame';
 import { LoginForm } from '@/components/login-form';
 import { useMessages } from '@/lang';
@@ -17,6 +19,9 @@ export default function SignIn({ options, last }: { options: RequestOptions; las
     return (
         <AuthFrame title={t.signIn.title}>
             <LoginForm options={options} last={last} />
+            <Link href="/recovery" className="self-center text-sm underline underline-offset-4">
+                {t.passkey.lost}
+            </Link>
         </AuthFrame>
     );
 }

@@ -52,6 +52,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [people-decide-opencash-reminds](people-decide-opencash-reminds.md): People decide, OpenCash reminds: refuse only where the law or double entry requires it, otherwise warn with an override and a reason; checklists are ticked by people (owner 2026-12-15)
 - [prevent-dont-ask-the-user](prevent-dont-ask-the-user.md): Keep it simple for the end user: prevent a problem by design instead of flagging it for the user; a default they may change beats a step they must confirm (owner 2026-12-19)
 - [retention-and-exit](retention-and-exit.md): Each boekjaar kept 7 years plus 1 year, one notice 3 months ahead "op of na <datum>"; leaving is an end date one bestuurslid sets, 30 days read-only, then deletion by itself unless a hold, key first; one dormancy notice at 24 months; 90 days after the liquidation ends (owner 2026-12-15, 2026-12-18)
+- [mcp-server](mcp-server.md): MCP server over OAuth 2.1 (never an API key), off by default, switched per vereniging by the penningmeester alone; clients post directly within the user's role; refresh 14 days idle, 90 absolute; ASVS L2 deviation for DPoP and PAR (owner 2026-12-20)
 - [milestones-only-no-board](milestones-only-no-board.md): OpenCash plans with GitHub milestones and issues only; no project board (owner 2026-12-14)
 - [reference-repositories](reference-repositories.md): The owner's earlier projects are read-only prior art for process and tooling, never the oracle, and are never named or pathed in this repository
 

@@ -33,7 +33,7 @@ Zet de penningmeester **Automatisch boeken** aan, dan boekt OpenCash elke afgelo
 
 ## Mollie en Congressus
 
-Gebruikt Congressus jullie Mollie-account voor de betaling van facturen, kies dan bij **Websiteprofiel van Congressus** dat profiel en kies **Profiel opslaan**. Met een [Congressus](./congressus.md)-koppeling boekt OpenCash die betalingen dan op Debiteuren, zodat ze de factuur betalen en niet nog een keer als opbrengst tellen.
+Gebruikt Congressus jullie Mollie-account voor de betaling van facturen, kies dan bij **Websiteprofiel van Congressus** dat profiel en kies **Profiel opslaan**. Met een [Congressus](./congressus.md)-koppeling boekt OpenCash die betalingen dan op Debiteuren, zodat ze de factuur betalen en niet nog een keer als opbrengst tellen. De [relatie](./relaties.md) van het lid komt vanzelf op nul: de boeking van de factuur, of de eerstvolgende Mollie-dag, haalt wat het lid via Mollie betaalde van zijn openstaande post af.
 
 ## Ontkoppelen
 
