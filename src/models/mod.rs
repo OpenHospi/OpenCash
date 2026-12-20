@@ -82,9 +82,9 @@ pub use asset::{
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
-    BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, BankStatements,
-    COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing, Proposal, Registration,
-    UPLOAD, typed_iban,
+    BankAccount, BankAccountId, BankChange, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement,
+    BankStatements, COUNTERPARTY_INDEX, Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing,
+    Proposal, Registration, UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
 pub use betaling_aan_persoon::{
@@ -101,9 +101,7 @@ pub use concept::{Concept, ConceptId};
 pub use congressus_collection::{
     Collectable, CollectedInvoice, CollectionProposal, CongressusCollection, CongressusCollectionId,
 };
-pub use congressus_invoice::{
-    CongressusInvoice, CongressusInvoiceId, CongressusSync, Ran, RefusedInvoice, SyncOutcome,
-};
+pub use congressus_invoice::{CongressusInvoice, CongressusInvoiceId, CongressusSync, RefusedInvoice, SyncOutcome};
 pub use congressus_key::CongressusKey;
 pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,

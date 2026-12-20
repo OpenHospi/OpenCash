@@ -258,7 +258,7 @@ async fn removing_the_key_forgets_it_with_an_audit_record(app: Application) -> l
 // is refused before it takes the memory of the server.
 #[laravel::test]
 async fn an_answer_of_congressus_past_the_size_cap_is_refused(_app: Application) -> laravel::Result<()> {
-    let congressus = app::congressus::Congressus::new("synthetic-key".to_owned());
+    let congressus = app::congressus::Congressus::new(app::models::VerenigingId::from(1), "synthetic-key".to_owned());
     {
         let _http = client::fake().with(CHECK, client::response().body(" ".repeat(9 * 1024 * 1024)));
         assert!(matches!(

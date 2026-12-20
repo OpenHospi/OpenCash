@@ -1553,6 +1553,11 @@ const en: Messages = {
         formats: { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' },
     },
     teVerwerken: {
+        changedByBank: 'Changed by the bank',
+        bankChanged: (parts: string[]) => `The bank changed this line after it was booked: ${parts.join(', ')}`,
+        bankChanges: { date: 'date', amount: 'amount', counterparty: 'counterparty', description: 'description' },
+        entry: 'Entry',
+        seen: 'Seen',
         newRelatie: (name: string) => `New relation: ${name}`,
         mollie: 'Mollie',
         mollieCount: (count: number) => (count === 1 ? '1 line' : `${count} lines`),
@@ -2101,6 +2106,8 @@ const en: Messages = {
             refused: 'Congressus refuses the key. Check in Congressus Manager that it has the rights.',
             no_financial_module: 'Your Congressus has no financial module, so there are no invoices to read.',
             unreachable: 'Congressus cannot be reached. OpenCash tries again.',
+            too_long:
+                'Congressus has more invoices than OpenCash reads in one run (20,000). The first 20,000 are kept.',
         } as Record<string, string>,
         connectedTo: (organization: string, date: string) => `Connected to ${organization} since ${date}`,
         disconnect: 'Disconnect',

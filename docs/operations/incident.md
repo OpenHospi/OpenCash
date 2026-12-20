@@ -35,7 +35,7 @@ Pick what fits; each links to the runbook that already describes it.
 | The app's OpenBao token | Write a new token with the `opencash-app` policy and revoke the old one (`docs/operations/openbao.md`, "The app's token"). |
 | The backup's OpenBao token or the backup passphrase | Replace it; `deploy/hetzner/README.md`, "Secrets and where they live", says where it lives. |
 | A vereniging's data key, or its ciphertext together with the means to unwrap it | `keys:replace <vereniging>` (`docs/operations/openbao.md`, "Rotating a vereniging's keys"). |
-| The whole server | Stop the services (`systemctl stop opencash-web opencash-queue opencash-schedule.timer`), and build a new server from a backup (`deploy/hetzner/README.md`, "Restore"). The unseal key never comes from a backup (`docs/operations/openbao.md`, "The unseal key"). |
+| The whole server | Stop the services (`systemctl stop opencash-web opencash-queue opencash-congressus opencash-schedule.timer`), and build a new server from a backup (`deploy/hetzner/README.md`, "Restore"). The unseal key never comes from a backup (`docs/operations/openbao.md`, "The unseal key"). |
 | A database password or the TLS key | Replace it; `deploy/hetzner/README.md`, "Secrets and where they live", says where it lives. |
 
 ## 3. Check what changed

@@ -8,7 +8,8 @@
 
 use app::congressus::invoices::SaleInvoice;
 use app::congressus::members::Selection;
-use app::congressus::{Congressus, CongressusError, send};
+use app::congressus::{Congressus, CongressusError};
+use app::models::VerenigingId;
 use laravel::testing::prelude::*;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
@@ -20,12 +21,12 @@ const SYNTHETIC: &str = "OpenCashSynthetisch";
 
 fn api() -> Option<Congressus> {
     live::required(&live::keys().congressus_test_api_key, "CONGRESSUS_TEST_API_KEY")
-        .map(|key| Congressus::new(key.to_owned()))
+        .map(|key| Congressus::new(VerenigingId::from(1), key.to_owned()))
 }
 
 /// Sends `request` and returns the JSON it answers.
-async fn json(request: laravel::http::client::PendingRequest) -> Result<Value, CongressusError> {
-    let answer = send(request).await?;
+async fn json(api: &Congressus, request: laravel::http::client::PendingRequest) -> Result<Value, CongressusError> {
+    let answer = api.send(request).await?;
 
     serde_json::from_str(&answer.text()).map_err(|_| CongressusError::Unreadable)
 }
@@ -35,6 +36,7 @@ async fn json(request: laravel::http::client::PendingRequest) -> Result<Value, C
 async fn invoiced(api: &Congressus, member: i64) -> laravel::Result<()> {
     let reference = "opencash-synthetisch";
     let listed = json(
+        api,
         api.api()
             .get("/sale-invoices")
             .query([("member_id", member.to_string()), ("page_size", "100".to_owned())]),
@@ -48,7 +50,7 @@ async fn invoiced(api: &Congressus, member: i64) -> laravel::Result<()> {
     {
         return Ok(());
     }
-    let folders = json(api.api().get("/product-folders").query([("page_size", "100")])).await?;
+    let folders = json(api, api.api().get("/product-folders").query([("page_size", "100")])).await?;
     let folder = match folders["data"]
         .as_array()
         .into_iter()
@@ -84,7 +86,8 @@ async fn invoiced(api: &Congressus, member: i64) -> laravel::Result<()> {
     )
     .await?;
     let id = invoice["id"].as_i64().or_abort(424)?;
-    send(api.api().post(format!("/sale-invoices/{id}/send")).json(json!({}))).await?;
+    api.send(api.api().post(format!("/sale-invoices/{id}/send")).json(json!({})))
+        .await?;
 
     Ok(())
 }
@@ -136,12 +139,13 @@ fn first(page: &Value) -> Option<&Value> {
 /// Makes sure the demo holds three synthetic members and returns the member status and the
 /// members' ids.
 async fn seeded(api: &Congressus) -> laravel::Result<(i64, Vec<i64>)> {
-    let statuses = json(api.api().get("/member-statuses")).await?;
+    let statuses = json(api, api.api().get("/member-statuses")).await?;
     let status = first(&statuses)
         .and_then(|status| status["id"].as_i64())
         .or_abort(424)?;
     let mut members = Vec::new();
     let listed = json(
+        api,
         api.api()
             .get("/members")
             .query(&[("status_id", status.to_string()), ("page_size", "100".to_owned())]),
@@ -159,7 +163,8 @@ async fn seeded(api: &Congressus) -> laravel::Result<(i64, Vec<i64>)> {
         let id = member["id"].as_i64().or_abort(424)?;
         // An Anna seeded before #1010 holds a secondary last name; she gets the additional one.
         if member["first_name"] == "Anna" && member["additional_last_name_main"].is_null() {
-            send(api.api().put(format!("/members/{id}")).json(additional.clone())).await?;
+            api.send(api.api().put(format!("/members/{id}")).json(additional.clone()))
+                .await?;
         }
         members.push(id);
     }
@@ -201,7 +206,9 @@ async fn congressus_live_accepts_the_demo_key(_app: Application) -> laravel::Res
         return Ok(());
     };
     api.check().await?;
-    let refused = Congressus::new("SyntheticNeverIssued".to_owned()).check().await;
+    let refused = Congressus::new(VerenigingId::from(1), "SyntheticNeverIssued".to_owned())
+        .check()
+        .await;
     eprintln!("an unknown key answers: {refused:?}");
     assert!(matches!(refused, Err(CongressusError::Refused(_))));
 
@@ -220,10 +227,13 @@ async fn congressus_live_lists_members_as_the_fakes_do(_app: Application) -> lar
     let statuses = api.member_statuses().await?;
     let filters = api.member_filters().await?;
     eprintln!("statuses: {}, filters: {}", statuses.items.len(), filters.items.len());
-    shape("a member", &json(api.api().get(format!("/members/{}", ids[0]))).await?);
+    shape(
+        "a member",
+        &json(&api, api.api().get(format!("/members/{}", ids[0]))).await?,
+    );
     shape(
         "a member status",
-        first(&json(api.api().get("/member-statuses")).await?).unwrap_or(&Value::Null),
+        first(&json(&api, api.api().get("/member-statuses")).await?).unwrap_or(&Value::Null),
     );
 
     let listed = api.members(Selection::Status(status)).await?;
@@ -302,13 +312,14 @@ async fn congressus_live_names_the_field_of_a_manager_value(_app: Application) -
         eprintln!("skipped: CONGRESSUS_TEST_FIND is not set");
         return Ok(());
     };
-    let statuses = json(api.api().get("/member-statuses")).await?;
+    let statuses = json(&api, api.api().get("/member-statuses")).await?;
     let mut found = Vec::new();
     for status in statuses["data"].as_array().into_iter().flatten() {
         let Some(status) = status["id"].as_i64() else {
             continue;
         };
         let listed = json(
+            &api,
             api.api()
                 .get("/members")
                 .query(&[("status_id", status.to_string()), ("page_size", "100".to_owned())]),
@@ -316,7 +327,7 @@ async fn congressus_live_names_the_field_of_a_manager_value(_app: Application) -
         .await?;
         for member in listed["data"].as_array().into_iter().flatten() {
             if let Some(id) = member["id"].as_i64() {
-                let full = json(api.api().get(format!("/members/{id}"))).await?;
+                let full = json(&api, api.api().get(format!("/members/{id}"))).await?;
                 paths_of(&full, &needle, "member", &mut found);
             }
         }
@@ -447,7 +458,7 @@ async fn congressus_live_signs_in_through_the_demo_issuer(_app: Application) -> 
     eprintln!("amr: {:?}", token.amr);
 
     let id: i64 = token.subject.parse().expect("a numeric sub");
-    let member = json(api.api().get(format!("/members/{id}"))).await?;
+    let member = json(&api, api.api().get(format!("/members/{id}"))).await?;
     eprintln!("sub names an API member: {}", member["id"].as_i64() == Some(id));
     let mut found = Vec::new();
     paths_of(&member, username, "member", &mut found);
@@ -467,7 +478,7 @@ async fn congressus_live_renders_the_name_parts(_app: Application) -> laravel::R
     };
     let (status, _) = seeded(&api).await?;
     let username = "opencash-synthetisch-namen";
-    let listed = json(api.api().get("/members").query([("username", username)])).await?;
+    let listed = json(&api, api.api().get("/members").query([("username", username)])).await?;
     let id = match first(&listed).and_then(|member| member["id"].as_i64()) {
         Some(id) => id,
         None => created(
@@ -493,7 +504,7 @@ async fn congressus_live_renders_the_name_parts(_app: Application) -> laravel::R
             .as_i64()
             .or_abort(424)?,
     };
-    let member = json(api.api().get(format!("/members/{id}"))).await?;
+    let member = json(&api, api.api().get(format!("/members/{id}"))).await?;
     for field in [
         "nobility_title",
         "primary_last_name",
@@ -527,17 +538,17 @@ async fn congressus_live_shows_the_fee_of_a_member_status(_app: Application) -> 
     let Some(api) = api() else {
         return Ok(());
     };
-    let statuses = json(api.api().get("/member-statuses")).await?;
+    let statuses = json(&api, api.api().get("/member-statuses")).await?;
     for status in statuses["data"].as_array().into_iter().flatten() {
         let id = status["id"].as_i64().or_abort(424)?;
-        let full = json(api.api().get(format!("/member-statuses/{id}"))).await?;
+        let full = json(&api, api.api().get(format!("/member-statuses/{id}"))).await?;
         shape("a member status with its settings", &full);
         eprintln!(
             "status {id}: fee offer {}, registration offer {}",
             full["membership_fee_product_offer"], full["registration_product_offer"]
         );
     }
-    let invoices = json(api.api().get("/sale-invoices").query([("page_size", "100")])).await?;
+    let invoices = json(&api, api.api().get("/sale-invoices").query([("page_size", "100")])).await?;
     for invoice in invoices["data"]
         .as_array()
         .into_iter()

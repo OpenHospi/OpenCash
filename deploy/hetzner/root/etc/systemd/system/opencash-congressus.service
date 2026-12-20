@@ -1,0 +1,9 @@
+[Unit]
+Description=OpenCash Congressus queue worker, one job at a time
+[Service]
+ExecStart=/opt/opencash/current/opencash queue:work --queue=congressus
+Restart=always
+RestartSec=2
+TimeoutStopSec=90
+[Install]
+WantedBy=multi-user.target

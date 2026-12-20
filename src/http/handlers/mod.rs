@@ -16,6 +16,7 @@ pub mod asset_settings;
 pub mod assets;
 pub mod bank_accounts;
 pub mod bank_line_bookings;
+pub mod bank_line_changes;
 pub mod bank_line_duplicates;
 pub mod bank_statements;
 pub mod beginbalans;

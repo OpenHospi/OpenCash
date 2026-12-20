@@ -8,7 +8,8 @@
 //! days alone.
 
 use app::models::{
-    AuditAction, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, User, VerenigingId,
+    AuditAction, BankChange, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, User,
+    VerenigingId,
 };
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
@@ -17,7 +18,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::bank_import::{Line, camt, iban, lines, register, upload};
+use crate::bank_import::{Line, camt, iban, lines, number, register, upload};
 use crate::ponto::{
     ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, REFRESH, SETTINGS, SYNCHRONIZATION, account, accounts,
     actions, connect, connection, idempotency_key, ponto, ponto_after, tokens, with_ponto,
@@ -397,6 +398,119 @@ async fn an_upload_leaves_the_days_ponto_reads_alone(app: Application) -> larave
         page.assert_inertia().page().flash["pontoSkipped"],
         json!({ "lines": 1, "from": "2026-09-01" })
     );
+
+    Ok(())
+}
+
+const CORRECTED: &str = "00000000-0000-4000-8000-0000000071c1";
+
+/// The transaction `CORRECTED` as the bank first gave it, and as it corrected it: another day,
+/// amount, counterparty and text.
+fn corrected(first: bool) -> Value {
+    if first {
+        return transaction(CORRECTED, "125", "2026-10-05T08:35:24.000Z");
+    }
+    let mut changed = transaction(CORRECTED, "126.5", "2026-10-06T08:35:24.000Z");
+    changed["attributes"]["counterpartName"] = json!("Synthetisch Lid Twee");
+    changed["attributes"]["remittanceInformation"] = json!("Contributie 2026 gecorrigeerd");
+    changed
+}
+
+async fn read_with(vereniging: VerenigingId, transactions: Vec<Value>) -> laravel::Result<()> {
+    let _http = reading(transactions);
+    PontoConnection::read(vereniging, None).await
+}
+
+// NOTE: Ponto Connect v2 API reference, "List Transactions": a transaction keeps its id and shows
+// its values as last synchronized (`updatedAt`); a waiting line takes the bank's correction.
+#[laravel::test(app = with_ponto)]
+async fn a_waiting_line_takes_the_banks_correction_once(app: Application) -> laravel::Result<()> {
+    let (a, _pen) = linked(&app, "A").await?;
+    read_with(a, vec![corrected(true)]).await?;
+
+    read_with(a, vec![corrected(false)]).await?;
+    read_with(a, vec![corrected(false)]).await?;
+
+    let stored = lines(a).await?;
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].booked_on.to_string(), "2026-10-06");
+    assert_eq!(stored[0].cents.get(), 12_650);
+    let details = a.scope(async || stored[0].decrypt_details().await).await?;
+    assert_eq!(details.counterparty.as_deref(), Some("Synthetisch Lid Twee"));
+    assert!(details.description.contains("gecorrigeerd"));
+    assert!(stored[0].bank_changes.is_none());
+    assert_eq!(actions(a, AuditAction::BankLineCorrectedByBank).await?, 1);
+
+    Ok(())
+}
+
+// NOTE: BW 2:10 lid 1: a booked line stays as it was booked; the bank's change shows as a warning
+// on Te verwerken until the penningmeester saw it.
+#[laravel::test(app = with_ponto)]
+async fn a_booked_line_keeps_its_values_and_warns_what_the_bank_changed(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    register(&app, a, &cast.pen, 1).await.assert_redirect();
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+        connect(&app, a, &cast.pen).await;
+    }
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    read_with(a, vec![corrected(true)]).await?;
+    let line = lines(a).await?[0].id;
+    let contributie = number(a, "8000").await?;
+    as_user(
+        app.post(format!("/te-verwerken/{line}/boeking"))
+            .json(json!({ "account": contributie, "description": "Contributie lid" })),
+        a,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect();
+
+    read_with(a, vec![corrected(false)]).await?;
+    read_with(a, vec![corrected(false)]).await?;
+
+    let stored = lines(a).await?;
+    assert_eq!(
+        (stored[0].booked_on.to_string(), stored[0].cents.get()),
+        ("2026-10-05".to_owned(), 12_500)
+    );
+    assert_eq!(
+        stored[0].bank_changes.as_ref().map(|changes| changes.0.clone()),
+        Some(vec![
+            BankChange::Date,
+            BankChange::Amount,
+            BankChange::Counterparty,
+            BankChange::Description
+        ])
+    );
+    assert_eq!(actions(a, AuditAction::BankLineChangedByBank).await?, 1);
+    assert_eq!(actions(a, AuditAction::BankLineCorrectedByBank).await?, 0);
+
+    let page = as_user(app.get("/te-verwerken"), a, &cast.pen).await;
+    let inertia = page.assert_inertia();
+    let changed = inertia.prop("changedByBank").expect("the changed lines");
+    assert_eq!(changed[0]["id"], json!(line));
+    assert_eq!(
+        changed[0]["changes"],
+        json!(["date", "amount", "counterparty", "description"])
+    );
+    assert_eq!(changed[0]["entry"], json!(stored[0].journal_entry_id));
+
+    let seen = format!("/te-verwerken/{line}/bankwijziging");
+    for actor in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
+        as_user(app.post(&seen), a, actor).await.assert_forbidden();
+    }
+    as_user(app.post(&seen), b, &pen_b).await.assert_not_found();
+    as_user(app.post(&seen), a, &cast.pen).await.assert_redirect();
+    as_user(app.post(&seen), a, &cast.pen).await.assert_not_found();
+    assert_eq!(actions(a, AuditAction::BankLineBankChangesSeen).await?, 1);
+
+    // Seen stays seen while the bank keeps the same values.
+    read_with(a, vec![corrected(false)]).await?;
+    let page = as_user(app.get("/te-verwerken"), a, &cast.pen).await;
+    assert_eq!(page.assert_inertia().prop("changedByBank"), Some(&json!([])));
 
     Ok(())
 }

@@ -95,7 +95,7 @@ async fn connected(app: &Application, cast: &Cast) -> laravel::Result<()> {
     .await
     .assert_redirect_to("/settings/koppelingen/congressus");
 
-    CongressusWebhook::register(cast.id, &Congressus::new(KEY.to_owned())).await
+    CongressusWebhook::register(cast.id, &Congressus::new(cast.id, KEY.to_owned())).await
 }
 
 async fn webhooks(vereniging: VerenigingId) -> laravel::Result<Vec<CongressusWebhook>> {
@@ -176,7 +176,7 @@ async fn registering_makes_one_signed_webhook_for_the_member_signal(app: Applica
     let cast = Cast::new(&app, "A").await?;
     connected(&app, &cast).await?;
 
-    CongressusWebhook::register(cast.id, &Congressus::new(KEY.to_owned())).await?;
+    CongressusWebhook::register(cast.id, &Congressus::new(cast.id, KEY.to_owned())).await?;
 
     let registered = webhooks(cast.id).await?;
     let signals: Vec<&str> = registered.iter().map(|webhook| webhook.signal.as_str()).collect();

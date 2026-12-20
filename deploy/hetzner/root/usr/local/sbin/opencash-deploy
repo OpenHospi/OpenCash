@@ -77,7 +77,8 @@ previous="$(readlink "$root/current" || true)"
 swap() {
   ln -sfn "$1" "$root/current.new"
   mv -T "$root/current.new" "$root/current"
-  systemctl restart opencash-ssr.service opencash-web.service opencash-queue.service
+  systemctl restart opencash-ssr.service opencash-web.service opencash-queue.service \
+    opencash-congressus.service
 }
 serves() {
   local answer

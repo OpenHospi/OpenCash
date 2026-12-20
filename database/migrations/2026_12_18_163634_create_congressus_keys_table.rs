@@ -31,7 +31,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.unique(["vereniging_id"]);
             table.check(
                 "congressus_keys_sync_outcome_check",
-                db::raw!("sync_outcome IN ('synced', 'expired', 'refused', 'no_financial_module', 'unreachable')"),
+                db::raw!("sync_outcome IN ('synced', 'expired', 'refused', 'no_financial_module', 'unreachable', 'too_long')"),
             );
         })
         .await?;

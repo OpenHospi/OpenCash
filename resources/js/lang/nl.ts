@@ -1560,6 +1560,11 @@ const nl = {
         formats: { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' },
     },
     teVerwerken: {
+        changedByBank: 'Gewijzigd door de bank',
+        bankChanged: (parts: string[]) => `De bank heeft deze regel gewijzigd na verwerking: ${parts.join(', ')}`,
+        bankChanges: { date: 'datum', amount: 'bedrag', counterparty: 'tegenpartij', description: 'omschrijving' },
+        entry: 'Boeking',
+        seen: 'Gezien',
         newRelatie: (name: string) => `Nieuwe relatie: ${name}`,
         mollie: 'Mollie',
         mollieCount: (count: number) => (count === 1 ? '1 regel' : `${count} regels`),
@@ -2090,6 +2095,8 @@ const nl = {
             no_financial_module:
                 'Jullie Congressus heeft geen financiële module, dus er zijn geen facturen om te lezen.',
             unreachable: 'Congressus is niet bereikbaar. OpenCash probeert het opnieuw.',
+            too_long:
+                'Congressus heeft meer facturen dan OpenCash in één keer leest (20.000). De eerste 20.000 zijn bewaard.',
         } as Record<string, string>,
         connectedTo: (organization: string, date: string) => `Gekoppeld met ${organization} sinds ${date}`,
         disconnect: 'Ontkoppelen',

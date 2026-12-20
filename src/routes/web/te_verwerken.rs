@@ -6,9 +6,9 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    bank_line_bookings, bank_line_duplicates, bank_statements, congressus_collections, congressus_invoice_bookings,
-    congressus_invoice_skips, congressus_invoice_write_offs, mollie_days, mollie_invoices, mollie_movements,
-    mollie_settlements, te_verwerken,
+    bank_line_bookings, bank_line_changes, bank_line_duplicates, bank_statements, congressus_collections,
+    congressus_invoice_bookings, congressus_invoice_skips, congressus_invoice_write_offs, mollie_days, mollie_invoices,
+    mollie_movements, mollie_settlements, te_verwerken,
 };
 
 /// Registers the routes of this area.
@@ -17,6 +17,7 @@ pub fn routes(route: &mut Router) {
     route.post("/te-verwerken", bank_statements::store);
     route.post("/te-verwerken/{line}/boeking", bank_line_bookings::store);
     route.post("/te-verwerken/{line}/dubbel", bank_line_duplicates::store);
+    route.post("/te-verwerken/{line}/bankwijziging", bank_line_changes::store);
     route.post("/te-verwerken/mollie/{day}", mollie_days::store);
     route.post(
         "/te-verwerken/mollie-uitbetalingen/{settlement}",

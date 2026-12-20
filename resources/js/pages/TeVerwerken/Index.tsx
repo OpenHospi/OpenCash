@@ -3,6 +3,7 @@
 
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    CheckIcon,
     CircleCheckIcon,
     CopyCheckIcon,
     CopyXIcon,
@@ -85,6 +86,23 @@ interface Props {
     /** The Congressus sale invoices that wait for a booking, a write-off or Overslaan. */
     invoices: InvoiceProposal[];
     receivables: Receivables | null;
+    /** The booked lines the bank changed afterwards, until the penningmeester marks them seen. */
+    changedByBank: ChangedLine[];
+}
+
+/** A part of a bank line the bank changed after OpenCash read it. */
+type BankChange = 'date' | 'amount' | 'counterparty' | 'description';
+
+interface ChangedLine {
+    id: number;
+    account: string | null;
+    date: string;
+    counterparty: string | null;
+    description: string;
+    cents: number;
+    changes: BankChange[];
+    /** The entry the line got. */
+    entry: number;
 }
 
 const TE_VERWERKEN = '/te-verwerken';
@@ -104,6 +122,7 @@ export default function TeVerwerken({
     automaticStill,
     invoices,
     receivables,
+    changedByBank,
     ...choices
 }: Props) {
     const t = useMessages();
@@ -138,6 +157,7 @@ export default function TeVerwerken({
                     <AlertDescription>{t.koppelingen.automaticStill(automaticStill)}</AlertDescription>
                 </Alert>
             )}
+            {changedByBank.length > 0 && <ChangedByBank lines={changedByBank} canBook={canBook} />}
             {due.length > 0 && <Due due={due} />}
             {mollie.length > 0 && <MollieDays days={mollie} canBook={canBook} {...choices} />}
             {invoices.length > 0 && (
@@ -435,6 +455,69 @@ function Due({ due }: { due: Recurring[] }) {
                                         <NotebookPenIcon data-icon="inline-start" />
                                         {t.teVerwerken.book}
                                     </Link>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </CardContent>
+        </Card>
+    );
+}
+
+/** The booked lines the bank changed afterwards: each keeps its values and links to its entry. */
+function ChangedByBank({ lines, canBook }: { lines: ChangedLine[]; canBook: boolean }) {
+    const t = useMessages();
+    const v = t.teVerwerken;
+    const format = useFormat();
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>
+                    <h2>{v.changedByBank}</h2>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <ul className="divide-y">
+                    {lines.map((line) => {
+                        const name = line.counterparty ?? line.description;
+                        return (
+                            <li key={line.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                                <div className="min-w-0 flex-1 basis-64">
+                                    <div className="truncate font-medium">{name}</div>
+                                    <div className="text-sm text-muted-foreground tabular-nums">
+                                        {format.date(line.date)} ·{' '}
+                                        <span className="whitespace-nowrap">{format.money(line.cents)}</span>
+                                    </div>
+                                    <div className="text-sm">
+                                        {v.bankChanged(line.changes.map((change) => v.bankChanges[change]))}
+                                    </div>
+                                </div>
+                                <div className="flex gap-2">
+                                    <Link
+                                        href={`/boekingen/${line.entry}`}
+                                        aria-label={`${v.entry}: ${name}`}
+                                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                                    >
+                                        {v.entry}
+                                    </Link>
+                                    {canBook && (
+                                        <Button
+                                            size="sm"
+                                            aria-label={`${v.seen}: ${name}`}
+                                            onClick={() =>
+                                                router.post(
+                                                    `${TE_VERWERKEN}/${line.id}/bankwijziging`,
+                                                    {},
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        >
+                                            <CheckIcon data-icon="inline-start" />
+                                            {v.seen}
+                                        </Button>
+                                    )}
                                 </div>
                             </li>
                         );
