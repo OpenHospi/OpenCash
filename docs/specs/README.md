@@ -28,6 +28,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `mollie-docs` | Mollie documentation pages (Connect, webhooks, idempotency, rate limits) |
 | `ncsc-tls` | NCSC-NL TLS guidelines (cache only) |
 | `nist-pqc` | the NIST cryptography and digital identity standards (post-quantum, AES and GCM, SP 800-63-4) |
+| `clamav-docs` | ClamAV 1.5.5 manual pages for clamd, clamdscan and freshclam, and the clamd protocol |
 | `openbao-docs` | OpenBao 2.7.3 documentation on seals and post-quantum |
 | `openid-connect-backchannel` | OpenID Connect Back-Channel Logout 1.0 |
 | `openid-connect-core` | OpenID Connect Core 1.0 |
