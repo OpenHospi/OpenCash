@@ -12,7 +12,7 @@ use laravel::db;
 use laravel::prelude::*;
 use laravel::queue::{IntoMiddleware, Queueable, job};
 
-use crate::congressus::members::{Member, MemberStatus};
+use crate::congressus::members::{Member, MemberStatus, Status};
 use crate::congressus::{self, Congressus, CongressusError};
 use crate::models::{
     CongressusKey, CongressusWebhook, Issuer, IssuerKind, Leaving, Relatie, SyncOutcome, User, Vereniging,
@@ -82,9 +82,12 @@ impl CongressusMemberSync {
             tracing::warn!(vereniging = %vereniging, error = %error, "a Congressus webhook registration failed");
         }
         let outcome = match read(&settings).await {
-            Ok((members, complete)) => {
+            Ok((statuses, members, complete)) => {
                 vereniging
-                    .scope(async || keep(vereniging, &members, complete, settings.admit).await)
+                    .scope(async || {
+                        CongressusKey::keep_statuses(vereniging, &statuses).await?;
+                        keep(vereniging, &members, complete, settings.admit).await
+                    })
                     .await?;
                 SyncOutcome::Synced
             }
@@ -181,36 +184,34 @@ async fn settings(vereniging: VerenigingId) -> laravel::Result<Option<Settings>>
     }))
 }
 
-/// Reads the members of the chosen statuses, and whether Congressus gave the whole list.
-async fn read(settings: &Settings) -> Result<(Vec<Member>, bool), CongressusError> {
+/// Reads the statuses in use and the members of the chosen ones, and whether Congressus gave the
+/// whole list.
+async fn read(settings: &Settings) -> Result<(Vec<Status>, Vec<Member>, bool), CongressusError> {
+    // NOTE: the Congressus page shows the statuses the sync read, so a page view never calls
+    // Congressus (#1054).
+    let listed = settings.congressus.member_statuses().await?.items;
     let statuses = match &settings.statuses {
         Some(statuses) => statuses.clone(),
-        // NOTE: Congressus API v30 OpenAPI, schema `MemberStatus`: an archived status cannot sign in
-        // on the website, and a deceased one marks members who passed away.
-        None => default_statuses(&settings.congressus).await?,
+        None => default_statuses(&listed),
     };
     if statuses.is_empty() {
-        return Ok((Vec::new(), true));
+        return Ok((listed, Vec::new(), true));
     }
-    let listed = settings.congressus.members(&statuses).await?;
+    let members = settings.congressus.members(&statuses).await?;
 
-    Ok((listed.items, !listed.more))
+    Ok((listed, members.items, !members.more))
 }
 
-/// Returns every status in use that is neither archived nor deceased.
-///
-/// # Errors
-///
-/// Returns a [`CongressusError`] when Congressus gives no list.
-pub async fn default_statuses(congressus: &Congressus) -> Result<Vec<i64>, CongressusError> {
-    Ok(congressus
-        .member_statuses()
-        .await?
-        .items
-        .into_iter()
+/// Returns every status of `listed` that is neither archived nor deceased.
+// NOTE: Congressus API v30 OpenAPI, schema `MemberStatus`: an archived status cannot sign in on the
+// website, and a deceased one marks members who passed away.
+#[must_use]
+pub fn default_statuses(listed: &[Status]) -> Vec<i64> {
+    listed
+        .iter()
         .filter(|status| !status.archived && !status.deceased)
         .map(|status| status.id)
-        .collect())
+        .collect()
 }
 
 async fn keep(vereniging: VerenigingId, members: &[Member], complete: bool, admit: bool) -> laravel::Result<()> {

@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: Integrations: Mollie (own payments), Congressus (sign-in, members and invoices only, contributie and SEPA direct debit which Congressus makes, optional API key; no roles from groups, no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-16, 2026-12-19)
+description: Integrations: Mollie (own payments), Congressus (sign-in, members and invoices only, through few polite requests; contributie and SEPA direct debit which Congressus makes, optional API key; no roles from groups, no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-16, 2026-12-19)
 metadata:
   type: project
 ---
@@ -37,6 +37,15 @@ Gebruikers en rollen, as at a vereniging without Congressus, and every member
 may submit declaraties ([[kostenplaatsen]]). Congressus always reports `amr: ["pwd"]`, so OpenCash
 asks its own second factor of every full-ledger role (owner, 2026-12-14, 2026-12-16;
 `docs/ARCHITECTURE.md` 4.4 and 4.5).
+
+Congressus is called politely (owner, 2026-12-19, #1054): every request goes
+through one paced gate per vereniging that honours `X-RateLimit-*` and
+`Retry-After`; only the member sync and the invoice sync call it, each in the
+vereniging's own night slot between 01:00 and 06:00; the invoice sync reads
+only the invoices changed since the last read, with a full sweep weekly; a
+member webhook reads only the members it names. No page view calls
+Congressus. A vereniging of 1,500 members and 2,000 invoices costs about 17
+requests a night.
 
 OpenCash reads Congressus `GET /v30/bank` only as a hint and writes nothing
 back to Congressus (a vereniging that wants its Congressus invoices marked

@@ -498,7 +498,6 @@ fn congressus(variant: &Variant) -> Page {
                     { "id": 2, "name": "Erelid", "archived": false, "deceased": false },
                     { "id": 3, "name": "Oud-lid", "archived": true, "deceased": false },
                 ]) },
-                "statusesError": expired.then_some("congressusExpired"),
                 "chosen": null, "signIn": true, "issuer": true,
                 "outcome": if expired { "expired" } else { "synced" },
                 "syncedAt": "2026-12-02T04:00:00Z", "relaties": 214, "users": 187,

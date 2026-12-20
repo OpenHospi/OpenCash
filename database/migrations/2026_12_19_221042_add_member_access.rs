@@ -44,6 +44,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The member status ids the member sync reads; null for every status that is neither
             // archived nor deceased.
             table.jsonb("member_statuses").nullable();
+            // The member statuses in use as the last member sync read them, so the page never calls
+            // Congressus; encrypted as record `congressus_keys/<id>/member_status_list`.
+            table.binary("member_status_list").nullable();
             // "Leden mogen inloggen en declaraties indienen".
             table.boolean("members_sign_in").default(true);
             // How the last member sync ended, and when it last read every member.

@@ -242,7 +242,7 @@ async fn congressus_live_lists_members_as_the_fakes_do(_app: Application) -> lar
     assert!(names.contains(&format!("Bram jhr. {SYNTHETIC}")), "{names:?}");
     assert_eq!(api.member(ids[2]).await?.name, format!("Cas {SYNTHETIC}"));
     // NOTE: #995: the default selection leaves out archived and deceased statuses.
-    let default = app::models::congressus_member_sync::default_statuses(&api).await?;
+    let default = app::models::congressus_member_sync::default_statuses(&statuses.items);
     let current: Vec<i64> = statuses
         .items
         .iter()

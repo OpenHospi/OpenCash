@@ -8,6 +8,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 
 use crate::congressus::Congressus;
+use crate::congressus::members::Status;
 use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, CongressusMemberSync, CongressusWebhook, IntegrationPolicy, RefusedInvoice, SyncOutcome,
@@ -45,6 +46,9 @@ pub struct CongressusKey {
     /// nor deceased.
     #[default]
     pub member_statuses: Option<Json<Vec<i64>>>,
+    /// The member statuses in use as the last member sync read them, encrypted.
+    #[default]
+    pub member_status_list: Option<Vec<u8>>,
     /// Whether the members the sync reads sign in and submit declaraties without a role.
     #[default]
     pub members_sign_in: bool,
@@ -205,6 +209,52 @@ impl CongressusKey {
         })
         .await
         .map(drop)
+    }
+
+    /// Stores the member statuses in use, as the member sync read them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) and the database's error.
+    pub async fn keep_statuses(vereniging: VerenigingId, statuses: &[Status]) -> laravel::Result<()> {
+        let Some(mut key) = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?
+        else {
+            return Ok(());
+        };
+        let list = encryption::encrypt(
+            vereniging,
+            &encryption::record("congressus_keys", key.id, "member_status_list"),
+            &serde_json::to_vec(statuses)?,
+        )
+        .await?;
+        update!(key {
+            member_status_list: Some(list)
+        })
+        .await
+        .map(drop)
+    }
+
+    /// Returns the member statuses in use as the last member sync read them; none before it ran.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) when the list does not decrypt for this row.
+    pub async fn statuses(&self) -> laravel::Result<Option<Vec<Status>>> {
+        let Some(sealed) = &self.member_status_list else {
+            return Ok(None);
+        };
+        let list = encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("congressus_keys", self.id, "member_status_list"),
+            sealed,
+        )
+        .await?;
+
+        Ok(Some(serde_json::from_slice(&list)?))
     }
 
     /// Returns the API with the decrypted key.

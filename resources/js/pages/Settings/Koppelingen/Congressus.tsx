@@ -25,7 +25,6 @@ interface Status {
 /** Which members the member sync reads, whether they sign in, and how its last run ended. */
 interface Members {
     statuses: Status[] | null;
-    statusesError: string | null;
     /** Null for every status that is neither archived nor deceased. */
     chosen: number[] | null;
     signIn: boolean;
@@ -158,11 +157,6 @@ function MemberSync({ members, canEdit, error }: { members: Members; canEdit: bo
                 <Hint text={m.signInHint} />
             </div>
             {members.signIn && !members.issuer && <p className="text-sm text-muted-foreground">{m.noIssuer}</p>}
-            {members.statusesError && (
-                <Alert variant="destructive">
-                    <AlertDescription>{validationMessage(t, members.statusesError)}</AlertDescription>
-                </Alert>
-            )}
             {members.statuses && (
                 <FieldSet data-invalid={error ? true : undefined}>
                     <FieldLegend variant="label">{m.statuses}</FieldLegend>
@@ -199,7 +193,7 @@ function MemberSync({ members, canEdit, error }: { members: Members; canEdit: bo
             {members.syncedAt && (
                 <p className="text-sm">{m.read(members.relaties, members.users, format.dateTime(members.syncedAt))}</p>
             )}
-            {members.outcome !== null && members.outcome !== 'synced' && members.statusesError === null && (
+            {members.outcome !== null && members.outcome !== 'synced' && (
                 <Alert variant="destructive">
                     <AlertDescription>{k.syncOutcomes[members.outcome]}</AlertDescription>
                 </Alert>

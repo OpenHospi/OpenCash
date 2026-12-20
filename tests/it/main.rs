@@ -24,6 +24,7 @@ mod btw_rubrieken;
 mod btw_tarieven;
 mod chart_of_accounts;
 mod concepts;
+mod congressus_budget;
 mod congressus_collections;
 mod congressus_gate;
 mod congressus_keys;
