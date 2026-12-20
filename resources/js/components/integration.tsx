@@ -32,9 +32,9 @@ export const KOPPELINGEN = '/settings/koppelingen';
 
 /** An integration as `src/integrations.rs` lists it and the handler states it. */
 export interface Integration {
-    slug: 'mollie' | 'ponto' | 'congressus';
-    connect: 'redirect' | 'apiKey';
-    /** Where Koppelen posts: the start of the provider's consent, or the API key. */
+    slug: 'mollie' | 'ponto' | 'congressus' | 'mcp';
+    connect: 'redirect' | 'apiKey' | 'switch';
+    /** Where Koppelen posts: the start of the provider's consent, the API key, or the switch. */
     action: string;
     status: 'notConnected' | 'connected' | 'attention';
     /** Whether this server has the integration set up; without it there is nothing to connect. */
@@ -43,7 +43,7 @@ export interface Integration {
 
 /** An integration on the catalogue, with its group and its page. */
 export interface CatalogueEntry extends Integration {
-    kind: 'betalingen' | 'bank' | 'leden';
+    kind: 'betalingen' | 'bank' | 'leden' | 'assistenten';
     href: string;
 }
 
@@ -65,9 +65,9 @@ export function IntegrationCard({ integration, canEdit }: { integration: Catalog
                     {integration.available || connected ? k.lines[integration.slug] : k.unavailable}
                 </CardDescription>
                 <CardAction className="relative flex items-center gap-2">
-                    {connected ? (
+                    {connected || integration.connect === 'switch' ? (
                         <>
-                            <StatusBadge status={integration.status} />
+                            <StatusBadge integration={integration} />
                             <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
                         </>
                     ) : (
@@ -79,9 +79,20 @@ export function IntegrationCard({ integration, canEdit }: { integration: Catalog
     );
 }
 
-/** Gekoppeld, or Actie nodig while a connected integration waits on the penningmeester. */
-export function StatusBadge({ status }: { status: Integration['status'] }) {
+/** Gekoppeld, or Actie nodig while a connected integration waits on the penningmeester; Aan or Uit for a switch. */
+export function StatusBadge({ integration: { status, connect } }: { integration: Integration }) {
     const k = useMessages().koppelingen;
+
+    if (connect === 'switch') {
+        return status === 'connected' ? (
+            <Badge variant="secondary">
+                <CheckIcon />
+                {k.mcp.on}
+            </Badge>
+        ) : (
+            <Badge variant="outline">{k.mcp.isOff}</Badge>
+        );
+    }
 
     if (status === 'attention') {
         return (
@@ -259,7 +270,7 @@ export function IntegrationPage({
             <div className="flex flex-col gap-1">
                 <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                     {name}
-                    <StatusBadge status={integration.status} />
+                    <StatusBadge integration={integration} />
                 </h3>
                 <p className="text-sm text-muted-foreground">
                     {line ?? (integration.available || connected ? k.lines[integration.slug] : k.unavailable)}
@@ -277,7 +288,7 @@ export function IntegrationPage({
                 </Alert>
             )}
             {children}
-            {canEdit && (integration.available || connected) && (
+            {canEdit && integration.connect !== 'switch' && (integration.available || connected) && (
                 <div className="flex flex-wrap gap-2">
                     {connected ? actions : <Connect integration={integration} />}
                 </div>
