@@ -1,0 +1,1 @@
+- The sign-in screen and the choice between a passkey and your vereniging's sign-in link to account recovery ("Passkey kwijt?").
