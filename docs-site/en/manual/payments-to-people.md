@@ -15,6 +15,8 @@ OpenCash runs no payroll and files no payroll tax returns.
 4. Enter the **Amount**, and for an hourly payment the **Hours**, such as 12:30.
 5. Choose **Save**.
 
+![The Payments to people page](/screenshots/en/betalingen-aan-personen.webp)
+
 ## Year overview and limits
 
 The **Year overview** sets, per person, what counts in the calendar year beside the **Yearly limit**, the **Monthly limit** and the **Hourly norm** of that year, with the source. Tick **21 or older** for someone of 21 or older; a lower hourly norm applies to younger people.

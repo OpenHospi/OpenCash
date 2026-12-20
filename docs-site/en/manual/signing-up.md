@@ -13,6 +13,8 @@ A board member signs the association up at [opencash.nl/aanmelden](https://openc
 4. **Enter the code:** enter the 6-digit code from the e-mail.
 5. **Passkey:** create your passkey. You are now the first treasurer.
 
+![The first step of signing up](/screenshots/en/aanmelden.webp)
+
 When your association uses OpenCash already, the page says so. Then ask the treasurer or another board member for an invitation.
 
 ## The check by the OpenCash team

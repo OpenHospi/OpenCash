@@ -15,6 +15,8 @@ Kies **Inloggen met passkey** en bevestig met je vingerafdruk, gezicht, pincode 
 2. Hoort je adres bij een domein dat je vereniging heeft geverifieerd, dan ga je meteen naar de inlog van je vereniging.
 3. Anders kies je **Inloggen met passkey**, of **Inloggen via je vereniging**. Zoek dan je vereniging op naam of plaats en kies haar. In de lijst staan alleen verenigingen met een eigen inlog.
 
+![Het inlogscherm van OpenCash](/screenshots/nl/inloggen.webp)
+
 Heb je eerder in deze browser via je vereniging ingelogd, dan staat er meteen een knop **Inloggen via** met de naam van je vereniging.
 
 Krijg je **Je hebt nog geen uitnodiging, vraag je penningmeester.**, dan heeft je vereniging je nog niet toegelaten. Vraag de penningmeester om een uitnodiging.

@@ -3,7 +3,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -169,10 +169,11 @@ export async function recordUnknownSignals(page: Page) {
 }
 
 /**
- * Writes a full-page screenshot at `width` by at least `height`. The app layout scrolls inside
- * `#main`, so the viewport grows by what that container hides first.
+ * Returns a full-page PNG at `width` by at least `height`. The app layout scrolls inside `#main`,
+ * so the viewport grows by what that container hides first. A lazy image below the fold would stay
+ * empty, so every image loads before the shot.
  */
-async function capture(page: Page, file: string, width: number, height: number) {
+export async function fullPage(page: Page, width: number, height: number) {
     await page.setViewportSize({ width, height });
     const hidden = await page.evaluate(() => {
         const main = document.getElementById('main');
@@ -181,7 +182,27 @@ async function capture(page: Page, file: string, width: number, height: number) 
     if (hidden > 0) {
         await page.setViewportSize({ width, height: height + hidden });
     }
-    await page.screenshot({ path: file, fullPage: true });
+    await page.evaluate(async () => {
+        const images = [...document.images];
+        for (const image of images) image.loading = 'eager';
+        await Promise.all(
+            images
+                .filter((image) => !image.complete)
+                .map(
+                    (image) =>
+                        new Promise((resolve) => {
+                            image.addEventListener('load', resolve, { once: true });
+                            image.addEventListener('error', resolve, { once: true });
+                        }),
+                ),
+        );
+        await document.fonts.ready;
+    });
+    return page.screenshot({ fullPage: true });
+}
+
+async function capture(page: Page, file: string, width: number, height: number) {
+    writeFileSync(file, await fullPage(page, width, height));
 }
 
 /** Writes a screenshot of the page, on a desktop and on a phone, when OPENCASH_SCREENSHOTS names a folder. */

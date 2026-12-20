@@ -13,6 +13,8 @@ When your association receives members' payments through Mollie, for membership 
 4. Check the **Start date**. OpenCash reads the Mollie balance from that day; it proposes the first day of the current financial year. You can change it until something from Mollie is booked. A later day asks for a reason, because payments before it then do not count.
 5. When the page shows an **Opening balance** still **To book**, choose the **Contra account** and **Book opening balance**.
 
+![Mollie under Integrations](/screenshots/en/mollie.webp)
+
 After that the Mollie page shows the balance at Mollie beside the books. When they differ, the **Difference** shows too.
 
 ## Mollie in To process

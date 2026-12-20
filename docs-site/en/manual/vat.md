@@ -9,6 +9,8 @@ Btw is the Dutch VAT and vpb the Dutch corporate income tax. OpenCash makes the 
 
 An association is liable for btw, uses the small business scheme (KOR) or is not liable for btw. What you chose at signup is the status from the first financial year.
 
+![Btw and vpb in the settings](/screenshots/en/btw-instellingen.webp)
+
 1. Choose a **Start date**.
 2. Choose **Liable for btw**, **KOR** or **Not liable for btw**.
 3. Choose **Record status**.
@@ -29,6 +31,8 @@ OpenCash makes no vpb return. The Balance sheet and the Income and expenditure r
 ## The btw overview
 
 Under **Reports**, **Btw** you choose the **Return period**. You see the boxes (rubrieken) of the return with the turnover and the btw, as the Belastingdienst lays them out for that year, and the **Total to pay or reclaim**. Click a box for the lines behind it. You can export to Excel, CSV and PDF.
+
+![The btw overview of a return period](/screenshots/en/btw-overzicht.webp)
 
 ## Mark a return period as filed
 

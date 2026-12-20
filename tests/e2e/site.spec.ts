@@ -115,9 +115,9 @@ test('planned work is marked as coming, never as built', async ({ page }, testIn
         await expect(item).toContainText('Binnenkort');
     }
     for (const name of [
-        'Een nieuwe boeking Geld uit met btw',
+        'Een nieuwe boeking Geld uit met de bon ernaast',
         'De pagina Documenten',
-        'De pagina Te verwerken met twee open regels',
+        'De pagina Te verwerken met open bankregels',
         'Een declaratie beoordelen',
         'De pagina Koppelingen met een kaart per koppeling',
     ]) {

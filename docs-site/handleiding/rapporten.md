@@ -5,6 +5,8 @@
 
 Iedereen met een rol leest de rapporten onder **Rapporten**. Elk rapport toont het boekjaar dat je rechtsboven kiest, en zet waar het kan het boekjaar ervoor ernaast.
 
+![Het rapport Balans](/screenshots/nl/rapporten.webp)
+
 - **Grootboek:** alle rekeningen. Klik op een rekening voor haar boekingen met begin- en eindsaldo. Je kunt daar een maand of één kostenplaats kiezen, en gecorrigeerde boekingen verbergen.
 - **Saldibalans:** het saldo van elke rekening, debet en credit.
 - **Balans:** de activa en passiva op het eind van het boekjaar. Een rekening-courant die rood staat, telt als schuld.

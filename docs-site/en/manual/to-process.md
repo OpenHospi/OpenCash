@@ -5,7 +5,7 @@
 
 Under **Entries**, **To process** waits everything that still needs an entry: the lines of your [bank statements](./bank.md) and of [Ponto](./ponto.md), the recurring bookings, the days of [Mollie](./mollie.md) and the invoices of [Congressus](./congressus.md). Everyone with a role sees the list; the treasurer processes it.
 
-![To process](/screenshots/te-verwerken.png)
+![The To process page with bank lines](/screenshots/en/te-verwerken.webp)
 
 ## Book a bank line
 
