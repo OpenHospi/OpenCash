@@ -9,6 +9,8 @@ At the end of the financial year you finish the books, close the year and make t
 
 The page shows the points that belong to a year end:
 
+![The Year end page](/screenshots/en/jaarafsluiting.webp)
+
 - To process is empty
 - Cash counted (see [Cash and cash counts](./cash.md))
 - Stock counted, only if you hold stock

@@ -107,7 +107,7 @@ const en: Messages = {
                         'Save drafts and book them later',
                         'Correct with a reversing entry: a posted entry never changes',
                     ],
-                    image: 'A new Money out entry with btw',
+                    image: 'A new Money out entry with its receipt beside it',
                 },
                 kostenplaatsen: {
                     title: 'Cost centres and budget',
@@ -148,7 +148,7 @@ const en: Messages = {
                         'A new treasurer with a second board member',
                         'The kascommissie reads along and changes nothing',
                     ],
-                    image: 'The users and roles of an example association',
+                    image: 'Users and roles with a role per person',
                 },
                 documenten: {
                     title: 'Documents',

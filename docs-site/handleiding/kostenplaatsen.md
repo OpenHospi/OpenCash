@@ -12,6 +12,8 @@ De penningmeester beheert ze bij **Instellingen**, **Kostenplaatsen**. Wie mag b
 1. Kies **Kostenplaats toevoegen**.
 2. Vul de naam in. Heb je groepen een naam gegeven, kies dan ook de **Groep**. OpenCash kiest zelf een vrij nummer van drie cijfers.
 
+![Kostenplaatsen in de instellingen](/screenshots/nl/kostenplaatsen.webp)
+
 Via het menu **...** van een rij kun je een kostenplaats hernoemen, een ander nummer geven, als **Commissie** markeren of op inactief zetten. Commissies krijgen een eigen blok op het Overzicht; verder verandert dat vinkje niets. Een inactieve kostenplaats verdwijnt uit de keuzelijsten bij het boeken en blijft in de rapporten. Een kostenplaats die al in een boeking staat, kun je niet verwijderen, alleen op inactief zetten. Met **Tonen** kies je Alle, Actief of Inactief.
 
 ## Eigen kas- of bankrekening
@@ -22,8 +24,6 @@ Heeft een commissie een eigen kas of bankrekening, koppel die dan via het menu *
 
 Onder **Groepen** geef je een reeks van honderd een naam, bijvoorbeeld 200 tot en met 299 Activiteiten. De rapporten tonen die naam als tussenkop. Kies **Opslaan**.
 
-![Kostenplaatsen en groepen](/screenshots/kostenplaatsen.png)
-
 ## Subkostenplaatsen
 
 Een subkostenplaats deelt een kostenplaats verder op, zoals 210.01 Borrel november onder 210 Borrel.
@@ -32,5 +32,3 @@ Een subkostenplaats deelt een kostenplaats verder op, zoals 210.01 Borrel novemb
 2. Kies **Subkostenplaats toevoegen**, kies de kostenplaats en vul een naam in. OpenCash kiest het volgende vrije nummer.
 
 Bij het boeken verschijnt het veld **Subkostenplaats** onder Kostenplaats zodra die kostenplaats actieve subkostenplaatsen heeft. Je kunt daar ook meteen een nieuwe maken.
-
-![Subkostenplaatsen](/screenshots/subkostenplaatsen.png)

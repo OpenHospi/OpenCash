@@ -19,16 +19,14 @@ Whoever has a role signs in with a passkey or security key. When they sign in th
 
 The treasurer and every board member can invite.
 
+![Users and roles in the settings](/screenshots/en/gebruikers-en-rollen.webp)
+
 1. Choose **Invite**.
 2. Enter the **Name** and **E-mail address** and choose a **Role**.
 3. For the kascommissie, also enter **Appointed by the ALV on**. A board member cannot be on the kascommissie.
 4. Choose **Invite**.
 
 The row shows **Invited** until they have created a passkey. When the link has expired, choose **Send the invitation again** in the **...** menu. The old link stops working.
-
-![Invite someone](/screenshots/iemand-uitnodigen.png)
-
-![Users and roles with an invitation](/screenshots/gebruikers-en-rollen-uitgenodigd.png)
 
 ## Invite members
 

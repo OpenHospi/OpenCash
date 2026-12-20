@@ -10,23 +10,23 @@ Je komt in OpenCash met een uitnodiging per e-mail, of je meldt je vereniging ze
 1. Open de link in de e-mail. De link werkt 24 uur en één keer. Stuurt iemand je een nieuwe uitnodiging, dan werkt de oude link niet meer.
 2. Kies **Passkey aanmaken**. Je browser of telefoon vraagt je om je vingerafdruk, gezicht of pincode.
 
+![Het scherm Maak je passkey aan](/screenshots/nl/passkey-aanmaken.webp)
+
 Heeft je vereniging een eigen inlog ingesteld, zoals Congressus of Google Workspace, dan staat er ook **Inloggen met Congressus** of **Inloggen via je vereniging**. Kies je die, dan koppelt OpenCash je account aan die inlog.
 
 Heb je al een passkey voor OpenCash, dan log je met die passkey in om de uitnodiging aan te nemen.
 
-![Het scherm Maak je passkey aan](/screenshots/1-passkey-aanmaken.png)
-
 ## Je herstelcodes bewaren
 
 Na je eerste passkey toont OpenCash tien herstelcodes. Je ziet ze maar één keer.
+
+![Het scherm Bewaar je herstelcodes](/screenshots/nl/herstelcodes.webp)
 
 1. Kies **Downloaden** of **Kopiëren**.
 2. Bewaar de codes op een veilige plek, bijvoorbeeld in je wachtwoordbeheer.
 3. Kies **Verder naar OpenCash**. Die knop werkt pas als je de codes hebt gedownload of gekopieerd.
 
 Elke code werkt één keer. Met een code herstel je je account als je je passkey kwijt bent (zie [Inloggen](./inloggen.md#passkey-kwijt)).
-
-![Het scherm Bewaar je herstelcodes](/screenshots/2-herstelcodes.png)
 
 ## Later weer inloggen
 

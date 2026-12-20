@@ -7,6 +7,8 @@
 
 Under **Settings**, **Export and leaving** you download everything of a financial year in one ZIP file: choose the year at the top right and choose **Download**. The treasurer, the board and the treasurer-elect can do this. Every export is in the association's log.
 
+![Export in the settings](/screenshots/en/export.webp)
+
 The file holds:
 
 - the general ledger and the other tables as CSV, and the reports as PDF;

@@ -115,7 +115,7 @@ test('planned work is marked as coming, never as built', async ({ page }, testIn
         await expect(item).toContainText('Binnenkort');
     }
     for (const name of [
-        'Een nieuwe boeking Geld uit met btw',
+        'Een nieuwe boeking Geld uit met de bon ernaast',
         'De pagina Documenten',
         'De pagina Te verwerken met Congressus-facturen en de bankrekeningen',
         'Een declaratie beoordelen',

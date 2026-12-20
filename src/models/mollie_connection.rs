@@ -417,10 +417,22 @@ impl MollieConnection {
             }
         }
         let id = connection.id;
+        let vereniging = connection.vereniging_id;
+        let marking = connection.congressus_profile.is_none() && profile.is_some();
         update!(connection {
             congressus_profile: profile
         })
         .await?;
+        // NOTE: #1170: a Mollie payment from before the mark was booked like any other, not on
+        // Debiteuren without a relatie, so only what Congressus reports after it moves (#1120).
+        if marking {
+            db::query!(
+                "UPDATE congressus_invoices SET mollie_settled = mollie_paid
+                  WHERE vereniging_id = {vereniging} AND mollie_settled <> mollie_paid"
+            )
+            .statement()
+            .await?;
+        }
 
         AuditRecord::write(
             Some(actor.id),

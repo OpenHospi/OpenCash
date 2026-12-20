@@ -33,13 +33,13 @@ When the association is liable for btw (Dutch VAT) on the date of the entry, eac
 
 When the receipt shows a different btw amount, change it. OpenCash shows **Btw differs from the tariff** and asks for a reason.
 
-![A new Money out entry with btw](/screenshots/nieuwe-boeking-btw.png)
-
 The treasurer sets the btw status under **Settings**, **Btw and vpb** (see [Btw and vpb](./vat.md)).
 
 ## Add a receipt or invoice
 
 Under **Document**, choose **Choose a file or take a photo**. That works on every kind of entry. When you uploaded the receipt already, book from the document. See [Documents](./documents.md).
+
+![A new Money out entry with its receipt beside it](/screenshots/en/nieuwe-boeking.webp)
 
 ## Drafts
 
@@ -49,15 +49,15 @@ When you are not done yet, choose **Save as draft**. Only you see your drafts. A
 
 A booked entry never changes. When something is wrong, open the entry and choose **Correct**.
 
+![Filling in a correction of a posted entry](/screenshots/en/corrigeren.webp)
+
 1. Change what was wrong.
 2. Enter a **Reason**.
 3. Choose **Correct and book**.
 
 OpenCash records two entries at once: a reversal that undoes the original, and the corrected entry. The original then shows **Corrected by**, the new entry **Corrects**. You correct an entry once; when the corrected entry is wrong too, correct that one.
 
-![Correcting an entry](/screenshots/corrigeren.png)
-
-![An entry that corrects another](/screenshots/boeking.png)
+![An entry that corrects another](/screenshots/en/boeking-correctie.webp)
 
 ## Copy and repeat
 

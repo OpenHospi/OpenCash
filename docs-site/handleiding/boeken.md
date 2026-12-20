@@ -33,13 +33,13 @@ Is de vereniging btw-plichtig op de datum van de boeking, dan kiest elke regel v
 
 Staat er op de bon een ander btw-bedrag, pas het dan aan. OpenCash toont **Btw wijkt af van het tarief** en vraagt een reden.
 
-![Een nieuwe boeking Geld uit met btw](/screenshots/nieuwe-boeking-btw.png)
-
 De btw-status stelt de penningmeester in bij **Instellingen**, **Btw en vpb** (zie [Btw en vpb](./btw-en-vpb.md)).
 
 ## Een bon of factuur toevoegen
 
 Bij **Document** kies je **Bestand kiezen of foto maken**. Dat kan op elke soort boeking. Heb je de bon al geüpload, boek dan vanuit het document. Zie [Documenten](./documenten.md).
+
+![Een nieuwe boeking Geld uit met een bon ernaast](/screenshots/nl/nieuwe-boeking.webp)
 
 ## Concepten
 
@@ -49,15 +49,15 @@ Ben je nog niet klaar, kies dan **Bewaren als concept**. Alleen jij ziet je conc
 
 Een geboekte boeking verandert nooit. Klopt er iets niet, open dan de boeking en kies **Corrigeren**.
 
+![Een correctie op een geboekte boeking invullen](/screenshots/nl/corrigeren.webp)
+
 1. Pas aan wat fout was.
 2. Vul een **Reden** in.
 3. Kies **Corrigeren en boeken**.
 
 OpenCash legt twee boekingen tegelijk vast: een tegenboeking die het origineel ongedaan maakt, en de verbeterde boeking. Het origineel toont daarna **Gecorrigeerd door**, de nieuwe boeking **Corrigeert**. Een boeking corrigeer je één keer; klopt de verbeterde boeking ook niet, corrigeer dan die.
 
-![Een boeking corrigeren](/screenshots/corrigeren.png)
-
-![Een boeking die een andere corrigeert](/screenshots/boeking.png)
+![Een boeking die een andere corrigeert](/screenshots/nl/boeking-correctie.webp)
 
 ## Kopiëren en herhalen
 

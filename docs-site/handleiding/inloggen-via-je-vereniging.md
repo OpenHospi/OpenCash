@@ -12,6 +12,8 @@ Leden en bestuur kunnen inloggen met de inlog die je vereniging al heeft: de Con
 3. Maak bij je uitgever een app voor OpenCash aan en zet die Redirect-URI erin. Voor Congressus: zie hieronder.
 4. Vul in OpenCash de **Website of issuer-URL**, de **Client ID** en het **Client secret** in en kies **Opslaan**.
 
+![Inloggen via je vereniging in de instellingen](/screenshots/nl/inloggen-instellen.webp)
+
 Daarna staat er **Gekoppeld**. Met **Ontkoppelen** loggen leden weer in met een passkey.
 
 ### Een app in Congressus
