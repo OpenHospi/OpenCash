@@ -17,6 +17,7 @@ pub mod objections;
 pub mod questions;
 pub mod rejections;
 pub mod sign_in;
+pub mod storage;
 pub mod suspensions;
 pub mod takeovers;
 pub mod verenigingen;

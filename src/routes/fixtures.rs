@@ -40,6 +40,7 @@ pub fn routes(route: &mut Router) {
     route.get("/_fixtures/beheer/aanmeldingen", fixtures::beheer::aanmeldingen);
     route.get("/_fixtures/beheer/vereniging", fixtures::beheer::show);
     route.get("/_fixtures/beheer/logos", fixtures::beheer::logos);
+    route.get("/_fixtures/beheer/opslag", fixtures::beheer::opslag);
     route.get("/_fixtures/beheer/logos/{logo}", fixtures::beheer::logo);
     route.get("/_fixtures/mail/{name}", fixtures::publiek::mail);
 }

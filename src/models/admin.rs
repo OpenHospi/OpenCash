@@ -404,3 +404,46 @@ impl AdminAuditRecord {
         .await
     }
 }
+
+/// How much storage one vereniging's documents take in one boekjaar, as the admin dashboard reads
+/// it: a count and the encrypted size, never a name, a content or an amount.
+#[derive(Debug, db::FromRow)]
+pub struct AdminDocumentStorage {
+    pub vereniging_id: VerenigingId,
+    pub name: String,
+    /// The boekjaar the documents count in, or `None` for documents uploaded outside every boekjaar.
+    pub boekjaar_id: Option<i64>,
+    pub starts_on: Option<Date>,
+    pub ends_on: Option<Date>,
+    pub documents: i64,
+    /// The bytes the files and preview pages take, encrypted, as the disk and the backups hold them.
+    pub stored_bytes: i64,
+}
+
+impl AdminDocumentStorage {
+    /// How many times the median a vereniging's boekjaar takes before the dashboard marks it.
+    // NOTE: docs/ARCHITECTURE.md 4.1 (#1165): a mark is a reason to look, never an action.
+    pub const OUTLIER_TIMES_MEDIAN: i64 = 5;
+
+    /// Lists the storage of every vereniging per boekjaar, the largest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn all() -> laravel::Result<Vec<Self>> {
+        db::query!(
+            "SELECT vereniging_id, name, boekjaar_id, starts_on, ends_on, documents, stored_bytes
+               FROM admin_document_storage ORDER BY stored_bytes DESC, vereniging_id, starts_on"
+        )
+        .select_as::<Self>()
+        .await
+    }
+
+    /// The median of the stored sizes, the lower middle one for an even count; `None` without rows.
+    #[must_use]
+    pub fn median(rows: &[Self]) -> Option<i64> {
+        let mut sizes: Vec<i64> = rows.iter().map(|row| row.stored_bytes).collect();
+        sizes.sort_unstable();
+        sizes.get(sizes.len().checked_sub(1)? / 2).copied()
+    }
+}

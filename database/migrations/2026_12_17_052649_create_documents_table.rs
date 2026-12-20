@@ -8,12 +8,13 @@ use laravel::db::{self, Transaction};
 // schedule and the exit flow remove one (docs/ARCHITECTURE.md 4.10 and 4.11). A document without
 // an entry may be linked once, and until then its uploader's amount, date and counterparty change.
 // Until when it is current ("Actueel tot") changes on any document; the retention term starts once
-// it is no longer current (Belastingdienst, "Hoelang moet u gegevens bewaren?").
+// it is no longer current (Belastingdienst, "Hoelang moet u gegevens bewaren?"). Its stored size
+// changes on any document, as a redaction blanks a page.
 const RULES: &str = "
 CREATE FUNCTION documents_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
-    IF TG_OP = 'UPDATE'
-        AND to_jsonb(NEW) - 'current_until' - 'current_open' = to_jsonb(OLD) - 'current_until' - 'current_open' THEN
+    IF TG_OP = 'UPDATE' AND to_jsonb(NEW) - 'current_until' - 'current_open' - 'stored_bytes'
+                            = to_jsonb(OLD) - 'current_until' - 'current_open' - 'stored_bytes' THEN
         RETURN NEW;
     END IF;
     -- A replacement of the data key re-encrypts the name and counterparty, as the rekey user only.
@@ -93,6 +94,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The last day the document is current, or that it still runs; neither for most.
             table.date("current_until").nullable();
             table.boolean("current_open").default(false);
+            // The bytes its file and preview pages take in the file storage, encrypted, as the disk
+            // and the backups hold them; the admin dashboard reads only this and the count.
+            table.big_integer("stored_bytes");
             table.unique(["vereniging_id", "id"]);
             table.index(["vereniging_id", "journal_entry_id"]);
             table
@@ -112,6 +116,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             );
             table.check("documents_file_pages_check", db::raw!("file_pages >= pages"));
             table.check("documents_cents_check", db::raw!("cents > 0"));
+            table.check("documents_stored_bytes_check", db::raw!("stored_bytes > 0"));
             table.check(
                 "documents_counterparty_check",
                 db::raw!("length(counterparty) > 29 AND get_byte(counterparty, 0) = 1"),

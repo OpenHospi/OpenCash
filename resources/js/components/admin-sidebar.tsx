@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router } from '@inertiajs/react';
-import { Building2Icon, ImageIcon, InboxIcon } from 'lucide-react';
+import { Building2Icon, HardDriveIcon, ImageIcon, InboxIcon } from 'lucide-react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
 import { NavUser } from '@/components/nav-user';
@@ -28,7 +28,7 @@ export interface AdminPerson {
 }
 
 /** The pages of the admin dashboard in its sidebar. */
-export type AdminSection = 'verenigingen' | 'aanmeldingen' | 'logos';
+export type AdminSection = 'verenigingen' | 'aanmeldingen' | 'logos' | 'opslag';
 
 // shadcn/ui block sidebar-07 as the app uses it, for the OpenCash team: the dashboard's lists and
 // the admin's own menu.
@@ -53,6 +53,7 @@ export function AdminSidebar({
         { key: 'verenigingen', href: `${base}/`, label: a.verenigingen, Icon: Building2Icon, count: 0 },
         { key: 'aanmeldingen', href: `${base}/aanmeldingen`, label: a.queue, Icon: InboxIcon, count: pendingCount },
         { key: 'logos', href: `${base}/logos`, label: a.logos, Icon: ImageIcon, count: logoCount },
+        { key: 'opslag', href: `${base}/opslag`, label: a.storage, Icon: HardDriveIcon, count: 0 },
     ] as const;
 
     return (

@@ -119,6 +119,39 @@ pub async fn logos(Query(variant): Query<Variant>) -> Page {
     )
 }
 
+/// Shows the storage per vereniging and boekjaar (`?state=empty` for none): one row far above the
+/// median and one outside every boekjaar.
+pub async fn opslag(Query(variant): Query<Variant>) -> Page {
+    let rows = if variant.state == "empty" {
+        json!([])
+    } else {
+        json!([
+            { "verenigingId": 1, "name": "Studentenvereniging Voorbeeld", "boekjaarId": 11, "startsOn": "2026-09-01", "endsOn": "2027-08-31", "documents": 4210, "storedBytes": 2_480_000_000_i64, "outlier": true },
+            { "verenigingId": 1, "name": "Studentenvereniging Voorbeeld", "boekjaarId": 10, "startsOn": "2025-09-01", "endsOn": "2026-08-31", "documents": 1004, "storedBytes": 381_200_000, "outlier": false },
+            { "verenigingId": 2, "name": "Vereniging Voorbeeld", "boekjaarId": 20, "startsOn": "2026-01-01", "endsOn": "2026-12-31", "documents": 388, "storedBytes": 142_600_000, "outlier": false },
+            { "verenigingId": 2, "name": "Vereniging Voorbeeld", "boekjaarId": null, "startsOn": null, "endsOn": null, "documents": 3, "storedBytes": 910_000, "outlier": false },
+        ])
+    };
+    let median = if variant.state == "empty" {
+        Value::Null
+    } else {
+        json!(142_600_000)
+    };
+
+    inertia::render(
+        "Admin/Opslag",
+        props! {
+            base => "/_fixtures/beheer",
+            admin => admin(&variant),
+            pendingCount => 2,
+            logoCount => 1,
+            median => median,
+            outlierTimes => 5,
+            rows => rows,
+        },
+    )
+}
+
 /// Serves a synthetic logo: a grey disc, encoded as an upload is.
 pub async fn logo(Params(_): Params<i64>) -> laravel::Result<Response> {
     let disc = image::RgbaImage::from_fn(200, 200, |x, y| {
