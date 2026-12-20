@@ -483,7 +483,7 @@ pub async fn store(
     })
     .await?;
     if let Some(read) = read {
-        Document::keep(&user, &read, Some(posted.id)).await?;
+        Document::keep(user.vereniging_id, user.id, Some(user.id), None, &read, Some(posted.id)).await?;
     }
     if let Some(concept) = concept {
         concept.remove().await?;

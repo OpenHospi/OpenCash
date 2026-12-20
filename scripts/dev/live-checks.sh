@@ -30,8 +30,9 @@ congressus-journey) ;;
 mollie) filter="mollie_live" ;;
 congressus) filter="congressus_live" ;;
 ponto) filter="ponto_live" ;;
+recommand) filter="recommand_live" ;;
 *)
-  echo "usage: scripts/dev/live-checks.sh mollie|congressus|congressus-journey|ponto" >&2
+  echo "usage: scripts/dev/live-checks.sh mollie|congressus|congressus-journey|ponto|recommand" >&2
   exit 2
   ;;
 esac
