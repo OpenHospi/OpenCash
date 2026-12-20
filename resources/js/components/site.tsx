@@ -86,21 +86,17 @@ export function Shot({
 
 const panels = {
     tint: 'bg-muted',
-    cobalt: 'bg-primary text-primary-foreground',
-    coral: 'bg-brand-accent text-on-brand-accent',
+    cobalt: 'bg-primary',
+    coral: 'bg-brand-accent',
 };
 
 /**
- * Sets a screenshot on a brand-colour panel with the ring in its corner; the window runs off the
- * panel's right and bottom edge, so the panel shows the top left of the screen.
+ * Sets a screenshot on a brand-colour panel; the window runs off the panel's right and bottom edge,
+ * so the panel shows the top left of the screen.
  */
 export function ShotPanel({ shot, alt, tone }: { shot: Screenshot; alt: string; tone: keyof typeof panels }) {
     return (
         <div className={`site-reveal relative overflow-hidden rounded-3xl ${panels[tone]}`}>
-            <Ring
-                stroke={tone === 'tint' ? undefined : 'currentColor'}
-                className="pointer-events-none absolute -top-16 -left-16 size-48 opacity-20"
-            />
             <div className="relative pt-10 pl-10 sm:pt-14 sm:pl-14">
                 <Shot shot={shot} alt={alt} className="w-[125%] max-w-none rounded-b-none" />
             </div>
