@@ -93,3 +93,30 @@ test('the penningmeester chooses a code for each account a later RGS release lea
     await expect(page.getByText('RGS 3.10 staat klaar')).toBeVisible();
     await expect(page.getByRole('combobox')).toHaveCount(0);
 });
+
+test('turning off Debiteuren under a marked Congressus profile links to the Mollie settings', async ({
+    page,
+}, testInfo) => {
+    // The journeys have no Mollie to mark a profile at, so the switch's PATCH gets the refusal the
+    // server gives then: the fixture page again, with the error on `enabled`.
+    await page.route('**/accounts/*', async (route) => {
+        const response = await route.fetch({
+            url: new URL('/_fixtures/rekeningschema', page.url()).href,
+            method: 'GET',
+        });
+        const data = (await response.json()) as { props: Record<string, unknown> };
+        data.props = { ...data.props, errors: { enabled: 'accountCongressusDebiteuren' } };
+        await route.fulfill({ response, json: data });
+    });
+    await page.goto('/_fixtures/rekeningschema');
+
+    await page.getByRole('switch', { name: /^1200 .* aan$/ }).click();
+    const row = page.getByRole('row', { name: /1200 Debiteuren/ }).first();
+    await expect(row).toContainText('Betalingen via Congressus komen op Debiteuren.');
+    await expect(row.getByRole('link', { name: 'Naar de Mollie-instellingen' })).toHaveAttribute(
+        'href',
+        '/settings/koppelingen/mollie',
+    );
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'rekeningschema-debiteuren-congressus');
+});

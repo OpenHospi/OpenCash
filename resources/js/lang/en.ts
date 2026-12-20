@@ -406,7 +406,7 @@ const en: Messages = {
         accountSideKept: 'This account has bookings and stays on the same side of the balance sheet.',
         accountBalance: 'This account has a balance in an open financial year. Transfer it first.',
         accountCongressusDebiteuren:
-            'Payments through Congressus go on Debiteuren. First clear the Congressus website profile under Koppelingen, Mollie.',
+            'Payments through Congressus go on Debiteuren. First clear the Congressus website profile in the Mollie settings.',
         accountNumberLength: 'Choose a length of 4 to 6 digits, not shorter than now.',
         twoLines: 'A journal entry has at least two lines.',
         debitOrCredit: 'Fill in debit or credit, not both.',
@@ -2138,6 +2138,7 @@ const en: Messages = {
         nameEn: 'Name in English',
         nameEnHint: 'Left empty, it takes the Dutch name.',
         offSide: 'The first digit does not fit the side of the RGS code.',
+        mollieSettings: 'Open the Mollie settings',
         confirmSide: 'Use this number anyway',
         loading: 'Loading RGS codes…',
         searchCode: 'Search by RGS code',

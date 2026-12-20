@@ -414,7 +414,7 @@ const nl = {
         accountSideKept: 'Deze rekening heeft boekingen en blijft aan dezelfde kant van de balans.',
         accountBalance: 'Deze rekening heeft een saldo in een open boekjaar. Boek het eerst over.',
         accountCongressusDebiteuren:
-            'Betalingen via Congressus komen op Debiteuren. Haal eerst het websiteprofiel van Congressus weg onder Koppelingen, Mollie.',
+            'Betalingen via Congressus komen op Debiteuren. Haal eerst het websiteprofiel van Congressus weg in de Mollie-instellingen.',
         accountNumberLength: 'Kies een lengte van 4 tot en met 6 cijfers, niet korter dan nu.',
         twoLines: 'Een memoriaal heeft minstens twee regels.',
         debitOrCredit: 'Vul debet of credit in, niet allebei.',
@@ -2128,6 +2128,7 @@ const nl = {
         nameEn: 'Naam in het Engels',
         nameEnHint: 'Leeg laten neemt de Nederlandse naam over.',
         offSide: 'Het eerste cijfer past niet bij de kant van de RGS-code.',
+        mollieSettings: 'Naar de Mollie-instellingen',
         confirmSide: 'Toch dit nummer gebruiken',
         loading: 'RGS-codes laden…',
         searchCode: 'Zoek op RGS-code',
