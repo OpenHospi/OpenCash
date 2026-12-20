@@ -59,7 +59,7 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await expect(row.getByRole('cell', { name: '€ 500,00' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'relaties');
-    await page.getByRole('button', { name: 'Soort' }).click();
+    await page.getByRole('button', { name: 'Soort', exact: true }).click();
     await page.getByRole('option', { name: /Lid/ }).click();
     await expect(page.getByText('Geen resultaten')).toBeVisible();
     await page.keyboard.press('Escape');
