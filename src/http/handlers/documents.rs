@@ -48,15 +48,16 @@ pub struct ArchiveQuery {
     tegenpartij: Option<String>,
 }
 
-// NOTE: laravel-rust 0.4 validation.md, "Files": `mimes` checks the contents, never the name.
-/// The files of one upload, each a PDF or a photo.
+// NOTE: laravel-rust 0.4 validation.md, "Files": `mimes` checks the contents, never the name; an
+// XML file is known by its declaration, and the e-invoice reader refuses any other XML.
+/// The files of one upload, each a PDF, a photo or a received e-invoice.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Upload {
     #[validate(
         required.message("required"),
         max_items(5).message("documentCount"),
-        mimes("pdf", "jpg", "png", "webp", "heif").message("documentKind"),
+        mimes("pdf", "jpg", "png", "webp", "heif", "xml").message("documentOrInvoiceKind"),
         max_kilobytes(10240).message("documentSize")
     )]
     pub files: Vec<UploadedFile>,
@@ -148,7 +149,7 @@ pub async fn index(
                 "id": document.id,
                 "name": name,
                 "date": uploaded_on,
-                "preview": document.page_address(1),
+                "preview": (document.pages > 0).then(|| document.page_address(1)),
                 "file": document.file(),
                 "cents": document.cents,
                 "datedOn": document.dated_on,

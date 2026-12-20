@@ -9,6 +9,8 @@ Op het eind van het boekjaar maak je de boeken af, sluit je het boekjaar en maak
 
 De pagina toont de punten die bij een jaareinde horen:
 
+![De pagina Jaarafsluiting](/screenshots/nl/jaarafsluiting.webp)
+
 - Te verwerken is leeg
 - Kas geteld (zie [Kas en kasopname](./kas.md))
 - Voorraad geteld, alleen als jullie voorraad hebben

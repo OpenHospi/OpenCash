@@ -9,12 +9,14 @@ Open je naam linksonder en kies **Mijn account**, **Passkeys**.
 
 Voeg een tweede passkey toe, zodat je niet buitengesloten raakt als je een apparaat kwijtraakt.
 
+![De pagina Passkeys](/screenshots/nl/passkeys.webp)
+
+![De pagina Passkeys op een telefoon](/screenshots/nl/passkeys-telefoon.webp)
+
 1. Kies **Passkey toevoegen** en volg je browser of telefoon.
 2. Geef de passkey een naam die je herkent, zoals Telefoon of Laptop.
 
 Bij elke passkey staat **Met back-up**, **Back-up mogelijk** of **Alleen op dit apparaat**. Een passkey met back-up staat ook in je wachtwoordbeheer, zodat je hem op een nieuw apparaat terugkrijgt.
-
-![Twee passkeys op de pagina Passkeys](/screenshots/6-passkeys-toegevoegd.png)
 
 ## Hernoemen of verwijderen
 
@@ -22,7 +24,7 @@ Kies in het menu **...** van een passkey **Naam wijzigen** of **Verwijderen**. V
 
 ## Uitloggen op andere apparaten
 
-Na een wijziging van je passkeys toont de pagina **Andere sessies beëindigen**. Kies het als je wilt dat je andere apparaten opnieuw moeten inloggen. In het menu onder je naam kies je **Uitloggen**, of **Overal uitloggen** voor al je apparaten.
+Na een wijziging van je passkeys toont de pagina **Andere sessies beëindigen**. Kies het als je wilt dat je andere apparaten opnieuw moeten inloggen. Waar je bent ingelogd, zie je onder [Sessies](./mijn-account.md#sessies).
 
 ## Inloggen via je vereniging koppelen
 
@@ -34,6 +36,8 @@ Log je alleen via je vereniging in en wil je een passkey toevoegen, dan stuurt O
 
 Je herstelcodes krijg je één keer, na je eerste passkey (zie [Aan de slag](./aan-de-slag.md#je-herstelcodes-bewaren)). Bewaar ze los van je apparaten. Ben je al je passkeys kwijt, herstel je account dan met een code (zie [Inloggen](./inloggen.md#passkey-kwijt)).
 
+Onder **Mijn account**, **Herstelcodes** zie je hoeveel codes je nog hebt. Raken ze op, of denk je dat iemand ze heeft gezien, kies dan **Nieuwe codes maken**. Je logt eerst opnieuw in met een passkey; daarna toont OpenCash tien nieuwe codes en werken de oude niet meer.
+
 ## Meldingen
 
-Je krijgt een e-mail bij elke wijziging van je passkeys, en als je inlogt vanuit een browser die je de laatste 90 dagen niet gebruikte.
+Je krijgt een e-mail bij elke wijziging van je passkeys of herstelcodes, en als je inlogt vanuit een browser die je de laatste 90 dagen niet gebruikte.

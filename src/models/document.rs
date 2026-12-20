@@ -21,7 +21,9 @@ use laravel::validation::invalid;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
+use crate::models::{
+    AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, Relatie, User, UserId, VerenigingId,
+};
 use crate::scan::{self, ScanError};
 use opencash_money::Cents;
 
@@ -86,7 +88,7 @@ impl Decoding {
 /// Why an upload is refused, or why reading it failed.
 #[derive(Clone, Debug, thiserror::Error, Status)]
 pub enum DocumentError {
-    #[error("only a PDF or a JPEG, PNG, WebP or HEIC photo is kept")]
+    #[error("only a PDF, a JPEG, PNG, WebP or HEIC photo, or a UBL e-invoice is kept")]
     #[status(422)]
     Kind,
     #[error("the file cannot be read: {0}")]
@@ -107,6 +109,9 @@ pub enum DocumentError {
     #[error("reading the upload failed: {0}")]
     #[status(500)]
     Failed(Arc<laravel::Error>),
+    #[error("the e-invoice is kept already")]
+    #[status(422)]
+    Duplicate,
 }
 
 impl From<ScanError> for DocumentError {
@@ -122,18 +127,39 @@ impl DocumentError {
     /// The key of the message a form shows for this refusal, or `None` for a failure that is
     /// OpenCash's own.
     #[must_use]
-    pub const fn message(&self) -> Option<&'static str> {
-        Some(match self {
-            Self::Kind => "documentKind",
-            Self::Unreadable(preview::Unreadable::TooLarge) => "documentPixels",
-            Self::Unreadable(preview::Unreadable::Locked) => "documentLocked",
-            Self::Unreadable(preview::Unreadable::Slow) => "documentSlow",
-            Self::Unreadable(_) => "documentUnreadable",
-            Self::Linked => "documentLinked",
-            Self::Busy => "documentBusy",
-            Self::Infected(scan) | Self::ScanUnavailable(scan) => scan.message(),
-            Self::Failed(_) => return None,
-        })
+    pub fn message(&self) -> Option<String> {
+        Some(
+            match self {
+                Self::Unreadable(preview::Unreadable::Invoice(error)) => return Some(invoice_message(&error.kind)),
+                Self::Duplicate => "invoiceDuplicate",
+                Self::Kind => "documentKind",
+                Self::Unreadable(preview::Unreadable::TooLarge) => "documentPixels",
+                Self::Unreadable(preview::Unreadable::Locked) => "documentLocked",
+                Self::Unreadable(preview::Unreadable::Slow) => "documentSlow",
+                Self::Unreadable(_) => "documentUnreadable",
+                Self::Linked => "documentLinked",
+                Self::Busy => "documentBusy",
+                Self::Infected(scan) | Self::ScanUnavailable(scan) => scan.message(),
+                Self::Failed(_) => return None,
+            }
+            .to_owned(),
+        )
+    }
+}
+
+/// The key of the message for a refused e-invoice, with the term it names after a `|`.
+fn invoice_message(kind: &opencash_ubl::ErrorKind) -> String {
+    use opencash_ubl::ErrorKind;
+    let named = |key: &str, term: &opencash_ubl::Term| format!("{key}|{} ({})", term.element, term.id);
+    match kind {
+        ErrorKind::Unbalanced { term, .. } => named("invoiceUnbalanced", term),
+        ErrorKind::Missing(term) => named("invoiceMissing", term),
+        ErrorKind::Unreadable(term) => named("invoiceUnreadable", term),
+        ErrorKind::Currency(_) => "invoiceCurrency".to_owned(),
+        ErrorKind::TooLarge(_) => "documentSize".to_owned(),
+        ErrorKind::TooMuchMarkup(_) | ErrorKind::Xml(_) | ErrorKind::NotUbl | ErrorKind::NotEn16931 => {
+            "invoiceKind".to_owned()
+        }
     }
 }
 
@@ -167,7 +193,14 @@ pub struct Document {
     /// Whether the document is current with no end yet ("nog lopend").
     #[default]
     pub current_open: bool,
+    /// The seller and number of an e-invoice, encrypted as record `documents/<id>/invoice_key`.
+    pub invoice_key: Option<Vec<u8>>,
+    /// The blind index of `invoice_key`, unique per vereniging.
+    pub invoice_key_index: Option<Vec<u8>>,
 }
+
+/// The field of the blind index of an e-invoice's seller and number.
+pub const INVOICE_INDEX: &str = "documents.invoice_key";
 
 /// Until when a document is current, as the penningmeester sets it: a last day, still running, or
 /// neither (current no longer than its boekjaar).
@@ -192,6 +225,88 @@ pub struct Typed {
     pub counterparty: Option<String>,
 }
 
+/// The kind of a kept file, by which it downloads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileKind {
+    Pdf,
+    Jpeg,
+    /// A received e-invoice in UBL.
+    Xml,
+}
+
+impl FileKind {
+    /// The media type the file downloads with.
+    #[must_use]
+    pub const fn media_type(self) -> &'static str {
+        match self {
+            Self::Pdf => "application/pdf",
+            Self::Jpeg => "image/jpeg",
+            Self::Xml => "application/xml",
+        }
+    }
+
+    /// The extension of the file's name.
+    #[must_use]
+    pub const fn extension(self) -> &'static str {
+        match self {
+            Self::Pdf => "pdf",
+            Self::Jpeg => "jpg",
+            Self::Xml => "xml",
+        }
+    }
+}
+
+/// What a document keeps of a received e-invoice: its amount due, date and seller, as an
+/// uploader would type them, and its encrypted seller and number with their blind index.
+struct Received {
+    cents: Option<Cents>,
+    dated_on: Date,
+    counterparty: Vec<u8>,
+    key: Vec<u8>,
+    index: Vec<u8>,
+}
+
+impl Received {
+    /// Seals what document `id` keeps of `invoice`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentError::Duplicate`] when the vereniging keeps the same invoice of the same
+    /// seller already, and a [`KeyError`](encryption::KeyError).
+    // NOTE: EN 16931 BT-1 identifies an invoice "within the business context" of its seller; the
+    // seller is its VAT identifier (BT-31), else its legal identifier (BT-30), else its name (BT-27).
+    async fn of(vereniging: VerenigingId, id: DocumentId, invoice: &opencash_ubl::Invoice) -> laravel::Result<Self> {
+        let seller = &invoice.seller;
+        let party = match (&seller.vat_id, &seller.legal_id) {
+            (Some(vat), _) => format!("vat:{}", vat.replace(' ', "").to_uppercase()),
+            (None, Some(legal)) => format!("legal:{}", legal.replace(' ', "")),
+            (None, None) => format!("name:{}", seller.name.to_lowercase()),
+        };
+        let kind = match invoice.kind {
+            opencash_ubl::Kind::Invoice => "invoice",
+            opencash_ubl::Kind::CreditNote => "credit-note",
+        };
+        let key = format!("{kind}\n{party}\n{}", invoice.number);
+        let index = encryption::blind_index(vereniging, INVOICE_INDEX, key.as_bytes()).await?;
+        let kept = Document::query()
+            .filter(Document::vereniging_id.eq(vereniging) & Document::invoice_key_index.eq(index.clone()))
+            .exists()
+            .await?;
+        if kept {
+            return Err(DocumentError::Duplicate.into());
+        }
+        let record = |column| encryption::record("documents", id, column);
+
+        Ok(Self {
+            cents: Some(invoice.payable).filter(|cents| *cents > Cents::ZERO),
+            dated_on: invoice.issued_on,
+            counterparty: encryption::encrypt(vereniging, &record("counterparty"), seller.name.as_bytes()).await?,
+            key: encryption::encrypt(vereniging, &record("invoice_key"), key.as_bytes()).await?,
+            index,
+        })
+    }
+}
+
 /// An upload read by [`Document::read`]: what OpenCash keeps of it, not yet stored.
 pub struct ReadUpload {
     name: String,
@@ -208,9 +323,10 @@ struct Upload {
 
 impl Document {
     /// Reads an upload into the file and preview pages OpenCash keeps of it. A photo is encoded
-    /// again; a PDF is kept as it came, with a drawn preview of its pages. Any other file, an
-    /// e-invoice among them, is refused, so only a photo is ever encoded again. A file of a kept
-    /// kind is scanned for malware before it is read.
+    /// again; a PDF is kept as it came, with a drawn preview of its pages; a UBL e-invoice is kept
+    /// as it came once its totals check out, with the pages of the PDF it embeds. Any other file is
+    /// refused, so only a photo is ever encoded again. A file of a kept kind is scanned for malware
+    /// before it is read.
     ///
     /// A request reads each upload once: `read_uploads` reads them before the request takes a
     /// database connection, and a later call gets that result.
@@ -237,6 +353,9 @@ impl Document {
             Some("application/pdf") => preview::pdf,
             Some("image/jpeg" | "image/png" | "image/webp") => |bytes, _| preview::photo(&bytes),
             Some("image/heif") => |bytes, _| preview::heic(&bytes),
+            // NOTE: laravel-rust 0.4 validation.md, "Files": the bytes name XML by its declaration,
+            // and only a UBL invoice or credit note of EN 16931 reads as one.
+            Some("text/xml") => preview::einvoice,
             _ => return Err(DocumentError::Kind),
         };
         let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
@@ -267,12 +386,14 @@ impl Document {
     }
 
     /// Keeps uploads as documents of `actor`'s vereniging, linked to `entry` when given. Every
-    /// file is read before the first is kept, so a slow file holds no lock the others took.
+    /// file is read before the first is kept, so a slow file holds no lock the others took. The
+    /// seller of an e-invoice becomes a relatie when the penningmeester uploads it.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` may not book, or is not the penningmeester for the opening
-    /// entry, a `404` for an entry of another vereniging, the errors of [`Document::read`], a
+    /// entry, a `404` for an entry of another vereniging, the errors of [`Document::read`],
+    /// [`DocumentError::Duplicate`] for an e-invoice the vereniging keeps already, a
     /// [`KeyError`](encryption::KeyError), and the error of the file storage.
     pub async fn upload(
         actor: &User,
@@ -288,8 +409,15 @@ impl Document {
             reads.push(Self::read(file).await?);
         }
         let mut documents = Vec::with_capacity(reads.len());
+        let adds_relaties = actor.can(LedgerPolicy::configure, ()).await?;
         for read in &reads {
             documents.push(Self::keep(actor, read, entry).await?);
+            // Only the penningmeester adds a relatie; for anyone else the booking finds it later.
+            if let Some(invoice) = read.kept.invoice.as_deref()
+                && adds_relaties
+            {
+                Relatie::for_seller(actor, &invoice.seller).await?;
+            }
         }
 
         Ok(documents)
@@ -315,7 +443,11 @@ impl Document {
             name.as_bytes(),
         )
         .await?;
-        let document = create!(Self {
+        let invoice = match kept.invoice.as_deref() {
+            Some(invoice) => Some(Received::of(vereniging, id, invoice).await?),
+            None => None,
+        };
+        let created = create!(Self {
             id,
             vereniging_id: vereniging,
             uploaded_by: actor.id,
@@ -323,11 +455,17 @@ impl Document {
             pages: i16::try_from(kept.pages.len())?,
             file_pages: i16::try_from(kept.file_pages)?,
             journal_entry_id: entry,
-            cents: None,
-            dated_on: None,
-            counterparty: None,
+            cents: invoice.as_ref().and_then(|invoice| invoice.cents),
+            dated_on: invoice.as_ref().map(|invoice| invoice.dated_on),
+            counterparty: invoice.as_ref().map(|invoice| invoice.counterparty.clone()),
+            invoice_key: invoice.as_ref().map(|invoice| invoice.key.clone()),
+            invoice_key_index: invoice.map(|invoice| invoice.index),
         })
-        .await?;
+        .await;
+        let document = match created {
+            Err(error) if db::is_unique_violation(&error) => return Err(DocumentError::Duplicate.into()),
+            created => created?,
+        };
         // The storage takes no part in the transaction, so a rollback removes what it kept.
         if let Some(outcome) = db::observe_transaction() {
             let directory = document.directory();
@@ -600,19 +738,36 @@ impl Document {
     /// # Errors
     ///
     /// Returns the error of the file storage and a [`KeyError`](encryption::KeyError).
-    pub async fn original(&self) -> laravel::Result<(Vec<u8>, &'static str)> {
+    pub async fn original(&self) -> laravel::Result<(Vec<u8>, FileKind)> {
         // A photo keeps no original apart from its one page.
         let bytes = match self.get("original").await {
             Err(error) if error.is::<NotFound>() => self.get("1").await?,
             kept => kept?,
         };
-        let media_type = if preview::is_pdf(&bytes) {
-            "application/pdf"
+        let kind = if self.invoice_key.is_some() {
+            FileKind::Xml
+        } else if preview::is_pdf(&bytes) {
+            FileKind::Pdf
         } else {
-            "image/jpeg"
+            FileKind::Jpeg
         };
 
-        Ok((bytes, media_type))
+        Ok((bytes, kind))
+    }
+
+    /// Reads the e-invoice the document keeps, or `None` for a PDF or a photo.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the file storage, a [`KeyError`](encryption::KeyError), and a `500`
+    /// for a kept e-invoice that no longer reads, which the upload refused.
+    pub async fn invoice(&self) -> laravel::Result<Option<opencash_ubl::Invoice>> {
+        if self.invoice_key.is_none() {
+            return Ok(None);
+        }
+        let bytes = self.get("original").await?;
+
+        Ok(Some(opencash_ubl::read(&bytes).ok().or_abort(500)?))
     }
 
     /// Empties page `number` of the PDF as it came and replaces its preview, when it has one, with a
@@ -623,6 +778,8 @@ impl Document {
     /// Returns a `404` for a page the document does not have, [`DocumentError::Unreadable`] for a
     /// page or PDF that does not open, a [`KeyError`](encryption::KeyError) and the error of the file storage.
     pub(crate) async fn blank_page(&self, number: i16) -> laravel::Result<()> {
+        // An e-invoice is data, not pages: blanking its picture would leave the XML as it was.
+        self.invoice_key.is_none().then_some(()).or_abort(404)?;
         (1..=self.file_pages).contains(&number).then_some(()).or_abort(404)?;
         let page = number.to_string();
         // A PDF page past the previews has no image to blank.

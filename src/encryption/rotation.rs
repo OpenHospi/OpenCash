@@ -17,15 +17,15 @@ use crate::config::database::REKEY_CONNECTION;
 use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, BankAccount, BankFile, BankLine, CONGRESSUS_MEMBER_INDEX, COUNTERPARTY_INDEX, Document,
-    KEY_INDEX, LineDetails, MollieTransaction, User, VerenigingId, recognition_key,
+    INVOICE_INDEX, KEY_INDEX, LineDetails, MollieTransaction, User, VerenigingId, recognition_key,
 };
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
 /// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
 /// values they index (`users.email`, `users.issuer_subject`, `users.issuer_iban`,
 /// `users.congressus_member`, `bank_accounts.iban`, the line key and counterparty IBAN in
-/// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
-/// bank statement file in storage move too.
+/// `bank_lines.details`, the IBAN of a declaratie, the seller and number of an e-invoice), and the
+/// files of each document and each kept bank statement file in storage move too.
 pub const ENCRYPTED: &[(&str, &str)] = &[
     ("recurring_bookings", "form"),
     ("recurring_bookings", "iban"),
@@ -71,6 +71,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("concepts", "form"),
     ("documents", "name"),
     ("documents", "counterparty"),
+    ("documents", "invoice_key"),
     ("boekjaar_reopenings", "reason"),
     ("boekjaar_closing_reasons", "reason"),
     ("reserves", "purpose"),
@@ -207,6 +208,7 @@ impl ReplaceDataKey {
             ("relaties", "iban", COUNTERPARTY_INDEX),
             ("relaties", "congressus_member", CONGRESSUS_MEMBER_INDEX),
             ("bank_foreign_lines", "key", KEY_INDEX),
+            ("documents", "invoice_key", INVOICE_INDEX),
         ] {
             changed += reindex(indexed, vereniging, &keys, attempt).await?;
         }
@@ -586,7 +588,7 @@ async fn reindex(
         });
         // The declaraties and the lines in another currency keep their ciphertexts against every
         // user but the rekey user, as in `reencrypt`.
-        let (last, count) = if matches!(table, "declaraties" | "bank_foreign_lines") {
+        let (last, count) = if matches!(table, "declaraties" | "bank_foreign_lines" | "documents") {
             db::using_connection(REKEY_CONNECTION, batch).await?
         } else {
             batch.await?

@@ -30,7 +30,7 @@ path = [
   "docs-site/package.json",
   "docs-site/tsconfig.json",
   "docs-site/public/CNAME",
-  "docs-site/public/screenshots/*.png",
+  "docs-site/public/screenshots/*/*.webp",
   "resources/images/site/*.png",
   "tsconfig.json",
   ".node-version",
