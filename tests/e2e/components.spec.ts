@@ -55,8 +55,10 @@ test('the command dialog filters its items as you type', async ({ page }) => {
     await dialog.getByPlaceholder('Typ een scherm').fill('rap');
     await expect(dialog.getByRole('option')).toHaveText(['Rapporten']);
     await dialog.getByPlaceholder('Typ een scherm').fill('xyz');
-    await expect(dialog.getByRole('option')).toHaveCount(0);
-    await expect(dialog).toContainText('Niets gevonden.');
+    // Nothing to choose; the empty text is the listbox's one disabled option, so it is read out.
+    await expect(dialog.getByRole('option', { disabled: false })).toHaveCount(0);
+    await expect(dialog.getByRole('option', { disabled: true })).toHaveText('Niets gevonden.');
+    await expectNoAxeViolations(page);
 });
 
 for (const size of [

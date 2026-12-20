@@ -55,6 +55,7 @@ mod issuer_revocation;
 mod issuer_sign_in;
 mod jaarstukken;
 mod journal;
+mod kasopnames;
 mod kept_documents;
 mod key_rotation;
 mod known_devices;
@@ -105,6 +106,7 @@ mod rgs_mutatie;
 mod rgs_named;
 mod rgs_versions;
 mod roles;
+mod scan;
 #[allow(dead_code, reason = "the PAdES crate's fixture builder serves its own tests as well")]
 #[path = "../../crates/opencash-pades/tests/it/seal.rs"]
 mod seal;

@@ -183,7 +183,7 @@ async fn a_refused_refresh_token_asks_for_a_renewed_consent(app: Application) ->
         );
         assert!(PontoConnection::read(a, None).await.is_err());
     }
-    assert!(connection(a).await?.expect("a connection").reauthorize);
+    assert!(connection(a).await?.expect("a connection").reauthorize());
     let page = as_user(app.get(SETTINGS), a, &pen).await;
     assert_eq!(
         page.assert_inertia().prop("details").expect("the connection")["reauthorize"],
@@ -197,7 +197,7 @@ async fn a_refused_refresh_token_asks_for_a_renewed_consent(app: Application) ->
     // Linking the same organisation again renews the consent and keeps its accounts.
     connect(&app, a, &pen).await;
     let renewed = connection(a).await?.expect("a connection");
-    assert!(!renewed.reauthorize);
+    assert!(!renewed.reauthorize());
     assert_eq!(a.scope(async || renewed.decrypt_refresh_token().await).await?, REFRESH);
     assert!(accounts(a).await?[0].bank_account_id.is_some());
 
@@ -398,6 +398,55 @@ async fn an_upload_leaves_the_days_ponto_reads_alone(app: Application) -> larave
         page.assert_inertia().page().flash["pontoSkipped"],
         json!({ "lines": 1, "from": "2026-09-01" })
     );
+
+    Ok(())
+}
+
+async fn bank_states(app: &Application, a: VerenigingId, user: &User) -> Vec<Value> {
+    let page = as_user(app.get("/settings/bankrekeningen"), a, user)
+        .await
+        .assert_inertia();
+    let accounts = page.prop("accounts").expect("accounts").as_array().expect("a list");
+    accounts.iter().map(|account| account["ponto"].clone()).collect()
+}
+
+// NOTE: Ponto Connect v2 API reference, "Account", `deprecated`: Bankrekeningen shows which bank
+// account Ponto reads, and one Ponto marks deprecated or stops listing after it read lines.
+#[laravel::test(app = with_ponto)]
+async fn bankrekeningen_shows_an_account_ponto_no_longer_reads(app: Application) -> laravel::Result<()> {
+    let (a, pen) = linked(&app, "A").await?;
+    let savings = number(a, "1110").await?;
+    as_user(
+        app.post("/settings/bankrekeningen")
+            .json(json!({ "account": savings, "iban": iban(3), "own": true })),
+        a,
+        &pen,
+    )
+    .await
+    .assert_redirect();
+    {
+        let _http = reading(vec![transaction(
+            "00000000-0000-4000-8000-0000000071b1",
+            "125",
+            "2026-10-05T08:35:24.000Z",
+        )]);
+        PontoConnection::read(a, None).await?;
+    }
+    assert_eq!(bank_states(&app, a, &pen).await, [json!("linked"), Value::Null]);
+
+    let mut deprecated = account(ACCOUNT, &iban(1));
+    deprecated["attributes"]["deprecated"] = json!(true);
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![deprecated]);
+        PontoConnection::read(a, None).await?;
+    }
+    assert_eq!(bank_states(&app, a, &pen).await, [json!("gone"), Value::Null]);
+
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![]);
+        PontoConnection::read(a, None).await?;
+    }
+    assert_eq!(bank_states(&app, a, &pen).await, [json!("gone"), Value::Null]);
 
     Ok(())
 }

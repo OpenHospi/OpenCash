@@ -44,7 +44,7 @@ pub(super) async fn details(user: &User) -> laravel::Result<Value> {
         "connectedAt": connection.connected_at,
         "readAt": connection.read_at,
         "reading": PontoRead::running(vereniging).await?,
-        "reauthorize": connection.reauthorize,
+        "reauthorize": connection.reauthorize(),
         "accounts": accounts,
         "consent": PontoConsent::banner(user).await?,
     }))

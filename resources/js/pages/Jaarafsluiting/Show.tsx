@@ -60,6 +60,8 @@ interface Props {
         /** The saldo of the debiteuren at the end of the boekjaar, debit positive. */
         debiteuren: number;
     };
+    /** Each kas that is on, with the date of its last count in the boekjaar. */
+    kassen: { name: string; lastCount: string | null }[];
     /** The points nobody ticked. */
     open: number;
     term: { months: number; due: string; extension: { until: string; alvOn: string } | null };
@@ -83,7 +85,17 @@ interface Bestemming {
 const PAGE = '/jaarafsluiting';
 
 /** Walks the year end of a boekjaar: the checklist people tick, the term of the jaarstukken and the closing. */
-export default function Show({ boekjaar, checklist, open, term, grondslagen, bestemming, canEdit, errors }: Props) {
+export default function Show({
+    boekjaar,
+    checklist,
+    kassen,
+    open,
+    term,
+    grondslagen,
+    bestemming,
+    canEdit,
+    errors,
+}: Props) {
     const t = useMessages();
     const j = t.jaarafsluiting;
     const s = t.jaarstukken;
@@ -91,6 +103,7 @@ export default function Show({ boekjaar, checklist, open, term, grondslagen, bes
     const editable = canEdit && boekjaar.state === 'open';
     const error = (field: string) => errors[field] && validationMessage(t, errors[field]);
     const links: Partial<Record<Item, string>> = {
+        kasopname: '/boekingen/kas',
         debiteuren: `/rapporten/grootboek?boekjaar=${boekjaar.id}`,
         afschrijvingen: '/vaste-activa',
     };
@@ -143,7 +156,7 @@ export default function Show({ boekjaar, checklist, open, term, grondslagen, bes
                         const label = s.checks[LABELS[item]];
                         const href = links[item];
                         return (
-                            <div key={item} className="flex items-center gap-3">
+                            <div key={item} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                                 <Field orientation="horizontal" className="flex-1">
                                     <Checkbox
                                         id={`check-${item}`}
@@ -161,6 +174,17 @@ export default function Show({ boekjaar, checklist, open, term, grondslagen, bes
                                         {label}
                                     </FieldLabel>
                                 </Field>
+                                {item === 'kasopname' && kassen.length > 0 && (
+                                    <div className="order-last flex basis-full flex-wrap gap-1 pl-7">
+                                        {kassen.map((kas) => (
+                                            <Badge key={kas.name} variant="outline">
+                                                {kas.lastCount
+                                                    ? j.kasCounted(kas.name, date(kas.lastCount))
+                                                    : j.kasNotCounted(kas.name)}
+                                            </Badge>
+                                        ))}
+                                    </div>
+                                )}
                                 {item === 'debiteuren' && checklist.debiteuren !== 0 && (
                                     <Badge variant="outline">{j.debiteuren(money(checklist.debiteuren))}</Badge>
                                 )}

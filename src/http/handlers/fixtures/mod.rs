@@ -93,6 +93,7 @@ fn shell(variant: &Variant) -> Value {
             "teVerwerken" => "/_fixtures/te-verwerken",
             "concepten" => "/_fixtures/boekingen/concepten",
             "terugkerend" => "/_fixtures/boekingen/terugkerend",
+            "kas" => "/_fixtures/kas",
             "documenten" => "/_fixtures/documenten",
             "vasteActiva" => "/_fixtures/vaste-activa",
             "declaraties" => return Some(declaraties.clone()),

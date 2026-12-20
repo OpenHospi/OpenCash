@@ -1,0 +1,14 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Fails, and so mails the team through alert@, when clamd does not answer a
+# ping within 15 seconds or no signature update landed in the last 48 hours.
+# While clamd fails, the app refuses every upload (ARCHITECTURE 4.10).
+set -euo pipefail
+# clamdscan(1) of ClamAV 1.5: --ping A:I pings up to A times, I seconds apart.
+clamdscan --ping 3:5 >/dev/null ||
+  { echo "opencash-clamd-check: clamd does not answer" >&2; exit 1; }
+# freshclam rewrites daily.cvd or daily.cld in Ubuntu's DatabaseDirectory on every update.
+fresh="$(find /var/lib/clamav -maxdepth 1 -name 'daily.c[lv]d' -mmin -2880 | head -n 1)"
+[[ -n $fresh ]] ||
+  { echo "opencash-clamd-check: the signatures are older than 48 hours" >&2; exit 1; }

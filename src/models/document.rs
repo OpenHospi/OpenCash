@@ -22,6 +22,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
+use crate::scan::{self, ScanError};
 use opencash_money::Cents;
 
 pub mod preview;
@@ -97,9 +98,24 @@ pub enum DocumentError {
     #[error("every decode slot stays taken longer than OpenCash waits")]
     #[status(503)]
     Busy,
+    #[error("{0}")]
+    #[status(422)]
+    Infected(ScanError),
+    #[error("{0}")]
+    #[status(503)]
+    ScanUnavailable(ScanError),
     #[error("reading the upload failed: {0}")]
     #[status(500)]
     Failed(Arc<laravel::Error>),
+}
+
+impl From<ScanError> for DocumentError {
+    fn from(scan: ScanError) -> Self {
+        match scan {
+            ScanError::Infected(_) => Self::Infected(scan),
+            ScanError::Unavailable(_) => Self::ScanUnavailable(scan),
+        }
+    }
 }
 
 impl DocumentError {
@@ -115,6 +131,7 @@ impl DocumentError {
             Self::Unreadable(_) => "documentUnreadable",
             Self::Linked => "documentLinked",
             Self::Busy => "documentBusy",
+            Self::Infected(scan) | Self::ScanUnavailable(scan) => scan.message(),
             Self::Failed(_) => return None,
         })
     }
@@ -192,7 +209,8 @@ struct Upload {
 impl Document {
     /// Reads an upload into the file and preview pages OpenCash keeps of it. A photo is encoded
     /// again; a PDF is kept as it came, with a drawn preview of its pages. Any other file, an
-    /// e-invoice among them, is refused, so only a photo is ever encoded again.
+    /// e-invoice among them, is refused, so only a photo is ever encoded again. A file of a kept
+    /// kind is scanned for malware before it is read.
     ///
     /// A request reads each upload once: `read_uploads` reads them before the request takes a
     /// database connection, and a later call gets that result.
@@ -200,8 +218,9 @@ impl Document {
     /// # Errors
     ///
     /// Returns [`DocumentError::Kind`] or [`DocumentError::Unreadable`] for a file OpenCash does
-    /// not keep or cannot read within [`MAX_READ_TIME`], and [`DocumentError::Failed`] when the
-    /// upload's temporary file cannot be read.
+    /// not keep or cannot read within [`MAX_READ_TIME`], [`DocumentError::Infected`] or
+    /// [`DocumentError::ScanUnavailable`] when the malware scan refuses it, and
+    /// [`DocumentError::Failed`] when the upload's temporary file cannot be read.
     pub async fn read(file: &UploadedFile) -> Result<Arc<ReadUpload>, DocumentError> {
         let upload = Upload {
             path: file.path().to_owned(),
@@ -222,6 +241,7 @@ impl Document {
         };
         let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
         let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
+        scan::check(&bytes).await?;
         let decoding = laravel::resolve::<Decoding>()
             .await
             .map_err(|error| DocumentError::Failed(Arc::new(error)))?

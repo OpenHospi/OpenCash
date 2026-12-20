@@ -389,6 +389,10 @@ test('the sign-in screen answers every address alike and searches the vereniging
     await expect(dialog.getByRole('option')).toHaveText([/Studievereniging Proef/]);
     await dialog.getByRole('combobox').fill('echt');
     await expect(dialog.getByRole('option')).toHaveText([/Studentenvereniging Écht/]);
+    // A search that matches nothing still leaves the listbox an option to read out.
+    await dialog.getByRole('combobox').fill('xyz');
+    await expect(dialog.getByRole('option', { disabled: true })).toHaveText('Geen vereniging gevonden.');
+    await expectNoAxeViolations(page);
     await page.keyboard.press('Escape');
 
     await key.verifies(true);

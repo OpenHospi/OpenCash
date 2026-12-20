@@ -33,6 +33,7 @@ mod invitation;
 mod issuer;
 mod issuer_grant;
 mod journal_entry;
+mod kasopname;
 mod known_device;
 mod kostenplaats;
 mod kvk_extract;
@@ -134,6 +135,7 @@ pub use invitation::{
 pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{Automatic, JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
+pub use kasopname::{Count, KAS, KASVERSCHILLEN, Kasopname, KasopnameError, KasopnameId};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use kvk_extract::{KvkExtract, KvkExtractPolicy};
@@ -160,7 +162,7 @@ pub use passkey::{
     device_bound,
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
-pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, PontoStart};
+pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, PontoStart, ReadOutcome};
 pub use ponto_consent::PontoConsent;
 pub use ponto_read::PontoRead;
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
