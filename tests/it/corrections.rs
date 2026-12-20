@@ -13,6 +13,7 @@ use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
 use super::database::check_now;
+use super::relaties::add;
 use super::verenigingen::{give_role, member, vereniging};
 
 fn session(vereniging: VerenigingId) -> Value {
@@ -534,6 +535,77 @@ async fn corrigeren_keeps_the_rgs_mutatie_of_the_lines_it_corrects(app: Applicat
                 (-60_000, Some("3.9".to_owned()), Some("BEivBerBerTad".to_owned())),
                 (60_000, None, None),
             ]
+        );
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: #973 (owner, 2026-12-19): a correction keeps the relatie of each line it corrects, in the
+// reversal and in the form it starts from, so the open items per relatie stay right.
+#[laravel::test]
+async fn corrigeren_keeps_the_relatie_of_the_lines_it_corrects(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let sponsor = add(&app, &pen, a, "Sponsor Fietsenmaker").await?;
+    let (debiteuren, sponsoring) = a
+        .scope(async || Ok((account("1200").await?, account("8200").await?)))
+        .await?;
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({
+            "kind": "memoriaal", "date": "2026-09-30", "description": "Sponsoring",
+            "lines": [
+                { "account": debiteuren, "debit": "500", "relatie": sponsor.to_string() },
+                { "account": sponsoring, "credit": "500" },
+            ],
+        }))
+        .await
+        .assert_redirect_to("/boekingen");
+    let original = a
+        .scope(async || Ok(JournalEntry::query().first_or_fail().await?.id))
+        .await?;
+    let path = format!("/boekingen/{original}/correctie");
+
+    app.get(&path)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("correction.form.lines.0.relatie", json!(sponsor))
+        .equals("correction.form.lines.1.relatie", Value::Null);
+    app.post(&path)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({
+            "reason": "Bedrag", "date": "2026-10-03", "description": "Sponsoring",
+            "lines": [
+                { "account": debiteuren, "debit": "600", "relatie": sponsor.to_string() },
+                { "account": sponsoring, "credit": "600" },
+            ],
+        }))
+        .await
+        .assert_redirect();
+
+    a.scope(async || {
+        check_now().await?;
+        let mut named = Vec::new();
+        for entry in JournalEntry::query().order_by(JournalEntry::id).get().await? {
+            let lines = JournalLine::query()
+                .filter(JournalLine::journal_entry_id.eq(entry.id))
+                .order_by(JournalLine::id)
+                .get()
+                .await?;
+            named.push(lines.into_iter().map(|line| line.relatie_id).collect::<Vec<_>>());
+        }
+        assert_eq!(
+            named,
+            [
+                vec![Some(sponsor), None],
+                vec![Some(sponsor), None],
+                vec![Some(sponsor), None]
+            ],
+            "the original, its reversal and the corrected entry"
         );
         Ok(())
     })

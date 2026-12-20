@@ -25,7 +25,12 @@ fn memoriaal(description: &str, lines: Value) -> Value {
 }
 
 /// Adds a relatie as `pen` and returns its id.
-async fn add(app: &Application, pen: &User, vereniging: VerenigingId, name: &str) -> laravel::Result<RelatieId> {
+pub(crate) async fn add(
+    app: &Application,
+    pen: &User,
+    vereniging: VerenigingId,
+    name: &str,
+) -> laravel::Result<RelatieId> {
     app.post("/relaties")
         .acting_as(pen)
         .with_session(session(vereniging))
