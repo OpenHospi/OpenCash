@@ -30,7 +30,10 @@ pub struct RecommandConnection {
     pub refresh_token: Vec<u8>,
     /// Encrypted as record `recommand_connections/<id>/webhook_secret`.
     pub webhook_secret: Vec<u8>,
-    /// The Peppol address of the last fetched document, encrypted as record
+    /// Recommand's id of OpenCash's webhook in the team, once a fetch registered it.
+    #[default]
+    pub webhook_id: Option<String>,
+    /// The Peppol IDs of the team's companies, comma-separated, encrypted as record
     /// `recommand_connections/<id>/peppol_id`.
     #[default]
     pub peppol_id: Option<Vec<u8>>,
@@ -200,9 +203,12 @@ impl RecommandConnection {
             let earlier = connection
                 .decrypt_text("refresh_token", &connection.refresh_token)
                 .await?;
+            // A webhook belongs to its team; another team gets one of its own at the next fetch.
+            let webhook_id = connection.webhook_id.take().filter(|_| connection.team_id == team.id);
             update!(connection {
                 team_id: team.id.clone(),
                 team_name,
+                webhook_id,
                 refresh_token: refresh,
                 fetch_outcome: None,
             })
@@ -273,7 +279,7 @@ impl RecommandConnection {
         connection.end(None, &client_id()?, source).await
     }
 
-    /// Revokes the grant at Recommand, then removes the connection.
+    /// Deletes OpenCash's webhook, revokes the grant at Recommand, then removes the connection.
     ///
     /// # Errors
     ///
@@ -282,7 +288,24 @@ impl RecommandConnection {
     // NOTE: Recommand docs, "OAuth for apps", "Ending access": a revoked refresh token ends the
     // authorization with all its tokens, which is what unlinking should do.
     async fn end(self, actor: Option<UserId>, client_id: &str, source: &str) -> laravel::Result<()> {
-        let token = self.decrypt_text("refresh_token", &self.refresh_token).await?;
+        let mut token = self.decrypt_text("refresh_token", &self.refresh_token).await?;
+        if let Some(webhook) = &self.webhook_id {
+            match recommand::refresh(client_id, &token).await {
+                Ok(tokens) => {
+                    let access = recommand::Access::new(tokens.access_token, self.team_id.clone());
+                    // NOTE: no specification governs this: our own design. A webhook left behind
+                    // only posts to a connection that no longer exists, which refuses the call, so
+                    // its failure does not keep the grant alive.
+                    if let Err(error) = recommand::delete_webhook(&access, webhook).await {
+                        tracing::warn!(error = %error, "the Recommand webhook could not be deleted");
+                    }
+                    token = tokens.refresh_token.unwrap_or(token);
+                }
+                // A refused grant has ended already, and its webhook with the access to delete it.
+                Err(error) if error.grant_refused() => {}
+                Err(error) => return Err(RecommandConnectionError::Recommand(error).into()),
+            }
+        }
         recommand::revoke(client_id, &token)
             .await
             .map_err(RecommandConnectionError::Recommand)?;

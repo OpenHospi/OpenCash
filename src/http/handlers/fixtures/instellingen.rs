@@ -538,10 +538,6 @@ fn recommand(variant: &Variant) -> Page {
         "outcome": match state { "opnieuw" => "refused_token", "onbereikbaar" => "unreachable", _ => "fetched" },
         "fetching": state == "ophalen", "relink": state == "opnieuw",
         "refused": [{ "id": 1, "sender": "0106:87654321", "reason": "invoiceUnbalanced|TaxInclusiveAmount (BT-112)", "fetchedAt": "2026-12-02T05:30:00Z" }],
-        "webhook": writes(&variant.role).then(|| json!({
-            "url": "https://opencash.example.test/api/webhooks/recommand/1",
-            "secret": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
-        })),
     }));
     let mut integration = integration(
         "recommand",

@@ -14,7 +14,7 @@ Make the account at Recommand on the association's general or board address, suc
 ## Connect
 
 1. Open **Settings**, **Integrations** and choose **Connect** at Recommand (Peppol).
-2. Sign in at Recommand with the association's account. Choose one team, the association's, and allow OpenCash to read documents and mark them as read. OpenCash asks nothing more.
+2. Sign in at Recommand with the association's account. Choose one team, the association's, and allow OpenCash to read documents and mark them as read, read the team's companies, and create and delete its own webhook. OpenCash asks nothing more.
 3. You come back to OpenCash, which fetches the invoices at once.
 
 ![Recommand under Integrations](/screenshots/en/recommand.webp)
@@ -23,11 +23,9 @@ Make the account at Recommand on the association's general or board address, suc
 
 OpenCash fetches the received invoices every day, and at once when you choose **Fetch now**. Each invoice goes to [Documents](./documents.md) and [To process](./to-process.md), like an e-invoice you upload yourself: OpenCash checks the amounts, keeps the XML file as the source document and proposes the purchase booking. An invoice that is in OpenCash already does not come in a second time.
 
-The page shows the Peppol address the association receives on and when OpenCash last fetched. When OpenCash could not read an invoice, it is listed under **Not read** with the sender and the reason.
+The page shows the Peppol address the association receives on, as soon as the link stands, and when OpenCash last fetched. When OpenCash could not read an invoice, it is listed under **Not read** with the sender and the reason.
 
-### Fetch at once with a webhook
-
-To see a new invoice in OpenCash at once, make a webhook at Recommand under **Webhooks** with the **Address** and the **Secret** from the page in OpenCash. OpenCash then fetches as soon as Recommand receives an invoice. Without a webhook OpenCash fetches every day.
+When you link, OpenCash signs up with Recommand itself, so it fetches a new invoice as soon as Recommand receives it. OpenCash also fetches every day. You set nothing up in Recommand.
 
 ## Action needed
 
