@@ -24,8 +24,13 @@ use zune_heic::{HeicErrors, HeifDecoder};
 
 /// The longest side of a kept photo and of a drawn PDF page, in pixels: a receipt stays readable.
 const LONGEST_SIDE: u16 = 2000;
-/// The JPEG quality of a kept photo and a drawn page.
-const QUALITY: u8 = 80;
+/// The JPEG qualities a kept photo or drawn page tries in turn, the first whose file fits
+/// [`MAX_KEPT_BYTES`] kept; a page that fits at none is made smaller and tried again.
+const QUALITIES: [u8; 3] = [80, 70, 60];
+/// The most bytes a kept photo or drawn page takes: every kept byte stays 7 plus 1 years and in
+/// every backup, so a noisy phone photo is made to fit.
+// NOTE: docs/ARCHITECTURE.md 4.10 (owner, 2026-12-15): a photo is kept at about 400 KB.
+pub const MAX_KEPT_BYTES: usize = 400 * 1024;
 /// The most pages of a PDF that get a preview; the original keeps all of them.
 pub const MAX_PAGES: usize = 20;
 /// The largest photo OpenCash decodes, per side, so a small file cannot claim a huge canvas.
@@ -84,7 +89,8 @@ impl From<HeicErrors> for Unreadable {
     }
 }
 
-/// Re-encodes a photo as a JPEG of at most [`LONGEST_SIDE`] pixels, upright, without its metadata.
+/// Re-encodes a photo as a JPEG of at most [`LONGEST_SIDE`] pixels and [`MAX_KEPT_BYTES`], upright,
+/// without its metadata.
 ///
 /// # Errors
 ///
@@ -113,7 +119,7 @@ pub fn photo(bytes: &[u8]) -> Result<Kept, Unreadable> {
 
     Ok(Kept {
         original: None,
-        pages: vec![jpeg(&image)?],
+        pages: vec![kept_jpeg(image)?],
         file_pages: 1,
         invoice: None,
     })
@@ -163,7 +169,7 @@ pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
 
     Ok(Kept {
         original: None,
-        pages: vec![jpeg(&fit(image))?],
+        pages: vec![kept_jpeg(fit(image))?],
         file_pages: 1,
         invoice: None,
     })
@@ -206,7 +212,7 @@ pub fn pdf(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
         let pixmap = hayro::render(page, &cache, &interpreter, &render, &settings);
         let (w, h) = (u32::from(pixmap.width()), u32::from(pixmap.height()));
         let rgba = RgbaImage::from_raw(w, h, pixmap.take_rgba8(ImageAlphaType::Alpha)).ok_or(Unreadable::Pdf)?;
-        drawn.push(jpeg(&fit(DynamicImage::ImageRgba8(rgba)))?);
+        drawn.push(kept_jpeg(fit(DynamicImage::ImageRgba8(rgba)))?);
     }
     let original = pdf.data().as_ref().to_vec();
 
@@ -270,9 +276,25 @@ fn fit(image: DynamicImage) -> DynamicImage {
     }
 }
 
-fn jpeg(image: &DynamicImage) -> Result<Vec<u8>, Unreadable> {
+/// Encodes `image` as a JPEG of at most [`MAX_KEPT_BYTES`]: the quality steps down first, so the
+/// text keeps its pixels, and only then the image shrinks by a fifth per step.
+fn kept_jpeg(mut image: DynamicImage) -> Result<Vec<u8>, Unreadable> {
+    loop {
+        let rgb = image.to_rgb8();
+        for quality in QUALITIES {
+            let out = jpeg(&rgb, quality)?;
+            if out.len() <= MAX_KEPT_BYTES {
+                return Ok(out);
+            }
+        }
+        let side = (image.width().max(image.height()) * 4 / 5).max(1);
+        image = image.resize(side, side, FilterType::Triangle);
+    }
+}
+
+fn jpeg(image: &RgbImage, quality: u8) -> Result<Vec<u8>, Unreadable> {
     let mut out = Vec::new();
-    JpegEncoder::new_with_quality(&mut out, QUALITY).encode_image(&image.to_rgb8())?;
+    JpegEncoder::new_with_quality(&mut out, quality).encode_image(image)?;
 
     Ok(out)
 }
@@ -288,11 +310,10 @@ pub fn blank(page: &[u8]) -> Result<Vec<u8>, Unreadable> {
         .map_err(image::ImageError::IoError)?
         .into_dimensions()?;
 
-    jpeg(&DynamicImage::ImageRgb8(RgbImage::from_pixel(
-        width,
-        height,
-        image::Rgb([255, 255, 255]),
-    )))
+    jpeg(
+        &RgbImage::from_pixel(width, height, image::Rgb([255, 255, 255])),
+        QUALITIES[0],
+    )
 }
 
 /// Empties page `number` of a PDF, counted from 1: its content, resources and annotations go, the

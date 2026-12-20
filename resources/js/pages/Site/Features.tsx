@@ -34,7 +34,7 @@ export default function Features({ publisher }: { publisher: Publisher; signupsO
     const page = t.featuresPage;
     const groups: { key: keyof typeof page.groups; icon: LucideIcon; image: string; width: number; height: number }[] =
         [
-            { key: 'boeken', icon: BookOpenIcon, image: nieuweBoeking, width: 1440, height: 1047 },
+            { key: 'boeken', icon: BookOpenIcon, image: nieuweBoeking, width: 1440, height: 1720 },
             { key: 'kostenplaatsen', icon: LayersIcon, image: begroting, width: 1440, height: 1295 },
             { key: 'declaraties', icon: ReceiptTextIcon, image: declaratie, width: 1440, height: 900 },
             { key: 'rapporten', icon: ChartColumnIcon, image: begrotingRapport, width: 1440, height: 1131 },

@@ -1101,6 +1101,51 @@ async fn a_file_the_reader_refuses_is_refused_with_the_element_that_failed(app: 
     .await
 }
 
+/// A synthetic XAF 3.2 file with the header and general ledger the 3.2 specification describes,
+/// as e-Boekhouden.nl and SnelStart name the version they export.
+const XAF_3_2: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<auditfile xmlns="http://www.auditfiles.nl/XAF/3.2">
+	<header>
+		<fiscalYear>2026</fiscalYear>
+		<startDate>2025-09-01</startDate>
+		<endDate>2026-08-31</endDate>
+		<curCode>EUR</curCode>
+		<dateCreated>2026-12-20</dateCreated>
+		<softwareDesc>Pakket</softwareDesc>
+		<softwareVersion>1</softwareVersion>
+	</header>
+	<company>
+		<companyIdent>1</companyIdent>
+		<companyName>Vereniging A</companyName>
+		<taxRegistrationCountry>NL</taxRegistrationCountry>
+		<generalLedger>
+			<ledgerAccount>
+				<accID>1000</accID>
+				<accDesc>Kas</accDesc>
+				<accTp>B</accTp>
+			</ledgerAccount>
+		</generalLedger>
+	</company>
+</auditfile>
+"#;
+
+// NOTE: #1178: e-Boekhouden.nl and SnelStart name XAF 3.2 on their help pages
+// (docs/research/switching-packages.md), so the refusal says which version came and which to send.
+#[laravel::test]
+async fn an_older_xaf_is_refused_with_its_version(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    upload(&app, a, &pen, XAF_3_2.as_bytes().to_vec())
+        .await
+        .assert_invalid_messages(&[("closed", "xafVersion|3.2")]);
+
+    a.scope(async || {
+        assert_eq!(XafSwitch::query().count().await?, 0);
+        Ok(())
+    })
+    .await
+}
+
 // NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-18 on #107): the closed boekjaar ends the day
 // before the first boekjaar in OpenCash starts.
 #[laravel::test]

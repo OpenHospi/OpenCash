@@ -124,11 +124,27 @@ impl Schema {
             kind: ErrorKind::NotXaf,
         })?;
         if root.name() != self.root.name || root.namespace() != Some(NAMESPACE) {
-            return Err(root.error(ErrorKind::NotXaf));
+            let older = root
+                .namespace()
+                .filter(|_| root.name() == self.root.name)
+                .and_then(older_version);
+            return Err(root.error(older.map_or(ErrorKind::NotXaf, ErrorKind::OlderVersion)));
         }
 
         self.root.validate(root)
     }
+}
+
+/// Returns the version a namespace ends in, such as `3.2`, when it is older than 4.0.
+// NOTE: XMLAuditfileFinancieelVersie_4.0_Toelichting, 3.7 "Namespace": the namespace ends in the
+// version of the message ("Hierbij verwijst 4.0 naar de huidige versie van het bericht").
+fn older_version(namespace: &str) -> Option<String> {
+    let version = namespace.rsplit(['/', '_']).next()?;
+    let (major, minor) = version.split_once('.')?;
+    let major: u8 = major.parse().ok()?;
+    minor.parse::<u8>().ok()?;
+
+    (major < 4).then(|| version.to_owned())
 }
 
 impl Element {

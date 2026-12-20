@@ -25,7 +25,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'overzicht', path: '/_fixtures/home' },
     { name: 'overzicht-kascommissie', path: '/_fixtures/home?role=kascommissie' },
     { name: 'aanmelden', path: '/_fixtures/aanmelden?stap=1' },
-    { name: 'nieuwe-boeking', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1' },
+    { name: 'nieuwe-boeking', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split' },
     { name: 'corrigeren', path: '/_fixtures/boekingen/nieuw?correctie=2026-0021' },
     { name: 'boeking-correctie', path: '/_fixtures/boekingen/2026-0025' },
     { name: 'te-verwerken', path: '/_fixtures/te-verwerken' },
@@ -46,6 +46,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'btw-overzicht', path: '/_fixtures/rapporten/btw' },
     { name: 'rapporten', path: '/_fixtures/rapporten/balans' },
     { name: 'jaarafsluiting', path: '/_fixtures/jaarafsluiting' },
+    { name: 'vereniging', path: '/_fixtures/instellingen/vereniging' },
     { name: 'gebruikers-en-rollen', path: '/_fixtures/instellingen/gebruikers' },
     { name: 'inloggen-instellen', path: '/_fixtures/instellingen/inloggen' },
     { name: 'mollie', path: '/_fixtures/instellingen/mollie?state=geboekt' },
@@ -54,6 +55,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'congressus', path: '/_fixtures/instellingen/congressus' },
     { name: 'export', path: '/_fixtures/instellingen/export' },
     { name: 'passkeys', path: '/_fixtures/account/passkeys', sizes: ['desktop', 'phone'] },
+    { name: 'sessies', path: '/_fixtures/account/sessies' },
 ];
 
 const languages = [

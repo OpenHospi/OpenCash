@@ -130,6 +130,7 @@ const handleiding: DefaultTheme.SidebarItem[] = [
             { text: 'Aan de slag', link: '/handleiding/aan-de-slag' },
             { text: 'Inloggen', link: '/handleiding/inloggen' },
             { text: 'Je vereniging aanmelden', link: '/handleiding/aanmelden' },
+            { text: 'Overstappen van een ander pakket', link: '/handleiding/overstappen' },
             { text: 'Overzicht', link: '/handleiding/overzicht' },
         ],
     },
@@ -171,6 +172,7 @@ const handleiding: DefaultTheme.SidebarItem[] = [
     {
         text: 'Beheer',
         items: [
+            { text: 'Gegevens van de vereniging', link: '/handleiding/vereniging' },
             { text: 'Gebruikers en rollen', link: '/handleiding/gebruikers-en-rollen' },
             { text: 'Mijn account', link: '/handleiding/mijn-account' },
             { text: 'Passkeys en herstelcodes', link: '/handleiding/passkeys' },
@@ -188,6 +190,7 @@ const manual: DefaultTheme.SidebarItem[] = [
             { text: 'Getting started', link: '/en/manual/getting-started' },
             { text: 'Signing in', link: '/en/manual/signing-in' },
             { text: 'Signing up your association', link: '/en/manual/signing-up' },
+            { text: 'Switching from another package', link: '/en/manual/switching' },
             { text: 'Overview', link: '/en/manual/overview' },
         ],
     },
@@ -229,6 +232,7 @@ const manual: DefaultTheme.SidebarItem[] = [
     {
         text: 'Administration',
         items: [
+            { text: 'Association details', link: '/en/manual/association' },
             { text: 'Users and roles', link: '/en/manual/users-and-roles' },
             { text: 'My account', link: '/en/manual/my-account' },
             { text: 'Passkeys and recovery codes', link: '/en/manual/passkeys' },

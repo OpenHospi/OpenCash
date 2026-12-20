@@ -20,6 +20,7 @@ mod retention;
 mod second_factor;
 mod signup;
 mod takeover;
+mod vereniging_details;
 
 pub use agreement::{AgreementMail, AgreementMailing};
 pub use boekjaar::{Reopened, ReopenedMail, ReopenedNotice};
@@ -39,6 +40,7 @@ pub use signup::{SignupCodeMail, TeamSignupMail, TeamSignupNotice};
 pub use takeover::{
     TakeoverMailing, TakeoverObjectedMail, TakeoverRequestedMail, TeamTakeoverMail, TeamTakeoverNotice,
 };
+pub use vereniging_details::{VerenigingDetailsMail, VerenigingDetailsNotice};
 
 use std::net::Ipv4Addr;
 use std::time::Duration;

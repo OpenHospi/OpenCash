@@ -146,7 +146,7 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
                     posted(1, "4300", "Drukwerk", Some("Algemeen"), 24500, 0),
                     posted(2, "1100", "Bank", None, 0, 24500)
                 ]),
-                json!([document(1, "factuur-2026-118.pdf", "papierhandel")]),
+                json!([document(1, "factuur-2026-118.pdf", "drukkerij")]),
             )
         }
         "2026-0024" => {
@@ -184,7 +184,7 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
                     posted(5, "4300", "Drukwerk", Some("Almanakcommissie"), 25400, 0),
                     posted(6, "1100", "Bank", None, 0, 25400)
                 ]),
-                json!([document(1, "factuur-2026-118.pdf", "papierhandel")]),
+                json!([document(1, "factuur-2026-118.pdf", "drukkerij")]),
             )
         }
         "2026-0026" => {

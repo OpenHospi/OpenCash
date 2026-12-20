@@ -104,6 +104,7 @@ const nl = {
                         'Btw per regel, met het tarief van de boekingsdatum',
                         'Concepten bewaren en later boeken',
                         'Corrigeren met een tegenboeking: een geboekte boeking verandert nooit',
+                        'Overstappen uit een ander pakket met een XAF 4.0-bestand',
                     ],
                     image: 'Een nieuwe boeking Geld uit met de bon ernaast',
                 },
@@ -432,6 +433,8 @@ const nl = {
             const [line, path] = place.split(/:(.*)/s);
             return `Debet en credit zijn niet gelijk: regel ${line}, ${path}.`;
         },
+        xafVersion: (version: string) =>
+            `Dit is een XAF ${version}-bestand. Exporteer het opnieuw als XAF 4.0 uit je vorige pakket.`,
         xafYear: (date: string) => `Het boekjaar in dit bestand moet eindigen op de dag vóór ${date}.`,
         xafNumberLong: (number: string) => `Rekening ${number} heeft meer dan 6 cijfers.`,
         xafNumberDigits: (number: string) => `Rekening ${number} is geen nummer van alleen cijfers.`,
@@ -1336,6 +1339,15 @@ const nl = {
         roles: { support: 'Support', bestuur: 'Bestuur' },
         verenigingen: 'Verenigingen',
         verenigingenCaption: 'Alle verenigingen',
+        storage: 'Opslag',
+        storageCaption: 'Opslag van documenten per vereniging en boekjaar',
+        storageEmpty: 'Nog geen documenten.',
+        storageMedian: (size: string) => `Mediaan per boekjaar: ${size}`,
+        storageOutlier: (times: number) => `Meer dan ${times}× de mediaan`,
+        storageBoekjaar: 'Boekjaar',
+        storageNoBoekjaar: 'Buiten een boekjaar',
+        storageSize: 'Grootte',
+        storageSort: (column: string) => `Sorteren op ${column}`,
         queueEmpty: 'Geen aanmeldingen in afwachting.',
         signupsOpen: 'Aanmelden open',
         logos: "Logo's",
@@ -1889,6 +1901,10 @@ const nl = {
         name: 'Naam',
         kvk: 'KvK-nummer',
         notices: 'Adres voor meldingen',
+        noKvk: 'Geen KvK-nummer',
+        kvkWhy: 'Klopt het KvK-nummer niet?',
+        kvkContact: 'Neem contact op met het OpenCash-team.',
+        saved: 'Opgeslagen.',
     },
     leden: {
         inviteList: 'Lijst uitnodigen',
@@ -2511,6 +2527,7 @@ const nl = {
         skipped: 'Overgeslagen',
         showAgain: 'Opnieuw tonen',
         items: {
+            overstap: 'Overstappen van een ander pakket?',
             beginbalans: 'Boekjaar en beginbalans nakijken',
             congressus: 'Congressus koppelen',
             mollie: 'Mollie koppelen',
@@ -2518,6 +2535,7 @@ const nl = {
             bestuur: 'Bestuursleden uitnodigen',
         },
         hints: {
+            overstap: 'Lees eerst je XAF-bestand in, voordat je iets boekt.',
             beginbalans:
                 'Klopt het begin van het boekjaar? Vul de beginbalans in of lees de XAF van je vorige pakket in.',
             congressus: 'Leden loggen dan in via jullie Congressus-site.',

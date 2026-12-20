@@ -14,7 +14,7 @@ use crate::http::handlers::journal_entries;
 use crate::models::Locale;
 use crate::models::beginbalans::{self, Beginbalans};
 
-use crate::models::xaf_switch::CodeKind;
+use crate::models::xaf_switch::{self, CodeKind};
 use crate::models::{
     Account, Asset, BoekjaarState, BtwPlicht, BtwStatus, Document, JournalEntry, JournalLine, LedgerPolicy, User,
     XafSwitch,
@@ -67,6 +67,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
     let can_add_document = entry.is_some() && user.can(LedgerPolicy::configure, ()).await?;
     let can_enter =
         entry.is_none() && boekjaar.state == BoekjaarState::Open && user.can(LedgerPolicy::configure, ()).await?;
+    let can_import_xaf = can_enter && xaf_switch::startable(user.vereniging_id).await?.is_some();
     let xaf = match XafSwitch::of(user.vereniging_id).await? {
         Some(switch) if switch.journal_entry_id.is_some() => json!({
             "switchedOn": switch.switched_on,
@@ -153,6 +154,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
             boekjaar => json!({ "id": boekjaar.id, "label": boekjaar.label(), "date": boekjaar.starts_on }),
             entry => entry.map(|entry: JournalEntry| json!({ "id": entry.id, "number": boekjaar.entry_number(entry.number) })),
             canEnter => can_enter,
+            canImportXaf => can_import_xaf,
             xaf,
             canAddDocument => can_add_document,
             documents,

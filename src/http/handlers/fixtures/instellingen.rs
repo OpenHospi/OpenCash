@@ -15,8 +15,7 @@ pub struct BudgetVersion {
     versie: Option<i64>,
 }
 
-/// The vereniging's settings, one section at a time: the real page where one is built, the copy
-/// for the vereniging's own details.
+/// The vereniging's settings, one section at a time, each the real page.
 pub async fn vereniging(
     Params(section): Params<Option<String>>,
     Query(budget): Query<BudgetVersion>,
@@ -25,12 +24,13 @@ pub async fn vereniging(
     let section = section.unwrap_or_else(|| "vereniging".into());
     Ok(match section.as_str() {
         "vereniging" => inertia::render(
-            "Fixtures/Instellingen",
+            "Settings/Vereniging",
             props! {
                 shell => shell(&variant),
-                "canEdit" => matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur"),
-                section,
-                data => json!({ "name": "Studievereniging Voorbeeld", "kvk": "12345678", "notices": "bestuur@example.org" }),
+                name => "Studievereniging Voorbeeld",
+                kvk => (variant.state != "zonder-kvk").then_some("12345678"),
+                notices => "bestuur@example.org",
+                canEdit => matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur"),
             },
         ),
         "gebruikers" => users(&variant),

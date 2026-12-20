@@ -293,3 +293,21 @@ test('the queue marks a signup whose question is answered', async ({ page }) => 
     const row = page.getByRole('row').filter({ hasText: 'Dispuut Voorbeeld' });
     await expect(row.getByText('Beantwoord', { exact: true })).toBeVisible();
 });
+
+test('the team sorts the storage per vereniging and boekjaar and sees the mark far above the median', async ({
+    page,
+}) => {
+    await page.goto('/_fixtures/beheer/opslag');
+    await expect(page.getByRole('heading', { level: 1, name: 'Opslag' })).toBeVisible();
+    await expect(page.getByText('Mediaan per boekjaar: 142,6 MB')).toBeVisible();
+    const rows = page.getByRole('row');
+    await expect(rows.nth(1)).toContainText('Meer dan 5× de mediaan');
+    await expect(rows.nth(1)).toContainText('2.480 MB');
+    await expect(page.getByRole('cell', { name: 'Buiten een boekjaar' })).toBeVisible();
+    const size = page.getByRole('columnheader', { name: 'Sorteren op Grootte' });
+    await expect(size).toHaveAttribute('aria-sort', 'descending');
+    await page.getByRole('button', { name: 'Sorteren op Grootte' }).click();
+    await expect(size).toHaveAttribute('aria-sort', 'ascending');
+    await expect(rows.nth(1)).toContainText('0,9 MB');
+    await expectNoAxeViolations(page);
+});

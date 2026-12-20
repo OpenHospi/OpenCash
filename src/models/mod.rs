@@ -72,6 +72,7 @@ mod takeover;
 mod user;
 mod user_session;
 mod vereniging;
+pub mod vereniging_details;
 pub mod vereniging_logo;
 pub mod xaf_switch;
 mod year_end;
@@ -80,8 +81,8 @@ pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use address_list::{AddressList, ListError};
 pub use admin::{
-    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminLogo, AdminNotice, AdminQuestion, AdminRole,
-    AdminTakeoverRequest, AdminVereniging, RejectionReason,
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminLogo, AdminNotice,
+    AdminQuestion, AdminRole, AdminTakeoverRequest, AdminVereniging, RejectionReason,
 };
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
@@ -125,7 +126,7 @@ pub use declaratie::{
 };
 pub use document::{
     Current, Decoding, Document, DocumentError, DocumentId, FileKind, INVOICE_INDEX, MAX_KILOBYTES, MAX_READ_TIME,
-    MAX_SLOT_WAIT, ReadUpload, Typed,
+    MAX_SLOT_WAIT, ReadUpload, Typed, preview::MAX_KEPT_BYTES,
 };
 pub use fiscal_status::{
     BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,
@@ -200,6 +201,7 @@ pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,
 };
+pub use vereniging_details::VerenigingPolicy;
 pub use vereniging_logo::{LogoDecision, LogoError, LogoPolicy, VerenigingLogo};
 pub use xaf_switch::{
     XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,
