@@ -1,0 +1,1 @@
+- A Congressus invoice a member pays through Mollie no longer leaves an open item on the member's relatie. Booking the invoice, or the next Mollie day, moves the paid part onto Debiteuren without a relatie, where the Mollie payment is booked.

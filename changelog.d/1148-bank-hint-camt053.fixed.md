@@ -1,0 +1,1 @@
+- The Aan de slag hint for the first bank statement asks for a camt.053 file only, the format the import reads.

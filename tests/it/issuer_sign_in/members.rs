@@ -71,9 +71,11 @@ fn listed(members: Vec<Value>) -> Listed {
     Arc::new(Mutex::new(members))
 }
 
-/// Connects the Congressus issuer and saves the API key for the vereniging.
+/// Connects the Congressus issuer and saves the API key for the vereniging; the syncs the save
+/// queues are faked, so a test starts before the first sync.
 async fn connected(app: &Application, vereniging: VerenigingId, pen: &User) {
     connect(app, vereniging, pen).await;
+    let _queue = queue::fake();
     as_user(
         app.post("/integrations/congressus").json(json!({ "key": KEY })),
         vereniging,
