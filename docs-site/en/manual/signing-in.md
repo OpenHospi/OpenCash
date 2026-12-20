@@ -19,7 +19,7 @@ Choose **Sign in with a passkey** and confirm with your fingerprint, face, PIN o
 
 When you signed in through your association in this browser before, a button with your association's name offers that sign-in at once.
 
-When you get **You have no invitation yet. Ask your treasurer.**, your association has not let you in yet. Ask the treasurer for an invitation.
+When you get **You have no access yet.**, your association has not let you in yet. If you already sign in with a passkey, do so and link your association under **My account**, **Passkeys**. Otherwise ask the treasurer for an invitation.
 
 ## Switch between associations
 

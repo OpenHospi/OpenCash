@@ -5,7 +5,7 @@
 
 You connect Congressus in two ways, apart or together:
 
-- **Sign in with Congressus:** members and the board sign in through your Congressus website. See [Association sign-in](./association-sign-in.md).
+- **Sign in with Congressus:** members and the board sign in through your Congressus website. Members get in only when the API key is saved as well. See [Association sign-in](./association-sign-in.md).
 - **The API key:** OpenCash reads the members and the sales invoices from Congressus.
 
 The treasurer sets up both, once the OpenCash team has approved the association. OpenCash only reads; it changes nothing in Congressus.

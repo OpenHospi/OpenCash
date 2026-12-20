@@ -5,7 +5,7 @@
 
 Congressus koppel je op twee manieren, apart of samen:
 
-- **Inloggen met Congressus:** leden en bestuur loggen in via jullie Congressus-website. Zie [Inloggen via je vereniging instellen](./inloggen-via-je-vereniging.md).
+- **Inloggen met Congressus:** leden en bestuur loggen in via jullie Congressus-website. Leden komen alleen binnen als ook de API-sleutel is opgeslagen. Zie [Inloggen via je vereniging instellen](./inloggen-via-je-vereniging.md).
 - **De API-sleutel:** OpenCash leest de leden en de verkoopfacturen uit Congressus.
 
 Beide stelt de penningmeester in, nadat het OpenCash-team de vereniging heeft goedgekeurd. OpenCash leest alleen; het verandert niets in Congressus.

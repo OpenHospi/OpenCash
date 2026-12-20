@@ -1,6 +1,6 @@
 ---
 name: sign-in-email-first
-description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's OIDC issuer; an account comes from an invitation, the synced Congressus member list or a proven domain's switch, with no per-vereniging link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15, 2026-12-19, 2026-12-20)
+description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's generic OIDC issuer (never to Congressus); an issuer is live only after one test sign-in; an account comes from an invitation, the synced Congressus member list or a proven domain's switch, with no per-vereniging link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15, 2026-12-19, 2026-12-20)
 metadata:
   type: project
 ---
@@ -10,8 +10,14 @@ metadata:
 
 Sign-in is identifier-first: one e-mail field, no row of provider buttons.
 OpenCash routes a domain the vereniging verified (DNS TXT) to its configured
-OIDC issuer (Congressus, Microsoft Entra, the vereniging's own Google Workspace
-or any generic issuer); the vereniging registers that app itself. OpenCash
+OIDC issuer (Microsoft Entra, the vereniging's own Google Workspace or any
+generic issuer); the vereniging registers that app itself. A Congressus
+issuer has no domains and a verified domain never routes to it: every member
+signs in with an own Congressus account at any address (owner, 2026-12-20,
+#1261). A new or changed issuer is not listed under "Inloggen via je
+vereniging" and its domains do not route until one sign-in or link through
+it worked; the penningmeester's test from Instellingen, Inloggen does that
+and links their own account (owner, 2026-12-20). OpenCash
 registers no platform-wide Google or Microsoft app. Without an issuer
 the user signs in with a passkey (WebAuthn with user verification), which
 is how the first penningmeester signs up: confirm the e-mail address by a
@@ -23,10 +29,11 @@ indienen" is on; that member signs in through the Congressus issuer, linked
 by the member id, which is the `sub`, never by the e-mail address. Leaving
 the statuses or switching it off ends that access; a role holder always
 signs in, and a role is given apart from the list with one passkey
-invitation. Without an issuer, the penningmeester or a bestuurslid
+invitation. The penningmeester or a bestuurslid
 invites a pasted list or CSV of addresses, one invitation without a role
 each, within the vereniging's daily limit and refused whole when it does
-not fit (owner, 2026-12-20). A proven domain has its own switch,
+not fit (owner, 2026-12-20). The list stays available whenever no domain
+switch is on, whatever the issuer (owner, 2026-12-20, #1261). A proven domain has its own switch,
 "Iedereen met een @domein-account mag declaraties indienen", off by
 default (owner, 2026-12-19 and 2026-12-20): on, a generic issuer's account
 at that domain gets a user without a role when the issuer vouches for the

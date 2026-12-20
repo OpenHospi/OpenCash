@@ -32,7 +32,7 @@ De rij toont **Uitgenodigd** tot diegene een passkey heeft gemaakt. Is de link v
 
 Wil je leden laten declareren, kies dan **Lijst of CSV**. Plak de e-mailadressen, één per regel, met of zonder naam, of kies een CSV-bestand, en kies **Uitnodigingen sturen**. Ieder krijgt een uitnodiging zonder rol. Wie al een rol of passkey heeft, slaat OpenCash over.
 
-Logt je vereniging in via Congressus of een eigen domein, dan hoef je leden niet uit te nodigen. Zie [Inloggen via je vereniging](./inloggen-via-je-vereniging.md) en [Congressus](./congressus.md).
+Logt je vereniging in via Congressus met de API-sleutel, of staat bij een domein **Iedereen met een @domein-account mag declaraties indienen** aan, dan hoef je leden niet uit te nodigen. Zolang die schakelaar van een domein aan staat, is **Lijst of CSV** er niet. Zie [Inloggen via je vereniging](./inloggen-via-je-vereniging.md) en [Congressus](./congressus.md).
 
 ## Mag boeken
 
