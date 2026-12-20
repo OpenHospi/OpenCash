@@ -124,7 +124,7 @@ for (const mail of ['uitnodiging', 'boekjaar-heropend', 'code', 'aanmelding', 'k
 }
 
 test('the signup code takes six digits and waits before a new code', async ({ page }) => {
-    await page.goto('/_fixtures/aanmelden?stap=2');
+    await page.goto('/_fixtures/aanmelden?stap=4');
     const code = page.getByRole('textbox', { name: 'Code uit de e-mail' });
     await code.pressSequentially('12a3456');
     await expect(code).toHaveValue('123456');
@@ -132,14 +132,32 @@ test('the signup code takes six digits and waits before a new code', async ({ pa
 });
 
 test('a wrong signup code says how many attempts are left', async ({ page }) => {
-    await page.goto('/_fixtures/aanmelden?stap=2&code=fout');
+    await page.goto('/_fixtures/aanmelden?stap=4');
+    const current = await page.evaluate(() => document.querySelector('script[data-page]')?.textContent ?? '');
+    const pageObject = JSON.parse(current) as { props: Record<string, unknown> };
+    // The server answers a wrong code with the code page again, its attempts and the field's error.
+    await page.route('**/aanmelden/code', (route) =>
+        route.fulfill({
+            headers: { 'X-Inertia': 'true', 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ...pageObject,
+                props: {
+                    ...pageObject.props,
+                    code: { attemptsLeft: 2, expired: false, resendIn: 42 },
+                    errors: { code: 'signupCodeWrong|2' },
+                },
+            }),
+        }),
+    );
     const code = page.getByRole('textbox', { name: 'Code uit de e-mail' });
+    await code.pressSequentially('123456');
+    await page.getByRole('button', { name: 'Volgende' }).click();
     await expect(code).toHaveAttribute('aria-invalid', 'true');
     await expect(code).toHaveAccessibleDescription(/Nog 2 pogingen/);
 });
 
 test('the passkey step follows the code step of the signup', async ({ page }) => {
-    await page.goto('/_fixtures/aanmelden?stap=3');
+    await page.goto('/_fixtures/aanmelden?stap=5');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Passkey');
     await expect(page.getByRole('button', { name: 'Passkey aanmaken' })).toBeVisible();
 });
@@ -165,18 +183,19 @@ test('a declaratie opens its page from its row', async ({ page }) => {
 
 test('the signup waits for the recovery codes to be kept', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/_fixtures/aanmelden?stap=4');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Herstelcodes');
-    await expect(page.getByRole('button', { name: 'Volgende' })).toHaveAttribute('aria-disabled', 'true');
+    await page.goto('/_fixtures/aanmelden?stap=6');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bewaar je herstelcodes');
+    const next = page.getByRole('button', { name: 'Verder naar OpenCash' });
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
     await page.getByRole('button', { name: 'Kopiëren' }).click();
     await expect(page.getByRole('status')).toHaveText('Gekopieerd.');
-    await expect(page.getByRole('link', { name: 'Volgende' })).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
+    await expect(next).not.toHaveAttribute('aria-disabled', 'true');
 });
 
 for (const width of [320, 390]) {
     test(`no recovery code wraps at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
-        await page.goto('/_fixtures/aanmelden?stap=4');
+        await page.goto('/_fixtures/aanmelden?stap=6');
         const codes = page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem');
         await expect(codes.first()).toBeVisible();
         for (const code of await codes.all()) {

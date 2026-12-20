@@ -135,15 +135,16 @@ export const screens: Screen[] = [
         slug: `account-${section}`,
         path: `/_fixtures/account/${section}`,
     })),
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map((step) => ({
+    ...[1, 2, 3, 4, 5, 6].map((step) => ({
         slug: `aanmelden-stap-${step}`,
         path: `/_fixtures/aanmelden?stap=${step}`,
     })),
-    ...['fout', 'verlopen', 'geblokkeerd'].map((code) => ({
+    ...['verlopen', 'geblokkeerd'].map((code) => ({
         slug: `aanmelden-code-${code}`,
-        path: `/_fixtures/aanmelden?stap=2&code=${code}`,
+        path: `/_fixtures/aanmelden?stap=4&code=${code}`,
     })),
-    { slug: 'aanmelden-geen-kvk', path: '/_fixtures/aanmelden?stap=5&kvk=geen' },
+    { slug: 'aanmelden-geen-kvk', path: '/_fixtures/aanmelden?stap=2&kvk=geen' },
+    { slug: 'aanmelden-kvk-bezet', path: '/_fixtures/aanmelden?stap=1&kvk=bezet' },
     { slug: 'bestuur-neemt-over', path: '/_fixtures/overnemen' },
     { slug: 'beheer-inloggen', path: '/admin/sign-in' },
     { slug: 'beheer-verenigingen', path: '/_fixtures/beheer' },

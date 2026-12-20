@@ -16,8 +16,9 @@ use crate::mail::{InvitationMail, Reopened, ReopenedMail, SignupCodeMail, TeamKv
 use crate::models::Locale;
 use crate::models::VerenigingKind;
 
-/// Picks the step of the signup (`?stap=2`), a vereniging without KvK number (`?kvk=geen`) and a
-/// refused code (`?code=fout`, `verlopen` or `geblokkeerd`).
+/// Picks the page of the signup (`?stap=1` to `6`), a KvK number in use (`?kvk=bezet`), a
+/// vereniging without KvK number (`?kvk=geen`) and a code that expired or ran out of attempts
+/// (`?code=verlopen` or `geblokkeerd`).
 #[laravel::query]
 pub struct StepQuery {
     #[default = 1]
@@ -28,24 +29,70 @@ pub struct StepQuery {
     code: String,
 }
 
-/// Shows a step of the signup of a new vereniging (docs/ARCHITECTURE.md 4.3).
+/// Shows a page of the signup of a new vereniging (docs/ARCHITECTURE.md 4.3) with the real
+/// signup pages: the KvK number, the vereniging, the account, the code, the passkey and the
+/// recovery codes.
 pub async fn aanmelden(Query(query): Query<StepQuery>) -> laravel::Result<Page> {
-    Ok(inertia::render(
-        "Fixtures/Public/Aanmelden",
-        props! {
-            step => query.stap.clamp(1, 8),
-            "recoveryCodes" => ["K7M2Q9XW4T", "P3R8V6HN2C", "W9D4F7JL5B", "T2X6Z8QM3R", "H5N9C2VK7P", "B8L3W6TD4F", "Q4J7R2XN9M", "F6V3H8PC2W", "M9T5B4LK6X", "C2W8N7QJ3D"],
-            "noKvk" => query.kvk == "geen",
-            roles => ["Voorzitter", "Secretaris", "Penningmeester", "Algemeen bestuurslid"],
-            email => "penningmeester@example.org",
-            code => match query.code.as_str() {
-                "fout" => json!({ "error": "wrong", "attemptsLeft": 2, "resendIn": 42 }),
-                "verlopen" => json!({ "error": "expired", "attemptsLeft": 5, "resendIn": 0 }),
-                "geblokkeerd" => json!({ "error": "blocked", "attemptsLeft": 0, "resendIn": 0 }),
-                _ => json!({ "error": null, "attemptsLeft": 5, "resendIn": 60 }),
+    const EMAIL: &str = "penningmeester@example.org";
+    let page = match query.stap.clamp(1, 6) {
+        1 if query.kvk == "bezet" => inertia::render("Auth/Signup", props! { page => "inUse", step => 1 }),
+        1 => inertia::render(
+            "Auth/Signup",
+            props! { page => "kvk", step => 1, kvk => None::<String> },
+        ),
+        2 => inertia::render(
+            "Auth/Signup",
+            props! {
+                page => "vereniging",
+                step => 2,
+                found => (query.kvk != "geen").then(|| json!({ "number": "12345678", "name": "Studievereniging Voorbeeld", "city": "Utrecht" })),
+                vereniging => None::<()>,
             },
-        },
-    ))
+        ),
+        3 => inertia::render(
+            "Auth/Signup",
+            props! { page => "account", step => 3, account => None::<()>, accepting => true },
+        ),
+        4 => {
+            let (attempts_left, expired, resend_in) = match query.code.as_str() {
+                "verlopen" => (5, true, 0),
+                "geblokkeerd" => (0, false, 0),
+                _ => (5, false, 60),
+            };
+            inertia::render(
+                "Auth/Signup",
+                props! {
+                    page => "code",
+                    step => 3,
+                    email => EMAIL,
+                    code => json!({ "attemptsLeft": attempts_left, "expired": expired, "resendIn": resend_in }),
+                },
+            )
+        }
+        5 => inertia::render(
+            "Auth/Signup",
+            props! {
+                page => "passkey",
+                step => 3,
+                options => json!({ "publicKey": {
+                    "rp": { "name": "OpenCash", "id": "localhost" },
+                    "user": { "id": "ZXhhbXBsZQ", "name": EMAIL, "displayName": "Pen Voorbeeld" },
+                    "challenge": "Y2hhbGxlbmdl",
+                    "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }],
+                    "authenticatorSelection": { "residentKey": "required", "userVerification": "required" },
+                } }),
+            },
+        ),
+        _ => inertia::render(
+            "Auth/RecoveryCodes",
+            props! {
+                codes => ["K7M2Q9XW4T", "P3R8V6HN2C", "W9D4F7JL5B", "T2X6Z8QM3R", "H5N9C2VK7P", "B8L3W6TD4F", "Q4J7R2XN9M", "F6V3H8PC2W", "M9T5B4LK6X", "C2W8N7QJ3D"],
+                vereniging => "Studievereniging Voorbeeld",
+            },
+        ),
+    };
+
+    Ok(page)
 }
 
 /// Shows the first page of a new board's takeover request (docs/ARCHITECTURE.md 4.3).
