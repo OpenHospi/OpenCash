@@ -1169,7 +1169,7 @@ const nl = {
         role: 'Jouw rol in het bestuur',
         yearStart: 'Begin van het boekjaar',
         yearStartHint: 'Kijk in de statuten.',
-        address: 'Rol-adres voor meldingen',
+        address: 'Algemeen e-mailadres van de vereniging',
         accept: 'Ik ben bevoegd de vereniging hierin te vertegenwoordigen en accepteer namens haar de verwerkersovereenkomst en de gebruiksvoorwaarden.',
         lookup: 'Zoeken',
         withoutKvk: 'Verder zonder KvK-nummer',
@@ -1187,7 +1187,7 @@ const nl = {
         btwHint: 'Doet jullie vereniging aangifte omzetbelasting? Kijk het na bij de Belastingdienst.',
         yes: 'Ja',
         no: 'Nee',
-        addressHint: 'Dit adres van het bestuur krijgt de meldingen over bewaren en verwijderen.',
+        addressHint: 'Een adres van de vereniging, zoals bestuur@ of info@, niet van één persoon. Het krijgt de belangrijke meldingen, ook na een bestuurswissel.',
         free: 'Gratis, voor altijd',
         motto: 'Voor studenten, door studenten.',
         points: [
