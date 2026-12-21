@@ -28,6 +28,17 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
     await signInAsPenningmeester(page, testInfo);
     await page.goto('/settings/rekeningschema');
 
+    // The search and the Aan, Uit or Alle filter narrow the list in the browser.
+    const search = page.getByRole('searchbox', { name: 'Rekeningen zoeken' });
+    await search.fill('1120');
+    await expect(page.getByRole('switch', { name: /^1120 .* aan$/ })).toBeVisible();
+    await expect(page.getByRole('switch', { name: /^1100 .* aan$/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Aan', exact: true }).click();
+    await expect(page.getByText('Geen rekening gevonden')).toBeVisible();
+    await page.getByRole('button', { name: 'Alle', exact: true }).click();
+    await expectNoAxeViolations(page);
+    await search.fill('');
+
     // 1120 Depositorekening is off by default; the switch turns it on.
     const deposito = page.getByRole('switch', { name: /^1120 .* aan$/ });
     await expect(deposito).not.toBeChecked();
@@ -59,11 +70,12 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
     await expect(edit).toBeHidden();
     await expect(page.getByRole('row', { name: /4990 Kosten kascommissie/ })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Langer maken' }).click();
+    // The number length sits in the page's own menu.
+    await page.getByRole('button', { name: 'Acties voor Rekeningschema' }).click();
+    await page.getByRole('menuitem', { name: 'Langer maken' }).click();
     const length = page.getByRole('dialog', { name: 'Rekeningnummers langer maken' });
     await length.getByRole('button', { name: 'Langer maken' }).click();
     await expect(length).toBeHidden();
-    await expect(page.getByText('5 cijfers')).toBeVisible();
     await expect(page.getByRole('row', { name: /49900 Kosten kascommissie/ })).toBeVisible();
     await expectNoAxeViolations(page);
 });

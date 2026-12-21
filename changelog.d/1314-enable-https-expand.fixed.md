@@ -1,0 +1,1 @@
+- Turning on https on a server that already has a certificate now adds the new address to it instead of stopping at certbot's question (#1314).

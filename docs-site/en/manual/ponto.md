@@ -7,7 +7,7 @@ With Ponto, OpenCash reads the bank lines itself, without you uploading statemen
 
 ## Connect
 
-1. Open **Settings**, **Integrations** and choose **Connect** at Ponto.
+1. Open **Settings**, **Integrations**, choose the Ponto card and choose **Connect**.
 2. Sign in at Ponto, choose your bank and the accounts, and give consent.
 3. You come back to OpenCash, which reads the accounts at once.
 

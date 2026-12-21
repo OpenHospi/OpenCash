@@ -101,6 +101,42 @@ async fn a_logo_is_kept_as_a_square_webp_without_metadata(app: Application) -> l
     Ok(())
 }
 
+// NOTE: the logo is part of the vereniging's own details (Instellingen, Algemeen); its old page
+// is gone, with no redirect left behind.
+#[laravel::test]
+async fn algemeen_shows_the_newest_logo_and_who_may_replace_it(app: Application) -> laravel::Result<()> {
+    let a = Cast::new(&app, "A").await?;
+    let general = async |user: &app::models::User| {
+        let page = as_user(app.get("/settings/vereniging"), a.id, user).await;
+        let props = serde_json::json!(page.assert_inertia().page().props.clone());
+        (props["logo"].clone(), props["canUpload"].clone())
+    };
+
+    assert_eq!(
+        general(&a.pen).await,
+        (serde_json::Value::Null, serde_json::json!(true))
+    );
+    upload(&app, &a, &a.bestuurslid, png(64, 32), "logo.png")
+        .await
+        .assert_redirect();
+    let id =
+        a.id.scope(async || VerenigingLogo::newest(a.id).await)
+            .await?
+            .expect("a logo")
+            .id;
+    let (logo, can) = general(&a.bestuurslid).await;
+    assert_eq!(
+        logo,
+        serde_json::json!({ "url": format!("{LOGO}/{id}"), "decision": null, "reason": null })
+    );
+    assert_eq!(can, serde_json::json!(true));
+    assert_eq!(general(&a.aspirant).await.1, serde_json::json!(false));
+    let old = as_user(app.get(LOGO), a.id, &a.pen).await;
+    assert!(matches!(old.status().as_u16(), 404 | 405), "{}", old.status());
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn only_the_bestuur_uploads_a_logo(app: Application) -> laravel::Result<()> {
     let a = Cast::new(&app, "A").await?;

@@ -16,7 +16,9 @@ use super::account_name;
 use super::export::{Cell, Format, Table};
 use crate::models::Locale;
 use crate::models::report::{self, BtwFigure, Descriptions};
-use crate::models::{Boekjaren, BtwStatus, LedgerPolicy, User, Vereniging, VerenigingId, today};
+use crate::models::{
+    BoekjaarPolicy, Boekjaren, BtwAangifte, BtwStatus, LedgerPolicy, User, Vereniging, VerenigingId, today,
+};
 use crate::rules::BtwForm;
 
 /// Picks the tijdvak by its first day, the rubriek whose lines show, and the file to export to.
@@ -28,7 +30,8 @@ pub struct BtwQuery {
 }
 
 /// Shows the btw overview of a tijdvak, by default the one that holds today, else the latest, with
-/// the btw-id; a figure with lines behind it opens them. Only a vereniging that is or was btw-plichtig has one.
+/// the btw-id and the tijdvak's aangegeven mark; a figure with lines behind it opens them. Only a
+/// vereniging that is or was btw-plichtig has one.
 // NOTE: the layout comes from the generated BtwForm of the tijdvak.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
@@ -99,6 +102,20 @@ pub async fn show(
         }
         None => None,
     };
+    // The aangifte tijdvak over these dates and its mark; it starts later than the overview when
+    // the btw-plicht began inside it, and is none when the vereniging was not btw-plichtig then.
+    let aangifte = BtwAangifte::tijdvakken(user.vereniging_id, today()?)
+        .await?
+        .into_iter()
+        .find(|tijdvak| tijdvak.starts_on <= to && from <= tijdvak.ends_on)
+        .map(|tijdvak| {
+            json!({
+                "from": tijdvak.starts_on,
+                "mark": tijdvak.aangifte.map(|id| {
+                    json!({ "id": id, "on": tijdvak.aangegeven_on, "elsewhere": tijdvak.elsewhere })
+                }),
+            })
+        });
     let tijdvakken: Vec<Value> = tijdvakken
         .iter()
         .map(|(from, to)| json!({ "from": from, "to": to }))
@@ -113,6 +130,8 @@ pub async fn show(
             total => overview.total()?,
             drill,
             btwId => Vereniging::find_or_fail(user.vereniging_id).await?.decrypt_btw_id().await?,
+            aangifte,
+            canMark => user.can(BoekjaarPolicy::manage, ()).await?,
         },
     )
     .into_response())

@@ -3,7 +3,7 @@
 
 //! The vereniging's settings and the signed-in person's own.
 
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
@@ -41,6 +41,8 @@ pub async fn vereniging(
                     kvkLookedUp => (state == "kvk-opgezocht").then(|| json!({ "number": "90000001", "check": "passed", "name": "Studievereniging Voorbeeld Utrecht", "city": "Utrecht" })),
                     kvkAsked => (state == "kvk-aangevraagd").then(|| json!({ "number": "90000001" })),
                     kvkRejected => (state == "kvk-afgewezen").then(|| json!({ "number": "90000001", "reason": "Het nummer hoort bij een stichting." })),
+                    logo => json!({ "url": "/icon-192.png", "decision": "approved", "reason": null }),
+                    canUpload => bestuur,
                 },
             )
         }
@@ -58,6 +60,15 @@ pub async fn vereniging(
         "recommand" => recommand(&variant),
         "mcp" => mcp(&variant),
         "export" => export(&variant),
+        "declaraties" => inertia::render(
+            "Settings/Declaraties",
+            props! {
+                shell => shell(&variant),
+                canViewUsers => variant.role != "kascommissie",
+                canConfigure => writes(&variant.role),
+                deadlineDays => 90,
+            },
+        ),
         _ => return Err(laravel::abort(404)),
     })
 }
@@ -108,8 +119,7 @@ fn users(variant: &Variant) -> Page {
             people,
             invites,
             me => 1,
-            can => json!({ "change": books, "propose": books || bestuur, "book": books, "configure": books }),
-            hardwareKey => false,
+            can => json!({ "change": books, "propose": books || bestuur, "book": books }),
             startSkipped => false,
             list => invites.contains(&"declaratieIndiener"),
             tooFew => false,
@@ -167,17 +177,13 @@ fn boekjaren(variant: &Variant) -> Page {
     )
 }
 
-/// The real Btw: btw-plichtig since the start, quarterly, the last quarter marked as aangegeven.
+/// The real Btw: btw-plichtig since 1 September 2024, with a btw-id.
 fn btw(variant: &Variant) -> Page {
     inertia::render(
         "Settings/Btw",
         props! {
             shell => shell(variant),
             statuses => [json!({ "ingangsdatum": "2024-09-01", "status": "btw_plichtig" })],
-            tijdvakken => [
-                json!({ "from": "2026-07-01", "to": "2026-09-30", "aangifte": { "id": 1, "on": "2026-10-28", "elsewhere": false } }),
-                json!({ "from": "2026-10-01", "to": "2026-12-31", "aangifte": null }),
-            ],
             switches => json!({ "vpbPlichtig": false, "voorraad": false, "boekverkoop": false }),
             btwId => "NL000099998B57",
             omzetbelastingnummer => Value::Null,
@@ -208,6 +214,43 @@ fn inloggen(variant: &Variant) -> Page {
                 json!({ "id": 2, "domain": "leden.example.org", "verified": false, "recordName": "_opencash.leden.example.org", "recordValue": "opencash-domain-verification=synthetic2", "membersSignIn": false }),
             ],
         ),
+        // The Congressus sign-in without the members' sync (no API key yet).
+        "congressus-zonder-sync" => (
+            json!({ "provider": "congressus", "issuer": "https://www.sv-voorbeeld.example.org", "clientId": "opencash-voorbeeld",
+                "prefillIban": false, "refreshTokens": true, "confirmed": true, "vouchesEmail": false }),
+            json!({ "key": false, "signIn": false, "users": 0 }),
+            Vec::new(),
+        ),
+        // A Microsoft issuer whose verified domain has the switch off, so only invited people sign in.
+        "microsoft-domein-uit" => (
+            json!({ "provider": "microsoft", "issuer": "https://login.microsoftonline.com/00000000-0000-4000-8000-000000000001/v2.0",
+                "clientId": "00000000-0000-4000-8000-000000000002", "prefillIban": false, "refreshTokens": true,
+                "confirmed": true, "vouchesEmail": true }),
+            Value::Null,
+            vec![
+                json!({ "id": 1, "domain": "sv-voorbeeld.example.org", "verified": true, "recordName": "_opencash.sv-voorbeeld.example.org", "recordValue": "opencash-domain-verification=synthetic1", "membersSignIn": false }),
+            ],
+        ),
+        "google" => (
+            json!({ "provider": "google", "issuer": "https://accounts.google.com", "clientId": "opencash-voorbeeld.apps.example.org",
+                "prefillIban": false, "refreshTokens": true, "confirmed": true, "vouchesEmail": true }),
+            Value::Null,
+            Vec::new(),
+        ),
+        "generic-ongetest" => (
+            json!({ "provider": "generic", "issuer": "https://id.sv-voorbeeld.example.org", "clientId": "opencash",
+                "prefillIban": false, "refreshTokens": null, "confirmed": false, "vouchesEmail": null }),
+            Value::Null,
+            Vec::new(),
+        ),
+        "generic" => (
+            json!({ "provider": "generic", "issuer": "https://id.sv-voorbeeld.example.org", "clientId": "opencash",
+                "prefillIban": false, "refreshTokens": true, "confirmed": true, "vouchesEmail": true }),
+            Value::Null,
+            vec![
+                json!({ "id": 1, "domain": "sv-voorbeeld.example.org", "verified": true, "recordName": "_opencash.sv-voorbeeld.example.org", "recordValue": "opencash-domain-verification=synthetic1", "membersSignIn": true }),
+            ],
+        ),
         "ongetest" => (
             json!({ "provider": "google", "issuer": "https://accounts.google.com", "clientId": "opencash-voorbeeld.apps.example.org",
                 "prefillIban": false, "refreshTokens": null, "confirmed": false, "vouchesEmail": null }),
@@ -229,6 +272,8 @@ fn inloggen(variant: &Variant) -> Page {
             canEdit => writes(&variant.role),
             linked,
             test => Value::Null,
+            hardwareKey => false,
+            canRequireHardwareKey => writes(&variant.role),
         },
     )
 }
@@ -537,7 +582,7 @@ fn koppelingen(variant: &Variant) -> Page {
                 card("recommand", "facturen", "redirect", "connected"),
                 card("mcp", "assistenten", "switch", "connected"),
             ]),
-            canEdit => writes(&variant.role),
+
         },
     )
 }
@@ -778,4 +823,24 @@ pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<P
             canEdit => writes(&variant.role),
         },
     ))
+}
+
+/// An untested Google issuer after a test sign-in that the issuer refused: the flash the real
+/// callback sets, then the page.
+pub async fn inloggen_mislukt(inertia: Inertia) -> laravel::Result<Redirect> {
+    inertia.flash("issuer", "refused");
+    Ok(Redirect::to("/_fixtures/instellingen/inloggen?state=ongetest"))
+}
+
+/// The sign-in pages a member sees (`e-mail` first, `methoden` with the vereniging picker), with
+/// the vereniging this browser signed in to last. The passkey challenge is synthetic.
+pub async fn aanmelden_als_lid(Params(page): Params<String>) -> laravel::Result<Page> {
+    let options = json!({ "publicKey": { "challenge": "c3ludGhldGlj", "rpId": "localhost", "allowCredentials": [], "userVerification": "required", "timeout": 60000 } });
+    let last = json!({ "id": 1, "name": "Studievereniging Voorbeeld", "city": "Utrecht", "logo": null });
+    let component = match page.as_str() {
+        "e-mail" => "Auth/SignIn",
+        "methoden" => "Auth/SignInMethods",
+        _ => return Err(laravel::abort(404)),
+    };
+    Ok(inertia::render(component, props! { options => options, last => last }))
 }

@@ -2,23 +2,33 @@
 // SPDX-License-Identifier: MIT
 
 import { router, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
 import { useRef, useState } from 'react';
 
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
-import { SettingsLayout } from '@/components/settings-layout';
-import { useVerenigingSections } from '@/lib/settings-sections';
+import { Hint } from '@/components/hint';
+import { SettingsLayout, SettingsSection } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Hint } from '@/components/hint';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { useForm } from '@/lib/form';
+import { useVerenigingSections } from '@/lib/settings-sections';
 
 type Status = keyof Messages['btw']['statuses'];
 
@@ -28,17 +38,9 @@ interface Switches {
     boekverkoop: boolean;
 }
 
-/** A btw tijdvak, with the date the penningmeester marked it as aangegeven. */
-interface Tijdvak {
-    from: string;
-    to: string;
-    /** The mark; `on` is null for a tijdvak filed elsewhere on an unknown date. */
-    aangifte: { id: number; on: string | null; elsewhere: boolean } | null;
-}
-
 type Props = {
+    /** The btw status per ingangsdatum, the latest first. */
     statuses: { ingangsdatum: string; status: Status }[];
-    tijdvakken: Tijdvak[];
     switches: Switches;
     /** The btw-id, shown once the vereniging is or was an ondernemer for the btw, KOR included. */
     btwId: string | null;
@@ -46,32 +48,30 @@ type Props = {
     omzetbelastingnummer: string | null;
     ondernemer: boolean;
     canEdit: boolean;
-    errors: Partial<
-        Record<'ingangsdatum' | 'status' | 'tijdvak' | 'aangegeven_on' | 'btw_id' | 'omzetbelastingnummer', string>
-    >;
+    errors: Partial<Record<'ingangsdatum' | 'status', string>>;
 };
 
 const btw = '/settings/btw';
 const switchFields = { vpbPlichtig: 'vpb_plichtig', voorraad: 'voorraad', boekverkoop: 'boekverkoop' } as const;
 
-// The settings section Btw en vpb: the btw status per ingangsdatum, the btw-id with what VIES said of
-// it, the omzetbelastingnummer, and the switches that show the vpb, voorraad and boekverkoop accounts.
-// Only the penningmeester changes them.
-export default function Btw({
-    statuses,
-    tijdvakken,
-    switches,
-    btwId,
-    omzetbelastingnummer,
-    ondernemer,
-    canEdit,
-    errors,
-}: Props) {
+// The settings section Btw en vpb: the btw status with its history, the btw-id with what VIES said of
+// it and the omzetbelastingnummer, and the switches that show the vpb, voorraad and boekverkoop
+// accounts. A vereniging that never was an ondernemer for the btw sees its status and the vpb switch
+// only. Only the penningmeester changes them.
+export default function Btw({ statuses, switches, btwId, omzetbelastingnummer, ondernemer, canEdit, errors }: Props) {
     const t = useMessages();
-    const format = useFormat();
-    const form = useRef<HTMLFormElement>(null);
-    const [status, setStatus] = useState<Status>(statuses[0]?.status ?? 'niet_btw_plichtig');
+    const { date } = useFormat();
     const sections = useVerenigingSections();
+    const today = new Date().toISOString().slice(0, 10);
+    const current = statuses
+        .filter((row) => row.ingangsdatum <= today)
+        .reduce<Props['statuses'][number] | undefined>(
+            (latest, row) => (latest && latest.ingangsdatum > row.ingangsdatum ? latest : row),
+            undefined,
+        );
+    const shown = (Object.keys(switchFields) as (keyof Switches)[]).filter(
+        (key) => ondernemer || key === 'vpbPlichtig',
+    );
 
     const saveSwitch = (key: keyof Switches, on: boolean) => {
         const next = { ...switches, [key]: on };
@@ -84,334 +84,210 @@ export default function Btw({
 
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={btw}>
-            <section aria-labelledby="btw-status" className="flex flex-col gap-4">
-                <h3 id="btw-status" className="font-medium">
-                    {t.btw.status}
-                </h3>
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{t.btw.history}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col">{t.btw.ingangsdatum}</TableHead>
-                                <TableHead scope="col">{t.btw.status}</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {statuses.length === 0 ? (
-                                <TableRow>
-                                    <TableCell>{t.btw.fromStart}</TableCell>
-                                    <TableCell>{t.btw.none}</TableCell>
-                                </TableRow>
-                            ) : (
-                                statuses.map((row) => (
-                                    <TableRow key={row.ingangsdatum}>
-                                        <TableCell>{format.date(row.ingangsdatum)}</TableCell>
-                                        <TableCell>{t.btw.statuses[row.status]}</TableCell>
+            <SettingsSection id="btw-status" title={t.btw.status} hint={<Hint text={t.btw.korWhy} />}>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{current ? t.btw.statuses[current.status] : t.btw.none}</CardTitle>
+                        <CardDescription>
+                            {current ? t.btw.since(date(current.ingangsdatum)) : t.btw.fromStart}
+                        </CardDescription>
+                        {canEdit && (
+                            <CardAction>
+                                <StatusDialog errors={errors} />
+                            </CardAction>
+                        )}
+                    </CardHeader>
+                    {statuses.length > 1 && (
+                        <CardContent>
+                            <Table>
+                                <TableCaption className="sr-only">{t.btw.history}</TableCaption>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">{t.btw.ingangsdatum}</TableHead>
+                                        <TableHead scope="col">{t.btw.status}</TableHead>
                                     </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </div>
-                {canEdit && (
-                    <form
-                        ref={form}
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            const date =
-                                form.current?.querySelector<HTMLInputElement>('input[name="ingangsdatum"]')?.value;
-                            router.post(
-                                `${btw}/status`,
-                                { ingangsdatum: date ?? '', status },
-                                { preserveScroll: true },
-                            );
-                        }}
-                    >
-                        <FieldGroup>
-                            <DatePicker
-                                name="ingangsdatum"
-                                label={t.btw.ingangsdatum}
-                                error={errors.ingangsdatum && validationMessage(t, errors.ingangsdatum)}
-                            />
-                            <FieldSet data-invalid={errors.status ? true : undefined}>
-                                <FieldLegend variant="label">{t.btw.status}</FieldLegend>
-                                <RadioGroup value={status} onValueChange={(value) => setStatus(value as Status)}>
-                                    {(Object.keys(t.btw.statuses) as Status[]).map((key) => (
-                                        <Field key={key} orientation="horizontal">
-                                            <RadioGroupItem value={key} id={`btw-${key}`} />
-                                            <div className="flex items-center gap-1">
-                                                <FieldLabel htmlFor={`btw-${key}`} className="font-normal">
-                                                    {t.btw.statuses[key]}
-                                                </FieldLabel>
-                                                {key === 'kor' && <Hint text={t.btw.korWhy} />}
-                                            </div>
-                                        </Field>
+                                </TableHeader>
+                                <TableBody>
+                                    {statuses.map((row) => (
+                                        <TableRow key={row.ingangsdatum}>
+                                            <TableCell className="tabular-nums">{date(row.ingangsdatum)}</TableCell>
+                                            <TableCell>{t.btw.statuses[row.status]}</TableCell>
+                                        </TableRow>
                                     ))}
-                                </RadioGroup>
-                                <FieldError>{errors.status && validationMessage(t, errors.status)}</FieldError>
-                            </FieldSet>
-                            <Button type="submit" className="self-start">
-                                {t.btw.change}
-                            </Button>
-                        </FieldGroup>
-                    </form>
-                )}
-            </section>
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    )}
+                </Card>
+            </SettingsSection>
             {ondernemer && (
-                <>
-                    <Separator />
-                    <ViesAnswer />
-                    <NumberField
-                        name="btw_id"
-                        label={t.btw.btwId}
-                        save={t.btw.btwIdSave}
-                        placeholder="NL123456789B01"
-                        value={btwId}
-                        canEdit={canEdit}
-                        error={errors.btw_id}
-                    />
-                    <NumberField
-                        name="omzetbelastingnummer"
-                        label={t.btw.omzetbelastingnummer}
-                        save={t.btw.omzetbelastingnummerSave}
-                        placeholder="123456782B01"
-                        value={omzetbelastingnummer}
-                        canEdit={canEdit}
-                        error={errors.omzetbelastingnummer}
-                    />
-                </>
+                <SettingsSection id="btw-nummers" title={t.btw.numbers}>
+                    <Numbers btwId={btwId} omzetbelastingnummer={omzetbelastingnummer} canEdit={canEdit} />
+                </SettingsSection>
             )}
-            {tijdvakken.length > 0 && (
-                <>
-                    <Separator />
-                    <Aangiften tijdvakken={tijdvakken} canEdit={canEdit} errors={errors} />
-                </>
-            )}
-            <Separator />
-            <FieldSet>
-                <FieldLegend>{t.btw.switches}</FieldLegend>
-                <FieldGroup>
-                    {(Object.keys(switchFields) as (keyof Switches)[]).map((key) => (
-                        <Field key={key} orientation="horizontal">
-                            <Switch
-                                id={`switch-${key}`}
-                                checked={switches[key]}
-                                disabled={!canEdit}
-                                onCheckedChange={(on) => saveSwitch(key, on)}
-                            />
-                            <div className="flex items-center gap-1">
-                                <FieldLabel htmlFor={`switch-${key}`} className="font-normal">
-                                    {t.btw[key]}
-                                </FieldLabel>
-                                {key === 'vpbPlichtig' && <Hint text={t.btw.vpbWhy} />}
-                            </div>
-                        </Field>
-                    ))}
-                </FieldGroup>
-            </FieldSet>
+            <SettingsSection id="btw-rekeningen" title={t.btw.switches}>
+                <Card className="gap-0 py-0">
+                    <CardContent className="px-0">
+                        {shown.map((key, index) => (
+                            <Field
+                                key={key}
+                                orientation="horizontal"
+                                className={cn('justify-between px-6 py-4', index > 0 && 'border-t')}
+                            >
+                                <div className="flex items-center gap-1">
+                                    <FieldLabel htmlFor={`switch-${key}`} className="font-normal">
+                                        {t.btw[key]}
+                                    </FieldLabel>
+                                    {key === 'vpbPlichtig' && <Hint text={t.btw.vpbWhy} />}
+                                </div>
+                                <Switch
+                                    id={`switch-${key}`}
+                                    checked={switches[key]}
+                                    disabled={!canEdit}
+                                    onCheckedChange={(on) => saveSwitch(key, on)}
+                                />
+                            </Field>
+                        ))}
+                    </CardContent>
+                </Card>
+            </SettingsSection>
         </SettingsLayout>
     );
 }
 
-/** What VIES said of the btw-id just saved: a warning when it does not know it or cannot answer. */
-function ViesAnswer() {
-    const t = useMessages();
-    const answer = usePage().flash.vies;
-    if (answer !== 'invalid' && answer !== 'unreachable') {
-        return null;
-    }
-
-    return (
-        <Alert variant="destructive">
-            <AlertDescription>{t.btw.vies[answer]}</AlertDescription>
-        </Alert>
-    );
-}
-
-/** A tax number the penningmeester enters or removes: the btw-id or the omzetbelastingnummer. */
-function NumberField({
-    name,
-    label,
-    save,
-    placeholder,
-    value: stored,
-    canEdit,
-    error,
-}: {
-    name: 'btw_id' | 'omzetbelastingnummer';
-    label: string;
-    save: string;
-    placeholder: string;
-    value: string | null;
-    canEdit: boolean;
-    error?: string;
-}) {
-    const t = useMessages();
-    const [value, setValue] = useState(stored ?? '');
-    const id = name.replace('_', '-');
-
-    if (!canEdit) {
-        return (
-            <section aria-labelledby={id} className="flex flex-col gap-2">
-                <h3 id={id} className="font-medium">
-                    {label}
-                </h3>
-                <p className="text-sm tabular-nums">{stored ?? '–'}</p>
-            </section>
-        );
-    }
-
-    return (
-        <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-                event.preventDefault();
-                router.put(`${btw}/${id}`, { [name]: value }, { preserveScroll: true });
-            }}
-        >
-            <Field data-invalid={error ? true : undefined} className="max-w-64">
-                <FieldLabel htmlFor={id}>{label}</FieldLabel>
-                <Input
-                    id={id}
-                    value={value}
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder={placeholder}
-                    className="tabular-nums"
-                    aria-invalid={error ? true : undefined}
-                    onChange={(event) => setValue(event.currentTarget.value)}
-                />
-                <FieldError>{error && validationMessage(t, error)}</FieldError>
-            </Field>
-            <Button type="submit" className="self-start">
-                {save}
-            </Button>
-        </form>
-    );
-}
-
-/** The btw tijdvakken, the latest first, each marked as aangegeven or not; only the penningmeester marks them. */
-function Aangiften({
-    tijdvakken,
-    canEdit,
-    errors,
-}: {
-    tijdvakken: Tijdvak[];
-    canEdit: boolean;
-    errors: Props['errors'];
-}) {
-    const t = useMessages();
-    const { date } = useFormat();
-
-    return (
-        <section aria-labelledby="btw-aangiften" className="flex flex-col gap-4">
-            <div className="flex items-center gap-1">
-                <h3 id="btw-aangiften" className="font-medium">
-                    {t.btw.aangiften}
-                </h3>
-                <Hint text={t.btw.aangiftenWhy} />
-            </div>
-            {errors.tijdvak && <p className="text-sm text-destructive">{validationMessage(t, errors.tijdvak)}</p>}
-            <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                    <TableCaption className="sr-only">{t.btw.aangiften}</TableCaption>
-                    <TableHeader className="bg-muted">
-                        <TableRow>
-                            <TableHead scope="col">{t.btw.tijdvak}</TableHead>
-                            <TableHead scope="col" className="hidden sm:table-cell">
-                                {t.btw.aangegevenOn}
-                            </TableHead>
-                            {canEdit && (
-                                <TableHead scope="col">
-                                    <span className="sr-only">{t.common.actions}</span>
-                                </TableHead>
-                            )}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {tijdvakken.map((tijdvak) => {
-                            const label = `${date(tijdvak.from)} – ${date(tijdvak.to)}`;
-                            const aangifte = tijdvak.aangifte;
-                            const on =
-                                aangifte === null
-                                    ? t.btw.notAangegeven
-                                    : aangifte.on === null
-                                      ? t.btw.elsewhereUnknown
-                                      : aangifte.elsewhere
-                                        ? t.btw.elsewhere(date(aangifte.on))
-                                        : date(aangifte.on);
-                            return (
-                                <TableRow key={tijdvak.from}>
-                                    <TableHead scope="row" className="font-normal whitespace-normal tabular-nums">
-                                        {label}
-                                        <span className="block text-xs text-muted-foreground sm:hidden">{on}</span>
-                                    </TableHead>
-                                    <TableCell className="hidden tabular-nums sm:table-cell">{on}</TableCell>
-                                    {canEdit && (
-                                        <TableCell className="text-right">
-                                            {tijdvak.aangifte ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    aria-label={t.btw.unmarkFor(label)}
-                                                    onClick={() =>
-                                                        tijdvak.aangifte &&
-                                                        router.delete(`${btw}/aangiften/${tijdvak.aangifte.id}`, {
-                                                            preserveScroll: true,
-                                                        })
-                                                    }
-                                                >
-                                                    {t.btw.unmark}
-                                                </Button>
-                                            ) : (
-                                                <MarkDialog tijdvak={tijdvak} label={label} errors={errors} />
-                                            )}
-                                        </TableCell>
-                                    )}
-                                </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
-            </div>
-        </section>
-    );
-}
-
-/** Asks the date of the aangifte and marks the tijdvak as aangegeven. */
-function MarkDialog({ tijdvak, label, errors }: { tijdvak: Tijdvak; label: string; errors: Props['errors'] }) {
+/** Records a btw status from an ingangsdatum on, in a dialog; nothing is picked beforehand. */
+function StatusDialog({ errors }: { errors: Props['errors'] }) {
     const t = useMessages();
     const fields = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
+    const [status, setStatus] = useState<Status | null>(null);
 
     return (
         <FormDialog
             open={open}
-            onOpenChange={setOpen}
-            trigger={
-                <Button variant="outline" size="sm" aria-label={t.btw.markFor(label)}>
-                    {t.btw.markShort}
-                </Button>
-            }
-            title={t.btw.markFor(label)}
-            submit={t.btw.mark}
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (next) setStatus(null);
+            }}
+            trigger={<Button variant="outline">{t.btw.changeShort}</Button>}
+            title={t.btw.status}
+            submit={t.btw.change}
             onSubmit={() => {
-                const on = fields.current?.querySelector<HTMLInputElement>('input[name="aangegeven_on"]')?.value;
+                const on = fields.current?.querySelector<HTMLInputElement>('input[name="ingangsdatum"]')?.value;
                 router.post(
-                    `${btw}/aangiften`,
-                    { tijdvak: tijdvak.from, aangegeven_on: on ?? '' },
+                    `${btw}/status`,
+                    { ingangsdatum: on ?? '', status: status ?? '' },
                     { preserveScroll: true, onSuccess: () => setOpen(false) },
                 );
             }}
         >
-            <div ref={fields}>
+            <div ref={fields} className="flex flex-col gap-6">
                 <DatePicker
-                    name="aangegeven_on"
-                    label={t.btw.aangegevenOn}
-                    error={errors.aangegeven_on && validationMessage(t, errors.aangegeven_on)}
+                    name="ingangsdatum"
+                    label={t.btw.ingangsdatum}
+                    error={errors.ingangsdatum && validationMessage(t, errors.ingangsdatum)}
                 />
+                <FieldSet data-invalid={errors.status ? true : undefined}>
+                    <FieldLegend variant="label">{t.btw.status}</FieldLegend>
+                    <RadioGroup value={status} onValueChange={(value) => setStatus(value as Status)}>
+                        {(Object.keys(t.btw.statuses) as Status[]).map((key) => (
+                            <Field key={key} orientation="horizontal">
+                                <RadioGroupItem value={key} id={`btw-${key}`} />
+                                <FieldLabel htmlFor={`btw-${key}`} className="font-normal">
+                                    {t.btw.statuses[key]}
+                                </FieldLabel>
+                            </Field>
+                        ))}
+                    </RadioGroup>
+                    <FieldError>{errors.status && validationMessage(t, errors.status)}</FieldError>
+                </FieldSet>
             </div>
         </FormDialog>
+    );
+}
+
+/** The btw-id and the omzetbelastingnummer in one form; an empty field removes the number. */
+function Numbers({
+    btwId,
+    omzetbelastingnummer,
+    canEdit,
+}: {
+    btwId: string | null;
+    omzetbelastingnummer: string | null;
+    canEdit: boolean;
+}) {
+    const t = useMessages();
+    const vies = usePage().flash.vies;
+    const form = useForm({ btw_id: btwId ?? '', omzetbelastingnummer: omzetbelastingnummer ?? '' });
+    const error = (field: 'btw_id' | 'omzetbelastingnummer') =>
+        form.errors[field] && validationMessage(t, form.errors[field]);
+    const fields = [
+        { name: 'btw_id', id: 'btw-id', label: t.btw.btwId },
+        { name: 'omzetbelastingnummer', id: 'omzetbelastingnummer', label: t.btw.omzetbelastingnummer },
+    ] as const;
+
+    if (!canEdit) {
+        return (
+            <Card>
+                <CardContent>
+                    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]">
+                        {fields.map((field) => (
+                            <div key={field.name} className="contents">
+                                <dt className="text-muted-foreground">{field.label}</dt>
+                                <dd className="tabular-nums">
+                                    {(field.name === 'btw_id' ? btwId : omzetbelastingnummer) ?? '–'}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </CardContent>
+            </Card>
+        );
+    }
+
+    return (
+        <Card>
+            <form
+                className="contents"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.transform((data) => ({
+                        btw_id: data.btw_id.trim() || null,
+                        omzetbelastingnummer: data.omzetbelastingnummer.trim() || null,
+                    }));
+                    form.put(`${btw}/nummers`, { preserveScroll: true, onSuccess: () => form.setDefaults() });
+                }}
+            >
+                <CardContent className="flex flex-col gap-6">
+                    {(vies === 'invalid' || vies === 'unreachable') && (
+                        <Alert variant="destructive">
+                            <AlertDescription>{t.btw.vies[vies]}</AlertDescription>
+                        </Alert>
+                    )}
+                    <FieldGroup>
+                        {fields.map((field) => (
+                            <Field key={field.name} data-invalid={form.errors[field.name] ? true : undefined}>
+                                <FieldLabel htmlFor={field.id}>{field.label}</FieldLabel>
+                                <Input
+                                    id={field.id}
+                                    value={form.data[field.name]}
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    className="max-w-64 tabular-nums"
+                                    aria-invalid={form.errors[field.name] ? true : undefined}
+                                    onChange={(event) => form.setData(field.name, event.currentTarget.value)}
+                                />
+                                <FieldError>{error(field.name)}</FieldError>
+                            </Field>
+                        ))}
+                    </FieldGroup>
+                </CardContent>
+                <CardFooter className="justify-end border-t">
+                    <Button type="submit" disabled={!form.isDirty || form.processing}>
+                        {t.common.save}
+                    </Button>
+                </CardFooter>
+            </form>
+        </Card>
     );
 }

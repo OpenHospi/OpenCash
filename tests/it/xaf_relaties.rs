@@ -226,7 +226,7 @@ async fn only_the_relaties_with_an_open_saldo_on_the_switch_date_come_over(app: 
         .await?;
 
     let page = get(&app, &format!("/relaties/{d001}"), a, &bestuur).await;
-    let lines = prop(&page, "lines");
+    let lines = prop(&page, "rows");
     assert_eq!(lines.as_array().map(Vec::len), Some(2), "{lines}");
     assert_eq!(lines[0]["cents"], 10_000);
     assert_eq!(lines[1]["entry"], Value::Null);

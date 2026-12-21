@@ -15,7 +15,7 @@ import { useId, useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
 import { Hint } from '@/components/hint';
-import { SettingsLayout } from '@/components/settings-layout';
+import { SettingsLayout, SettingsSection } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     AlertDialog,
@@ -30,8 +30,24 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import {
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldError,
+    FieldGroup,
+    FieldLabel,
+    FieldTitle,
+} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
@@ -83,6 +99,10 @@ interface Props {
     linked: boolean;
     /** The challenge of the fresh passkey sign-in a test asks before it links the user's account. */
     test: RequestOptions | null;
+    /** Whether every role must sign in with a passkey that cannot be backed up. */
+    hardwareKey: boolean;
+    /** Only the penningmeester sets the hardware-key requirement. */
+    canRequireHardwareKey: boolean;
 }
 
 const SETTINGS = '/settings/sign-in';
@@ -92,8 +112,19 @@ const MODELS: Model[] = ['passkey', 'congressus', 'microsoft', 'google', 'generi
 // The settings section Inloggen (docs/ARCHITECTURE.md 4.4): first how members sign in, then only the
 // steps of that choice. A Congressus issuer admits the synced members; a generic one admits through
 // a verified domain's switch, so only it has domains. The client secret never reaches the page.
-export default function Inloggen({ issuer, members, domains, redirectUri, canEdit, linked, test }: Props) {
+export default function Inloggen({
+    issuer,
+    members,
+    domains,
+    redirectUri,
+    canEdit,
+    linked,
+    test,
+    hardwareKey,
+    canRequireHardwareKey,
+}: Props) {
     const t = useMessages();
+    const l = t.inloggen;
     const sections = useVerenigingSections();
     const [model, setModel] = useState<Model>(issuer?.provider ?? 'passkey');
     const [editing, setEditing] = useState(false);
@@ -101,25 +132,73 @@ export default function Inloggen({ issuer, members, domains, redirectUri, canEdi
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
             {issuer ? (
-                <Overview issuer={issuer} members={members} domains={domains} />
+                <SettingsSection id="inlogdienst" title={l.issuerSection}>
+                    <Overview issuer={issuer} members={members} domains={domains}>
+                        {canEdit && !editing && (
+                            <Actions issuer={issuer} linked={linked} test={test} onChange={() => setEditing(true)} />
+                        )}
+                    </Overview>
+                </SettingsSection>
             ) : canEdit ? (
-                <Choice model={model} onChange={setModel} />
+                <SettingsSection id="model" title={l.model}>
+                    <Choice model={model} onChange={setModel} />
+                </SettingsSection>
             ) : (
-                <p className="text-sm text-muted-foreground">{t.inloggen.none}</p>
-            )}
-            {canEdit && issuer && !editing && (
-                <Actions issuer={issuer} linked={linked} test={test} onChange={() => setEditing(true)} />
+                <p className="text-sm text-muted-foreground">{l.none}</p>
             )}
             {canEdit && model !== 'passkey' && (!issuer || editing) && (
-                <Connect
-                    key={model}
-                    provider={issuer?.provider ?? (model as Provider)}
-                    issuer={issuer}
-                    redirectUri={redirectUri}
-                />
+                <SettingsSection
+                    id="koppelen"
+                    title={l.connect}
+                    line={
+                        <a
+                            href={MANUAL}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 underline underline-offset-4"
+                        >
+                            {l.manual}
+                            <ExternalLinkIcon aria-hidden className="size-3.5" />
+                        </a>
+                    }
+                >
+                    <Connect
+                        key={model}
+                        provider={issuer?.provider ?? (model as Provider)}
+                        issuer={issuer}
+                        redirectUri={redirectUri}
+                    />
+                </SettingsSection>
             )}
-            {issuer?.provider === 'congressus' && <IbanPrefill on={issuer.prefillIban} canEdit={canEdit} />}
-            {issuer && issuer.provider !== 'congressus' && <Domains domains={domains} canEdit={canEdit} />}
+            {issuer?.provider === 'congressus' && (
+                <SettingsSection id="iban" title={l.prefillIban} hint={<Hint text={l.prefillIbanHint} />}>
+                    <IbanPrefill on={issuer.prefillIban} canEdit={canEdit} />
+                </SettingsSection>
+            )}
+            {issuer && issuer.provider !== 'congressus' && (
+                <SettingsSection id="domeinen" title={l.domains} hint={<Hint text={l.domainHint} />}>
+                    <Domains domains={domains} canEdit={canEdit} />
+                </SettingsSection>
+            )}
+            <SettingsSection id="hardwaresleutel" title={l.hardwareKey} hint={<Hint text={l.hardwareKeyWhy} />}>
+                <Card>
+                    <CardContent>
+                        <Field orientation="horizontal" className="justify-between">
+                            <FieldLabel htmlFor="hardware-key" className="font-normal">
+                                {l.hardwareKeyRequired}
+                            </FieldLabel>
+                            <Switch
+                                id="hardware-key"
+                                checked={hardwareKey}
+                                disabled={!canRequireHardwareKey}
+                                onCheckedChange={(on) =>
+                                    router.put(`${SETTINGS}/hardware-key`, { on }, { preserveScroll: true })
+                                }
+                            />
+                        </Field>
+                    </CardContent>
+                </Card>
+            </SettingsSection>
         </SettingsLayout>
     );
 }
@@ -129,34 +208,40 @@ function Choice({ model, onChange }: { model: Model; onChange: (model: Model) =>
     const id = useId();
 
     return (
-        <section aria-labelledby={id} className="flex flex-col gap-3">
-            <h3 id={id} className="font-medium">
-                {l.model}
-            </h3>
-            <RadioGroup
-                aria-labelledby={id}
-                value={model}
-                onValueChange={(value) => onChange(value as Model)}
-                className="grid gap-2 sm:grid-cols-2"
-            >
-                {MODELS.map((option) => (
-                    <FieldLabel key={option} htmlFor={`${id}-${option}`}>
-                        <Field orientation="horizontal">
-                            <FieldContent>
-                                <FieldTitle>{l.models[option].title}</FieldTitle>
-                                <p className="text-sm text-muted-foreground">{l.models[option].note}</p>
-                            </FieldContent>
-                            <RadioGroupItem value={option} id={`${id}-${option}`} />
-                        </Field>
-                    </FieldLabel>
-                ))}
-            </RadioGroup>
-        </section>
+        <RadioGroup
+            aria-labelledby="model"
+            value={model}
+            onValueChange={(value) => onChange(value as Model)}
+            className="grid gap-2 sm:grid-cols-2"
+        >
+            {MODELS.map((option) => (
+                <FieldLabel key={option} htmlFor={`${id}-${option}`}>
+                    <Field orientation="horizontal">
+                        <FieldContent>
+                            <FieldTitle>{l.models[option].title}</FieldTitle>
+                            <p className="text-sm text-muted-foreground">{l.models[option].note}</p>
+                        </FieldContent>
+                        <RadioGroupItem value={option} id={`${id}-${option}`} />
+                    </Field>
+                </FieldLabel>
+            ))}
+        </RadioGroup>
     );
 }
 
 // The state at a glance: which issuer, whether a sign-in through it worked, and who signs in how.
-function Overview({ issuer, members, domains }: { issuer: Issuer; members: Members | null; domains: Domain[] }) {
+function Overview({
+    issuer,
+    members,
+    domains,
+    children,
+}: {
+    issuer: Issuer;
+    members: Members | null;
+    domains: Domain[];
+    /** The actions on the issuer, under its state. */
+    children?: React.ReactNode;
+}) {
     const l = useMessages().inloggen;
     const name = l.providers[issuer.provider];
     const open = domains.filter((domain) => domain.verified && domain.membersSignIn);
@@ -241,6 +326,7 @@ function Overview({ issuer, members, domains }: { issuer: Issuer; members: Membe
                     </Item>
                 </ItemGroup>
             </CardContent>
+            {children && <CardFooter className="border-t">{children}</CardFooter>}
         </Card>
     );
 }
@@ -284,7 +370,7 @@ function Actions({
     const flash = page.flash.issuer;
 
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex w-full flex-col gap-3">
             {page.flash.issuerLinked === true && (
                 <Alert>
                     <CheckIcon />
@@ -292,9 +378,12 @@ function Actions({
                 </Alert>
             )}
             {(flash !== undefined || tester.cancelled) && (
-                <p role="alert" className="text-sm text-destructive">
-                    {flash === 'other_account' ? t.signIn.issuer.other_account : t.signIn.issuer.refused}
-                </p>
+                <Alert variant="destructive">
+                    <TriangleAlertIcon />
+                    <AlertDescription>
+                        {flash === 'other_account' ? t.signIn.issuer.other_account : t.signIn.issuer.refused}
+                    </AlertDescription>
+                </Alert>
             )}
             <div className="flex flex-wrap gap-2">
                 {tester.available && (
@@ -355,91 +444,81 @@ function Connect({
     );
 
     return (
-        <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
-            <div className="flex items-center gap-1">
-                <h3 id={`${id}-title`} className="font-medium">
-                    {l.connect}
-                </h3>
-                <a
-                    href={MANUAL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={buttonVariants({ variant: 'link', size: 'sm' })}
+        <Card>
+            <CardContent>
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        form.put(`${SETTINGS}/issuer`, {
+                            preserveScroll: true,
+                            onSuccess: () => form.reset('client_secret'),
+                        });
+                    }}
                 >
-                    {l.manual}
-                    <ExternalLinkIcon data-icon="inline-end" />
-                </a>
-            </div>
-            <form
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    form.put(`${SETTINGS}/issuer`, {
-                        preserveScroll: true,
-                        onSuccess: () => form.reset('client_secret'),
-                    });
-                }}
-            >
-                <ol className="flex flex-col gap-5">
-                    <Step n={1} title={l.stepApp[provider]}>
-                        <Field>
-                            <div className="flex items-center gap-1">
-                                <FieldLabel htmlFor={`${id}-redirect`}>{l.redirectUri}</FieldLabel>
-                                <Hint text={l.redirectUriHint} />
-                            </div>
-                            <InputGroup>
-                                <InputGroupInput
-                                    id={`${id}-redirect`}
-                                    readOnly
-                                    className="font-mono"
-                                    value={redirectUri}
-                                />
-                                <InputGroupAddon align="inline-end">
-                                    <InputGroupButton
-                                        aria-label={l.copy}
-                                        size="icon-xs"
-                                        onClick={() =>
-                                            void navigator.clipboard.writeText(redirectUri).then(() => setCopied(true))
-                                        }
-                                    >
-                                        {copied ? <CheckIcon /> : <CopyIcon />}
-                                    </InputGroupButton>
-                                </InputGroupAddon>
-                            </InputGroup>
-                        </Field>
-                        {provider === 'congressus' && (
-                            <p className="text-sm text-muted-foreground">{l.congressusRefresh}</p>
-                        )}
-                    </Step>
-                    <Step n={2} title={l.stepDetails}>
-                        <FieldGroup>
-                            {provider !== 'google' &&
-                                field('address', l.address[provider], {
-                                    required: true,
-                                    inputMode: provider === 'microsoft' ? 'text' : 'url',
-                                    placeholder:
-                                        provider === 'congressus'
-                                            ? 'www.vereniging.nl'
-                                            : provider === 'microsoft'
-                                              ? 'vereniging.nl'
-                                              : 'https://login.vereniging.nl',
+                    <ol className="flex flex-col gap-5">
+                        <Step n={1} title={l.stepApp[provider]}>
+                            <Field>
+                                <div className="flex items-center gap-1">
+                                    <FieldLabel htmlFor={`${id}-redirect`}>{l.redirectUri}</FieldLabel>
+                                    <Hint text={l.redirectUriHint} />
+                                </div>
+                                <InputGroup>
+                                    <InputGroupInput
+                                        id={`${id}-redirect`}
+                                        readOnly
+                                        className="font-mono"
+                                        value={redirectUri}
+                                    />
+                                    <InputGroupAddon align="inline-end">
+                                        <InputGroupButton
+                                            aria-label={l.copy}
+                                            size="icon-xs"
+                                            onClick={() =>
+                                                void navigator.clipboard
+                                                    .writeText(redirectUri)
+                                                    .then(() => setCopied(true))
+                                            }
+                                        >
+                                            {copied ? <CheckIcon /> : <CopyIcon />}
+                                        </InputGroupButton>
+                                    </InputGroupAddon>
+                                </InputGroup>
+                            </Field>
+                            {provider === 'congressus' && (
+                                <p className="text-sm text-muted-foreground">{l.congressusRefresh}</p>
+                            )}
+                        </Step>
+                        <Step n={2} title={l.stepDetails}>
+                            <FieldGroup>
+                                {provider !== 'google' &&
+                                    field('address', l.address[provider], {
+                                        required: true,
+                                        inputMode: provider === 'microsoft' ? 'text' : 'url',
+                                        placeholder:
+                                            provider === 'congressus'
+                                                ? 'www.vereniging.nl'
+                                                : provider === 'microsoft'
+                                                  ? 'vereniging.nl'
+                                                  : 'https://login.vereniging.nl',
+                                    })}
+                                {field('client_id', l.clientId, { required: true })}
+                                {field('client_secret', l.clientSecret, {
+                                    type: 'password',
+                                    required: issuer === null,
+                                    autoComplete: 'new-password',
+                                    placeholder: issuer ? l.secretStored : undefined,
                                 })}
-                            {field('client_id', l.clientId, { required: true })}
-                            {field('client_secret', l.clientSecret, {
-                                type: 'password',
-                                required: issuer === null,
-                                autoComplete: 'new-password',
-                                placeholder: issuer ? l.secretStored : undefined,
-                            })}
-                        </FieldGroup>
-                    </Step>
-                    <Step n={3} title={l.stepTest}>
-                        <Button type="submit" className="self-start" disabled={form.processing}>
-                            {l.save}
-                        </Button>
-                    </Step>
-                </ol>
-            </form>
-        </section>
+                            </FieldGroup>
+                        </Step>
+                        <Step n={3} title={l.stepTest}>
+                            <Button type="submit" className="self-start" disabled={form.processing}>
+                                {l.save}
+                            </Button>
+                        </Step>
+                    </ol>
+                </form>
+            </CardContent>
+        </Card>
     );
 }
 
@@ -467,26 +546,26 @@ function IbanPrefill({ on, canEdit }: { on: boolean; canEdit: boolean }) {
     const id = useId();
 
     return (
-        <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-3">
-                <Switch
-                    checked={on}
-                    disabled={!canEdit}
-                    aria-labelledby={id}
-                    aria-describedby={`${id}-step`}
-                    onCheckedChange={(checked) =>
-                        router.put(`${SETTINGS}/iban-prefill`, { on: checked }, { preserveScroll: true })
-                    }
-                />
-                <h3 id={id} className="font-medium">
-                    {l.prefillIban}
-                </h3>
-                <Hint text={l.prefillIbanHint} />
-            </div>
-            <p id={`${id}-step`} className="text-sm text-muted-foreground">
-                {l.prefillIbanStep}
-            </p>
-        </div>
+        <Card>
+            <CardContent>
+                <Field orientation="horizontal" className="justify-between">
+                    <FieldContent>
+                        <FieldLabel htmlFor={id} className="font-normal">
+                            {l.prefillIbanOn}
+                        </FieldLabel>
+                        <FieldDescription>{l.prefillIbanStep}</FieldDescription>
+                    </FieldContent>
+                    <Switch
+                        id={id}
+                        checked={on}
+                        disabled={!canEdit}
+                        onCheckedChange={(checked) =>
+                            router.put(`${SETTINGS}/iban-prefill`, { on: checked }, { preserveScroll: true })
+                        }
+                    />
+                </Field>
+            </CardContent>
+        </Card>
     );
 }
 
@@ -519,18 +598,11 @@ function Disconnect() {
 function Domains({ domains, canEdit }: { domains: Domain[]; canEdit: boolean }) {
     const t = useMessages();
     const l = t.inloggen;
-    const id = useId();
     const [checking, setChecking] = useState<number | null>(null);
     const [failed, setFailed] = useState<Record<number, string>>({});
 
     return (
-        <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
-            <div className="flex items-center gap-1">
-                <h3 id={`${id}-title`} className="font-medium">
-                    {l.domains}
-                </h3>
-                <Hint text={l.domainHint} />
-            </div>
+        <div className="flex flex-col gap-3">
             {domains.length > 0 && (
                 <ItemGroup className="gap-2">
                     {domains.map((domain) => (
@@ -600,7 +672,7 @@ function Domains({ domains, canEdit }: { domains: Domain[]; canEdit: boolean }) 
                 </ItemGroup>
             )}
             {canEdit && <AddDomain />}
-        </section>
+        </div>
     );
 }
 

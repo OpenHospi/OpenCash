@@ -3,7 +3,7 @@
 
 # Association details
 
-Choose **Settings**, **Association**. You see the name of the association, the general e-mail address of the association and the KvK number.
+Choose **Settings**, **General**. You see the name of the association, the general e-mail address of the association, the KvK number and the logo.
 
 ![The association's details in the settings](/screenshots/en/vereniging.webp)
 
@@ -29,4 +29,4 @@ If your association signed up without a KvK number, the treasurer and every boar
 
 You cannot request a number the KVK does not know, or one another administration in OpenCash already has. If none of you has access to that administration any more, request a [takeover](https://app.opencash.nl/overname).
 
-If the team rejects the request, you see the reason under **Settings**, **Association** and you request another number. A [certified KvK extract](./signing-up.md#approved-sooner-with-a-kvk-extract) of the requested number moves the request to the front of the queue; upload it through the card on the overview.
+If the team rejects the request, you see the reason under **Settings**, **General** and you request another number. A [certified KvK extract](./signing-up.md#approved-sooner-with-a-kvk-extract) of the requested number moves the request to the front of the queue; upload it through the card on the overview.

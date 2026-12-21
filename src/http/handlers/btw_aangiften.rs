@@ -7,7 +7,6 @@ use laravel::auth::Authenticated;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
-use crate::http::handlers::fiscal_status;
 use crate::models::{BoekjaarPolicy, BtwAangifte, BtwAangifteId, User};
 
 #[laravel::input]
@@ -27,7 +26,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     BtwAangifte::mark(&actor, input.tijdvak, input.aangegeven_on).await?;
 
-    Ok(redirect!(fiscal_status::show))
+    Ok(Redirect::back())
 }
 
 /// Takes the mark off a tijdvak.
@@ -37,5 +36,5 @@ pub async fn destroy(
 ) -> laravel::Result<Redirect> {
     BtwAangifte::unmark(&actor, aangifte).await?;
 
-    Ok(redirect!(fiscal_status::show))
+    Ok(Redirect::back())
 }

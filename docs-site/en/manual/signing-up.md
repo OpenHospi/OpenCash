@@ -43,4 +43,4 @@ Every current role holder gets an e-mail and has 14 days to choose **Object** in
 
 ## Logo
 
-A board member uploads the logo under **Settings**, **Logo**: a PNG, JPEG or WebP of at most 2 MB. Your members see it at once. In the list of associations on the sign-in screen it shows only once the OpenCash team has approved it.
+A board member chooses the logo under **Settings**, **General**, **Logo**: a PNG, JPEG or WebP of at most 2 MB. OpenCash uploads it at once. Your members see it at once. In the list of associations on the sign-in screen it shows only once the OpenCash team has approved it.

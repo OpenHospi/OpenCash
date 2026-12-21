@@ -871,10 +871,10 @@ async fn the_penningmeester_sets_the_threshold_and_the_warnings_follow_it(app: A
         })
         .await?;
     let set = |user: &User, vereniging: VerenigingId, percent: i64| {
-        app.put("/settings/begroting/drempel")
+        app.put("/settings/begroting/waarschuwingen")
             .acting_as(user)
             .with_session(session(vereniging))
-            .json(json!({ "percent": percent }))
+            .json(json!({ "percent": percent, "cents": null }))
     };
     let algemeen = books.algemeen.to_string();
     let room = |response: &TestResponse| prop(response, &format!("budgets.{algemeen}"));
@@ -970,5 +970,43 @@ async fn the_approval_of_a_declaratie_gets_the_budget_room_of_its_boekjaar(app: 
         prop(&shown, "review.assessment.tarieven"),
         json!({ "hoog": 21, "laag": 9 })
     );
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5: the threshold and the buffer floor share one form under
+// Instellingen, Begroting; a value that did not change leaves no audit record.
+#[laravel::test]
+async fn one_save_sets_both_warnings_and_an_unchanged_one_is_left_alone(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let save = |percent: i64, cents: Value| {
+        app.put("/settings/begroting/waarschuwingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(json!({ "percent": percent, "cents": cents }))
+    };
+    let audited = |action: AuditAction| {
+        a.scope(async move || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(action))
+                .count()
+                .await
+        })
+    };
+
+    save(90, json!(50_000)).await.assert_redirect();
+    let page = get(&app, "/settings/begroting", a, &pen).await;
+    assert_eq!(
+        (prop(&page, "warningPercent"), prop(&page, "bufferFloor")),
+        (json!(90), json!(50_000))
+    );
+    save(90, json!(60_000)).await.assert_redirect();
+    assert_eq!(audited(AuditAction::BudgetWarningSet).await?, 1);
+    assert_eq!(audited(AuditAction::BufferFloorSet).await?, 2);
+
+    // No floor clears it.
+    save(90, Value::Null).await.assert_redirect();
+    let page = get(&app, "/settings/begroting", a, &pen).await;
+    assert_eq!(prop(&page, "bufferFloor"), Value::Null);
+
     Ok(())
 }
