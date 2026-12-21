@@ -11,7 +11,7 @@ A document is a PDF or a photo (JPEG, PNG, WebP or HEIC) of at most 10 MB. You u
 
 ## Upload now, book later
 
-<video controls preload="metadata" width="1440" height="900" aria-label="Video: upload an invoice and book it from the document">
+<video controls preload="metadata" width="720" height="450" aria-label="Video: upload an invoice and book it from the document">
   <source src="/videos/en/boeken-vanuit-document.webm" type="video/webm">
   <track kind="captions" src="/videos/en/boeken-vanuit-document.vtt" srclang="en" label="English" default>
 </video>

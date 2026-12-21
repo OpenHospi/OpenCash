@@ -21,7 +21,7 @@ Dien je een declaratie in na de termijn van je vereniging, of voor een uitgave i
 
 ## Beoordelen
 
-<video controls preload="metadata" width="1440" height="900" aria-label="Video: een declaratie goedkeuren, boeken en uitbetalen">
+<video controls preload="metadata" width="720" height="450" aria-label="Video: een declaratie goedkeuren, boeken en uitbetalen">
   <source src="/videos/nl/declaratie-beoordelen.webm" type="video/webm">
   <track kind="captions" src="/videos/nl/declaratie-beoordelen.vtt" srclang="nl" label="Nederlands" default>
 </video>

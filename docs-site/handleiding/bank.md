@@ -33,7 +33,7 @@ bunq en Qonto worden niet ondersteund: zij publiceren geen beschrijving van hun 
 
 ## Een afschrift downloaden en uploaden
 
-<video controls preload="metadata" width="1440" height="900" aria-label="Video: een afschrift uploaden en de bankregels boeken">
+<video controls preload="metadata" width="720" height="450" aria-label="Video: een afschrift uploaden en de bankregels boeken">
   <source src="/videos/nl/afschrift-verwerken.webm" type="video/webm">
   <track kind="captions" src="/videos/nl/afschrift-verwerken.vtt" srclang="nl" label="Nederlands" default>
 </video>
