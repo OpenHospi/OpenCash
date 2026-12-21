@@ -38,7 +38,7 @@ test('the overview shows the figures, the commissies and the last entries the se
     await clickThrough(page.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
 
-    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     await expect(page.locator('header').getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Saldo bank en kas openen' })).toHaveAttribute(
@@ -94,7 +94,7 @@ test('each role reads the overview it may: the kascommissie its own view, and on
             await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
             await clickThrough(page.getByRole('button', { name: 'Boeken' }));
             await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
-            await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+            await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
             await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toBeVisible();
         } else if (role === 'kascommissie') {
             await expect(page.getByRole('heading', { level: 2, name: 'Saldibalans' })).toBeVisible();

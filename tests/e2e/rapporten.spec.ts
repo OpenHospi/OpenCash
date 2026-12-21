@@ -67,7 +67,7 @@ test('the receivable card opens the saldibalans of the debiteuren', async ({ pag
     await clickThrough(page.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Overzicht' }).click();
+    await page.getByRole('link', { name: 'Overzicht', exact: true }).click();
     await clickThrough(page.getByRole('link', { name: 'Te ontvangen openen' }));
     await expect(page).toHaveURL(/saldibalans\?boekjaar=\d+&rekeningen=debiteuren$/);
     await expect(page.getByRole('link', { name: /Rekening 1200 Debiteuren openen/ })).toBeVisible();
