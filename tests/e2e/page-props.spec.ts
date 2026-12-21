@@ -17,7 +17,6 @@ type Seen = { url: string; component: string; props: Record<string, unknown> };
 // page does not know reaches the page silently. TypeScript's excess property check on an object
 // literal finds it: every page's props become a literal that must satisfy the page's own type.
 // Each role walks in a test of its own, so the walks run on several workers and shards.
-test.describe.configure({ mode: 'parallel' });
 
 test('every guest page receives only the props its TypeScript type declares', async ({ request }, testInfo) => {
     test.skip(testInfo.project.name !== 'light', 'the props are the same in every colour scheme');
