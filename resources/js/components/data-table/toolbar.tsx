@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { SearchIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { DataTableFacetedFilter } from '@/components/data-table/faceted-filter';
 import type { FacetFilter, TableChange, TableState } from '@/components/data-table/state';
@@ -18,13 +18,15 @@ interface Props {
     search: { placeholder: string; label: string };
     narrowed: boolean;
     onChange: (change: TableChange) => void;
+    onReset: (change: TableChange) => void;
+    controls?: ReactNode;
 }
 
 const DEBOUNCE_MS = 300;
 
 // The toolbar of shadcn/ui's Tasks example: the search, a faceted filter per facet and the reset.
 /** The search, the faceted filters and "Wis filters" above a data table. */
-export function DataTableToolbar({ state, filters, search, narrowed, onChange }: Props) {
+export function DataTableToolbar({ state, filters, search, narrowed, onChange, onReset, controls }: Props) {
     const t = useMessages().table;
     const [typed, setTyped] = useState(state.query.zoek ?? '');
     const asked = useRef(state.query.zoek ?? '');
@@ -61,6 +63,7 @@ export function DataTableToolbar({ state, filters, search, narrowed, onChange }:
                     onPick={(picked) => onChange({ facets: { [filter.name]: picked } })}
                 />
             ))}
+            {controls}
             {narrowed && (
                 <Button
                     variant="ghost"
@@ -68,7 +71,7 @@ export function DataTableToolbar({ state, filters, search, narrowed, onChange }:
                     onClick={() => {
                         setTyped('');
                         asked.current = '';
-                        onChange({
+                        onReset({
                             zoek: null,
                             facets: Object.fromEntries(filters.map((filter) => [filter.name, filter.defaults ?? []])),
                         });

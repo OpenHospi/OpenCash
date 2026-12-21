@@ -23,6 +23,8 @@
 use laravel::Enum;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 /// The direction a column sorts in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -183,4 +185,55 @@ fn key(value: &impl Serialize) -> Option<String> {
 /// Whether every facet but the one at `facet` keeps a row, so that facet counts it.
 pub fn others(keeps: &[bool], facet: usize) -> bool {
     keeps.iter().enumerate().all(|(at, keeps)| at == facet || *keeps)
+}
+
+/// The sort key of a text as a person reads it: case and accents do not count, and a run of digits
+/// counts by its value, so "Voorbeeld 4" comes before "Voorbeeld 12" and "École" beside "ecole".
+// NOTE: the same order as an ICU collation with numeric ordering (kn-true); the names are encrypted,
+// so they are sorted here after decryption, never by PostgreSQL.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Natural(Vec<Part>);
+
+/// A piece of a [`Natural`] key; a number sorts before text, as in ICU.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Part {
+    /// The digits without leading zeros, compared by count first and so by value.
+    Number(usize, String),
+    Text(String),
+}
+
+/// The [`Natural`] sort key of `text`.
+pub fn natural(text: &str) -> Natural {
+    let mut parts = Vec::new();
+    let mut digits = String::new();
+    let mut letters = String::new();
+    let number = |digits: &mut String, parts: &mut Vec<Part>| {
+        let value = digits.trim_start_matches('0').to_owned();
+        parts.push(Part::Number(value.len(), value));
+        digits.clear();
+    };
+    for c in text
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase)
+    {
+        if c.is_ascii_digit() {
+            if !letters.is_empty() {
+                parts.push(Part::Text(std::mem::take(&mut letters)));
+            }
+            digits.push(c);
+        } else {
+            if !digits.is_empty() {
+                number(&mut digits, &mut parts);
+            }
+            letters.push(c);
+        }
+    }
+    if !digits.is_empty() {
+        number(&mut digits, &mut parts);
+    }
+    if !letters.is_empty() {
+        parts.push(Part::Text(letters));
+    }
+    Natural(parts)
 }

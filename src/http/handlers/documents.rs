@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
 
 use crate::http::handlers::{journal_entries, te_verwerken};
+use crate::http::table::{self, Dir, Facet, TableQuery};
 use crate::models::Locale;
 use crate::models::retention::Retention;
 use crate::models::{
@@ -33,20 +34,32 @@ pub enum Status {
     Los,
 }
 
-/// Narrows the archive: a boekjaar, a status, a kostenplaats, a date range, an amount and a text in
-/// the file name or the description of the entry.
+/// Narrows the archive: a boekjaar, the sort, the facets status and kostenplaats, and a date range
+/// and an amount, each a control of its own.
 #[laravel::query]
 pub struct ArchiveQuery {
-    boekjaar: Option<BoekjaarId>,
-    status: Option<Status>,
-    kostenplaats: Option<KostenplaatsId>,
-    van: Option<Date>,
-    tot: Option<Date>,
+    pub boekjaar: Option<BoekjaarId>,
+    #[default]
+    pub sort: Sort,
+    #[default]
+    pub status: Vec<Status>,
+    #[default]
+    pub kostenplaats: Vec<KostenplaatsId>,
+    pub van: Option<Date>,
+    pub tot: Option<Date>,
     /// The total of the entry, in cents.
-    bedrag: Option<i64>,
-    zoek: Option<String>,
-    /// A text in the counterparty: the one the uploader typed, or the bank line's.
-    tegenpartij: Option<String>,
+    pub bedrag: Option<i64>,
+}
+
+/// The columns the archive sorts on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum Sort {
+    #[default]
+    Datum,
+    Naam,
+    Kostenplaats,
+    Bedrag,
 }
 
 /// Passes a file whose contents are a PDF, a photo or XML, or text that opens with the root of a
@@ -122,9 +135,11 @@ struct Linked {
     outside: bool,
 }
 
-/// Lists the documents without an entry and the archive, filtered.
+/// Lists the documents without an entry, and the archive as a data table: searched on the file
+/// name, the counterparty and the entry, narrowed by status, kostenplaats, dates and amount.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
+    Query(table): Query<TableQuery>,
     Query(query): Query<ArchiveQuery>,
     request: Request,
 ) -> laravel::Result<Page> {
@@ -142,19 +157,6 @@ pub async fn index(
     documents.retain(|document| !receipts.contains(&document.id));
     let linked = linked(&user, &boekjaren, &documents).await?;
     let names = Kostenplaats::labels(vereniging).await?;
-    let search = query
-        .zoek
-        .as_deref()
-        .map(str::trim)
-        .filter(|search| !search.is_empty())
-        .map(str::to_lowercase);
-
-    let counterparty_search = query
-        .tegenpartij
-        .as_deref()
-        .map(str::trim)
-        .filter(|search| !search.is_empty())
-        .map(str::to_lowercase);
     // The bank lines a document may be linked through, for the penningmeester who books them.
     let can_link = user.can(LedgerPolicy::configure, ()).await?;
     let waiting = if can_link {
@@ -163,6 +165,14 @@ pub async fn index(
         Vec::new()
     };
 
+    let wanted = table.search().map(str::to_lowercase);
+    // The facet's value for a document whose entry names no kostenplaats; no kostenplaats has id 0.
+    let zonder = KostenplaatsId::from(0);
+    let mut options: Vec<KostenplaatsId> = names.keys().copied().collect();
+    options.sort_by_key(|id| &names[id]);
+    options.push(zonder);
+    let mut kostenplaats = Facet::new(query.kostenplaats, options);
+    let mut status = Facet::of(query.status);
     let mut inbox = Vec::new();
     let mut archive = Vec::new();
     for document in &documents {
@@ -194,67 +204,96 @@ pub async fn index(
                 "proposal": proposed(document, uploaded_on, &waiting)?,
             }));
         }
-        let shown = (entry.is_some_and(|entry| entry.outside)
-            || (boekjaar.starts_on..=boekjaar.ends_on).contains(&date))
-            && query
-                .status
-                .is_none_or(|status| (status == Status::Gekoppeld) == entry.is_some())
-            && query.van.is_none_or(|van| date >= van)
-            && query.tot.is_none_or(|tot| date <= tot)
-            && query
-                .kostenplaats
-                .is_none_or(|wanted| entry.is_some_and(|entry| entry.kostenplaatsen.contains(&wanted)))
-            && query
+        if !(entry.is_some_and(|entry| entry.outside) || (boekjaar.starts_on..=boekjaar.ends_on).contains(&date)) {
+            continue;
+        }
+        if query.van.is_some_and(|van| date < van)
+            || query.tot.is_some_and(|tot| date > tot)
+            || query
                 .bedrag
-                .is_none_or(|cents| entry.is_some_and(|entry| entry.cents.get() == cents))
-            && counterparty_search.as_deref().is_none_or(|search| {
-                counterparty
-                    .as_deref()
-                    .is_some_and(|name| name.to_lowercase().contains(search))
-            })
-            && search.as_deref().is_none_or(|search| {
-                name.to_lowercase().contains(search)
-                    || entry.is_some_and(|entry| {
-                        entry.description.to_lowercase().contains(search) || entry.number.contains(search)
+                .is_some_and(|cents| entry.is_none_or(|entry| entry.cents.get() != cents))
+            || wanted.as_deref().is_some_and(|wanted| {
+                !name.to_lowercase().contains(wanted)
+                    && !counterparty
+                        .as_deref()
+                        .is_some_and(|name| name.to_lowercase().contains(wanted))
+                    && !entry.is_some_and(|entry| {
+                        entry.description.to_lowercase().contains(wanted) || entry.number.contains(wanted)
                     })
-            });
-        if shown {
-            archive.push(json!({
+            })
+        {
+            continue;
+        }
+        let state = [if entry.is_some() {
+            Status::Gekoppeld
+        } else {
+            Status::Los
+        }];
+        let places = match entry {
+            Some(entry) if !entry.kostenplaatsen.is_empty() => entry.kostenplaatsen.clone(),
+            _ => vec![zonder],
+        };
+        let keeps = [status.keeps(&state), kostenplaats.keeps(&places)];
+        if table::others(&keeps, 0) {
+            status.count(&state);
+        }
+        if table::others(&keeps, 1) {
+            kostenplaats.count(&places);
+        }
+        if !keeps.iter().all(|keeps| *keeps) {
+            continue;
+        }
+        let place = entry
+            .and_then(|entry| entry.kostenplaatsen.first())
+            .and_then(|id| names.get(id))
+            .cloned();
+        archive.push((
+            (
+                date,
+                name.to_lowercase(),
+                place.clone(),
+                entry.map(|entry| entry.cents.get()),
+            ),
+            json!({
                 "id": document.id,
                 "name": name,
                 "file": document.file(),
                 "date": date,
                 "cents": entry.map(|entry| entry.cents),
                 "counterparty": counterparty,
-                "kostenplaats": entry
-                    .and_then(|entry| entry.kostenplaatsen.first())
-                    .and_then(|id| names.get(id)),
+                "kostenplaats": place,
                 "entry": entry.map(|entry| json!({
                     "id": (!entry.outside).then_some(entry.entry.id),
                     "number": entry.number,
                 })),
                 "kept": entry.map(|entry| entry.retention),
                 "current": json!({ "until": document.current_until, "open": document.current_open }),
-            }));
-        }
+            }),
+        ));
     }
+    let sorted = table.sorted(query.sort, Dir::Desc);
+    match sorted.column {
+        Sort::Datum => sorted.sort_by(&mut archive, |row| row.0.0),
+        Sort::Naam => sorted.sort_by(&mut archive, |row| table::natural(&row.0.1)),
+        Sort::Kostenplaats => sorted.sort_by(&mut archive, |row| row.0.2.as_deref().map(table::natural)),
+        Sort::Bedrag => sorted.sort_by(&mut archive, |row| row.0.3),
+    }
+    let facets = serde_json::Map::from_iter([
+        ("status".to_owned(), status.json()),
+        ("kostenplaats".to_owned(), kostenplaats.json()),
+    ]);
+    let archive: Vec<Value> = archive.into_iter().map(|(_, row)| row).collect();
+    let (archive, state) = table.page(archive, &sorted, facets)?;
 
     Ok(inertia::render(
         "Documenten/Index",
         props! {
             canBook => user.can(LedgerPolicy::book, ()).await?,
             kostenplaatsen => kostenplaatsen(&names),
-            filters => json!({
-                "status": query.status,
-                "kostenplaats": query.kostenplaats,
-                "van": query.van,
-                "tot": query.tot,
-                "bedrag": query.bedrag,
-                "zoek": query.zoek,
-                "tegenpartij": query.tegenpartij,
-            }),
+            range => json!({ "van": query.van, "tot": query.tot, "bedrag": query.bedrag }),
             inbox,
             archive,
+            table => state,
             // What the penningmeester links a document through: the waiting bank lines and what
             // each may book against; null for everyone else.
             bank => if can_link {

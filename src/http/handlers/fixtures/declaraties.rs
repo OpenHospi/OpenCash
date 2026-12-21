@@ -12,6 +12,9 @@ use super::{
     Variant, account_id, accounts, bank_lines, kostenplaats_ids, kostenplaatsen, numbered, shell, subkostenplaats_ids,
     subkostenplaatsen, writes,
 };
+use crate::http::handlers::declaratie_overview::{OverviewQuery, Sort};
+use crate::http::table::{self, Dir, Facet, TableQuery};
+use crate::models::{DeclaratieStatus, UserId};
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger, and the
 /// Congressus sale invoices that wait as proposals; with `?state=bankwijziging` a booked line the
@@ -359,6 +362,107 @@ pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page>
             choices => if writes(&variant.role) { choices(&variant)? } else { Value::Null },
             queue,
             step => variant.state.as_str(),
+        },
+    ))
+}
+
+/// Every declaratie of the boekjaar, searched, filtered, counted, sorted and paged as the real list
+/// does: 64 from eight members, the newest first.
+pub async fn alle(
+    Query(variant): Query<Variant>,
+    Query(table): Query<TableQuery>,
+    Query(query): Query<OverviewQuery>,
+) -> laravel::Result<Page> {
+    const PEOPLE: [&str; 8] = [
+        "Anna de Vries",
+        "Bram Jansen",
+        "Daan Bakker",
+        "Eva Visser",
+        "Fleur Smit",
+        "Jesse Mulder",
+        "Lotte de Boer",
+        "Milan Bos",
+    ];
+    const WHAT: [&str; 8] = [
+        "Boodschappen borrel",
+        "Drukwerk almanak",
+        "Treinkaartje studiereis",
+        "Taart bestuurswissel",
+        "Prijzen pubquiz",
+        "Lunch commissie",
+        "Decoratie gala",
+        "Kopieerkosten",
+    ];
+    const STATUSES: [DeclaratieStatus; 4] = [
+        DeclaratieStatus::Uitbetaald,
+        DeclaratieStatus::Goedgekeurd,
+        DeclaratieStatus::Afgewezen,
+        DeclaratieStatus::Ingediend,
+    ];
+    let mut status = Facet::of(query.status);
+    let mut persoon = Facet::new(query.persoon, (1..=8).map(UserId::from).collect());
+    let wanted = table.search().map(str::to_lowercase);
+    let mut rows = Vec::new();
+    for n in (1_i64..=64).rev() {
+        let at = usize::try_from(n)?;
+        let (person, description) = (PEOPLE[at % 8], WHAT[(at * 3) % 8]);
+        // The newest declaraties still wait; the older ones are decided or paid.
+        let state = if n > 56 {
+            DeclaratieStatus::Ingediend
+        } else {
+            STATUSES[at % 3]
+        };
+        let who = UserId::from(i64::try_from(at % 8)? + 1);
+        if wanted.as_deref().is_some_and(|wanted| {
+            !description.to_lowercase().contains(wanted) && !person.to_lowercase().contains(wanted)
+        }) {
+            continue;
+        }
+        let keeps = [status.keeps(&[state]), persoon.keeps(&[who])];
+        if table::others(&keeps, 0) {
+            status.count(&[state]);
+        }
+        if table::others(&keeps, 1) {
+            persoon.count(&[who]);
+        }
+        if keeps.iter().all(|keeps| *keeps) {
+            let days = (n - 1) * 3;
+            rows.push(json!({
+                "id": n, "href": format!("/declaraties/{n}"),
+                "date": format!("2026-{:02}-{:02}", 1 + days / 28 % 12, 1 + days % 28),
+                "person": person, "description": description, "cents": 750 + n * 137,
+                "iban": (n % 9 != 0).then(|| format!("NL{:02} TEST 0{:03} 4567 89", n % 90 + 10, n)),
+                "status": state,
+            }));
+        }
+    }
+    let sorted = table.sorted(query.sort, Dir::Desc);
+    let text = |row: &Value, key: &str| row[key].as_str().unwrap_or_default().to_lowercase();
+    match sorted.column {
+        Sort::Datum => sorted.sort_by(&mut rows, |row| text(row, "date")),
+        Sort::Omschrijving => sorted.sort_by(&mut rows, |row| text(row, "description")),
+        Sort::Persoon => sorted.sort_by(&mut rows, |row| text(row, "person")),
+        Sort::Bedrag => sorted.sort_by(&mut rows, |row| row["cents"].as_i64()),
+        Sort::Status => sorted.sort_by(&mut rows, |row| text(row, "status")),
+    }
+    let facets = serde_json::Map::from_iter([
+        ("status".to_owned(), status.json()),
+        ("persoon".to_owned(), persoon.json()),
+    ]);
+    let (rows, state) = table.page(rows, &sorted, facets)?;
+    let people: Vec<Value> = PEOPLE
+        .iter()
+        .zip(1..)
+        .map(|(name, id)| json!({ "id": id, "name": name }))
+        .collect();
+
+    Ok(inertia::render(
+        "Declaraties/Alle",
+        props! {
+            shell => shell(&variant),
+            people,
+            rows,
+            table => state,
         },
     ))
 }

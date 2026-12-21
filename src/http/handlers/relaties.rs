@@ -196,9 +196,9 @@ pub async fn index(
         }
     }
     // Rows with the same amount or kind keep the order of their names.
-    rows.sort_by_cached_key(|row| row.name.to_lowercase());
+    rows.sort_by_cached_key(|row| table::natural(&row.name));
     match sorted.column {
-        Sort::Naam => sorted.sort_by(&mut rows, |row| row.name.to_lowercase()),
+        Sort::Naam => sorted.sort_by(&mut rows, |row| table::natural(&row.name)),
         Sort::Soort => sorted.sort_by(&mut rows, |row| row.relatie.kind as u8),
         Sort::TeOntvangen => sorted.sort_by(&mut rows, |row| row.owed.receivable),
         Sort::TeBetalen => sorted.sort_by(&mut rows, |row| row.owed.payable),

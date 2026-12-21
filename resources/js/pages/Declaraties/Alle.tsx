@@ -1,14 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router } from '@inertiajs/react';
-
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { type FacetFilter, narrowed, type TableState } from '@/components/data-table/state';
 import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { Page } from '@/components/page';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 
 interface Declaratie {
@@ -23,115 +21,109 @@ interface Declaratie {
     status: DeclaratieStatus;
 }
 
+interface Props {
+    /** Everyone who submitted a declaratie in the boekjaar, by name. */
+    people: { id: number; name: string }[];
+    rows: Declaratie[];
+    table: TableState;
+}
+
 const ALLE = '/declaraties/alle';
-const ALL = 'alle';
 const STATUSES: DeclaratieStatus[] = ['ingediend', 'goedgekeurd', 'afgewezen', 'uitbetaald'];
 
-/** Every declaratie of a boekjaar, filtered by status, for whoever reads them all. */
-export default function Alle({ status, declaraties }: { status: DeclaratieStatus | null; declaraties: Declaratie[] }) {
+/** Every declaratie of a boekjaar as a data table, for whoever reads them all (#1300). */
+export default function Alle({ people, rows, table }: Props) {
     const t = useMessages();
     const d = t.declaraties;
     const format = useFormat();
-    const statuses = [
-        { value: ALL, label: d.allStatuses },
-        ...STATUSES.map((value) => ({ value, label: d.status[value] })),
+    const filters: FacetFilter[] = [
+        {
+            name: 'status',
+            title: t.common.status,
+            options: STATUSES.map((value) => ({ value, label: d.status[value] })),
+        },
+        {
+            name: 'persoon',
+            title: d.person,
+            options: people.map((person) => ({ value: String(person.id), label: person.name })),
+        },
     ];
-    const show = (chosen: string) => router.get(ALLE, chosen === ALL ? {} : { status: chosen });
+    const columns: DataTableColumn<Declaratie>[] = [
+        {
+            id: 'omschrijving',
+            accessorKey: 'description',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.description} />,
+            cell: ({ row }) => (
+                <span className="flex flex-col">
+                    {row.original.description}
+                    <span className="font-normal text-muted-foreground md:hidden">
+                        <span className="tabular-nums sm:hidden">{format.date(row.original.date)} · </span>
+                        {row.original.person}
+                    </span>
+                </span>
+            ),
+        },
+        {
+            id: 'datum',
+            accessorKey: 'date',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
+            cell: ({ row }) => format.date(row.original.date),
+            meta: { className: 'hidden w-32 tabular-nums sm:table-cell' },
+        },
+        {
+            id: 'persoon',
+            accessorKey: 'person',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={d.person} />,
+            cell: ({ row }) => row.original.person,
+            meta: { className: 'hidden md:table-cell' },
+        },
+        {
+            id: 'iban',
+            header: d.iban,
+            enableSorting: false,
+            cell: ({ row }) => row.original.iban ?? '–',
+            meta: { className: 'hidden tabular-nums lg:table-cell' },
+        },
+        {
+            id: 'bedrag',
+            accessorKey: 'cents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.amount} className="justify-end" />
+            ),
+            cell: ({ row }) => format.money(row.original.cents),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'status',
+            accessorKey: 'status',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.status} />,
+            cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        },
+    ];
+    const empty = table.page.total === 0 && !narrowed(table, filters);
 
     return (
         <Page title={t.navigation.alleDeclaraties} crumbs={[{ label: t.navigation.declaraties, href: '/declaraties' }]}>
-            <div className="flex flex-wrap gap-4">
-                <Field orientation="horizontal" className="w-auto">
-                    <FieldLabel htmlFor="status" className="flex-none">
-                        {t.common.status}
-                    </FieldLabel>
-                    <Select
-                        items={statuses}
-                        value={status ?? ALL}
-                        onValueChange={(value: string | null) => value && show(value)}
-                    >
-                        <SelectTrigger id="status" className="w-40">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {statuses.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
-            </div>
-            {declaraties.length === 0 ? (
+            {empty ? (
                 <Empty className="border">
                     <EmptyHeader>
                         <EmptyTitle>{d.emptyYear}</EmptyTitle>
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{d.allCaption}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col" className="hidden sm:table-cell">
-                                    {t.common.date}
-                                </TableHead>
-                                <TableHead scope="col">{t.common.description}</TableHead>
-                                <TableHead scope="col" className="hidden md:table-cell">
-                                    {d.person}
-                                </TableHead>
-                                <TableHead scope="col" className="hidden lg:table-cell">
-                                    {d.iban}
-                                </TableHead>
-                                <TableHead scope="col" className="text-right">
-                                    {t.common.amount}
-                                </TableHead>
-                                <TableHead scope="col">{t.common.status}</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {declaraties.map((declaratie) => (
-                                <TableRow key={declaratie.id}>
-                                    <TableCell className="hidden tabular-nums sm:table-cell">
-                                        {format.date(declaratie.date)}
-                                    </TableCell>
-                                    <TableCell className="whitespace-normal">
-                                        <Link
-                                            href={declaratie.href}
-                                            className="underline-offset-4 hover:underline"
-                                            aria-label={d.open(declaratie.description)}
-                                        >
-                                            {declaratie.description}
-                                        </Link>
-                                        <div className="text-muted-foreground md:hidden">
-                                            <span className="tabular-nums sm:hidden">
-                                                {format.date(declaratie.date)} ·{' '}
-                                            </span>
-                                            {declaratie.person}
-                                        </div>
-                                        {declaratie.iban && (
-                                            <div className="text-muted-foreground tabular-nums lg:hidden">
-                                                {declaratie.iban}
-                                            </div>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell">{declaratie.person}</TableCell>
-                                    <TableCell className="hidden tabular-nums lg:table-cell">
-                                        {declaratie.iban ?? '–'}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {format.money(declaratie.cents)}
-                                    </TableCell>
-                                    <TableCell>
-                                        <StatusBadge status={declaratie.status} />
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                <DataTable
+                    href={ALLE}
+                    state={table}
+                    data={rows}
+                    columns={columns}
+                    defaultSort={{ sort: 'datum', dir: 'desc' }}
+                    filters={filters}
+                    search={{ placeholder: d.allSearch, label: d.allSearch }}
+                    caption={d.allCaption}
+                    count={d.allCount}
+                    rowHref={(declaratie) => declaratie.href}
+                    rowLabel={(declaratie) => d.open(declaratie.description)}
+                />
             )}
         </Page>
     );

@@ -160,14 +160,14 @@ async fn linking_books_the_line_and_links_the_document_once(app: Application) ->
     );
 
     // The archive finds the document by the bank line's counterparty.
-    app.get("/documenten?tegenpartij=drukkerij")
+    app.get("/documenten?zoek=drukkerij")
         .acting_as(&pen)
         .with_session(session(a))
         .await
         .assert_inertia()
         .has_count("archive", 1)
         .equals("archive.0.counterparty", "Synthetische Drukkerij");
-    app.get("/documenten?tegenpartij=catering")
+    app.get("/documenten?zoek=catering")
         .acting_as(&pen)
         .with_session(session(a))
         .await

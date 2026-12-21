@@ -902,7 +902,10 @@ async fn whoever_reads_every_declaratie_lists_the_boekjaar_by_status(app: Applic
     for reader in [&cast.pen, &cast.aspirant, &cast.kascommissie] {
         let all = get(&app, a, reader, "/declaraties/alle").await;
         all.assert_ok();
-        let rows = prop(&all, "declaraties");
+        assert_eq!(prop(&all, "table")["facets"]["status"]["counts"]["afgewezen"], 1);
+        assert_eq!(prop(&all, "table")["facets"]["status"]["counts"]["ingediend"], 1);
+        assert_eq!(prop(&all, "people").as_array().map(Vec::len), Some(2));
+        let rows = prop(&all, "rows");
         let statuses: Vec<_> = rows
             .as_array()
             .into_iter()
@@ -914,10 +917,31 @@ async fn whoever_reads_every_declaratie_lists_the_boekjaar_by_status(app: Applic
         assert_eq!(rows[1]["cents"], 3495);
         assert!(rows[1]["iban"].to_string().contains(&iban(7)[..4]), "{rows}");
 
-        let only = get(&app, a, reader, "/declaraties/alle?status=afgewezen").await;
-        let rows = prop(&only, "declaraties");
+        let only = get(&app, a, reader, "/declaraties/alle?status[]=afgewezen").await;
+        let rows = prop(&only, "rows");
         assert_eq!(rows.as_array().map(Vec::len), Some(1));
         assert_eq!(rows[0]["cents"], 4500);
+        let cheapest = get(&app, a, reader, "/declaraties/alle?sort=bedrag&dir=asc").await;
+        assert_eq!(prop(&cheapest, "rows")[0]["cents"], 3495);
+        let mut each = 0;
+        for person in prop(&all, "people").as_array().into_iter().flatten() {
+            let theirs = get(
+                &app,
+                a,
+                reader,
+                &format!("/declaraties/alle?persoon[]={}", person["id"]),
+            )
+            .await;
+            let rows = prop(&theirs, "rows").as_array().map_or(0, Vec::len);
+            assert_eq!(
+                prop(&all, "table")["facets"]["persoon"]["counts"][person["id"].to_string()],
+                rows
+            );
+            each += rows;
+        }
+        assert_eq!(each, 2, "every declaratie is someone's");
+        let none = get(&app, a, reader, "/declaraties/alle?zoek=lustrum").await;
+        assert_eq!(prop(&none, "rows"), json!([]));
     }
     let menu = prop(&get(&app, a, &cast.kascommissie, "/home").await, "shell")["navigation"].to_string();
     assert!(menu.contains("/declaraties/alle"), "{menu}");
@@ -941,7 +965,7 @@ async fn the_list_of_every_declaratie_is_refused_without_the_right(app: Applicat
     let (b, pen_b) = vereniging(&app, "B").await?;
     let other = get(&app, b, &pen_b, "/declaraties/alle").await;
     other.assert_ok();
-    assert_eq!(prop(&other, "declaraties"), json!([]));
+    assert_eq!(prop(&other, "rows"), json!([]));
     let boekjaar_a = prop(&get(&app, a, &cast.pen, "/declaraties/alle").await, "shell")["boekjaar"]["shown"].clone();
     get(&app, b, &pen_b, &format!("/declaraties/alle?boekjaar={boekjaar_a}"))
         .await

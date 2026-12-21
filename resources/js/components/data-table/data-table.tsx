@@ -72,6 +72,12 @@ interface Props<TData extends RowData> {
     rowLabel?: (row: TData) => string;
     /** Rows after the rows of the page, such as a total. */
     after?: ReactNode;
+    /** Controls of the page's own next to the facets, such as a date range kept in `href`. */
+    controls?: ReactNode;
+    /** Whether those controls narrow the table, so "Wis filters" shows. */
+    controlsActive?: boolean;
+    /** The URL "Wis filters" starts from: `href` without the controls' query. */
+    resetHref?: string;
 }
 
 /**
@@ -96,12 +102,15 @@ export function DataTable<TData extends RowData>({
     rowHref,
     rowLabel,
     after,
+    controls,
+    controlsActive = false,
+    resetHref = href,
 }: Props<TData>) {
     const t = useMessages().table;
     const visit = useCallback(
-        (change: TableChange) =>
+        (change: TableChange, from: string = href) =>
             router.get(
-                tableHref(href, state, filters, defaultSort, change),
+                tableHref(from, state, filters, defaultSort, change),
                 {},
                 {
                     preserveScroll: true,
@@ -138,8 +147,10 @@ export function DataTable<TData extends RowData>({
                 state={state}
                 filters={filters}
                 search={search}
-                narrowed={narrowed(state, filters)}
+                narrowed={controlsActive || narrowed(state, filters)}
                 onChange={visit}
+                onReset={(change) => visit(change, resetHref)}
+                controls={controls}
             />
             <div className="overflow-x-auto rounded-lg border">
                 <Table>

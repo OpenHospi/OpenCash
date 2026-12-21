@@ -20,6 +20,7 @@ pub fn routes(route: &mut Router) {
     route.get("/_fixtures/te-verwerken/mollie", fixtures::declaraties::mollie);
     route.get("/_fixtures/declaraties", fixtures::declaraties::index);
     route.get("/_fixtures/declaraties/beoordelen", fixtures::declaraties::beoordelen);
+    route.get("/_fixtures/declaraties/alle", fixtures::declaraties::alle);
     route.get("/_fixtures/declaraties/{id}", fixtures::declaraties::show);
     route.get("/_fixtures/bon/{name}", fixtures::receipt);
     route.get("/_fixtures/rapporten/reserves", fixtures::rapporten::reserves);
