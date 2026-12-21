@@ -590,9 +590,9 @@ test('the fixed asset register meets the balance and the server computes a dispo
 
 // The movement of the vaste activa (BW 2:368) and of the eigen vermogen are in the jaarstukken this
 // page downloads; tests/it/assets.rs and tests/it/jaarstukken.rs check their figures.
-test('the year end proposes the resultaatbestemming beside the download of the jaarstukken', async ({ page }) => {
+test('the year end proposes the resultaatbestemming beside the download of the ALV-overzicht', async ({ page }) => {
     await page.goto('/_fixtures/jaarafsluiting');
-    await expect(page.getByRole('heading', { name: 'Jaarstukken' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ALV-overzicht' })).toBeVisible();
     await expect(page.getByLabel('Toevoeging aan 0510 Bestemmingsreserve lustrum')).toHaveValue('2.500,00');
     await expect(page.getByLabel('Onttrekking aan 0520 Reserve nieuwe tap')).toHaveValue('2.500,00');
     await expect(page.getByText('Rest naar 0500 Algemene reserve')).toBeVisible();

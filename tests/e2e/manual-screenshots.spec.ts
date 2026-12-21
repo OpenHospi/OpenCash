@@ -76,6 +76,7 @@ const shots: {
     { name: 'btw-instellingen', path: '/_fixtures/instellingen/btw' },
     { name: 'btw-overzicht', path: '/_fixtures/rapporten/btw' },
     { name: 'rapporten', path: '/_fixtures/rapporten/balans' },
+    { name: 'alv-overzicht', path: '/_fixtures/rapporten/alv-overzicht' },
     { name: 'jaarafsluiting', path: '/_fixtures/jaarafsluiting' },
     { name: 'vereniging', path: '/_fixtures/instellingen/vereniging' },
     { name: 'gebruikers-en-rollen', path: '/_fixtures/instellingen/gebruikers' },

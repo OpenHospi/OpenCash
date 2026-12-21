@@ -67,9 +67,9 @@ opencash() {
 # NOTE: laravel-rust 0.4 migrations.md, "Checking which migrations have run" and "Changing a
 # migration that has run": migrate tracks a migration by name only, `ran, not registered` marks
 # one the database ran that this release lacks, and going back past one means restoring a backup.
-# Until the first vereniging, migrations are edited in place, so schema.sha256 records the sha256
-# of each migration source the database ran; a release that carries one of them changed, or a
-# server without the record, rebuilds the schema when the database holds nothing to lose.
+# A released migration is never edited (scripts/checks/released-migrations.sh); schema.sha256
+# records the sha256 of each migration source the database ran, so one changed anyway, or a server
+# without the record, rebuilds the schema only when the database holds nothing to lose.
 manifest="$release/migrations.sha256"
 record="$root/schema.sha256"
 [[ -s $manifest ]] || fail "v$version carries no migrations.sha256"

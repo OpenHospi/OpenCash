@@ -36,9 +36,9 @@ Het rapport **Reserves** onder **Rapporten** toont elke reserve met haar verloop
 
 Kies **Boekjaar afsluiten**. Daarna neemt het boekjaar geen nieuwe boekingen aan. Staan er nog punten open, of klopt het Mollie-saldo niet met de boekhouding, dan vraagt OpenCash waarom je toch afsluit. Moet er later toch iets bij, heropen het boekjaar dan bij [Boekjaren](./rekeningschema-en-boekjaren.md#boekjaren).
 
-## Jaarstukken
+## ALV-overzicht
 
-Onder **Jaarstukken** kies je **Exporteren** en dan **PDF**, **Excel** of **CSV**. De jaarstukken bevatten de balans en de staat van baten en lasten met het jaar ervoor, het verloop van de reserves, de grondslagen en de openstaande posten op de balansdatum. De PDF heeft regels voor de handtekeningen. De bestuurders tekenen de balans en de staat op papier en bewaren dat zelf.
+Onder **ALV-overzicht** kies je **Exporteren** en dan **PDF** of **Excel**. Dat is hetzelfde document als onder [Rapporten](./rapporten.md#alv-overzicht): de jaarstukken en de begroting naast de realisatie, met een pagina om te tekenen. De bestuurders tekenen op papier en bewaren dat zelf.
 
 Met **Grondslagen aanpassen** herschrijf je de tekst over de grondslagen; laat je hem leeg, dan gebruikt OpenCash de standaardtekst.
 

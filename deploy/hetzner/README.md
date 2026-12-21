@@ -263,8 +263,9 @@ On the server the deploy key can only start
    expires with the job;
 3. compares the release's `migrations.sha256`, the sha256 of each
    migration source, with `/opt/opencash/schema.sha256`, the record of the
-   migrations the database ran. Until the first vereniging, migrations are
-   edited in place under the same name, which `migrate` does not see. When a
+   migrations the database ran. A migration that shipped in a release is
+   never edited (`scripts/checks/released-migrations.sh` fails CI), and
+   `migrate` would not see an edit under the same name. When a
    migration the database ran changed, when there is no record, or when
    `opencash migrate:status --database migrations` lists a migration as
    `ran, not registered` (the database ran one this release does not have),

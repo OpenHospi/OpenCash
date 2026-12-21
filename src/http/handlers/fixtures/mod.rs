@@ -140,6 +140,7 @@ fn shell(variant: &Variant) -> Value {
             "reserves" => "/_fixtures/rapporten/reserves",
             "resultaat" => "/_fixtures/rapporten/resultaat",
             "kostenplaatsRapport" => "/_fixtures/rapporten/kostenplaatsen",
+            "alvOverzicht" => "/_fixtures/rapporten/alv-overzicht",
             "btw" => "/_fixtures/rapporten/btw",
             "herziening" => "/_fixtures/rapporten/herziening",
             "jaarafsluiting" => "/_fixtures/jaarafsluiting",

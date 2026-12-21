@@ -31,7 +31,7 @@ the font's kerning. The font is under the SIL Open Font License 1.1.
 
 The Regular and Bold faces from the same commit are in [`fonts/`](fonts/),
 fetched by `scripts/vendor/plus-jakarta-sans.sh` with `OFL.txt`; OpenCash
-embeds them in the PDFs it writes of the legal texts.
+embeds them in every PDF it writes, the legal texts and the reports (`src/pdf.rs`).
 
 ## Colours
 

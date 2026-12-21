@@ -6,31 +6,22 @@
 
 use laravel::prelude::*;
 use printpdf::{
-    Color, FontId, Line, LineCapStyle, LineJoinStyle, LinePoint, Op, PaintMode, ParsedFont, PdfConformance,
-    PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Polygon, PolygonRing, Pt, Rect, Rgb, TextItem,
+    LineCapStyle, LinePoint, Op, PaintMode, PdfDocument, PdfPage, PdfSaveOptions, Point, Polygon, PolygonRing, Pt,
     WindingOrder,
 };
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
-const REGULAR: &[u8] = include_bytes!("../assets/brand/fonts/PlusJakartaSans-Regular.ttf");
-const BOLD: &[u8] = include_bytes!("../assets/brand/fonts/PlusJakartaSans-Bold.ttf");
+use crate::pdf::{
+    A4_LONG as HEIGHT, A4_SHORT as WIDTH, BOTTOM, COBALT, CORAL, Face, GROUND, INK, LEADING, Run, Text, Type, fill,
+    rgb, stroke,
+};
+
 const LOCKUP: &str = include_str!("../assets/brand/opencash-lockup-light.svg");
 
-// NOTE: assets/brand/tokens.css: cobalt for headings, ink for text, coral only as a fill, the
-// ground behind a table head and the version line.
-const COBALT: [u8; 3] = [0x18, 0x38, 0xf0];
-const CORAL: [u8; 3] = [0xff, 0x6b, 0x4a];
-const INK: [u8; 3] = [0x0a, 0x10, 0x33];
-const GROUND: [u8; 3] = [0xec, 0xef, 0xfa];
-
-/// A4 in points, the side margin, the top of the text and the bottom it stops at.
-const WIDTH: f32 = 595.28;
-const HEIGHT: f32 = 841.89;
+/// The side margin and the top of the text.
 const SIDE: f32 = 62.0;
 const TOP: f32 = HEIGHT - 60.0;
-const BOTTOM: f32 = 72.0;
 const BODY: f32 = 10.0;
-const LEADING: f32 = 1.45;
 /// How far each level of a list moves its text in.
 const INDENT: f32 = 18.0;
 
@@ -50,12 +41,8 @@ pub fn render(markdown: &str, version: &str) -> laravel::Result<Vec<u8>> {
         .unwrap_or_default();
 
     let mut document = PdfDocument::new(&title);
-    let regular = ParsedFont::from_bytes(REGULAR, 0, &mut Vec::new()).or_abort(500)?;
-    let bold = ParsedFont::from_bytes(BOLD, 0, &mut Vec::new()).or_abort(500)?;
-    let ids = [document.add_font(&regular), document.add_font(&bold)];
     let mut writer = Writer {
-        fonts: [regular, bold],
-        ids,
+        kind: Type::new(&mut document)?,
         pages: Vec::new(),
         ops: lockup().or_abort(500)?,
         y: TOP - 36.0,
@@ -67,15 +54,8 @@ pub fn render(markdown: &str, version: &str) -> laravel::Result<Vec<u8>> {
     }
     writer.footers(&format!("{title} · versie {version}"));
 
-    let info = &mut document.metadata.info;
-    // NOTE: ISO 19005-2 (PDF/A-2b), which printpdf 0.13 writes and checks against veraPDF; it
-    // writes no structure tree, so the file is not tagged (PDF/UA).
-    info.conformance = PdfConformance::A2B_2011_PDF_1_7;
-    info.author = "Stichting OpenHospi".to_owned();
-    info.creator = "OpenCash".to_owned();
-    info.creation_date = printpdf::OffsetDateTime::now_utc();
-    info.modification_date = info.creation_date;
-    info.metadata_date = info.creation_date;
+    crate::pdf::conform(&mut document);
+    document.metadata.info.author = "Stichting OpenHospi".to_owned();
     for (name, page) in &writer.bookmarks {
         document.add_bookmark(name, *page);
     }
@@ -89,16 +69,6 @@ pub fn render(markdown: &str, version: &str) -> laravel::Result<Vec<u8>> {
         .with_pages(pages)
         .save(&PdfSaveOptions::default(), &mut Vec::new()))
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Face {
-    Regular,
-    Bold,
-}
-
-/// A piece of text in one face.
-#[derive(Debug)]
-struct Run(Face, String);
 
 #[derive(Debug)]
 enum Block {
@@ -202,29 +172,8 @@ fn blocks(markdown: &str) -> Vec<Block> {
     blocks
 }
 
-/// The pieces of one word, which may change face, and its width.
-#[derive(Clone, Debug)]
-struct Word {
-    parts: Vec<(Face, String)>,
-    width: f32,
-}
-
-/// A text block's lines at one size and leading, for one width.
-struct Text {
-    lines: Vec<Vec<Word>>,
-    size: f32,
-    leading: f32,
-}
-
-impl Text {
-    fn height(&self) -> f32 {
-        self.lines.len() as f32 * self.leading
-    }
-}
-
 struct Writer {
-    fonts: [ParsedFont; 2],
-    ids: [FontId; 2],
+    kind: Type,
     pages: Vec<Vec<Op>>,
     ops: Vec<Op>,
     /// The top of the next line, from the bottom of the page.
@@ -233,141 +182,6 @@ struct Writer {
 }
 
 impl Writer {
-    fn font(&self, face: Face) -> &ParsedFont {
-        &self.fonts[face as usize]
-    }
-
-    fn measure(&self, face: Face, text: &str, size: f32) -> f32 {
-        let font = self.font(face);
-        let units: u32 = text
-            .chars()
-            .map(|c| {
-                let glyph = font.codepoint_to_glyph.get(&u32::from(c)).copied().unwrap_or(0);
-                u32::from(font.glyph_widths.get(&glyph).copied().unwrap_or(0))
-            })
-            .sum();
-        units as f32 / f32::from(font.units_per_em) * size
-    }
-
-    /// Breaks `runs` into lines of at most `width` points at the spaces; a word wider than a line
-    /// is cut where it fills one.
-    fn wrap(&self, runs: &[Run], width: f32, size: f32) -> Text {
-        let mut words: Vec<Word> = Vec::new();
-        let mut open = false;
-        for Run(face, text) in runs {
-            for (index, piece) in text.split(' ').enumerate() {
-                if index > 0 {
-                    open = false;
-                }
-                if piece.is_empty() {
-                    continue;
-                }
-                let piece_width = self.measure(*face, piece, size);
-                match words.last_mut() {
-                    Some(word) if open => {
-                        word.parts.push((*face, piece.to_owned()));
-                        word.width += piece_width;
-                    }
-                    _ => words.push(Word {
-                        parts: vec![(*face, piece.to_owned())],
-                        width: piece_width,
-                    }),
-                }
-                open = true;
-            }
-        }
-
-        let space = self.measure(Face::Regular, " ", size);
-        let mut lines: Vec<Vec<Word>> = Vec::new();
-        let mut line: Vec<Word> = Vec::new();
-        let mut used = 0.0;
-        for word in words.into_iter().flat_map(|word| self.cut(word, width, size)) {
-            if !line.is_empty() && used + space + word.width > width {
-                lines.push(std::mem::take(&mut line));
-                used = 0.0;
-            }
-            used += if line.is_empty() { 0.0 } else { space } + word.width;
-            line.push(word);
-        }
-        if !line.is_empty() {
-            lines.push(line);
-        }
-
-        Text {
-            lines,
-            size,
-            leading: size * LEADING,
-        }
-    }
-
-    /// Cuts a word wider than `width`, such as a long URL in a table cell, into pieces that fit.
-    fn cut(&self, word: Word, width: f32, size: f32) -> Vec<Word> {
-        if word.width <= width {
-            return vec![word];
-        }
-        let mut pieces = Vec::new();
-        let mut piece = Word {
-            parts: Vec::new(),
-            width: 0.0,
-        };
-        for (face, text) in word.parts {
-            for c in text.chars() {
-                let glyph = self.measure(face, c.encode_utf8(&mut [0; 4]), size);
-                if piece.width + glyph > width && !piece.parts.is_empty() {
-                    pieces.push(std::mem::replace(
-                        &mut piece,
-                        Word {
-                            parts: Vec::new(),
-                            width: 0.0,
-                        },
-                    ));
-                }
-                match piece.parts.last_mut() {
-                    Some((last, existing)) if *last == face => existing.push(c),
-                    _ => piece.parts.push((face, c.to_string())),
-                }
-                piece.width += glyph;
-            }
-        }
-        pieces.push(piece);
-
-        pieces
-    }
-
-    /// Draws the lines of `text` from `x` down from the top `y`, in `color`.
-    fn draw(&mut self, text: &Text, x: f32, y: f32, color: [u8; 3]) {
-        let space = " ";
-        let mut ops = vec![Op::SetFillColor { col: rgb(color) }];
-        for (index, line) in text.lines.iter().enumerate() {
-            let baseline = y - index as f32 * text.leading - text.size;
-            ops.push(Op::StartTextSection);
-            ops.push(Op::SetTextCursor {
-                pos: Point {
-                    x: Pt(x),
-                    y: Pt(baseline),
-                },
-            });
-            let mut current = None;
-            for (number, word) in line.iter().enumerate() {
-                for (part, (face, piece)) in word.parts.iter().enumerate() {
-                    if current != Some(*face) {
-                        ops.push(Op::SetFont {
-                            font: PdfFontHandle::External(self.ids[*face as usize].clone()),
-                            size: Pt(text.size),
-                        });
-                        current = Some(*face);
-                    }
-                    let lead = if number > 0 && part == 0 { space } else { "" };
-                    ops.push(Op::ShowText {
-                        items: vec![TextItem::Text(format!("{lead}{piece}"))],
-                    });
-                }
-            }
-            ops.push(Op::EndTextSection);
-        }
-        self.ops.extend(ops);
-    }
-
     /// Starts a new page when `height` points no longer fit above the bottom margin.
     fn room(&mut self, height: f32) {
         if self.y - height < BOTTOM {
@@ -385,13 +199,13 @@ impl Writer {
         let column = WIDTH - 2.0 * SIDE;
         match block {
             Block::Heading(1, runs) => {
-                let text = self.wrap(&bold(runs), column, 24.0);
-                self.draw(&text, SIDE, self.y, COBALT);
+                let text = self.kind.wrap(&bold(runs), column, 24.0);
+                self.kind.draw(&mut self.ops, &text, SIDE, self.y, COBALT);
                 self.y -= text.height() + 12.0;
             }
             Block::Heading(level, runs) => {
                 let size = if *level == 2 { 13.0 } else { 11.0 };
-                let text = self.wrap(&bold(runs), column, size);
+                let text = self.kind.wrap(&bold(runs), column, size);
                 // Keeps a heading with the first lines under it.
                 self.room(14.0 + text.height() + 3.0 * BODY * LEADING);
                 if self.y < TOP {
@@ -400,12 +214,12 @@ impl Writer {
                 if *level == 2 {
                     self.bookmarks.push((plain(runs), self.pages.len() + 1));
                 }
-                self.draw(&text, SIDE, self.y, COBALT);
+                self.kind.draw(&mut self.ops, &text, SIDE, self.y, COBALT);
                 self.y -= text.height() + 4.0;
             }
             Block::Paragraph { depth, marker, runs } => {
                 let x = SIDE + *depth as f32 * INDENT;
-                let text = self.wrap(runs, WIDTH - SIDE - x, BODY);
+                let text = self.kind.wrap(runs, WIDTH - SIDE - x, BODY);
                 if table_follows {
                     self.room(text.height() + 60.0);
                 }
@@ -420,18 +234,18 @@ impl Writer {
                         leading: text.leading,
                     };
                     if first && let Some(marker) = marker {
-                        let marker = self.wrap(&[Run(Face::Regular, marker.clone())], INDENT, BODY);
-                        self.draw(&marker, x - INDENT, self.y, INK);
+                        let marker = self.kind.wrap(&[Run(Face::Regular, marker.clone())], INDENT, BODY);
+                        self.kind.draw(&mut self.ops, &marker, x - INDENT, self.y, INK);
                     }
                     first = false;
-                    self.draw(&part, x, self.y, INK);
+                    self.kind.draw(&mut self.ops, &part, x, self.y, INK);
                     self.y -= part.height();
                 }
                 self.y -= if *depth > 0 { 3.0 } else { 6.0 };
             }
             Block::Quote(runs) => {
                 let pad = 9.0;
-                let text = self.wrap(runs, column - 2.0 * pad - 3.0, 9.5);
+                let text = self.kind.wrap(runs, column - 2.0 * pad - 3.0, 9.5);
                 let height = text.height() + 2.0 * pad;
                 self.room(height);
                 self.ops.extend([
@@ -440,7 +254,8 @@ impl Writer {
                     Op::SetFillColor { col: rgb(COBALT) },
                     fill(SIDE, self.y - height, 3.0, height),
                 ]);
-                self.draw(&text, SIDE + 3.0 + pad, self.y - pad, INK);
+                self.kind
+                    .draw(&mut self.ops, &text, SIDE + 3.0 + pad, self.y - pad, INK);
                 self.y -= height + 14.0;
             }
             Block::Rule => {
@@ -466,7 +281,7 @@ impl Writer {
                     .filter_map(|row| row.get(index))
                     .map(|cell| {
                         cell.iter()
-                            .map(|Run(face, text)| self.measure(*face, text, SIZE))
+                            .map(|Run(face, text)| self.kind.measure(*face, text, SIZE))
                             .sum::<f32>()
                     })
                     .fold(24.0_f32, f32::max)
@@ -483,9 +298,9 @@ impl Writer {
                     .zip(&widths)
                     .map(|(cell, width)| {
                         if number == 0 {
-                            self.wrap(&bold(cell), width - 2.0 * PAD, SIZE)
+                            self.kind.wrap(&bold(cell), width - 2.0 * PAD, SIZE)
                         } else {
-                            self.wrap(cell, width - 2.0 * PAD, SIZE)
+                            self.kind.wrap(cell, width - 2.0 * PAD, SIZE)
                         }
                     })
                     .collect()
@@ -521,7 +336,7 @@ impl Writer {
         }
         let mut x = SIDE;
         for (cell, width) in cells.iter().zip(widths) {
-            self.draw(cell, x + 4.0, self.y - 4.0, INK);
+            self.kind.draw(&mut self.ops, cell, x + 4.0, self.y - 4.0, INK);
             x += width;
         }
         let (color, thickness) = if head { (COBALT, 0.8) } else { (GROUND, 0.8) };
@@ -538,74 +353,12 @@ impl Writer {
     fn footers(&mut self, name: &str) {
         self.pages.push(std::mem::take(&mut self.ops));
         let count = self.pages.len();
-        let size = 8.0;
-        let baseline = 40.0;
-        for (index, page) in std::mem::take(&mut self.pages).into_iter().enumerate() {
-            self.ops = page;
-            self.ops.extend(stroke(
-                &[(SIDE, baseline + 14.0), (WIDTH - SIDE, baseline + 14.0)],
-                GROUND,
-                0.8,
-                LineCapStyle::Butt,
-            ));
+        for (index, page) in self.pages.iter_mut().enumerate() {
             // NOTE: the texts exist in Dutch only, and the Dutch text binds (docs/ARCHITECTURE.md 4.13).
             let number = format!("Pagina {} van {count}", index + 1);
-            let right = WIDTH - SIDE - self.measure(Face::Regular, &number, size);
-            for (x, text) in [(SIDE, name.to_owned()), (right, number)] {
-                let line = Text {
-                    lines: vec![vec![Word {
-                        parts: vec![(Face::Regular, text)],
-                        width: 0.0,
-                    }]],
-                    size,
-                    leading: size,
-                };
-                self.draw(&line, x, baseline + size, INK);
-            }
-            self.pages.push(std::mem::take(&mut self.ops));
+            self.kind.footer(page, WIDTH, SIDE, name, &number);
         }
     }
-}
-
-fn rgb([r, g, b]: [u8; 3]) -> Color {
-    Color::Rgb(Rgb::new(
-        f32::from(r) / 255.0,
-        f32::from(g) / 255.0,
-        f32::from(b) / 255.0,
-        None,
-    ))
-}
-
-fn fill(x: f32, y: f32, width: f32, height: f32) -> Op {
-    Op::DrawRectangle {
-        rectangle: Rect {
-            mode: Some(PaintMode::Fill),
-            ..Rect::from_xywh(Pt(x), Pt(y), Pt(width), Pt(height))
-        },
-    }
-}
-
-fn stroke(points: &[(f32, f32)], color: [u8; 3], thickness: f32, cap: LineCapStyle) -> [Op; 5] {
-    [
-        Op::SetOutlineColor { col: rgb(color) },
-        Op::SetOutlineThickness { pt: Pt(thickness) },
-        Op::SetLineCapStyle { cap },
-        Op::SetLineJoinStyle {
-            join: LineJoinStyle::Round,
-        },
-        Op::DrawLine {
-            line: Line {
-                points: points
-                    .iter()
-                    .map(|&(x, y)| LinePoint {
-                        p: Point { x: Pt(x), y: Pt(y) },
-                        bezier: false,
-                    })
-                    .collect(),
-                is_closed: false,
-            },
-        },
-    ]
 }
 
 /// Draws the light lockup at the top left of the first page, 28 points tall.

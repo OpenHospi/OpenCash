@@ -79,7 +79,7 @@ test('the sidebar collapses to icons and back', async ({ page }) => {
     const toggle = page.locator('[data-sidebar=trigger]');
     await expect(toggle).toHaveAccessibleName('Menu in- of uitklappen');
     await toggle.click();
-    await expect(page.getByRole('link', { name: 'Overzicht' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Overzicht', exact: true })).toBeVisible();
     await expect(page.locator('[data-slot=sidebar][data-state=collapsed]')).toHaveCount(1);
     await expectNoAxeViolations(page);
     await toggle.click();
@@ -239,7 +239,7 @@ test('on a phone the navigation opens in a drawer', async ({ page }) => {
     await expect(page.getByRole('link', { name: 'Boekingen' })).toBeHidden();
     const trigger = page.locator('[data-sidebar=trigger]');
     await trigger.click();
-    await expect(page.getByRole('dialog').getByRole('link', { name: 'Overzicht' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Overzicht', exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();

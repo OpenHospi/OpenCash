@@ -39,7 +39,7 @@ test('the overview shows the figures, the commissies and the last entries the se
     await clickThrough(page.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
 
-    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     await expect(page.locator('header').getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Saldo bank en kas openen' })).toHaveAttribute(
@@ -98,7 +98,7 @@ test('each role reads the overview it may: the kascommissie its own view, and on
             await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
             await clickThrough(page.getByRole('button', { name: 'Boeken' }));
             await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
-            await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+            await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
             await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toBeVisible();
         } else if (role === 'kascommissie') {
             await expect(page.getByRole('heading', { level: 2, name: 'Saldibalans' })).toBeVisible();
@@ -140,12 +140,12 @@ test('what is still open shows on the overview and in the handover dialog, each 
     };
     await draft('34,95', 'Boeken');
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
-    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
     await expect(page.getByRole('heading', { level: 2, name: 'Te doen' })).toBeVisible();
     await expect(page.getByText('Er staat niets open.')).toBeVisible();
 
     await draft('12,50', 'Bewaren als concept');
-    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
     const concept = page.getByRole('link', { name: '1 concept' });
     await expect(concept).toHaveAttribute('href', '/boekingen/concepten');
     await expectNoAxeViolations(page);
@@ -178,7 +178,7 @@ test('a boekjaar without entries still shows what is open, and the documents lin
     await page.getByRole('dialog').getByRole('button', { name: 'Uploaden' }).click();
     await uploaded;
 
-    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
     await expect(page.getByText('Nog geen boekingen')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Te doen' })).toBeVisible();
     const documents = page.getByRole('link', { name: '1 document te koppelen' });
