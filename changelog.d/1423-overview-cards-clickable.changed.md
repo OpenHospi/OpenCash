@@ -1,0 +1,1 @@
+- The key figures and the commissie cards on the Overzicht open their report from anywhere on the card, which lights up on hover.
