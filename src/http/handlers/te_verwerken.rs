@@ -17,10 +17,10 @@ use serde_json::{Value, json};
 use crate::http::handlers::{journal_entries, recurring_bookings};
 use crate::models::Locale;
 use crate::models::{
-    Account, AccountId, Asset, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankValues,
-    BtwStatus, Collectable, Declaratie, ForeignLine, InvoiceProposal, LedgerPolicy, LineDetails, MollieConnection,
-    MollieInvoice, MollieSettlement, MollieTransaction, Payouts, PontoConsent,
-    RecurringBooking, User, VerenigingId, receivables, relatie, today,
+    Account, AccountId, Asset, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankValues, BtwStatus,
+    Collectable, Declaratie, ForeignLine, InvoiceProposal, LedgerPolicy, LineDetails, MollieConnection, MollieInvoice,
+    MollieSettlement, MollieTransaction, Payouts, PontoConsent, RecurringBooking, User, VerenigingId, receivables,
+    relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 

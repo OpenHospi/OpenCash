@@ -74,7 +74,10 @@ impl OpenItem {
     /// name does not decrypt, and an error for a sum out of range.
     // NOTE: owner, 2026-12-19 and 2026-12-21: figures with links, no checklist, nothing blocks.
     pub async fn of(user: &User, today: Date, locale: Locale) -> laravel::Result<Vec<Self>> {
-        let item = |href: &str, work| Self { href: href.to_owned(), work };
+        let item = |href: &str, work| Self {
+            href: href.to_owned(),
+            work,
+        };
         if !user.can(LedgerPolicy::view, ()).await? {
             return Ok(Vec::new());
         }
@@ -93,20 +96,32 @@ impl OpenItem {
             open.push(item("/te-verwerken", OpenWork::BankLines { count }));
         }
         if user.can(DeclaratiePolicy::view_any, ()).await? {
-            open.push(item("/declaraties/beoordelen", OpenWork::Beoordelen {
-                count: Declaratie::count_waiting(vereniging).await?,
-            }));
+            open.push(item(
+                "/declaraties/beoordelen",
+                OpenWork::Beoordelen {
+                    count: Declaratie::count_waiting(vereniging).await?,
+                },
+            ));
         }
-        open.push(item("/declaraties/uitbetalen", OpenWork::Uitbetalen {
-            count: Declaratie::count_approved(vereniging).await?,
-        }));
-        open.push(item("/documenten", OpenWork::Documenten {
-            count: Document::unlinked(vereniging).await?,
-        }));
+        open.push(item(
+            "/declaraties/uitbetalen",
+            OpenWork::Uitbetalen {
+                count: Declaratie::count_approved(vereniging).await?,
+            },
+        ));
+        open.push(item(
+            "/documenten",
+            OpenWork::Documenten {
+                count: Document::unlinked(vereniging).await?,
+            },
+        ));
         if user.can(LedgerPolicy::book, ()).await? {
-            open.push(item("/boekingen/concepten", OpenWork::Concepten {
-                count: Concept::count_of(user).await?,
-            }));
+            open.push(item(
+                "/boekingen/concepten",
+                OpenWork::Concepten {
+                    count: Concept::count_of(user).await?,
+                },
+            ));
         }
         let (mut count, mut receivable, mut payable) = (0, Cents::ZERO, Cents::ZERO);
         for line in open_items(vereniging, today).await?.into_values() {
@@ -116,11 +131,14 @@ impl OpenItem {
                 payable = payable.checked_add(Cents::new(line.payable)?)?;
             }
         }
-        open.push(item("/rapporten/openstaande-posten", OpenWork::OpenPosten {
-            count,
-            receivable,
-            payable,
-        }));
+        open.push(item(
+            "/rapporten/openstaande-posten",
+            OpenWork::OpenPosten {
+                count,
+                receivable,
+                payable,
+            },
+        ));
         open.retain(|item| item.work.count() != Some(0));
 
         if treasurer {
@@ -134,20 +152,20 @@ impl OpenItem {
                 open.push(Self {
                     href: format!("/te-verwerken?rekening={}", bank.id),
                     work: OpenWork::Bank {
-                    name: format!(
-                        "{} {}",
-                        account.number,
-                        match locale {
-                            Locale::Nl => name,
-                            Locale::En => name_en,
-                        }
-                    ),
-                    statement: reconciliation.as_ref().map(|found| found.statement),
-                    difference: reconciliation
-                        .as_ref()
-                        .map(|found| found.difference)
-                        .filter(|&difference| difference != Cents::ZERO),
-                    gap: reconciliation.is_some_and(|found| found.gap),
+                        name: format!(
+                            "{} {}",
+                            account.number,
+                            match locale {
+                                Locale::Nl => name,
+                                Locale::En => name_en,
+                            }
+                        ),
+                        statement: reconciliation.as_ref().map(|found| found.statement),
+                        difference: reconciliation
+                            .as_ref()
+                            .map(|found| found.difference)
+                            .filter(|&difference| difference != Cents::ZERO),
+                        gap: reconciliation.is_some_and(|found| found.gap),
                     },
                 });
             }
@@ -157,8 +175,8 @@ impl OpenItem {
                 open.push(Self {
                     href: format!("/jaarafsluiting?boekjaar={}", boekjaar.id),
                     work: OpenWork::Boekjaar {
-                    label: boekjaar.label(),
-                    due: JaarstukkenTerm::of(boekjaar).await?.due,
+                        label: boekjaar.label(),
+                        due: JaarstukkenTerm::of(boekjaar).await?.due,
                     },
                 });
             }
@@ -166,7 +184,6 @@ impl OpenItem {
 
         Ok(open)
     }
-
 }
 
 impl OpenWork {

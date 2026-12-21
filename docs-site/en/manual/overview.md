@@ -20,7 +20,7 @@ You see four figures. Click a figure to open the report behind it.
 - **To receive:** what the association is still owed. It opens the Trial balance with only the receivables.
 - **Expenses:** all costs of the year. When the year has a [budget](./budget.md), this shows **Costs against budget**: the booked expenses against the budgeted expenses of the latest version, and how many cost centres are nearly used or over budget.
 
-Below them are the **Commissies**: every cost centre marked Commissie, with its income, expenses and balance. **To do** lists what waits for you: documents to link and your drafts, and for the treasurer also bank lines to process and expense claims to review. **Latest entries** shows the newest entries.
+Below them are the **Commissies**: every cost centre marked Commissie, with its income, expenses and balance. **To do** lists what is still open, each line a link to its list: expense claims to pay, documents to link, your drafts, the open items with what is to receive and to pay, and an ended financial year that is not closed yet, with the day its annual accounts are due. The treasurer and the aspirant-penningmeester also see the bank lines to process, the expense claims to review and, per bank account, the date of the last statement with any difference or gap between statements. You only see what you may open. With nothing open it reads **Nothing is open.** **Latest entries** shows the newest entries.
 
 While the year has no entries yet, the **New entry** button is here; after that you find it under **Entries**.
 

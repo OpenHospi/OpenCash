@@ -2875,7 +2875,8 @@ const nl = {
             documenten: (n: number) => (n === 1 ? '1 document te koppelen' : `${n} documenten te koppelen`),
             concepten: (n: number) => (n === 1 ? '1 concept' : `${n} concepten`),
             openPosten: (n: number) => (n === 1 ? '1 openstaande post' : `${n} openstaande posten`),
-            openPostenLine: (receivable: string, payable: string) => `${receivable} te ontvangen, ${payable} te betalen`,
+            openPostenLine: (receivable: string, payable: string) =>
+                `${receivable} te ontvangen, ${payable} te betalen`,
             statement: (date: string) => `Afschrift t/m ${date}`,
             noStatement: 'Nog geen afschrift',
             difference: (amount: string) => `verschil ${amount}`,

@@ -113,3 +113,48 @@ test('each role reads the overview it may: the kascommissie its own view, and on
         await context.close();
     }
 });
+
+test('what is still open shows on the overview and in the handover dialog, each line a link', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    const draft = async (amount: string, keep: 'Boeken' | 'Bewaren als concept') => {
+        await page.getByRole('link', { name: 'Boekingen' }).click();
+        await page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first().click();
+        await page
+            .getByRole('combobox', { name: /Categorie/ })
+            .first()
+            .fill('4010');
+        await page.getByRole('option', { name: /4010/ }).click();
+        await page
+            .getByRole('textbox', { name: /Bedrag/ })
+            .first()
+            .fill(amount);
+        await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
+        await clickThrough(page.getByRole('button', { name: keep }));
+    };
+    await draft('34,95', 'Boeken');
+    await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
+    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await expect(page.getByRole('heading', { level: 2, name: 'Te doen' })).toBeVisible();
+    await expect(page.getByText('Er staat niets open.')).toBeVisible();
+
+    await draft('12,50', 'Bewaren als concept');
+    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    const concept = page.getByRole('link', { name: '1 concept' });
+    await expect(concept).toHaveAttribute('href', '/boekingen/concepten');
+    await expectNoAxeViolations(page);
+
+    await page.goto('/account/passkeys');
+    await page.getByRole('button', { name: 'Overdragen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Account overdragen' });
+    await expect(dialog.getByRole('heading', { name: 'Zo staat het ervoor' })).toBeVisible();
+    await expect(dialog.getByRole('link', { name: '1 concept' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Overdragen' })).toBeEnabled();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'overdragen-open-werk');
+    await clickThrough(dialog.getByRole('link', { name: '1 concept' }));
+    await expect(page.getByRole('heading', { level: 1, name: 'Concepten' })).toBeVisible();
+});

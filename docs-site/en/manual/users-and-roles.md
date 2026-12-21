@@ -59,6 +59,8 @@ The passkeys, recovery codes, sessions and the link with your association's sign
 
 A treasurer's account is handed over by two people: one board member chooses **Propose a handover**, a second confirms. As a board member you hand your own account over under **My account**, **Passkeys**, at **Hand over account**.
 
+When a treasurer's account is handed over, the dialog shows under **Where things stand** what is still open, as on the [Overview](./overview.md). Nothing has to be finished first and nothing holds the handover up. The drafts stay with the account and go to the new person.
+
 When fewer than two people hold the treasurer or board role, the page warns: **Give at least two people access**.
 
 ## Reset someone's passkeys

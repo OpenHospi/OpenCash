@@ -169,6 +169,7 @@ pub use mollie_settlement::{
 };
 pub use mollie_transaction::{Handling, MollieTransaction, MollieTransactionId, RefusedMovement, recognition_key};
 pub use mollie_webhook::MolliePull;
+pub use open_work::{OpenItem, OpenWork};
 pub use passkey::notice::PasskeyChange;
 pub use passkey::{
     Check, Passkey, PasskeyError, PasskeyReset, RECOVERY_CODE_LIFETIME, Recovered, Recovery, ResetError, backed_up,
@@ -184,7 +185,6 @@ pub use recommand_connection::{
 pub use recommand_fetch::{ReceivedOutcome, RecommandDocument, RecommandFetch};
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
-pub use open_work::{OpenItem, OpenWork};
 pub use relatie::{Open, OpenLine, Relatie, RelatieForm, RelatieId, RelatieKind};
 pub use reserve::{
     Bestemming, BestemmingError, BestemmingLine, BestemmingProposal, DecidedBy, EquityRow, Movement, NamedReserve,

@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, Locale, OpenItem, OpenWork, PasskeyReset,
-    Person, Role, RoleKind, RolePolicy, SignInDomain, StartPolicy, User, UserId, Vereniging, today,
+    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, Locale, OpenItem, OpenWork,
+    PasskeyReset, Person, Role, RoleKind, RolePolicy, SignInDomain, StartPolicy, User, UserId, Vereniging, today,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
