@@ -7,6 +7,9 @@ import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
 import { screenshot } from './session';
 
+// Each test opens its own fixture page, so Playwright may spread them over workers and shards.
+test.describe.configure({ mode: 'parallel' });
+
 for (const { slug, path } of screens) {
     test(`the ${slug} screen has one h1 and passes the axe scan`, async ({ page }) => {
         await page.goto(path);
