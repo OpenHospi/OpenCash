@@ -11,14 +11,17 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use opencash_money::Cents;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::export::{Cell, Format, Table};
 use super::{ReportQuery, account_name, previous_saldi};
+use crate::http::handlers::journal_entries::Correctie;
+use crate::http::table::{self, Dir, Facet, TableQuery};
 use crate::models::Locale;
-use crate::models::report::{self, Descriptions, Nature, Selection};
+use crate::models::report::{self, Descriptions, Nature};
 use crate::models::{Account, AccountId, AccountKind, LedgerPolicy, User};
-use crate::models::{Boekjaar, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId};
+use crate::models::{Boekjaar, BoekjaarId, Boekjaren, JournalEntryId, Kostenplaats, KostenplaatsId};
 
 /// The order of the groups: the balans, then the staat van baten en lasten.
 const KINDS: [AccountKind; 5] = [
@@ -71,22 +74,56 @@ pub async fn index(
     Ok(inertia::render("Rapporten/Grootboek", props! { groups, prior }).into_response())
 }
 
-/// Picks the boekjaar, the file to export to, and the lines an account page shows: a month of the
-/// boekjaar (`2026-10`), one kostenplaats, and whether corrected entries stay out.
+/// Picks the boekjaar, the file to export to, and the lines an account page shows: the facets
+/// kostenplaats (0 for none) and correctie, and a date range within the boekjaar.
 #[laravel::query]
 pub struct AccountQuery {
-    boekjaar: Option<BoekjaarId>,
-    formaat: Option<Format>,
-    periode: Option<String>,
-    kostenplaats: Option<KostenplaatsId>,
-    verberg: Option<bool>,
+    pub boekjaar: Option<BoekjaarId>,
+    pub formaat: Option<Format>,
+    #[default]
+    pub sort: LineSort,
+    #[default]
+    pub kostenplaats: Vec<KostenplaatsId>,
+    #[default]
+    pub correctie: Vec<Correctie>,
+    pub van: Option<Date>,
+    pub tot: Option<Date>,
 }
 
-/// Shows one account in the boekjaar: the saldo before the selected lines, every selected line with
-/// the saldo after it, and the saldo after them, debit positive.
+/// An account's lines sort on their date only, since each carries the saldo after it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum LineSort {
+    #[default]
+    Datum,
+}
+
+/// A line of the account page, with the saldo after it over the lines the filters keep.
+#[derive(Serialize)]
+struct Row {
+    id: Option<JournalEntryId>,
+    number: String,
+    date: Date,
+    description: String,
+    kostenplaats: Option<String>,
+    debit: Cents,
+    credit: Cents,
+    saldo: Cents,
+    corrected: bool,
+    #[serde(skip)]
+    amount: Cents,
+    /// Its place among the kept lines, by date.
+    #[serde(skip)]
+    at: usize,
+}
+
+/// Shows one account in the boekjaar as a data table: the lines the filters keep, each with the
+/// saldo after them, and per page the saldo before its first line and after its last, debit
+/// positive. A search hides lines without changing a saldo.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<AccountId>,
+    Query(table): Query<TableQuery>,
     Query(query): Query<AccountQuery>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -101,93 +138,91 @@ pub async fn show(
     let boekjaar = boekjaren.shown();
     let kind = Nature::of(boekjaar, id).await?.kind();
     let names = Kostenplaats::labels(vereniging).await?;
-    let months = months(boekjaar);
-    let mut selection = Selection::whole(boekjaar);
-    if let Some(period) = &query.periode {
-        let (from, to) = months
-            .iter()
-            .find(|month| month.0 == *period)
-            .map(|month| (month.1, month.2))
-            .or_abort(404)?;
-        (selection.from, selection.to) = (from, to);
-    }
-    if let Some(kostenplaats) = query.kostenplaats {
-        names.contains_key(&kostenplaats).then_some(()).or_abort(404)?;
-        selection.kostenplaats = Some(kostenplaats);
-    }
-    selection.hide_corrected = query.verberg == Some(true);
-    let begin = report::opening(boekjaar, id, &selection).await?;
-    let lines = report::account_lines(boekjaar, id, &selection, begin).await?;
+    let from = query.van.map_or(boekjaar.starts_on, |van| van.max(boekjaar.starts_on));
+    let to = query.tot.map_or(boekjaar.ends_on, |tot| tot.min(boekjaar.ends_on));
+    let lines = if from <= to {
+        report::account_lines(boekjaar, id, from, to).await?
+    } else {
+        Vec::new()
+    };
     let descriptions = Descriptions::of(vereniging, lines.iter().map(|line| &line.source)).await?;
-    let rows = lines
-        .iter()
-        .map(|line| {
-            Ok(json!({
-                "id": line.source.entry(),
-                "number": line.source.label(Some(boekjaar)),
-                "date": line.booked_on,
-                "description": descriptions.get(&line.source)?,
-                "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
-                "debit": line.amount.max(Cents::ZERO),
-                "credit": line.amount.negated().max(Cents::ZERO),
-                "saldo": line.saldo,
-                "corrected": line.corrected,
-            }))
-        })
-        .collect::<laravel::Result<Vec<_>>>()?;
-    let end = lines.last().map_or(begin, |line| line.saldo);
+    // The facet's value for a line without a kostenplaats; no kostenplaats has id 0.
+    let zonder = KostenplaatsId::from(0);
+    let mut options: Vec<KostenplaatsId> = names.keys().copied().collect();
+    options.sort_by_key(|id| &names[id]);
+    options.push(zonder);
+    let mut kostenplaats = Facet::new(query.kostenplaats, options);
+    let mut correctie = Facet::of(query.correctie);
+    let corrected = |corrected: bool| if corrected { Correctie::Ja } else { Correctie::Nee };
+    let begin = report::opening(boekjaar, id, from.min(to))
+        .await?
+        .of(|place, was| kostenplaats.keeps(&[place.unwrap_or(zonder)]) && correctie.keeps(&[corrected(was)]))?;
+    let wanted = table.search().map(str::to_lowercase);
+    let mut saldo = begin;
+    let mut kept = 0;
+    let mut rows = Vec::new();
+    for line in &lines {
+        let place = [line.kostenplaats_id.unwrap_or(zonder)];
+        let state = [corrected(line.corrected)];
+        let keeps = [kostenplaats.keeps(&place), correctie.keeps(&state)];
+        if table::others(&keeps, 0) {
+            kostenplaats.count(&place);
+        }
+        if table::others(&keeps, 1) {
+            correctie.count(&state);
+        }
+        if !keeps.iter().all(|keeps| *keeps) {
+            continue;
+        }
+        saldo = saldo.checked_add(line.amount)?;
+        kept += 1;
+        let description = descriptions.get(&line.source)?;
+        let number = line.source.label(Some(boekjaar));
+        if wanted
+            .as_deref()
+            .is_some_and(|wanted| !description.to_lowercase().contains(wanted) && !number.contains(wanted))
+        {
+            continue;
+        }
+        rows.push(Row {
+            id: line.source.entry(),
+            number,
+            date: line.booked_on,
+            description: description.to_owned(),
+            kostenplaats: line.kostenplaats_id.and_then(|id| names.get(&id)).cloned(),
+            debit: line.amount.max(Cents::ZERO),
+            credit: line.amount.negated().max(Cents::ZERO),
+            saldo,
+            corrected: line.corrected,
+            amount: line.amount,
+            at: kept - 1,
+        });
+    }
+    let end = saldo;
     let locale = Locale::of(&request);
     if let Some(format) = query.formaat {
-        let name = format!("{} {}", account.number, account_name(locale, &name, &name_en));
-        let mut table = Table::new(locale, "grootboek", boekjaar.label())?.columns(&[
-            "description",
-            "date",
-            "entry",
-            "kostenplaats",
-            "debit",
-            "credit",
-            "saldo",
-        ])?;
-        table.title = format!("{} {name}", table.title);
-        let edge =
-            |table: &Table, key: &str, date: laravel::time::civil::Date, saldo: Cents| -> laravel::Result<Vec<Cell>> {
-                Ok(vec![
-                    Cell::Text(table.text(key)?),
-                    Cell::Text(date.to_string()),
-                    Cell::Empty,
-                    Cell::Empty,
-                    Cell::Empty,
-                    Cell::Empty,
-                    Cell::Cents(saldo),
-                ])
-            };
-        let first = edge(&table, "beginsaldo", selection.from, begin)?;
-        table.rows.push(first);
-        for line in &lines {
-            table.rows.push(vec![
-                Cell::Text(descriptions.get(&line.source)?.to_owned()),
-                Cell::Text(line.booked_on.to_string()),
-                Cell::Text(line.source.label(Some(boekjaar))),
-                line.kostenplaats_id
-                    .and_then(|id| names.get(&id))
-                    .map_or(Cell::Empty, |name| Cell::Text(name.clone())),
-                if line.amount > Cents::ZERO {
-                    Cell::Cents(line.amount)
-                } else {
-                    Cell::Empty
-                },
-                if line.amount < Cents::ZERO {
-                    Cell::Cents(line.amount.negated())
-                } else {
-                    Cell::Empty
-                },
-                Cell::Cents(line.saldo),
-            ]);
-        }
-        let last = edge(&table, "eindsaldo", selection.to, end)?;
-        table.rows.push(last);
-        return Ok(table.download(format)?.into_response());
+        let title = format!("{} {}", account.number, account_name(locale, &name, &name_en));
+        return Ok(export(locale, &title, boekjaar, [(from, begin), (to, end)], &rows)?
+            .download(format)?
+            .into_response());
     }
+    let sorted = table.sorted(query.sort, Dir::Asc);
+    if sorted.dir == Dir::Desc {
+        rows.reverse();
+    }
+    let facets = serde_json::Map::from_iter([
+        ("kostenplaats".to_owned(), kostenplaats.json()),
+        ("correctie".to_owned(), correctie.json()),
+    ]);
+    let (rows, state) = table.page(rows, &sorted, facets)?;
+    let earliest = rows.iter().min_by_key(|row| row.at);
+    let latest = rows.iter().max_by_key(|row| row.at);
+    let opens = earliest.is_none_or(|row| row.at == 0);
+    let closes = latest.is_none_or(|row| row.at + 1 == kept);
+    let page_begin = match earliest {
+        Some(row) => row.saldo.checked_sub(row.amount)?,
+        None => begin,
+    };
 
     Ok(inertia::render(
         "Rapporten/Rekening",
@@ -198,35 +233,80 @@ pub async fn show(
                 "name": account_name(locale, &name, &name_en),
                 "kind": kind,
             }),
-            begin => json!({ "date": selection.from, "saldo": begin }),
-            end => json!({ "date": selection.to, "saldo": end }),
-            lines => rows,
-            periods => months.iter().map(|month| &month.0).collect::<Vec<_>>(),
-            kostenplaatsen => kostenplaats_options(&names),
-            filters => json!({
-                "period": query.periode,
-                "kostenplaats": selection.kostenplaats,
-                "hideCorrected": selection.hide_corrected,
+            // The saldo before the page's first line and after its last; `first` and `last` say
+            // whether that is the saldo at the start or the end of the selection.
+            begin => json!({
+                "date": if opens { from } else { earliest.map_or(from, |row| row.date) },
+                "saldo": page_begin,
+                "first": opens,
             }),
+            end => json!({
+                "date": if closes { to } else { latest.map_or(to, |row| row.date) },
+                "saldo": latest.map_or(end, |row| row.saldo),
+                "last": closes,
+            }),
+            rows,
+            table => state,
+            range => json!({ "van": query.van, "tot": query.tot }),
+            kostenplaatsen => kostenplaats_options(&names),
         },
     )
     .into_response())
 }
 
-/// The months of a boekjaar as `2026-09` with their first and last day inside the boekjaar.
-fn months(boekjaar: &Boekjaar) -> Vec<(String, Date, Date)> {
-    let mut months = Vec::new();
-    let mut from = boekjaar.starts_on;
-    while from <= boekjaar.ends_on {
-        let to = from.last_of_month().min(boekjaar.ends_on);
-        months.push((format!("{:04}-{:02}", from.year(), from.month()), from, to));
-        match to.tomorrow() {
-            Ok(next) => from = next,
-            Err(_) => break,
-        }
+/// Writes the lines of an account page, with the saldo at the start and the end, as a table to
+/// export.
+fn export(
+    locale: Locale,
+    account: &str,
+    boekjaar: &Boekjaar,
+    [(from, begin), (to, end)]: [(Date, Cents); 2],
+    rows: &[Row],
+) -> laravel::Result<Table> {
+    let mut table = Table::new(locale, "grootboek", boekjaar.label())?.columns(&[
+        "description",
+        "date",
+        "entry",
+        "kostenplaats",
+        "debit",
+        "credit",
+        "saldo",
+    ])?;
+    table.title = format!("{} {account}", table.title);
+    let edge = |table: &Table, key: &str, date: Date, saldo: Cents| -> laravel::Result<Vec<Cell>> {
+        Ok(vec![
+            Cell::Text(table.text(key)?),
+            Cell::Text(date.to_string()),
+            Cell::Empty,
+            Cell::Empty,
+            Cell::Empty,
+            Cell::Empty,
+            Cell::Cents(saldo),
+        ])
+    };
+    let first = edge(&table, "beginsaldo", from, begin)?;
+    table.rows.push(first);
+    for row in rows {
+        let amount = |cents: Cents| {
+            if cents > Cents::ZERO {
+                Cell::Cents(cents)
+            } else {
+                Cell::Empty
+            }
+        };
+        table.rows.push(vec![
+            Cell::Text(row.description.clone()),
+            Cell::Text(row.date.to_string()),
+            Cell::Text(row.number.clone()),
+            row.kostenplaats.clone().map_or(Cell::Empty, Cell::Text),
+            amount(row.debit),
+            amount(row.credit),
+            Cell::Cents(row.saldo),
+        ]);
     }
-
-    months
+    let last = edge(&table, "eindsaldo", to, end)?;
+    table.rows.push(last);
+    Ok(table)
 }
 
 /// The kostenplaatsen a filter offers, by number: id, number and name.
