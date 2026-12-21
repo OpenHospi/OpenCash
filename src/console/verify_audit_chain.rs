@@ -2,44 +2,29 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::console::{Console, command};
-use laravel::db;
 
+use crate::audit_anchors::{self, Chain};
 use crate::models::VerenigingId;
 
-/// Walk the audit chain of a vereniging and report its first broken link.
+/// Walk the audit chain of a vereniging, compare it with its anchors in OpenBao and report its
+/// first broken link.
 #[command("audit:verify")]
 async fn verify_audit_chain(
     /// The id of the vereniging.
     vereniging: VerenigingId,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let (broken, count) = vereniging
-        .scope(async || {
-            let broken = db::query!(
-                "SELECT seq FROM (
-                     SELECT seq, hash, audit_hash(lag(hash) OVER w, a) AS expected,
-                            seq - lag(seq, 1, 0::bigint) OVER w AS step
-                     FROM audit_records a WINDOW w AS (ORDER BY seq)
-                 ) links
-                 WHERE hash IS DISTINCT FROM expected OR step <> 1
-                 ORDER BY seq LIMIT 1"
-            )
-            .scalar::<i64>()
-            .await?;
-            let count = db::table("audit_records").count().await?;
+    let check = audit_anchors::check(Chain::Vereniging(vereniging)).await?;
 
-            Ok((broken, count))
-        })
-        .await?;
-
-    if let Some(seq) = broken {
+    if let Some(seq) = check.broken {
         console.error(format!(
             "The audit chain of vereniging `{vereniging}` breaks at record {seq}."
         ));
         return Ok(1);
     }
     console.success(format!(
-        "The audit chain of vereniging `{vereniging}` holds {count} intact records."
+        "The audit chain of vereniging `{vereniging}` holds {} intact records.",
+        check.records
     ));
 
     Ok(0)

@@ -13,6 +13,7 @@ use laravel::config::Section;
 use laravel::prelude::*;
 use laravel::schedule::{self, Schedule};
 
+use crate::audit_anchors;
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::mcp::tools::writes;
@@ -32,6 +33,13 @@ fn schedule(schedule: &mut Schedule) {
     // NOTE: owner decision of 2026-12-20: the restore test opens only this canary; a missing one is
     // made within the hour, before the nightly backup.
     schedule.call(restore_canary::ensure).name("restore-canary").hourly();
+    // NOTE: OWASP ASVS 5.0 16.4.2 and 16.4.3: a removed or rewritten tail of an audit chain fails
+    // this run within the hour of its last anchor; our own interval (#1410).
+    schedule
+        .call(audit_anchors::anchor_all)
+        .name("audit-anchors")
+        .hourly()
+        .without_overlapping_for(60.minutes());
     // NOTE: ARCHITECTURE 4.4 ("Uitloggen en intrekken"): a revoked member loses access within 5 minutes.
     schedule
         .call(IssuerGrant::check_due)

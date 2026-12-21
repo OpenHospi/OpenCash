@@ -61,6 +61,7 @@ Details: [Backups](/docs/ARCHITECTURE#_4-11-retention-leaving-and-export).
 
 - Elke boeking en elke wijziging van rollen komt in een logboek.
 - Niemand kan via OpenCash een regel daarin aanpassen of wissen.
+- Elk uur legt OpenCash de stand van het logboek vast op een aparte server. Wist of wijzigt iemand daarna een regel buiten OpenCash om, dan merkt de volgende controle dat.
 
 Details: [Audit chain](/docs/ARCHITECTURE#_4-2-post-quantum).
 
