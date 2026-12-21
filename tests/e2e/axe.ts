@@ -26,6 +26,10 @@ export async function expectNoAxeViolations(page: Page) {
                     animation.effect?.getTiming().iterations === Infinity,
             ),
     );
+    // Base UI unmounts a closing popup a render after its exit animation ends, and keeps
+    // data-ending-style on it until then. A closing combobox list has already lost the
+    // aria-controls that names it, so axe would judge a listbox no user can reach.
+    await expect(page.locator('[data-ending-style]')).toHaveCount(0);
     const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
