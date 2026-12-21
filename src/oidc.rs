@@ -269,7 +269,7 @@ pub struct Client<'a> {
 // active re-authentication and an `auth_time` in the ID token; Congressus supports both (kennisbank
 // 18356268). Google, "OpenID Connect", "Authentication URI parameters" and "Refresh tokens": no refresh
 // token "unless a value of `offline` is specified" for `access_type`, and only at the first code
-// exchange, so `prompt=consent` asks one at every sign-in.
+// exchange, so `prompt=consent` asks a new one on each sign-in that wants it.
 pub fn authorization_url(
     authorization_endpoint: &str,
     client: &Client<'_>,

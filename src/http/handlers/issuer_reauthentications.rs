@@ -52,7 +52,8 @@ pub async fn store(
         Some(back) => session.put(BACK, back),
         None => session.forget(BACK),
     }
-    issuer_sign_in::reauthenticate(&user, false, &session, &inertia)
+    let mcp = purpose.back == Some(Back::Toestemming);
+    issuer_sign_in::reauthenticate(&user, false, mcp, &session, &inertia)
         .await?
         .or_abort(404)
 }
