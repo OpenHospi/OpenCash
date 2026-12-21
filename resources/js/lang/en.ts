@@ -99,7 +99,7 @@ const en: Messages = {
             github: 'View the code on GitHub',
         },
         featuresPage: {
-            lead: 'What OpenCash does now, and what is still to come.',
+            lead: 'What OpenCash does now.',
             groups: {
                 boeken: {
                     title: 'Booking',
@@ -155,8 +155,12 @@ const en: Messages = {
                 },
                 documenten: {
                     title: 'Documents',
-                    body: 'Receipts and invoices with the entry, as a PDF or a photo.',
-                    points: ['Upload first, book later', 'Documents to link and an archive'],
+                    body: 'Receipts and invoices with the entry, as a PDF, a photo or an e-invoice.',
+                    points: [
+                        'Upload first, book later',
+                        'An e-invoice (UBL) is read as a purchase invoice, uploaded or over Peppol',
+                        'Documents to link and an archive',
+                    ],
                     image: 'The Documents page',
                 },
                 bank: {
@@ -185,10 +189,6 @@ const en: Messages = {
                     },
                     image: 'The Koppelingen page with a card per integration',
                 },
-            },
-            planned: {
-                title: 'What is still to come',
-                items: ['Reading e-invoices (UBL) as purchase invoices', 'Sign up your association'],
             },
         },
         pricingPage: {

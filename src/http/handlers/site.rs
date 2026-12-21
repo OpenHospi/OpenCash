@@ -295,7 +295,7 @@ pub async fn home(publisher: Section<Publisher>, request: Request) -> laravel::R
     ))
 }
 
-/// Shows what OpenCash does and what is planned.
+/// Shows what OpenCash does, each part with a screenshot.
 pub async fn features(publisher: Section<Publisher>, request: Request) -> laravel::Result<Page> {
     SitePage::Features.render(&publisher, &request).await
 }

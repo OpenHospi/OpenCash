@@ -102,7 +102,7 @@ const nl = {
             github: 'Bekijk de code op GitHub',
         },
         featuresPage: {
-            lead: 'Wat OpenCash nu doet, en wat er nog komt.',
+            lead: 'Wat OpenCash nu doet.',
             groups: {
                 boeken: {
                     title: 'Boeken',
@@ -158,8 +158,12 @@ const nl = {
                 },
                 documenten: {
                     title: 'Documenten',
-                    body: 'Bonnen en facturen bij de boeking, als PDF of foto.',
-                    points: ['Eerst uploaden, later boeken', 'Te koppelen documenten en een archief'],
+                    body: 'Bonnen en facturen bij de boeking, als PDF, foto of e-factuur.',
+                    points: [
+                        'Eerst uploaden, later boeken',
+                        'Een e-factuur (UBL) wordt ingelezen als inkoopfactuur, geüpload of via Peppol',
+                        'Te koppelen documenten en een archief',
+                    ],
                     image: 'De pagina Documenten',
                 },
                 bank: {
@@ -188,10 +192,6 @@ const nl = {
                     },
                     image: 'De pagina Koppelingen met een kaart per koppeling',
                 },
-            },
-            planned: {
-                title: 'Wat er nog komt',
-                items: ['E-facturen (UBL) inlezen als inkoopfactuur', 'Vereniging aanmelden'],
             },
         },
         pricingPage: {
