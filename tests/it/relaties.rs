@@ -1016,6 +1016,7 @@ async fn the_relatie_shows_its_lines_per_boekjaar_with_saldo_documents_and_total
     let contract = a
         .scope(async || {
             JournalEntry::query()
+                .filter(JournalEntry::boekjaar_id.eq(first))
                 .filter(JournalEntry::number.eq(1))
                 .first_or_fail()
                 .await
