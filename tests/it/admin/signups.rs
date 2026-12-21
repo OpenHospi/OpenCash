@@ -9,6 +9,7 @@ use app::encryption::KeyError;
 use app::models::{Signup, SignupContact, VerenigingId};
 
 use crate::signup::{found, kvk_answers, signed_up, signed_up_as};
+use app::models::today;
 
 #[laravel::test]
 async fn the_review_reads_the_signup_and_who_applied(app: Application) -> laravel::Result<()> {
@@ -141,6 +142,113 @@ async fn the_contact_is_sealed_and_only_the_admin_view_reads_it(app: Application
         .scalar::<String>()
         .await?;
         assert_eq!(cascades.as_deref(), Some("c"));
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: AVG art. 5 lid 1 onder c and e; owner decision of 2026-12-21 (#1439): the contact goes 30
+// days after the approval or the rejection, and stays while the signup waits.
+#[laravel::test]
+async fn the_contact_goes_thirty_days_after_the_decision(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_signup_contact_erase", 4, &SIGN_IN, async |app| {
+        let google = Google::new();
+        let support = signed_in(app, &google, &SUPPORTER).await;
+        app.put("/admin/aanmeldingen/open")
+            .with_cookies_from(&support)
+            .json(json!({ "open": true }))
+            .await
+            .assert_redirect_to("/admin/aanmeldingen");
+        {
+            let _kvk = kvk_answers(found());
+            for (n, (name, email)) in [
+                ("Synthetica", "pen@example.test"),
+                ("Fictiva", "pen@fictiva.example.test"),
+                ("Waitica", "pen@waitica.example.test"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let address = format!("bestuur@{name}.example.test").to_lowercase();
+                signed_up_as(
+                    app,
+                    n == 0,
+                    (name, "Utrecht", &address),
+                    email,
+                    [203, 0, 113, 40 + n as u8],
+                )
+                .await
+                .assert_redirect_to("/recovery-codes");
+            }
+        }
+        let contacts = async || {
+            db::using_connection(ADMIN_CONNECTION, async {
+                db::query!("SELECT id FROM admin_verenigingen WHERE contact IS NOT NULL ORDER BY id")
+                    .select_as::<(i64,)>()
+                    .await
+            })
+            .await
+            .map(|rows| rows.into_iter().map(|(id,)| id).collect::<Vec<_>>())
+        };
+        let [approved, rejected, waiting] = contacts().await?[..] else {
+            panic!("three contacts");
+        };
+        db::using_connection(ADMIN_CONNECTION, async {
+            db::transaction(async |_| {
+                db::query!(
+                    "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                     VALUES ('synthetic-sub', 'bestuur', 'vereniging_approved', {approved})"
+                )
+                .statement()
+                .await?;
+                db::query!(
+                    "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                     VALUES ('synthetic-sub', 'bestuur', 'vereniging_rejected', {rejected})"
+                )
+                .statement()
+                .await?;
+                db::query!(
+                    "INSERT INTO admin_audit_reasons (record_id, reason, note)
+                     VALUES (currval('admin_audit_records_id_seq'), 'abuse', 'Synthetische toelichting.')"
+                )
+                .statement()
+                .await
+                .map(drop)
+            })
+            .await
+        })
+        .await?;
+        let decided = today()?;
+
+        app.travel_to(
+            decided
+                .checked_add(29.days())?
+                .at(23, 59, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        assert_eq!(SignupContact::erase_decided().await?, 0, "kept the 29th day");
+        assert_eq!(contacts().await?, [approved, rejected, waiting]);
+
+        app.travel_to(
+            decided
+                .checked_add(30.days())?
+                .at(0, 1, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        assert_eq!(SignupContact::erase_decided().await?, 2);
+        assert_eq!(contacts().await?, [waiting], "an undecided signup keeps its contact");
+        assert_eq!(SignupContact::erase_decided().await?, 0, "a second run erases nothing");
+
+        app.travel_back();
+        let show = app
+            .get(format!("/admin/verenigingen/{approved}"))
+            .with_cookies_from(&support)
+            .await;
+        assert!(
+            show.assert_inertia().prop("contact").is_none_or(Value::is_null),
+            "the page shows no contact"
+        );
 
         Ok(())
     })

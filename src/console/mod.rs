@@ -19,7 +19,8 @@ use crate::encryption::renew_token;
 use crate::mcp::tools::writes;
 use crate::models::{
     CongressusMemberSync, CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
-    RecommandFetch, TakeoverRequest, decision, dormancy, notice, ponto_consent, restore_canary, retention,
+    RecommandFetch, SignupContact, TakeoverRequest, decision, dormancy, notice, ponto_consent, restore_canary,
+    retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
@@ -83,6 +84,11 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(decision::erase_rejection_reasons)
         .name("rejection-reasons")
+        .daily();
+    // NOTE: owner decision of 2026-12-21 (#1439): the applicant's contact goes 30 days after the decision.
+    schedule
+        .call(async || SignupContact::erase_decided().await.map(drop))
+        .name("signup-contacts")
         .daily();
     // A failed mail keeps its addresses under the application key; the team retries it within a
     // week or it goes. No specification governs the week: our own design (#519).
