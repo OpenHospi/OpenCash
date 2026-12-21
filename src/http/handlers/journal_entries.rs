@@ -169,7 +169,7 @@ pub async fn index(
         Sort::Nummer if sorted.dir == Dir::Asc => rows.reverse(),
         Sort::Nummer => {}
         Sort::Datum => sorted.sort_by(&mut rows, |row| row.date),
-        Sort::Omschrijving => sorted.sort_by(&mut rows, |row| row.description.to_lowercase()),
+        Sort::Omschrijving => sorted.sort_by(&mut rows, |row| table::natural(&row.description)),
         Sort::Kostenplaats => sorted.sort_by(&mut rows, |row| row.kostenplaats.clone()),
         Sort::Bedrag => sorted.sort_by(&mut rows, |row| row.cents),
     }
@@ -721,7 +721,7 @@ pub async fn relaties(vereniging: VerenigingId) -> laravel::Result<Vec<Value>> {
         .into_iter()
         .map(|(id, name)| json!({ "value": id.to_string(), "number": "", "name": name }))
         .collect();
-    relaties.sort_by_cached_key(|relatie| relatie["name"].as_str().map(str::to_lowercase));
+    relaties.sort_by_cached_key(|relatie| relatie["name"].as_str().map(table::natural));
 
     Ok(relaties)
 }

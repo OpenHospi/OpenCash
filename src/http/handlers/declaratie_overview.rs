@@ -95,7 +95,7 @@ pub async fn index(
         });
     }
     let mut people: Vec<(UserId, String)> = names.into_iter().collect();
-    people.sort_by_cached_key(|(_, name)| name.to_lowercase());
+    people.sort_by_cached_key(|(_, name)| table::natural(name));
     let mut status = Facet::of(query.status);
     let mut persoon = Facet::new(query.persoon, people.iter().map(|(id, _)| *id).collect());
     let wanted = table.search().map(str::to_lowercase);
@@ -122,8 +122,8 @@ pub async fn index(
         // The rows come the newest expense first.
         Sort::Datum if sorted.dir == Dir::Asc => rows.reverse(),
         Sort::Datum => {}
-        Sort::Omschrijving => sorted.sort_by(&mut rows, |row| row.description.to_lowercase()),
-        Sort::Persoon => sorted.sort_by(&mut rows, |row| row.person.to_lowercase()),
+        Sort::Omschrijving => sorted.sort_by(&mut rows, |row| table::natural(&row.description)),
+        Sort::Persoon => sorted.sort_by(&mut rows, |row| table::natural(&row.person)),
         Sort::Bedrag => sorted.sort_by(&mut rows, |row| row.cents),
         Sort::Status => sorted.sort_by(&mut rows, |row| row.status as u8),
     }

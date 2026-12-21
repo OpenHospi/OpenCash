@@ -274,8 +274,8 @@ pub async fn index(
     let sorted = table.sorted(query.sort, Dir::Desc);
     match sorted.column {
         Sort::Datum => sorted.sort_by(&mut archive, |row| row.0.0),
-        Sort::Naam => sorted.sort_by(&mut archive, |row| row.0.1.clone()),
-        Sort::Kostenplaats => sorted.sort_by(&mut archive, |row| row.0.2.clone()),
+        Sort::Naam => sorted.sort_by(&mut archive, |row| table::natural(&row.0.1)),
+        Sort::Kostenplaats => sorted.sort_by(&mut archive, |row| row.0.2.as_deref().map(table::natural)),
         Sort::Bedrag => sorted.sort_by(&mut archive, |row| row.0.3),
     }
     let facets = serde_json::Map::from_iter([

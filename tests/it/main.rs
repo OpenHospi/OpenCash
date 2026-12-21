@@ -37,6 +37,7 @@ mod congressus_sync;
 mod congressus_webhooks;
 mod content_security_policy;
 mod corrections;
+mod data_table;
 mod database;
 mod decision;
 mod declaratie_deadline;

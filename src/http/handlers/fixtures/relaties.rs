@@ -56,7 +56,7 @@ fn relaties() -> Vec<Value> {
             "payable": if *kind == "leverancier" { 12_540 } else { 0 },
         })
     }));
-    all.sort_by_cached_key(|relatie| relatie["name"].as_str().unwrap_or_default().to_lowercase());
+    all.sort_by_cached_key(|relatie| table::natural(relatie["name"].as_str().unwrap_or_default()));
     all
 }
 
