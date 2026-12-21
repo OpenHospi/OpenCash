@@ -64,6 +64,15 @@ async function signOutAndStay(
     await key.verifies(true);
 }
 
+test('the server-rendered sign-in screen enables the passkey button once it hydrates', async ({ page }) => {
+    // The server renders without a browser, so it cannot know the browser's passkey support.
+    const html = await (await page.request.get('/sign-in')).text();
+    expect(html).toContain('Inloggen met passkey');
+
+    await page.goto('/sign-in');
+    await expect(page.getByRole('button', { name: 'Inloggen met passkey' })).toBeEnabled();
+});
+
 test('an invited penningmeester enrols a passkey, keeps the codes and signs in again', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const { email, link } = invite(testInfo);

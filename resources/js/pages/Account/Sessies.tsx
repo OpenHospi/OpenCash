@@ -22,7 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { useFormat, useMessages, validationMessage } from '@/lang';
-import { getPasskey, passkeysSupported, type RequestOptions } from '@/passkey';
+import { getPasskey, type RequestOptions, usePasskeysSupported } from '@/passkey';
 
 interface Session {
     /** The platform and the browser the session's last request reported; null when it named none. */
@@ -56,7 +56,7 @@ export default function Sessies({ sessions, confirm, issuer, reauthenticated }: 
     const [busy, setBusy] = useState(false);
     const [cancelled, setCancelled] = useState(false);
     const others = sessions.some((session) => !session.current);
-    const supported = passkeysSupported();
+    const supported = usePasskeysSupported();
     const alert = cancelled ? m.cancelled : errors.credential ? validationMessage(t, errors.credential) : null;
 
     function end(confirmation?: Awaited<ReturnType<typeof getPasskey>>) {
@@ -131,7 +131,7 @@ export default function Sessies({ sessions, confirm, issuer, reauthenticated }: 
                             <Button
                                 variant="destructive"
                                 className="self-start"
-                                disabled={busy || (confirm !== null && !supported)}
+                                disabled={busy || (confirm !== null && supported !== true)}
                             />
                         }
                     >

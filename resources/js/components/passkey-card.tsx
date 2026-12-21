@@ -11,7 +11,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMessages, validationMessage } from '@/lang';
-import { passkeysSupported } from '@/passkey';
+import { usePasskeysSupported } from '@/passkey';
 
 /**
  * Shows a passkey step as a login-03 card: one button that runs the WebAuthn ceremony and posts its
@@ -52,15 +52,16 @@ export function PasskeyCard({
     const [failed, setFailed] = useState(false);
     const [busy, setBusy] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
-    const supported = passkeysSupported();
-    const message = !supported
-        ? t.passkey.unsupported
-        : failed
-          ? cancelled
-          : refusal
-            ? validationMessage(t, refusal)
-            : null;
-    const showButton = !automatic || (supported && message !== null);
+    const supported = usePasskeysSupported();
+    const message =
+        supported === false
+            ? t.passkey.unsupported
+            : failed
+              ? cancelled
+              : refusal
+                ? validationMessage(t, refusal)
+                : null;
+    const showButton = !automatic || (supported === true && message !== null);
 
     async function run(signal: AbortSignal) {
         setBusy(true);
@@ -79,8 +80,10 @@ export function PasskeyCard({
         }
     }
 
-    // Runs once when the page opens; a refused answer the server sent back waits for the button.
-    const [startsAutomatically] = useState(automatic && supported && !refusal);
+    // Runs once when the page opens and the browser's support is known; a refused answer the
+    // server sent back waits for the button.
+    const [refusedOnOpen] = useState(refusal !== undefined);
+    const startsAutomatically = automatic && supported === true && !refusedOnOpen;
     useEffect(() => {
         if (!startsAutomatically) {
             return;
@@ -111,7 +114,7 @@ export function PasskeyCard({
                         ref={buttonRef}
                         type="button"
                         onClick={() => run(new AbortController().signal)}
-                        disabled={busy || !supported}
+                        disabled={busy || supported !== true}
                     >
                         <FingerprintIcon aria-hidden="true" />
                         {button}

@@ -6,6 +6,7 @@ import { router, usePage } from '@inertiajs/react';
 import { FingerprintIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { Hint } from '@/components/hint';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,8 +19,8 @@ import {
     conditionalMediationAvailable,
     forgetUnknownPasskey,
     getPasskey,
-    passkeysSupported,
     type RequestOptions,
+    usePasskeysSupported,
 } from '@/passkey';
 import { Form } from '@/lib/form';
 
@@ -38,6 +39,7 @@ export function LoginForm({ options, last }: { options: RequestOptions; last: Li
     const issuerMessage =
         typeof issuerRefused === 'string' ? (issuerMessages[issuerRefused] ?? t.signIn.issuer.refused) : null;
 
+    const supported = usePasskeysSupported();
     const conditional = useRef<AbortController | null>(null);
     const [cancelled, setCancelled] = useState(false);
 
@@ -104,15 +106,19 @@ export function LoginForm({ options, last }: { options: RequestOptions; last: Li
                                 {t.signIn.or}
                                 <span className="h-px flex-1 bg-border" />
                             </div>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={!passkeysSupported()}
-                                onClick={() => void signInWithPasskey()}
-                            >
-                                <FingerprintIcon />
-                                {t.signIn.withPasskey}
-                            </Button>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="flex-1"
+                                    disabled={supported !== true}
+                                    onClick={() => void signInWithPasskey()}
+                                >
+                                    <FingerprintIcon />
+                                    {t.signIn.withPasskey}
+                                </Button>
+                                {supported === false && <Hint text={t.passkey.unsupported} />}
+                            </div>
                             {last && (
                                 <Button type="button" variant="outline" onClick={() => signInVia(last.id)}>
                                     <VerenigingAvatar name={last.name} logo={last.logo} size="sm" />
