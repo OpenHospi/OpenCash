@@ -1,0 +1,1 @@
+- Every card on Koppelingen lights up when you point at it and opens its page from anywhere on the card.
