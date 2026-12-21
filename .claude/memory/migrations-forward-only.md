@@ -1,6 +1,6 @@
 ---
 name: migrations-forward-only
-description: From v0.3.2 on, production is never rebuilt; a migration that shipped in a release tag is never edited or renamed and every schema change is a new forward migration, enforced by scripts/checks/released-migrations.sh (owner 2026-12-21)
+description: From v0.3.2 on, production is never rebuilt and OpenCash goes live for real verenigingen with v0.4.0; a migration that shipped in a release tag is never edited or renamed and every schema change is a new forward migration, enforced by scripts/checks/released-migrations.sh (owner 2026-12-21)
 metadata:
   type: project
 ---
@@ -13,6 +13,8 @@ or removed, and neither is a file it loads (the RGS data under
 `database/rgs/`). Every schema change, a fix of a released migration
 included, is a new forward migration made with `laravel make:migration`.
 A migration that has not shipped yet may still be edited in its branch.
+OpenCash is production for real verenigingen from v0.4.0 (owner,
+2026-12-21, #1434): from then on the database is fixed for good.
 
 **Why:** production runs v0.3.2 on a database rebuilt on 2026-12-21, and
 the owner decided that day that the rebuild phase is over (owner,

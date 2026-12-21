@@ -72,11 +72,12 @@ reads the new changelog and docs again for features that replace our code.
 - Forward-only: there is no `down` and no rollback (`migrations.md`,
   "Changing a migration that has run").
 - **A migration that shipped in a release is never edited, renamed or
-  removed** (owner, 2026-12-21: from v0.3.2 on, production is never
-  rebuilt), and neither is a file it loads, such as `database/rgs/`. A
-  schema change, a fix of a released migration included, is a new migration
-  made with `laravel make:migration <name>` (`/db-migration`), and a change
-  that rewrites existing rows carries a test that runs it on seeded rows.
+  removed** (owner, 2026-12-21: forward only since v0.3.2, production for
+  real verenigingen from v0.4.0; production is never rebuilt), and neither
+  is a file it loads, such as `database/rgs/`. A schema change, a fix of a
+  released migration included, is a new migration made with `laravel
+  make:migration <name>` (`/db-migration`), and a change that rewrites
+  existing rows carries a test that runs it on seeded rows.
   `scripts/checks/released-migrations.sh` fails CI when a branch changes a
   file of the newest release's migrations. A migration that has not shipped
   may still be edited in its branch. The set holds the migrations in
