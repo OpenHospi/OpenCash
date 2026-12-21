@@ -11,6 +11,7 @@ const en: Messages = {
         signIn: 'Sign in',
         signUp: 'Sign up your association',
         soon: 'Coming soon',
+        donate: ['Want to donate?', 'Get in touch with us.'],
         signUpSoon:
             'New associations cannot sign up yet. Is your association on OpenCash already? Ask your treasurer for an invitation.',
         motto: 'By students, for students.',
@@ -89,8 +90,7 @@ const en: Messages = {
         },
         free: {
             title: 'Free, forever',
-            body: 'No subscription and no paid version. OpenCash runs on donations through Open Collective.',
-            donate: 'Donate',
+            body: 'No subscription and no paid version. OpenCash is paid for by donations and sponsoring.',
             more: 'About OpenCash',
         },
         openSource: {
@@ -203,7 +203,7 @@ const en: Messages = {
             ],
             funding: [
                 'Who pays for it',
-                'Volunteers of Stichting OpenHospi build and run OpenCash. The stichting pays the costs with donations; donating is voluntary.',
+                'Volunteers of Stichting OpenHospi build and run OpenCash. The stichting pays the costs with donations and sponsoring; donating is voluntary.',
             ],
             own: {
                 title: 'What OpenCash itself costs',
@@ -317,9 +317,8 @@ const en: Messages = {
             stichting: ['Stichting OpenHospi', 'OpenCash belongs to Stichting OpenHospi, which builds and runs it.'],
             free: [
                 'Free, forever',
-                'No subscription, no paid version and no paid extra features. OpenCash runs on donations.',
+                'No subscription, no paid version and no paid extra features. OpenCash is paid for by donations and sponsoring.',
             ],
-            donate: 'Donate through Open Collective',
             openSource: [
                 'Open source',
                 'The code is on GitHub, under the MIT licence. Contributors sign off every commit under the Developer Certificate of Origin.',

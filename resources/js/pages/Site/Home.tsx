@@ -22,6 +22,7 @@ import {
     XIcon,
 } from 'lucide-react';
 import {
+    Donate,
     IconTile,
     Ring,
     Section,
@@ -29,7 +30,6 @@ import {
     ShotPanel,
     SiteLayout,
     SignUp,
-    Soon,
     repository,
     type Publisher,
 } from '@/components/site';
@@ -264,10 +264,7 @@ export default function Home({ publisher, signupsOpen }: { publisher: Publisher;
                         </CardHeader>
                         <CardContent className="relative gap-5 text-base">
                             <p>{t.free.body}</p>
-                            <p className="flex items-center gap-2 font-semibold">
-                                {t.free.donate}
-                                <Soon />
-                            </p>
+                            <Donate onAccent />
                             <Link
                                 href="/over"
                                 className="self-start rounded-sm font-semibold underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-on-brand-accent/50"

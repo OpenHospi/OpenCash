@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, MenuIcon, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
@@ -149,6 +149,23 @@ export function IconTile({ icon: Icon }: { icon: LucideIcon }) {
 export function Soon() {
     const t = useMessages();
     return <Badge variant="secondary">{t.site.soon}</Badge>;
+}
+
+/** Sends whoever wants to donate to the contact page; `onAccent` styles the link for a coral card. */
+export function Donate({ onAccent = false }: { onAccent?: boolean }) {
+    const [question, contact] = useMessages().site.donate;
+    const tone = onAccent ? 'focus-visible:ring-on-brand-accent/50' : 'text-primary focus-visible:ring-ring/50';
+    return (
+        <p className="font-semibold">
+            {question}{' '}
+            <Link
+                href="/contact"
+                className={`rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 ${tone}`}
+            >
+                {contact}
+            </Link>
+        </p>
+    );
 }
 
 /**

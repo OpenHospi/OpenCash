@@ -14,7 +14,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
-import { IconTile, PageTitle, Ring, SiteLayout, Soon, type Publisher } from '@/components/site';
+import { Donate, IconTile, PageTitle, Ring, SiteLayout, type Publisher } from '@/components/site';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
@@ -213,10 +213,7 @@ export default function Pricing({
                             </CardHeader>
                             <CardContent className="relative flex flex-col gap-4 text-base">
                                 <p>{page.funding[1]}</p>
-                                <p className="flex flex-wrap items-center gap-2 font-semibold">
-                                    {t.aboutPage.donate}
-                                    <Soon />
-                                </p>
+                                <Donate onAccent />
                             </CardContent>
                         </Card>
                     </section>

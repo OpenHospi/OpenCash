@@ -11,6 +11,7 @@ const nl = {
         signIn: 'Inloggen',
         signUp: 'Vereniging aanmelden',
         soon: 'Binnenkort',
+        donate: ['Wil je doneren?', 'Neem contact met ons op.'],
         signUpSoon:
             'Nieuwe verenigingen kunnen zich nog niet aanmelden. Is jullie vereniging al bij OpenCash? Vraag dan een uitnodiging aan jullie penningmeester.',
         motto: 'Voor studenten, door studenten.',
@@ -92,8 +93,7 @@ const nl = {
         },
         free: {
             title: 'Gratis, voor altijd',
-            body: 'Geen abonnement en geen betaalde versie. OpenCash draait op donaties via Open Collective.',
-            donate: 'Doneren',
+            body: 'Geen abonnement en geen betaalde versie. OpenCash wordt betaald uit donaties en sponsoring.',
             more: 'Over OpenCash',
         },
         openSource: {
@@ -206,7 +206,7 @@ const nl = {
             ],
             funding: [
                 'Wie het betaalt',
-                'Vrijwilligers van Stichting OpenHospi maken en beheren OpenCash. De stichting betaalt de kosten met donaties; doneren is vrijwillig.',
+                'Vrijwilligers van Stichting OpenHospi maken en beheren OpenCash. De stichting betaalt de kosten met donaties en sponsoring; doneren is vrijwillig.',
             ],
             own: {
                 title: 'Wat OpenCash zelf kost',
@@ -323,9 +323,8 @@ const nl = {
             ],
             free: [
                 'Gratis, voor altijd',
-                'Geen abonnement, geen betaalde versie en geen extra functies tegen betaling. OpenCash draait op donaties.',
+                'Geen abonnement, geen betaalde versie en geen extra functies tegen betaling. OpenCash wordt betaald uit donaties en sponsoring.',
             ],
-            donate: 'Doneren via Open Collective',
             openSource: [
                 'Open source',
                 'De code staat op GitHub, onder de MIT-licentie. Wie bijdraagt, tekent elke commit af onder het Developer Certificate of Origin.',
