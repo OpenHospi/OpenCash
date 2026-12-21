@@ -32,7 +32,7 @@ const screens = [
     { name: 'gebruikers', fold: true, path: '/_fixtures/instellingen/gebruikers', size: feature },
     { name: 'documenten', fold: true, path: '/_fixtures/documenten', size: feature },
     { name: 'te-verwerken', fold: true, path: '/_fixtures/te-verwerken', size: feature },
-    { name: 'koppelingen', fold: true, path: '/_fixtures/instellingen/koppelingen', size: feature },
+    { name: 'koppelingen', fold: true, path: '/_fixtures/instellingen/koppelingen?state=gekoppeld', size: feature },
     { name: 'declaraties-telefoon', path: '/_fixtures/declaraties', size: phone },
 ];
 
