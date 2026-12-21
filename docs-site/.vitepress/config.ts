@@ -229,6 +229,7 @@ const handleiding: DefaultTheme.SidebarItem[] = [
             { text: 'Congressus', link: '/handleiding/congressus' },
             { text: 'Recommand (Peppol)', link: '/handleiding/recommand' },
             { text: 'Inloggen via je vereniging', link: '/handleiding/inloggen-via-je-vereniging' },
+            { text: 'MCP-koppeling', link: '/handleiding/mcp-koppeling' },
         ],
     },
     {
@@ -289,6 +290,7 @@ const manual: DefaultTheme.SidebarItem[] = [
             { text: 'Congressus', link: '/en/manual/congressus' },
             { text: 'Recommand (Peppol)', link: '/en/manual/recommand' },
             { text: 'Association sign-in', link: '/en/manual/association-sign-in' },
+            { text: 'MCP connection', link: '/en/manual/mcp-connection' },
         ],
     },
     {

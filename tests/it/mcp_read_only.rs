@@ -165,9 +165,12 @@ async fn the_database_refuses_a_new_row_of_a_vereniging_that_reads_only(app: App
     let posted_by = cast.pen.id;
     let insert = async |key: &str| {
         a.scope(async || {
-            db::query!("INSERT INTO mcp_writes (grant_id, key, tool) VALUES ({grant}, {key}, 'post_booking')")
-                .statement()
-                .await
+            db::query!(
+                "INSERT INTO mcp_writes (grant_id, key_hash, tool, arguments_hash)
+                 VALUES ({grant}, sha256(convert_to({key}, 'UTF8')), 'post_booking', sha256('x'::bytea))"
+            )
+            .statement()
+            .await
         })
         .await
     };

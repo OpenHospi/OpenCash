@@ -18,7 +18,7 @@ mod mollie;
 mod records;
 mod reports;
 mod te_verwerken;
-mod writes;
+pub mod writes;
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::schemars::JsonSchema;
