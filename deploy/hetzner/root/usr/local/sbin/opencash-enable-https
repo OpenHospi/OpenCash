@@ -8,7 +8,7 @@
 set -euo pipefail
 domain=opencash.nl
 email="${1:-support@opencash.nl}"
-certbot certonly --non-interactive --agree-tos --no-eff-email --email "$email" \
+certbot certonly --non-interactive --expand --agree-tos --no-eff-email --email "$email" \
   --webroot -w /var/www/acme -d "$domain" -d "www.$domain" -d "app.$domain" -d "admin.$domain" --key-type ecdsa \
   --deploy-hook "systemctl reload nginx"
 ln -sf /etc/opencash/nginx/https.conf /etc/nginx/opencash-https/opencash.conf
