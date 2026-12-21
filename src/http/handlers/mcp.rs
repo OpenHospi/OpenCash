@@ -29,6 +29,22 @@ struct CallParams {
     name: Option<String>,
 }
 
+/// The methods an MCP client sends: MCP 2026-07-28 `schema.ts`, `ClientRequest` and
+/// `ClientNotification`.
+const METHODS: [&str; 11] = [
+    "server/discover",
+    "completion/complete",
+    "prompts/get",
+    "prompts/list",
+    "resources/list",
+    "resources/templates/list",
+    "resources/read",
+    "subscriptions/listen",
+    "tools/call",
+    "tools/list",
+    "notifications/cancelled",
+];
+
 /// Answers a request of an MCP client as the user its token acts for, inside the token's
 /// vereniging.
 // NOTE: MCP 2026-07-28 `basic/index.mdx`, "Statelessness": the token and the request's own metadata
@@ -45,8 +61,16 @@ pub async fn store(
         .content()
         .and_then(|body| serde_json::from_slice(body).ok())
         .unwrap_or_default();
-    let tool = call.params.and_then(|params| params.name);
-    let method = call.method.unwrap_or_default();
+    // NOTE: ASVS 5.0 16.4.1: the log takes only names OpenCash knows, never the client's own text.
+    let tool = call.params.and_then(|params| params.name).map(|name| {
+        tools::access(&name)
+            .map(|_| name)
+            .unwrap_or_else(|| "unknown".to_owned())
+    });
+    let method = call
+        .method
+        .map(|method| METHODS.into_iter().find(|&known| known == method).unwrap_or("unknown"));
+    let method = method.unwrap_or_default();
     // NOTE: RFC 6750 section 3.1 and MCP 2026-07-28 `basic/authorization/index.mdx`, "Runtime
     // Insufficient Scope Errors": a call outside the token's scopes gets `403` with the scope.
     if method == "tools/call"
@@ -56,7 +80,7 @@ pub async fn store(
             .map(|(scope, _)| scope)
             .filter(|&scope| !access.scopes.contains(scope))
     {
-        log(&request_id, access, &method, tool.as_deref(), 403, started);
+        log(&request_id, access, method, tool.as_deref(), 403, started);
         return Ok(StatusCode::FORBIDDEN.into_response().with_header(
             "www-authenticate",
             format!(
@@ -93,7 +117,7 @@ pub async fn store(
     log(
         &request_id,
         access,
-        &method,
+        method,
         tool.as_deref(),
         response.status().as_u16(),
         started,

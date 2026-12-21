@@ -88,6 +88,8 @@ export const screens: Screen[] = [
     { slug: 'declaraties', path: '/_fixtures/declaraties' },
     { slug: 'declaraties-indiener', path: '/_fixtures/declaraties?role=declaratieIndiener' },
     { slug: 'declaraties-beoordelen', path: '/_fixtures/declaraties/beoordelen' },
+    { slug: 'declaraties-goedkeuren', path: '/_fixtures/declaraties/beoordelen?state=goedkeuren' },
+    { slug: 'declaraties-afwijzen', path: '/_fixtures/declaraties/beoordelen?state=afwijzen' },
     { slug: 'declaratie-ingediend', path: '/_fixtures/declaraties/19' },
     { slug: 'declaratie-ingediend-indiener', path: '/_fixtures/declaraties/19?role=declaratieIndiener' },
     { slug: 'declaratie-uitbetaald', path: '/_fixtures/declaraties/14' },

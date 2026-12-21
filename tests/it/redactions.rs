@@ -463,7 +463,7 @@ async fn the_description_goes_from_the_declaratie_that_made_the_entry(app: Appli
         a,
         &cast.pen,
         &format!("{DECLARATIES}/{}/goedkeuring", declaratie.id),
-        json!({ "account": cost, "kind": "eigen_kosten" }),
+        json!({ "account": cost, "kind": "eigen_kosten", "kostenplaats": super::declaraties::algemeen(a).await? }),
     )
     .await
     .assert_redirect();

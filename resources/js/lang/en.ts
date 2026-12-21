@@ -1332,6 +1332,7 @@ const en: Messages = {
             'boekhouding:lezen': 'Read the bookkeeping, as you may',
             'boekhouding:schrijven': 'Change the bookkeeping, as you may',
         },
+        hint: 'A connected app acts as you, within your own rights. You revoke it under My account, Connected apps.',
         lifetime: 'The connection ends after 14 days without use, and always after 90 days.',
         localOnly: 'This client runs on a device only. Allow it only if you just started it yourself.',
         approve: 'Allow',
@@ -1835,6 +1836,10 @@ const en: Messages = {
         pontoSkipped: (lines: number, date: string) =>
             `${lines} ${lines === 1 ? 'line' : 'lines'} skipped: from ${date} Ponto reads this account.`,
         caption: 'Bank lines to process',
+        lines: 'Bank lines',
+        allAccounts: 'All accounts',
+        nothingWaiting: 'Nothing to process.',
+        process: 'Process',
         counterparty: 'Counterparty',
         proposal: 'Proposal',
         noProposal: 'No proposal',
@@ -1902,6 +1907,13 @@ const en: Messages = {
         approveSubmit: 'Approve and book',
         amount: 'Amount',
         reject: 'Reject',
+        book: 'Book',
+        rejectConfirm: 'Confirm rejection',
+        backToQueue: 'Back to the queue',
+        shortcuts: 'Keyboard shortcuts',
+        shortcutsLine:
+            'G approve, A reject, Enter (Ctrl+Enter in a field) book or confirm the rejection, ↑ and ↓ previous and next claim, Esc back.',
+        showing: (description: string, person: string) => `${description} from ${person}`,
         rejectTitle: 'Reject expense claim',
         reason: 'Reason',
         receiptOf: (description: string) => `Receipt: ${description}`,
@@ -1923,6 +1935,7 @@ const en: Messages = {
         holderOf: (holder: string) => `In the name of ${holder}`,
         kind: 'Kind',
         kinds: { aankoop: 'Purchase for the association', eigen_kosten: 'Own costs (travel)' },
+        chooseTariff: 'Choose the tariff',
         btwTariff: 'VAT on the receipt',
         invoice: 'The receipt is an invoice that allows deducting the VAT',
         simplified: 'Up to € 100 a simplified invoice will do: date, supplier, description and VAT amount.',
@@ -2524,6 +2537,7 @@ const en: Messages = {
         },
         mcp: {
             switch: 'MCP connection',
+            manualUrl: 'https://docs.opencash.nl/en/manual/mcp-connection',
             switchHint:
                 'With the MCP connection every user can connect Claude or another AI assistant, within their own rights. Switching it off disconnects every assistant at once. The board gets an e-mail on every change.',
             offTitle: 'Switch the MCP connection off?',

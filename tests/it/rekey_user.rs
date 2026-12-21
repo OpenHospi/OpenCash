@@ -32,6 +32,10 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("mcp_grants", "code_hash"),
         ("mcp_grants", "redirect_uri_hash"),
         ("mcp_tokens", "token_hash"),
+        // The SHA-256 of a client's idempotency key and of a whole tool call's arguments, to match a
+        // retry; neither is read back.
+        ("mcp_writes", "arguments_hash"),
+        ("mcp_writes", "key_hash"),
         ("mollie_codings", "recognition"),
         ("mollie_transactions", "recognition"),
         ("recurring_bookings", "iban_index"),

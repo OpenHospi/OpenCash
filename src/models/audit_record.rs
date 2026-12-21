@@ -258,8 +258,9 @@ pub enum AuditAction {
     /// The penningmeester switched off the IBAN prefill, which removed the kept IBANs; the subject is
     /// the issuer.
     IbanPrefillOff,
-    /// The vereniging's issuer refused a signed-in user's grant, which ended every session of the
-    /// user; the subject is the user.
+    /// The vereniging's issuer refused a signed-in user's grant, or could not vouch for a user with
+    /// an MCP grant for a whole session time, which ended every session of the user; the subject is
+    /// the user.
     IssuerRevoked,
     /// A sign-in domain was proved by its DNS TXT record; the subject is the domain.
     SignInDomainVerified,

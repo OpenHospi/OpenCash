@@ -104,8 +104,7 @@ test('the penningmeester registers the bank account, uploads a statement and boo
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken');
 
-    await page.getByRole('button', { name: /Synthetisch Lid/ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: /^(Boeken|Verwerken): Synthetisch Lid/ }).click();
     const book = page.getByRole('dialog');
     await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('8000');
     await page.getByRole('option', { name: /8000/ }).click();
@@ -116,8 +115,7 @@ test('the penningmeester registers the bank account, uploads a statement and boo
     await expect(page.getByText('1 open regel')).toBeVisible();
 
     // A line on crediteuren names its relatie; an unknown IBAN offers its counterparty as a new one.
-    await page.getByRole('button', { name: /Synthetische Drukkerij/ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: /^(Boeken|Verwerken): Synthetische Drukkerij/ }).click();
     await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('1400');
     await page.getByRole('option', { name: /1400/ }).click();
     await book.getByRole('combobox', { name: 'Relatie' }).fill('Synthetische');
@@ -205,8 +203,7 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await uploadStatement(page, statement(account, today));
     await expect(page.getByText('Synthetische Drukkerij')).toBeVisible();
 
-    await page.getByRole('button', { name: /Synthetische Drukkerij/ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: /^(Boeken|Verwerken): Synthetische Drukkerij/ }).click();
     const book = page.getByRole('dialog');
     // A balans account takes no btw.
     await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('1410');
@@ -228,8 +225,7 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await expect(page.getByText('Synthetische Drukkerij')).toHaveCount(0);
 
     // Money in on a cost account is a credit note: its btw lowers the voorbelasting.
-    await page.getByRole('button', { name: /Synthetisch Lid/ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: /^(Boeken|Verwerken): Synthetisch Lid/ }).click();
     await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('4010');
     await page.getByRole('option', { name: /4010/ }).click();
     await book.getByRole('combobox', { name: 'Btw' }).click();

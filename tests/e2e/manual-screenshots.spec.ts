@@ -35,6 +35,8 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'kas', path: '/_fixtures/kas' },
     { name: 'declaraties-indienen', path: '/_fixtures/declaraties?role=declaratieIndiener', sizes: ['phone'] },
     { name: 'declaraties-beoordelen', path: '/_fixtures/declaraties/beoordelen' },
+    { name: 'declaraties-goedkeuren', path: '/_fixtures/declaraties/beoordelen?state=goedkeuren' },
+    { name: 'declaraties-afwijzen', path: '/_fixtures/declaraties/beoordelen?state=afwijzen' },
     { name: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
     { name: 'relaties', path: '/_fixtures/relaties?openstaand[]=te-ontvangen' },
     { name: 'relatie', path: '/_fixtures/relaties/1?boekjaar=3' },
@@ -58,10 +60,13 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'ponto', path: '/_fixtures/instellingen/ponto' },
     { name: 'recommand', path: '/_fixtures/instellingen/recommand' },
     { name: 'congressus', path: '/_fixtures/instellingen/congressus' },
+    { name: 'mcp-koppeling', path: '/_fixtures/instellingen/mcp' },
+    { name: 'koppeling-toestaan', path: '/_fixtures/koppelen' },
     { name: 'export', path: '/_fixtures/instellingen/export' },
     { name: 'profiel', path: '/_fixtures/account/profiel' },
     { name: 'passkeys', path: '/_fixtures/account/passkeys', sizes: ['desktop', 'phone'] },
     { name: 'sessies', path: '/_fixtures/account/sessies' },
+    { name: 'gekoppelde-apps', path: '/_fixtures/account/apps' },
 ];
 
 const languages = [

@@ -76,7 +76,7 @@ async fn a_rejected_declaraties_receipt_and_iban_go_on_the_day_twelve_months_on(
         a,
         &cast.pen,
         &format!("/declaraties/{approved}/goedkeuring"),
-        json!({ "account": super::declaraties::account(a, "4010").await?, "kind": "aankoop" }),
+        json!({ "account": super::declaraties::account(a, "4010").await?, "kind": "aankoop", "kostenplaats": super::declaraties::algemeen(a).await? }),
     )
     .await
     .assert_redirect();
