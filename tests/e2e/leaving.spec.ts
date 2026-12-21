@@ -39,9 +39,19 @@ test('one bestuurslid sets the end date and another withdraws it', async ({ brow
 
     const bestuur = await signIn('bestuur');
     await expect(bestuur.getByText(/^Laatste dag: /)).toBeVisible();
-    await clickThrough(bestuur.getByRole('button', { name: 'Intrekken' }));
+    await clickThrough(bestuur.getByRole('button', { name: 'Opzegging intrekken' }));
     await expect(bestuur.getByText('Na opzeggen 30 dagen alleen lezen, daarna wordt alles verwijderd.')).toBeVisible();
     await expectNoAxeViolations(bestuur);
+});
+
+test('during the read-only days a bestuurslid sees the withdrawal', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/export?state=alleen-lezen');
+    await expect(page.getByText(/^Alleen lezen tot en met /)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Opzegging intrekken' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Einddatum verzetten' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.goto('/_fixtures/instellingen/export?state=alleen-lezen&role=kascommissie');
+    await expect(page.getByRole('button', { name: 'Opzegging intrekken' })).toHaveCount(0);
 });
 
 // The last day of the month the calendar opens on, today or later, as the form sends it.

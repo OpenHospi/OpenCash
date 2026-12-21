@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! The end date of a vereniging that leaves OpenCash (docs/ARCHITECTURE.md 4.11): one bestuurslid
-//! sets it, and any bestuurslid withdraws it until that day.
+//! sets it, and any bestuurslid withdraws it until the last of the read-only days after it.
 
 use laravel::auth::Authenticated;
 use laravel::prelude::*;
@@ -36,7 +36,7 @@ pub async fn update(
     }
 }
 
-/// Withdraws the end date.
+/// Withdraws the notice, also during the read-only days.
 pub async fn destroy(Authenticated(actor): Authenticated<User>) -> laravel::Result<Redirect> {
     Vereniging::withdraw_leaving(&actor).await?;
 

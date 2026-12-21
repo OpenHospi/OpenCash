@@ -19,7 +19,10 @@ use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::{account_handovers, issuer_sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::ONE_FACTOR;
-use crate::models::{Issuer, Passkey, PasskeyError, RolePolicy, SecondFactor, User, UserId, backed_up, device_bound};
+use crate::models::{
+    Issuer, Locale, OpenItem, Passkey, PasskeyError, RolePolicy, SecondFactor, User, UserId, backed_up, device_bound,
+    today,
+};
 
 const CEREMONY: &str = "account_passkeys";
 
@@ -195,6 +198,14 @@ pub async fn index(
     let role_needs_passkey = laravel::context::get_hidden::<UserId>(ONE_FACTOR) == Some(user.id)
         && SecondFactor::step(&user).await? == Some("/account/passkeys");
 
+    let handover = user.can(RolePolicy::appoint, ()).await?;
+    // NOTE: owner, 2026-12-21 (#1378): the outgoing person sees what is still open; nothing blocks.
+    let open_work = if handover {
+        OpenItem::of(&user, today()?, Locale::of(&request)).await?
+    } else {
+        Vec::new()
+    };
+
     Ok(inertia::render(
         "Account/Passkeys",
         props! {
@@ -206,7 +217,8 @@ pub async fn index(
             proposedName => proposed_name(&request),
             hardwareKeyDue => SignedIn::is_hardware_key_due(&session),
             roleNeedsPasskey => role_needs_passkey,
-            handover => user.can(RolePolicy::appoint, ()).await?,
+            handover => handover,
+            openWork => open_work,
         },
     ))
 }

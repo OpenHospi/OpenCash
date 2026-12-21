@@ -23,6 +23,7 @@ import type { DataTableColumn } from '@/components/data-table/data-table';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { Hint } from '@/components/hint';
+import { OpenWorkBlock, type OpenWorkItem } from '@/components/open-work';
 import { RowActions, rowActionsCell, type RowAction, type RowDialog } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { useVerenigingSections } from '@/lib/settings-sections';
@@ -85,6 +86,8 @@ type Props = {
     list: boolean;
     /** Fewer than two people hold the penningmeester or a bestuur role. */
     tooFew: boolean;
+    /** What is still open in the books, shown when the penningmeester's account is handed over. */
+    openWork: OpenWorkItem[];
     errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
 };
 
@@ -104,7 +107,7 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({ people, invites, me, can, startSkipped, list, tooFew, errors }: Props) {
+export default function Users({ people, invites, me, can, startSkipped, list, tooFew, openWork, errors }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -146,7 +149,7 @@ export default function Users({ people, invites, me, can, startSkipped, list, to
                 list.push({
                     label: t.leden.proposeHandover,
                     icon: ArrowRightLeftIcon,
-                    dialog: (dialog) => <Handover person={person} proposal {...dialog} />,
+                    dialog: (dialog) => <Handover person={person} proposal openWork={openWork} {...dialog} />,
                 });
                 if (person.passkey) {
                     list.push({
@@ -161,7 +164,14 @@ export default function Users({ people, invites, me, can, startSkipped, list, to
                     label: person.handoverTo ? t.leden.confirmHandover(person.handoverTo) : t.leden.confirmReset,
                     icon: person.handoverTo ? ArrowRightLeftIcon : KeyRoundIcon,
                     destructive: true,
-                    dialog: (dialog) => <Reset person={person} confirmation {...dialog} />,
+                    dialog: (dialog) => (
+                        <Reset
+                            person={person}
+                            confirmation
+                            openWork={person.handoverTo ? openWork : undefined}
+                            {...dialog}
+                        />
+                    ),
                 });
             } else {
                 list.push({
@@ -589,10 +599,11 @@ function Reset({
     person,
     proposal = false,
     confirmation = false,
+    openWork,
     open,
     onOpenChange,
     finalFocus,
-}: { person: Person; proposal?: boolean; confirmation?: boolean } & RowDialog) {
+}: { person: Person; proposal?: boolean; confirmation?: boolean; openWork?: OpenWorkItem[] } & RowDialog) {
     const t = useMessages();
     const label = confirmation ? t.leden.confirmReset : proposal ? t.leden.proposeReset : t.leden.reset;
     const finish = { preserveScroll: true, onFinish: () => onOpenChange(false) };
@@ -606,6 +617,7 @@ function Reset({
                         {proposal ? t.leden.proposeResetLine : t.leden.resetLine}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
+                {openWork && <OpenWorkBlock items={openWork} />}
                 <AlertDialogFooter>
                     <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
                     <AlertDialogAction
@@ -627,10 +639,11 @@ function Reset({
 function Handover({
     person,
     proposal = false,
+    openWork,
     open,
     onOpenChange,
     finalFocus,
-}: { person: Person; proposal?: boolean } & RowDialog) {
+}: { person: Person; proposal?: boolean; openWork?: OpenWorkItem[] } & RowDialog) {
     const t = useMessages();
     const form = useForm({ name: '' });
     const error = (form.errors as Partial<Record<string, string>>).name;
@@ -657,6 +670,7 @@ function Handover({
                 })
             }
         >
+            {openWork && <OpenWorkBlock items={openWork} />}
             <Field data-invalid={error ? true : undefined}>
                 <FieldLabel htmlFor={`handover-${person.id}`} className="flex items-center gap-1">
                     {t.leden.handoverName}

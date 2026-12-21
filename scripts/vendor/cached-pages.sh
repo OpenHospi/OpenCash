@@ -31,6 +31,8 @@
 #                          bewaarplicht, the Ondernemersplein page on
 #                          invoices and the Nationaal Archief's preferred
 #                          formats, behind docs/research/document-storage.md
+#   switching-packages     the help pages of the packages a vereniging moves
+#                          from, on their auditfile export
 #
 # Every file is pinned below by URL and sha256, and each tree by the digest
 # its row of docs/VERSIONS.md records. These sites put a fresh nonce or
@@ -66,7 +68,7 @@ cd "$root"
 # shellcheck disable=SC1091 # shellcheck is not run with -x; the library is checked on its own
 . "$root/scripts/vendor/lib/corpus.sh"
 
-trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources ponto-connect peppol-network peppol-providers retention-guidance)
+trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources ponto-connect peppol-network peppol-providers retention-guidance switching-packages)
 
 # The docs/VERSIONS.md row that pins tree $1.
 row_of() {
@@ -81,6 +83,7 @@ row_of() {
     peppol-network) echo "Peppol network sources" ;;
     peppol-providers) echo "Peppol service provider documentation" ;;
     retention-guidance) echo "Retention guidance documents" ;;
+    switching-packages) echo "Switching packages help pages" ;;
     *) die "no tree $1" ;;
   esac
 }
@@ -174,6 +177,7 @@ peppol-providers econnect/docs-getting-started.html e4505f402bea1b586577331f8a83
 retention-guidance belastingdienst/geautomatiseerde_administratie_en_fiscale_bewaarplicht_al0401z14fd.pdf 7e1e494d3c835bb336c0ff3a9d5246f2e4437a13d9a88890d1ab24f54edc98ff https://download.belastingdienst.nl/belastingdienst/docs/geautomatiseerde_administratie_en_fiscale_bewaarplicht_al0401z14fd.pdf
 retention-guidance ondernemersplein/facturen-maken-en-versturen.html ee1c856adb465a85c810c71ad5134b0f04db6ee75ee51150dfffa4d0b659a43c https://ondernemersplein.overheid.nl/wetten-en-regels/facturen-maken-en-versturen/ main
 retention-guidance nationaal-archief/preferred-and-acceptable-formats.pdf 889846e6486658aed786b541050dafc146a818b69b39e5c7515560a49b28d165 https://www.nationaalarchief.nl/sites/default/files/field-file/National%20Archives%20of%20the%20Netherlands%20preferred%20and%20acceptable%20formats.pdf
+switching-packages e-boekhouden/auditfile.html b74452da3a442c77ea541286a299d7142fd60edf13fce36b10f6c4bd3a91b04a https://www.e-boekhouden.nl/boekhoudtermen/auditfile
 FILES
 }
 
@@ -444,6 +448,20 @@ ABOUT
   without KVK's written consent; the Nationaal Archief's terms allow reuse
   "tenzij anders vermeld" under no named licence, and the PDF embeds its
   logo. All three are cache only.
+ABOUT
+      ;;
+    switching-packages)
+      cat << 'ABOUT'
+# Provenance: help pages of the packages a vereniging switches from (cache only)
+
+- Sources: e-Boekhouden.nl, "Auditfile" in its Boekhoudtermen, the page
+  that describes its auditfile export (the menu path, the layout per week
+  or per month, and the versions 2.0 and 3.2)
+- What it is read for: the synthetic e-Boekhouden.nl auditfile that
+  `tests/it/xaf_eboekhouden.rs` reads in, and the steps in the manual page
+  on switching (#1376)
+- Licence: "© 2002 - 2026 e-Boekhouden.nl"; the page grants no reuse, so it
+  is cache only.
 ABOUT
       ;;
   esac

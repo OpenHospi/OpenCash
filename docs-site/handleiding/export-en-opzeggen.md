@@ -29,9 +29,15 @@ Wil je vereniging stoppen met OpenCash, dan kiest een bestuurslid de laatste dag
 2. Vink aan: **De vereniging bewaart haar administratie zelf, 7 jaar lang**. De wet legt die bewaarplicht bij de vereniging.
 3. Kies **Opzeggen**.
 
-Het bestuur en het algemene e-mailadres van de vereniging krijgen een e-mail, en elke pagina toont de datum. Tot die dag werkt alles. Elk bestuurslid kan de datum verzetten: kies een nieuwe **Einddatum**, vink de bewaarplicht opnieuw aan en kies **Einddatum verzetten**. Met **Intrekken** trek je de opzegging in.
+Het bestuur en het algemene e-mailadres van de vereniging krijgen een e-mail, en elke pagina toont de datum. Tot die dag werkt alles. Elk bestuurslid kan de datum verzetten: kies een nieuwe **Einddatum**, vink de bewaarplicht opnieuw aan en kies **Einddatum verzetten**. Met **Opzegging intrekken** trek je de opzegging in.
 
-Na de einddatum kun je nog 30 dagen alles lezen en exporteren. Download in die tijd de export van elk boekjaar: daarna is dat jullie enige kopie. Na die 30 dagen verwijdert OpenCash de administratie vanzelf, de sleutel eerst. Je krijgt daarvan een bevestiging. De back-ups verlopen binnen 35 dagen daarna.
+Na de einddatum kun je nog 30 dagen alles lezen en exporteren. Download in die tijd de export van elk boekjaar: daarna is dat jullie enige kopie.
+
+In die 30 dagen kan elk bestuurslid de opzegging nog intrekken met **Opzegging intrekken**. Alles werkt dan meteen weer, ook de koppelingen. Dat kan niet bij een vereniging die OpenCash heeft afgewezen of beperkt, of waarvan de vereffening is afgelopen.
+
+![Opzegging intrekken in de 30 dagen alleen lezen](/screenshots/nl/opzegging-intrekken.webp)
+
+Na die 30 dagen verwijdert OpenCash de administratie vanzelf, de sleutel eerst. Je krijgt daarvan een bevestiging. De back-ups verlopen binnen 35 dagen daarna.
 
 Wordt de vereniging ontbonden, dan werkt OpenCash door tijdens de vereffening. Na het eind van de vereffening heeft de vereffenaar 90 dagen voor de export.
 

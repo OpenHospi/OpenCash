@@ -83,7 +83,7 @@ const en: Messages = {
             items: {
                 encryption: ['A key of its own', 'Every association has its own key for its data.'],
                 hosting: ['In the EU', 'OpenCash runs at Hetzner in Germany.'],
-                access: ['No one looks in', 'The OpenCash team has no access to your bookkeeping.'],
+                access: ['No one looks in', 'The OpenCash team does not read your bookkeeping.'],
                 signIn: ['No passwords', 'You sign in through your association or with a passkey.'],
             },
         },
@@ -271,24 +271,46 @@ const en: Messages = {
         securityPage: {
             lead: 'The bookkeeping belongs to your association.',
             items: {
+                hosting: [
+                    'Where is our data?',
+                    'In Germany, at Hetzner: the app, the database, your documents and, on a server of its own, the keys. The backups are kept encrypted in a second Hetzner data centre in Germany. Mail goes through Google Workspace, error reports to Sentry in the EU, without amounts or personal data.',
+                ],
                 encryption: [
-                    'A key of its own for every association',
-                    "Every association's data is encrypted under a key of its own. That key sits in a key vault on a server of its own, which only the app uses.",
+                    'What is encrypted?',
+                    'Every association has a key of its own (AES-256). Names, IBANs, descriptions, documents and bank files are encrypted with it. Amounts and dates are not, so the database checks that every entry balances.',
                 ],
                 access: [
-                    'No one at OpenCash looks in',
-                    'The OpenCash team has no access to your bookkeeping, not even for support. With a question, you share your own screen.',
-                ],
-                hosting: [
-                    'Hosting in the EU',
-                    'OpenCash runs at Hetzner in Germany. The connection uses a key exchange that also holds against quantum computers, and backups are kept encrypted at a second location.',
+                    'Can the OpenCash team read along?',
+                    "No. Every association has a key of its own. It sits on a separate server: the app can use it, OpenCash's admin screen cannot. Only the stichting's administrator has access to that server, and every use of a key is logged. For help, the treasurer shares their own screen.",
                 ],
                 signIn: [
-                    'Sign in without a password',
-                    "You sign in through your association's own sign-in system, or with a passkey on your phone, laptop or security key, with recovery codes as a fallback.",
+                    'How do you sign in?',
+                    "Without a password: through your association's own sign-in system or with a passkey. Anyone who sees the whole bookkeeping always uses a second step. After 30 minutes without activity you are signed out.",
+                ],
+                roles: [
+                    'Who in the association sees what?',
+                    'The board, the treasurer-elect and the audit committee (kascommissie) read the whole bookkeeping. The treasurer books, and so does a board member the treasurer allows to. A member sees only their own expense claims. Only the treasurer changes roles.',
+                ],
+                backups: [
+                    'Are there backups?',
+                    'Yes, every night, encrypted, in a second data centre. They are kept for 35 days. Every month OpenCash restores the newest backup as a test.',
+                ],
+                audit: [
+                    'Is it recorded who does what?',
+                    'Yes. Every entry and every change of roles goes into a log. Nobody can change or delete a record in it through OpenCash.',
+                ],
+                leaving: [
+                    'What if we leave?',
+                    'A board member sets an end date. After it you can read and download everything for 30 more days. Then OpenCash deletes your data, the key first; the backups expire within 35 days. An order from the justice authorities can delay the deletion.',
+                ],
+                connection: [
+                    'How is the connection secured?',
+                    'With TLS 1.3 and a key exchange that also holds against quantum computers (X25519MLKEM768). After every update and every day, OpenCash checks that opencash.nl and app.opencash.nl use it.',
                 ],
                 openSource: ['Open source', 'Anyone can read and check the code.'],
             },
+            manual: 'https://docs.opencash.nl/en/manual/security-and-privacy',
+            readMore: 'Read more',
             read: 'Read also',
         },
         aboutPage: {
@@ -1560,7 +1582,7 @@ const en: Messages = {
         leavesOn: (date: string) => `Last day: ${date}`,
         readOnlyUntil: (date: string) => `Read only until ${date}`,
         moveButton: 'Move the end date',
-        withdrawButton: 'Withdraw',
+        withdrawButton: 'Withdraw the notice',
     },
     mail: {
         title: 'E-mail',
@@ -2881,11 +2903,22 @@ const en: Messages = {
         },
         budgetOf: (total: string) => `of ${total} budgeted`,
         todo: 'To do',
-        todoKinds: {
-            bankLines: (n: number) => `${n} bank lines to process`,
-            declaraties: (n: number) => `${n} expense claims to review`,
-            documenten: (n: number) => `${n} documents to link`,
+        openWork: {
+            bankLines: (n: number) => (n === 1 ? '1 bank line to process' : `${n} bank lines to process`),
+            beoordelen: (n: number) => (n === 1 ? '1 expense claim to review' : `${n} expense claims to review`),
+            uitbetalen: (n: number) => (n === 1 ? '1 expense claim to pay' : `${n} expense claims to pay`),
+            documenten: (n: number) => (n === 1 ? '1 document to link' : `${n} documents to link`),
             concepten: (n: number) => (n === 1 ? '1 draft' : `${n} drafts`),
+            openPosten: (n: number) => (n === 1 ? '1 open item' : `${n} open items`),
+            openPostenLine: (receivable: string, payable: string) => `${receivable} to receive, ${payable} to pay`,
+            statement: (date: string) => `Statement up to ${date}`,
+            noStatement: 'No statement yet',
+            difference: (amount: string) => `difference ${amount}`,
+            gap: 'gap between statements',
+            boekjaar: (label: string) => `Financial year ${label} is not closed yet`,
+            due: (date: string) => `Annual accounts due ${date}`,
+            empty: 'Nothing is open.',
+            heading: 'Where things stand',
         },
         receivable: 'To receive',
         contributie: 'Membership fees',
