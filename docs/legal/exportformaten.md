@@ -18,7 +18,7 @@ Onder Rapporten download je elk rapport van een boekjaar als Excel, CSV of PDF. 
 | Staat van baten en lasten | Rekening, Soort, Bedrag, Vorig jaar |
 | Kostenplaatsen | Kostenplaats, Realisatie Baten, Realisatie Lasten, Saldo. Met een begroting staan Baten en Lasten van elke getoonde begroting ervoor, en Verschil t.o.v. begroting in plaats van Saldo. |
 | Eén kostenplaats | Subkostenplaats, Baten, Lasten, Saldo |
-| Btw-overzicht | Rubriek, Omzet, Btw |
+| Btw-overzicht | Rubriek, Omzet, Btw, Omzet in de aangifte, Btw in de aangifte |
 
 De bestandsnaam is de naam van het rapport en het boekjaar, zoals `Saldibalans 2026-2027.csv`; bij het btw-overzicht het tijdvak. Kies je Engels als taal, dan zijn de namen en kolommen Engels.
 
