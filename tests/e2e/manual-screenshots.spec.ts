@@ -83,6 +83,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?
     { name: 'mcp-koppeling', path: '/_fixtures/instellingen/mcp' },
     { name: 'koppeling-toestaan', path: '/_fixtures/koppelen' },
     { name: 'export', path: '/_fixtures/instellingen/export' },
+    { name: 'opzegging-intrekken', path: '/_fixtures/instellingen/export?state=alleen-lezen' },
     { name: 'profiel', path: '/_fixtures/account/profiel' },
     { name: 'passkeys', path: '/_fixtures/account/passkeys', sizes: ['desktop', 'phone'] },
     { name: 'sessies', path: '/_fixtures/account/sessies' },

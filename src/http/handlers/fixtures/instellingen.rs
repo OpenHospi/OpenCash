@@ -123,6 +123,7 @@ fn users(variant: &Variant) -> Page {
             startSkipped => false,
             list => invites.contains(&"declaratieIndiener"),
             tooFew => false,
+            openWork => super::open_work(&variant.role, false),
         },
     )
 }
@@ -278,16 +279,24 @@ fn inloggen(variant: &Variant) -> Page {
     )
 }
 
-/// The real Export en opzeggen, before any end date is set.
+/// The real Export en opzeggen, before any end date is set, or with `?state=alleen-lezen` during
+/// the read-only days after the vereniging's own notice.
 fn export(variant: &Variant) -> Page {
     let bestuur = matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur");
+    let read_only = variant.state == "alleen-lezen";
+    let leaving = if read_only {
+        json!({ "leavesOn": "2026-12-31", "readOnlyUntil": "2027-01-30" })
+    } else {
+        json!({ "leavesOn": null, "readOnlyUntil": null })
+    };
     inertia::render(
         "Settings/Export",
         props! {
             shell => shell(variant),
             canExport => variant.role != "declaratieIndiener",
-            leaving => json!({ "leavesOn": null, "readOnlyUntil": null }),
+            leaving => leaving,
             canLeave => bestuur,
+            canWithdraw => bestuur && read_only,
         },
     )
 }
@@ -391,6 +400,7 @@ fn passkeys(variant: &Variant) -> Page {
             confirm => json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } }),
             issuer => Value::Null,
             issuerLink => Value::Null,
+            openWork => super::open_work(&variant.role, true),
             add => json!({ "publicKey": {
                 "rp": { "id": "localhost", "name": "OpenCash" },
                 "user": { "id": "c3ludGhldGljLXVzZXI", "name": "penningmeester@example.org", "displayName": "Sam de Penningmeester" },

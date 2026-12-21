@@ -10,7 +10,7 @@ import { FormDialog } from '@/components/form-dialog';
 import { Hint } from '@/components/hint';
 import { Disconnect, type Integration, IntegrationPage } from '@/components/integration';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -105,11 +105,11 @@ export default function Mollie({ integration, details, canEdit }: Props) {
                         </div>
                     )}
                     {!details.webhook && (
-                        <Alert>
+                        <Alert variant="attention">
                             <TriangleAlertIcon />
-                            <AlertDescription className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                {k.webhookMissing}
-                                {canEdit && (
+                            <AlertDescription>{k.webhookMissing}</AlertDescription>
+                            {canEdit && (
+                                <AlertAction>
                                     <Button
                                         variant="outline"
                                         size="sm"
@@ -117,18 +117,18 @@ export default function Mollie({ integration, details, canEdit }: Props) {
                                     >
                                         {k.webhookRetry}
                                     </Button>
-                                )}
-                            </AlertDescription>
+                                </AlertAction>
+                            )}
                         </Alert>
                     )}
                     {details.balance && <BalanceSection balance={details.balance} />}
                     {setup.start && !setup.start.account && (
-                        <Alert>
+                        <Alert variant="attention">
                             <TriangleAlertIcon />
-                            <AlertDescription className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                {k.saldoAccountMissing}
+                            <AlertDescription>{k.saldoAccountMissing}</AlertDescription>
+                            <AlertAction>
                                 <StartDialog start={setup.start} label={k.saldoAccountChoose} />
-                            </AlertDescription>
+                            </AlertAction>
                         </Alert>
                     )}
                     {setup.opening && <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />}

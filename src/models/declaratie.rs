@@ -507,6 +507,18 @@ impl Declaratie {
             .await
     }
 
+    /// Counts the approved declaraties of `vereniging` that wait for payment.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn count_approved(vereniging: VerenigingId) -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::status.eq(DeclaratieStatus::Goedgekeurd))
+            .count()
+            .await
+    }
+
     /// Approves a waiting declaratie and books it on the date of the expense: the cost on its
     /// kostenplaats and the deductible btw, against Te betalen declaraties. The entry gets the
     /// receipt.

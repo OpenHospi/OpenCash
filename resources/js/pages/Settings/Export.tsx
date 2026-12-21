@@ -31,14 +31,17 @@ type Props = {
         readOnlyUntil: string | null;
     };
     canLeave: boolean;
+    /** Whether the user may withdraw the vereniging's own notice, also during the read-only days. */
+    canWithdraw: boolean;
     errors: Partial<Record<'leaves_on' | 'bewaarplicht', string>>;
 };
 
 const exportSection = '/settings/export';
 
 // The settings section Export en opzeggen: the full export of one boekjaar as a ZIP, and the end
-// date to leave OpenCash, which one bestuurslid sets and any bestuurslid withdraws.
-export default function Export({ canExport, leaving, canLeave, errors }: Props) {
+// date to leave OpenCash, which one bestuurslid sets and any bestuurslid withdraws until the last
+// of the read-only days after it.
+export default function Export({ canExport, leaving, canLeave, canWithdraw, errors }: Props) {
     const chosen = useBoekjaar();
     const t = useMessages();
     const x = t.exportExtra;
@@ -131,7 +134,7 @@ export default function Export({ canExport, leaving, canLeave, errors }: Props) 
                             </CardFooter>
                         </form>
                     )}
-                    {open && leaving.leavesOn && (
+                    {canWithdraw && (
                         <CardFooter>
                             <Button
                                 variant="outline"

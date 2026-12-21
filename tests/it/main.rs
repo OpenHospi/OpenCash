@@ -97,6 +97,7 @@ mod mollie_settlement;
 mod mollie_start;
 mod mollie_webhooks;
 mod my_account;
+mod open_work;
 mod outbound;
 mod overview;
 mod passkey_resets;

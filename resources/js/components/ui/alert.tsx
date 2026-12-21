@@ -8,6 +8,8 @@ const alertVariants = cva(
         variants: {
             variant: {
                 default: 'bg-card text-card-foreground',
+                // Asks the reader to act: the tint of a checked option card, from the primary only.
+                attention: 'border-primary/30 bg-primary/5 text-card-foreground *:[svg]:text-primary',
                 destructive:
                     'bg-card text-destructive *:data-[slot=alert-description]:text-destructive *:[svg]:text-current',
             },
@@ -18,8 +20,19 @@ const alertVariants = cva(
     },
 );
 
+// Without a title, a wide alert keeps one row, so its icon, text and action share a centre line.
+const untitledAction =
+    'sm:has-data-[slot=alert-action]:[&:not(:has(>[data-slot=alert-title]))]:items-center sm:has-data-[slot=alert-action]:[&:not(:has(>[data-slot=alert-title]))>*]:row-span-1 sm:has-data-[slot=alert-action]:[&:not(:has(>[data-slot=alert-title]))>svg]:translate-y-0';
+
 function Alert({ className, variant, ...props }: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
-    return <div data-slot="alert" role="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
+    return (
+        <div
+            data-slot="alert"
+            role="alert"
+            className={cn(alertVariants({ variant }), untitledAction, className)}
+            {...props}
+        />
+    );
 }
 
 function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {

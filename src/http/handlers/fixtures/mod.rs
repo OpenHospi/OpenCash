@@ -50,6 +50,34 @@ fn reads_ledger(role: &str) -> bool {
     matches!(role, "" | "penningmeester" | "aspirant" | "bestuur" | "kascommissie")
 }
 
+/// What is still open as `role` sees it, with the own concepten when `concepten` holds; the figures
+/// match the fixtures of the lists they link to.
+fn open_work(role: &str, concepten: bool) -> Value {
+    let treasurer = matches!(role, "" | "penningmeester" | "aspirant");
+    let mut open = Vec::new();
+    if treasurer {
+        open.push(json!({ "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 7 }));
+        open.push(json!({ "href": "/_fixtures/declaraties/beoordelen", "kind": "beoordelen", "count": 4 }));
+    }
+    open.push(json!({ "href": "/_fixtures/declaraties/uitbetalen", "kind": "uitbetalen", "count": 2 }));
+    open.push(json!({ "href": "/_fixtures/documenten", "kind": "documenten", "count": 2 }));
+    if concepten && (writes(role) || role == "bestuur") {
+        open.push(json!({ "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 }));
+    }
+    open.push(json!({
+        "href": "/_fixtures/rapporten/openstaande-posten",
+        "kind": "openPosten",
+        "count": 12,
+        "receivable": 45000,
+        "payable": 170607,
+    }));
+    if treasurer {
+        open.push(json!({ "href": "/_fixtures/te-verwerken", "kind": "bank", "name": "1100 Bank", "statement": "2026-09-30", "difference": null, "gap": false }));
+        open.push(json!({ "href": "/_fixtures/te-verwerken", "kind": "bank", "name": "1110 Spaarrekening", "statement": "2026-06-30", "difference": 1250, "gap": false }));
+    }
+    json!(open)
+}
+
 /// Adds synthetic amounts as checked cents, as the real reports do.
 fn total(amounts: impl IntoIterator<Item = i64>) -> laravel::Result<i64> {
     let mut sum = Cents::ZERO;
@@ -474,16 +502,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 "entries": [],
             });
         }
-        let todo = if writes(role) || role == "aspirant" {
-            json!([
-                { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 7 },
-                { "href": "/_fixtures/declaraties/beoordelen", "kind": "declaraties", "count": 4 },
-                { "href": "/_fixtures/documenten", "kind": "documenten", "count": 2 },
-                { "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 },
-            ])
-        } else {
-            json!([])
-        };
+        let todo = open_work(role, true);
         let entry = |id: u32, number: &str, date: &str, description: &str, kostenplaats: &str, cents: i64| {
             json!({ "id": id, "number": number, "date": date, "description": description, "kostenplaats": numbered(kostenplaats), "cents": cents })
         };
