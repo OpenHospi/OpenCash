@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { CheckIcon, PlusCircleIcon } from 'lucide-react';
+import { Command as CommandPrimitive } from 'cmdk';
+import { CheckIcon, PlusCircleIcon, SearchIcon } from 'lucide-react';
 import { cn } from 'cn';
 
 import type { FacetFilter, FacetState } from '@/components/data-table/state';
@@ -12,7 +13,6 @@ import {
     Command,
     CommandEmpty,
     CommandGroup,
-    CommandInput,
     CommandItem,
     CommandList,
     CommandSeparator,
@@ -73,7 +73,15 @@ export function DataTableFacetedFilter({ filter, facet, onPick }: Props) {
             </PopoverTrigger>
             <PopoverContent className="w-72 p-0" align="start">
                 <Command>
-                    <CommandInput placeholder={filter.title} aria-label={t.filterIn(filter.title)} />
+                    {/* The search of shadcn/ui's faceted filter: a line under it, no box around it. */}
+                    <div className="flex items-center gap-2 border-b px-3">
+                        <SearchIcon className="size-4 shrink-0 opacity-50" />
+                        <CommandPrimitive.Input
+                            placeholder={filter.title}
+                            aria-label={t.filterIn(filter.title)}
+                            className="h-9 w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground"
+                        />
+                    </div>
                     <CommandList>
                         <CommandEmpty>{t.noResults}</CommandEmpty>
                         <CommandGroup>

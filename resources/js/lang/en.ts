@@ -1660,6 +1660,7 @@ const en: Messages = {
     },
     boekingen: {
         kind: 'Kind',
+        withoutKostenplaats: 'No cost centre',
         corrections: { ja: 'Correction', nee: 'No correction' },
         new: 'New entry',
         search: 'Search by description or number',

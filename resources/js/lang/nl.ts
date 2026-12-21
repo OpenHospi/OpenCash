@@ -1669,6 +1669,7 @@ const nl = {
     },
     boekingen: {
         kind: 'Soort',
+        withoutKostenplaats: 'Zonder kostenplaats',
         corrections: { ja: 'Correctie', nee: 'Geen correctie' },
         new: 'Nieuwe boeking',
         search: 'Zoek op omschrijving of nummer',

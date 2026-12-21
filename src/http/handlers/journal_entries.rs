@@ -120,9 +120,12 @@ pub async fn index(
     let current = boekjaren.shown();
     let labels = Kostenplaats::labels(vereniging).await?;
     let wanted = table.search().map(str::to_lowercase);
+    // The facet's value for an entry whose lines name no kostenplaats; no kostenplaats has id 0.
+    let zonder = KostenplaatsId::from(0);
     let mut kostenplaats = {
         let mut options: Vec<KostenplaatsId> = labels.keys().copied().collect();
         options.sort_by_key(|id| &labels[id]);
+        options.push(zonder);
         Facet::new(list.kostenplaats, options)
     };
     let mut soort = Facet::of(list.soort);
@@ -137,13 +140,18 @@ pub async fn index(
         } else {
             Correctie::Nee
         }];
+        let places = if row.kostenplaatsen.is_empty() {
+            vec![zonder]
+        } else {
+            row.kostenplaatsen.clone()
+        };
         let keeps = [
-            kostenplaats.keeps(&row.kostenplaatsen),
+            kostenplaats.keeps(&places),
             soort.keeps(&[row.kind]),
             correctie.keeps(&correction),
         ];
         if table::others(&keeps, 0) {
-            kostenplaats.count(&row.kostenplaatsen);
+            kostenplaats.count(&places);
         }
         if table::others(&keeps, 1) {
             soort.count(&[row.kind]);

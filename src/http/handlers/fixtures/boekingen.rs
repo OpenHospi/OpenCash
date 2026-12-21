@@ -182,10 +182,11 @@ pub async fn index(
 ) -> laravel::Result<Page> {
     let empty = variant.state == "empty";
     let wanted = table.search().map(str::to_lowercase);
-    let options = KOSTENPLAATSEN
+    let mut options: Vec<i64> = KOSTENPLAATSEN
         .iter()
         .filter_map(|row| row.0.parse::<i64>().ok())
         .collect();
+    options.push(0);
     let mut kostenplaats = Facet::new(list.kostenplaats, options);
     let mut soort = Facet::of(list.soort);
     let mut correctie = Facet::of(list.correctie);
@@ -198,7 +199,10 @@ pub async fn index(
         {
             continue;
         }
-        let places: Vec<i64> = serde_json::from_value(entry["kostenplaatsen"].clone())?;
+        let mut places: Vec<i64> = serde_json::from_value(entry["kostenplaatsen"].clone())?;
+        if places.is_empty() {
+            places.push(0);
+        }
         let kind: BookingKind = serde_json::from_value(entry["kind"].clone())?;
         let correction = [if entry["correction"] == true {
             Correctie::Ja

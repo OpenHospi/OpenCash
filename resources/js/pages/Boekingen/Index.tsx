@@ -51,9 +51,13 @@ export default function Index({ canBook, beginbalans, kostenplaatsen, rows, tabl
         {
             name: 'kostenplaats',
             title: t.common.kostenplaats,
-            options: Object.entries(kostenplaatsen)
-                .sort(([, one], [, other]) => one.localeCompare(other))
-                .map(([value, label]) => ({ value, label })),
+            options: [
+                ...Object.entries(kostenplaatsen)
+                    .sort(([, one], [, other]) => one.localeCompare(other))
+                    .map(([value, label]) => ({ value, label })),
+                // The server's value for an entry without a kostenplaats.
+                { value: '0', label: b.withoutKostenplaats },
+            ],
         },
         {
             name: 'soort',

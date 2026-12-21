@@ -769,7 +769,12 @@ async fn the_boekingen_filter_on_kostenplaats_kind_and_correction_and_count_each
         .equals("table.facets.correctie.counts.ja", 1)
         .equals("table.facets.correctie.counts.nee", 4)
         .equals(&format!("table.facets.kostenplaats.counts.{bar}"), 3)
-        .equals(&format!("table.facets.kostenplaats.counts.{algemeen}"), 1);
+        .equals(&format!("table.facets.kostenplaats.counts.{algemeen}"), 1)
+        .equals("table.facets.kostenplaats.counts.0", 1);
+    assert_eq!(
+        descriptions(&list("kostenplaats[]=0".to_owned()).await),
+        ["Kas naar bank"]
+    );
     assert_eq!(
         descriptions(&list("soort[]=in&soort[]=overboeking".to_owned()).await),
         ["Bier terug", "Kas naar bank", "Opbrengst bar"]
