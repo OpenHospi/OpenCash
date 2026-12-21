@@ -136,12 +136,12 @@ test('what is still open shows on the overview and in the handover dialog, each 
     };
     await draft('34,95', 'Boeken');
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
-    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
     await expect(page.getByRole('heading', { level: 2, name: 'Te doen' })).toBeVisible();
     await expect(page.getByText('Er staat niets open.')).toBeVisible();
 
     await draft('12,50', 'Bewaren als concept');
-    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
     const concept = page.getByRole('link', { name: '1 concept' });
     await expect(concept).toHaveAttribute('href', '/boekingen/concepten');
     await expectNoAxeViolations(page);
