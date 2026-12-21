@@ -39,7 +39,6 @@
     "previous": "Prior year",
     "signatures": "Signed by the board members",
     "signature": "Signature",
-    "jaarstukken": "Annual accounts",
     "verloopEigenVermogen": "Movement in equity",
     "toevoegingen": "Additions",
     "onttrekkingen": "Withdrawals",
@@ -118,5 +117,19 @@
     "relatie": "Relation",
     "teOntvangen": "Receivable",
     "teBetalen": "Payable",
-    "overig": "Other"
+    "overig": "Other",
+    "alvOverzicht": "General meeting overview",
+    "begroting": "Budget",
+    "leden": "Members",
+    "alv": {
+        "until": "to",
+        "concept": "Draft: the financial year is still open.",
+        "afgesloten": "The financial year is closed and not yet adopted.",
+        "vastgesteld": "Adopted by the general meeting on",
+        "voorlopig": "provisional",
+        "made": "Made on"
+    },
+    "name": "Name",
+    "function": "Position",
+    "reason": "Reason a board member does not sign:"
 }

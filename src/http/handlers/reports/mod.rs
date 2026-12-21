@@ -3,6 +3,7 @@
 
 //! The reports under Rapporten. Every role reads them; the server computes every figure.
 
+pub mod alv;
 pub mod balans;
 pub mod btw;
 pub mod export;
@@ -20,7 +21,7 @@ use laravel::prelude::*;
 
 use crate::models::Locale;
 use crate::models::report::{self, AccountSaldo};
-use crate::models::{AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, VerenigingId};
+use crate::models::{AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren};
 use opencash_money::Cents;
 
 /// Picks the boekjaar a report shows, without one the boekjaar that holds today, and the file to
@@ -213,22 +214,4 @@ fn total(groups: &[Group]) -> laravel::Result<(Cents, Option<Cents>)> {
     };
 
     Ok((current, previous))
-}
-
-/// Lists the names of the bestuurders in force, who sign the balans and the staat, by name.
-///
-/// # Errors
-///
-/// Returns the database's error, and a key error when a name does not decrypt.
-// NOTE: BW 2:48 lid 1: the balans and the staat van baten en lasten "worden ondertekend door de
-// bestuurders en commissarissen".
-async fn bestuurders(vereniging: VerenigingId) -> laravel::Result<Vec<String>> {
-    let users = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
-    let mut names = Vec::with_capacity(users.len());
-    for user in &users {
-        names.push(user.person().await?.name);
-    }
-    names.sort();
-
-    Ok(names)
 }

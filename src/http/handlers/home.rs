@@ -496,6 +496,7 @@ fn address(page: &str) -> Option<&'static str> {
         "reserves" => "/rapporten/reserves",
         "resultaat" => "/rapporten/staat-van-baten-en-lasten",
         "kostenplaatsRapport" => "/rapporten/kostenplaatsen",
+        "alvOverzicht" => "/rapporten/alv-overzicht",
         "btw" => "/rapporten/btw",
         "herziening" => "/rapporten/herziening",
         "jaarafsluiting" => "/jaarafsluiting",
@@ -563,6 +564,7 @@ pub fn navigation(menu: &Menu, href: impl Fn(&str) -> Option<String>) -> Vec<Val
             item("reserves", None),
             item("resultaat", None),
             item("kostenplaatsRapport", None),
+            item("alvOverzicht", None),
         ];
         if menu.btw {
             rapporten.push(item("btw", None));

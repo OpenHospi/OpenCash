@@ -79,7 +79,6 @@ pub mod issuer_links;
 pub mod issuer_reauthentications;
 pub mod issuer_sign_in;
 pub mod jaarafsluiting;
-pub mod jaarstukken;
 pub mod jaarstukken_terms;
 pub mod journal_entries;
 pub mod kasopnames;

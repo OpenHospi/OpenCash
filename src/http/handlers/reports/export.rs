@@ -9,7 +9,10 @@ use std::io::{Cursor, Write};
 
 use laravel::http::Download;
 use laravel::prelude::*;
-use printpdf::{BuiltinFont, Mm, Op, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt, TextItem};
+use printpdf::{
+    BuiltinFont, Mm, Op, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt, RawImage, RawImageData,
+    RawImageFormat, TextItem, XObjectId, XObjectTransform,
+};
 use rust_xlsxwriter::{Format as CellFormat, Workbook, Worksheet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -19,6 +22,7 @@ use zip::write::SimpleFileOptions;
 use opencash_money::Cents;
 
 use crate::models::Locale;
+use crate::models::vereniging_logo::SIDE;
 
 /// The file a report goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -48,8 +52,8 @@ pub struct Table {
     pub boekjaar: String,
     pub columns: Vec<String>,
     pub rows: Vec<Vec<Cell>>,
-    /// The people who sign the report on paper; the PDF ends with a line for each.
-    pub signers: Vec<String>,
+    /// Whether the PDF ends with a page on which the bestuurders sign on paper.
+    pub signed: bool,
     /// Tables that follow the main one: their own sheet in Excel, a section in CSV, a table in PDF.
     pub sections: Vec<Section>,
 }
@@ -82,7 +86,7 @@ impl Table {
             boekjaar,
             columns: Vec::new(),
             rows: Vec::new(),
-            signers: Vec::new(),
+            signed: false,
             sections: Vec::new(),
         })
     }
@@ -139,7 +143,66 @@ impl Table {
 
     /// Lays the table out as PDF pages, with the signing lines labelled in its language.
     fn pages(&self) -> laravel::Result<Vec<PdfPage>> {
-        Ok(self.pdf([self.text("signatures")?, self.text("signature")?, self.text("date")?]))
+        let mut pages = self.pdf();
+        if self.signed {
+            pages.push(self.signing_page()?);
+        }
+        Ok(pages)
+    }
+
+    /// Lays out the page the bestuurders sign: eight blank lines for a name, a function, a date and
+    /// a signature, and room for the reason a bestuurder does not sign.
+    // NOTE: BW 2:48 lid 1: the bestuurders sign the balans and the staat van baten en lasten, and
+    // a missing signature is explained. OpenCash does not know who sits on the bestuur (#1377).
+    fn signing_page(&self) -> laravel::Result<PdfPage> {
+        const SIGNERS: usize = 8;
+        let [name, function, date, signature] =
+            ["name", "function", "date", "signature"].map(|key| self.text(key).map(|label| format!("{label} ")));
+        let (name, function, date, signature) = (name?, function?, date?, signature?);
+        let mut ops = Vec::new();
+        let mut y = LONG - MARGIN;
+        write(
+            &mut ops,
+            MARGIN,
+            y,
+            BuiltinFont::HelveticaBold,
+            &self.text("signatures")?,
+        );
+        y -= LINE;
+        for _ in 0..SIGNERS {
+            y -= 2.0 * LINE;
+            write(
+                &mut ops,
+                MARGIN,
+                y,
+                BuiltinFont::Helvetica,
+                &format!("{name}{BLANK}{BLANK}"),
+            );
+            write(
+                &mut ops,
+                MARGIN + 95.0,
+                y,
+                BuiltinFont::Helvetica,
+                &format!("{function}{BLANK}"),
+            );
+            y -= 2.0 * LINE;
+            write(&mut ops, MARGIN, y, BuiltinFont::Helvetica, &format!("{date}{BLANK}"));
+            write(
+                &mut ops,
+                MARGIN + 95.0,
+                y,
+                BuiltinFont::Helvetica,
+                &format!("{signature}{BLANK}"),
+            );
+        }
+        y -= 3.0 * LINE;
+        write(&mut ops, MARGIN, y, BuiltinFont::Helvetica, &self.text("reason")?);
+        for _ in 0..2 {
+            y -= 2.0 * LINE;
+            write(&mut ops, MARGIN, y, BuiltinFont::Helvetica, &BLANK.repeat(5));
+        }
+
+        Ok(PdfPage::new(Mm(SHORT), Mm(LONG), ops))
     }
 
     /// The title line above the table: the report and its boekjaar.
@@ -219,11 +282,10 @@ impl Table {
         Ok(())
     }
 
-    /// Lays the table out on A4 pages in Helvetica, the amounts right-aligned in Courier, and ends
-    /// with a line per signer under the three labels given.
+    /// Lays the table out on A4 pages in Helvetica, the amounts right-aligned in Courier.
     // NOTE: ISO 32000-1 9.6.2.2: the 14 standard fonts need no embedding; Courier's glyphs are all
     // 600 units wide, which right-aligns an amount without font metrics.
-    fn pdf(&self, [signatures, signature, date]: [String; 3]) -> Vec<PdfPage> {
+    fn pdf(&self) -> Vec<PdfPage> {
         // A Courier glyph is 0.6 of the font size wide; one point is 0.3528 mm.
         const COURIER: f32 = 0.6 * SIZE * 0.3528;
         const AMOUNT: f32 = 30.0;
@@ -241,28 +303,12 @@ impl Table {
         let mut pages = Vec::new();
         let mut ops = Vec::new();
         let mut y = height - MARGIN;
-        let text = |ops: &mut Vec<Op>, x: f32, y: f32, font: BuiltinFont, value: &str| {
-            ops.extend([
-                Op::StartTextSection,
-                Op::SetFont {
-                    font: PdfFontHandle::Builtin(font),
-                    size: Pt(SIZE),
-                },
-                Op::SetTextCursor {
-                    pos: Point::new(Mm(x), Mm(y)),
-                },
-                Op::ShowText {
-                    items: vec![TextItem::Text(value.to_owned())],
-                },
-                Op::EndTextSection,
-            ]);
-        };
         let row = |ops: &mut Vec<Op>, y: f32, cells: &[Cow<'_, str>], amount: &[bool], bold: bool| {
             let mut x = MARGIN;
             for (index, (cell, &is_amount)) in cells.iter().zip(amount).enumerate() {
                 if is_amount {
                     let width = COURIER * cell.chars().count() as f32;
-                    text(ops, x + AMOUNT - width, y, BuiltinFont::Courier, cell);
+                    write(ops, x + AMOUNT - width, y, BuiltinFont::Courier, cell);
                     x += AMOUNT;
                 } else {
                     let font = if bold {
@@ -271,7 +317,7 @@ impl Table {
                         BuiltinFont::Helvetica
                     };
                     let width = if index == 0 { 2.0 * share } else { share };
-                    text(ops, x, y, font, &shortened(cell, fits(width)));
+                    write(ops, x, y, font, &shortened(cell, fits(width)));
                     x += width;
                 }
             }
@@ -294,7 +340,7 @@ impl Table {
                 }
             }
             let kinds = amount_columns(columns.len(), rows);
-            text(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, heading);
+            write(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, heading);
             y -= 2.0 * LINE;
             let header: Vec<Cow<'_, str>> = columns.iter().map(|column| Cow::Borrowed(column.as_str())).collect();
             row(&mut ops, y, &header, &kinds, true);
@@ -315,39 +361,6 @@ impl Table {
                 row(&mut ops, y, &shown, &kinds, false);
             }
         }
-        if !self.signers.is_empty() {
-            if y - 3.0 * LINE * (self.signers.len() as f32 + 1.0) < MARGIN {
-                pages.push(PdfPage::new(Mm(width), Mm(height), std::mem::take(&mut ops)));
-                y = height - MARGIN;
-            } else {
-                y -= 3.0 * LINE;
-            }
-            text(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, &signatures);
-            for signer in &self.signers {
-                y -= 3.0 * LINE;
-                text(
-                    &mut ops,
-                    MARGIN,
-                    y,
-                    BuiltinFont::Helvetica,
-                    &shortened(signer, fits(60.0)),
-                );
-                text(
-                    &mut ops,
-                    MARGIN + 65.0,
-                    y,
-                    BuiltinFont::Helvetica,
-                    &format!("{signature} ______________________"),
-                );
-                text(
-                    &mut ops,
-                    MARGIN + 135.0,
-                    y,
-                    BuiltinFont::Helvetica,
-                    &format!("{date} ____________"),
-                );
-            }
-        }
         pages.push(PdfPage::new(Mm(width), Mm(height), ops));
 
         pages
@@ -359,6 +372,27 @@ impl Table {
             .filter(|amount| !**amount)
             .count()
     }
+}
+
+/// A blank of twelve underscores to write on by hand.
+const BLANK: &str = "____________";
+
+/// Writes `value` at `x`, `y` millimetres in `font`.
+fn write(ops: &mut Vec<Op>, x: f32, y: f32, font: BuiltinFont, value: &str) {
+    ops.extend([
+        Op::StartTextSection,
+        Op::SetFont {
+            font: PdfFontHandle::Builtin(font),
+            size: Pt(SIZE),
+        },
+        Op::SetTextCursor {
+            pos: Point::new(Mm(x), Mm(y)),
+        },
+        Op::ShowText {
+            items: vec![TextItem::Text(value.to_owned())],
+        },
+        Op::EndTextSection,
+    ]);
 }
 
 /// Tells per column of `width` whether it holds amounts: any row with cents in it.
@@ -436,14 +470,32 @@ pub enum Part {
 pub struct Note {
     pub title: String,
     pub text: String,
+    /// A logo as a WebP image, drawn above the title in the PDF.
+    pub logo: Option<Vec<u8>>,
 }
 
 impl Note {
-    /// Lays the text out on portrait A4 pages in Helvetica, wrapped at the words.
-    fn pages(&self) -> Vec<PdfPage> {
+    /// Lays the text out on portrait A4 pages in Helvetica, wrapped at the words, under the image
+    /// `logo` when given.
+    fn pages(&self, logo: Option<XObjectId>) -> Vec<PdfPage> {
+        // The logo is a square drawn LOGO millimetres wide: its pixels at the dpi that makes it so.
+        const LOGO: f32 = 30.0;
         let mut pages = Vec::new();
         let mut ops = Vec::new();
         let mut y = LONG - MARGIN;
+        if let Some(id) = logo {
+            y -= LOGO;
+            ops.push(Op::UseXobject {
+                id,
+                transform: XObjectTransform {
+                    translate_x: Some(Mm(MARGIN).into()),
+                    translate_y: Some(Mm(y).into()),
+                    dpi: Some(SIDE as f32 * 25.4 / LOGO),
+                    ..Default::default()
+                },
+            });
+            y -= 2.0 * LINE;
+        }
         let lines = std::iter::once((BuiltinFont::HelveticaBold, self.title.clone()))
             .chain(std::iter::once((BuiltinFont::Helvetica, String::new())))
             .chain(
@@ -488,6 +540,18 @@ impl Note {
     }
 }
 
+/// Decodes a WebP image to the pixels a PDF holds, its transparency kept.
+fn raw_image(webp: &[u8]) -> laravel::Result<RawImage> {
+    let image = image::load_from_memory_with_format(webp, image::ImageFormat::WebP)?.to_rgba8();
+    Ok(RawImage {
+        width: usize::try_from(image.width())?,
+        height: usize::try_from(image.height())?,
+        pixels: RawImageData::U8(image.into_raw()),
+        data_format: RawImageFormat::RGBA8,
+        tag: Vec::new(),
+    })
+}
+
 /// Breaks `text` into lines of at most `fits` characters at the spaces, keeping its line breaks; a
 /// word longer than a line gets a line of its own.
 fn wrapped(text: &str, fits: usize) -> Vec<String> {
@@ -519,14 +583,21 @@ impl Bundle {
         let heading = format!("{} {}", self.title, self.boekjaar);
         let (extension, contents) = match format {
             Format::Pdf => {
+                let mut document = PdfDocument::new(&heading);
                 let mut pages = Vec::new();
                 for part in &self.parts {
                     match part {
                         Part::Table(table) => pages.extend(table.pages()?),
-                        Part::Note(note) => pages.extend(note.pages()),
+                        Part::Note(note) => {
+                            let logo = match &note.logo {
+                                Some(webp) => Some(document.add_image(&raw_image(webp)?)),
+                                None => None,
+                            };
+                            pages.extend(note.pages(logo));
+                        }
                     }
                 }
-                let pdf = PdfDocument::new(&heading)
+                let pdf = document
                     .with_pages(pages)
                     .save(&PdfSaveOptions::default(), &mut Vec::new());
                 ("pdf", pdf)

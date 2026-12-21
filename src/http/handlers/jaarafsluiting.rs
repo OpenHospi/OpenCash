@@ -9,8 +9,8 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::jaarstukken::grondslagen;
 use crate::http::handlers::reports::account_name;
+use crate::http::handlers::reports::alv::grondslagen;
 use crate::models::Locale;
 use crate::models::{
     Boekjaar, BoekjaarId, BoekjaarPolicy, Boekjaren, Checklist, JaarstukkenTerm, Kasopname, LedgerPolicy,
