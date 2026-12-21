@@ -7,7 +7,15 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
-import { answered, authenticator, invite, recordUnknownSignals, screenshot, unknownTwin } from './session';
+import {
+    answered,
+    clickThrough,
+    authenticator,
+    invite,
+    recordUnknownSignals,
+    screenshot,
+    unknownTwin,
+} from './session';
 
 /**
  * Records the mediation of every passkey request the page makes, and `<mediation> refused` when one
@@ -262,10 +270,10 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await downloading;
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.getByRole('button', { name: /Sam Proef/ }).click();
-    await page.getByRole('menuitem', { name: 'Mijn account' }).click();
+    await clickThrough(page, page.getByRole('menuitem', { name: 'Mijn account' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Mijn account' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Profiel' })).toBeVisible();
-    await page.getByRole('link', { name: 'Passkeys' }).click();
+    await clickThrough(page, page.getByRole('link', { name: 'Passkeys' }));
     const passkeys = page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
     await expect(passkeys).toHaveCount(1);
     await expect(passkeys.first()).toContainText('Nog niet gebruikt');
@@ -292,17 +300,17 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await expect(naming.getByLabel('Naam')).not.toHaveValue('');
     await expectNoAxeViolations(page);
     await naming.getByLabel('Naam').fill('Telefoon');
-    await naming.getByRole('button', { name: 'Verder' }).click();
+    await clickThrough(page, naming.getByRole('button', { name: 'Verder' }));
     await expect(passkeys).toHaveCount(2);
     await expect(passkeys.nth(1)).toContainText('Telefoon');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '6-passkeys-toegevoegd');
 
     // The change points to Sessies, where this browser is the only session.
-    await page.getByRole('link', { name: 'Andere sessies beëindigen' }).click();
+    await clickThrough(page, page.getByRole('link', { name: 'Andere sessies beëindigen' }));
     await expect(page.getByText('Je bent alleen hier ingelogd.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Andere sessies beëindigen' })).toBeHidden();
-    await page.getByRole('link', { name: 'Passkeys' }).click();
+    await clickThrough(page, page.getByRole('link', { name: 'Passkeys' }));
     await expect(passkeys).toHaveCount(2);
 
     await passkeys.nth(1).getByRole('button').click();
@@ -317,13 +325,13 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
     await expect(page.getByRole('alertdialog')).toContainText('Passkey verwijderen?');
     await expectNoAxeViolations(page);
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }).click();
+    await clickThrough(page, page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }));
     await expect(passkeys).toHaveCount(1);
 
     // The last one stays.
     await passkeys.first().getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }).click();
+    await clickThrough(page, page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }));
     await expect(page.getByRole('alert')).toContainText('Je enige passkey kun je niet verwijderen.');
     await expect(passkeys).toHaveCount(1);
     await expectNoAxeViolations(page);
