@@ -584,7 +584,8 @@ impl Document {
             .await
     }
 
-    /// Counts the documents of `vereniging` without an entry.
+    /// Counts the documents of `vereniging` without an entry, as Documenten lists them under Te
+    /// koppelen: without the [`receipts_waiting`](Self::receipts_waiting).
     ///
     /// # Errors
     ///
@@ -593,7 +594,8 @@ impl Document {
         let count = db::query!(
             "SELECT count(*) FROM documents d
               WHERE d.vereniging_id = {vereniging} AND d.journal_entry_id IS NULL
-                AND NOT EXISTS (SELECT FROM declaraties x WHERE x.vereniging_id = d.vereniging_id AND x.document_id = d.id)"
+                AND NOT EXISTS (SELECT FROM declaraties x WHERE x.vereniging_id = d.vereniging_id
+                                   AND x.document_id = d.id AND x.journal_entry_id IS NULL)"
         )
         .scalar::<i64>()
         .await?

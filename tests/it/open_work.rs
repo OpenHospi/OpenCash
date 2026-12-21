@@ -3,9 +3,10 @@
 
 //! What is still open, on Overzicht and in the handover dialogs: each count equals the list it
 //! links to, each line shows only to whoever may open that list, and nothing crosses verenigingen
-//! (#1378).
+//! (#1378, #1413).
 
 use app::models::{Account, Boekjaar, JaarstukkenTerm, JournalEntry, NewEntry, NewLine, User, VerenigingId};
+use laravel::http::client::Attachment;
 use laravel::queue;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -14,6 +15,7 @@ use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
 use super::declaraties::{get, post, prop, submit};
+use super::documents::{pdf, session};
 use super::payment_files::{approved, at_bank, bank};
 use super::roles::Cast;
 
@@ -219,6 +221,56 @@ async fn the_handover_dialogs_show_the_open_work_and_the_bestuur_gets_no_concept
     assert_eq!(kinds(&users), ["uitbetalen", "openPosten"]);
     let aspirant = prop(&get(&app, cast.id, &cast.aspirant, "/settings/users").await, "openWork");
     assert_eq!(aspirant, json!([]), "only who may hand the account over gets the lines");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_boekjaar_without_entries_still_shows_what_is_open(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    submit(&app, cast.id, &cast.lid, 3_495, 7).await.assert_redirect();
+
+    let ledger = prop(&get(&app, cast.id, &cast.pen, "/home").await, "ledger");
+    assert_eq!(ledger["entries"], json!([]), "the boekjaar has no entries yet");
+    let todo = ledger["todo"].as_array().cloned().unwrap_or_default();
+    assert_eq!(of(&todo, "beoordelen").map(|item| &item["count"]), Some(&json!(1)));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_documents_line_counts_exactly_the_documents_its_list_shows(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    // The receipt of an approved declaratie has an entry, a waiting one stays out of Documenten.
+    open_books(&app, &cast).await?;
+    for name in ["bon-1.pdf", "bon-2.pdf"] {
+        app.post("/documenten")
+            .acting_as(&cast.pen)
+            .with_session(session(cast.id))
+            .attach("files[]", Attachment::from_data(pdf(), name))
+            .await
+            .assert_redirect();
+    }
+
+    for user in [&cast.pen, &cast.aspirant] {
+        let todo = todo(&app, &cast, user).await;
+        let line = of(&todo, "documenten").expect("the documents line");
+        let href = line["href"].as_str().expect("a link");
+        let inbox = prop(&get(&app, cast.id, user, href).await, "inbox");
+        let mut names: Vec<_> = inbox
+            .as_array()
+            .expect("the documents to link")
+            .iter()
+            .filter_map(|document| document["name"].as_str())
+            .collect();
+        names.sort_unstable();
+        assert_eq!(names, ["bon-1.pdf", "bon-2.pdf"]);
+        assert_eq!(line["count"], json!(names.len()));
+    }
 
     Ok(())
 }
