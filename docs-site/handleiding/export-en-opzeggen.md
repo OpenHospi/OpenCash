@@ -33,7 +33,7 @@ Het bestuur en het algemene e-mailadres van de vereniging krijgen een e-mail, en
 
 Na de einddatum kun je nog 30 dagen alles lezen en exporteren. Download in die tijd de export van elk boekjaar: daarna is dat jullie enige kopie.
 
-In die 30 dagen kan elk bestuurslid de opzegging nog intrekken met **Opzegging intrekken**. Alles werkt dan meteen weer, ook de koppelingen. Dat kan niet bij een vereniging die OpenCash heeft afgewezen of beperkt, of waarvan de vereffening is afgelopen.
+In die 30 dagen kan elk bestuurslid de opzegging nog intrekken met **Opzegging intrekken**. Alles werkt dan meteen weer, ook de koppelingen. Intrekken, voor of na de einddatum, mailt het bestuur en het algemene e-mailadres wie de opzegging introk en dat de vereniging blijft. Dat kan niet bij een vereniging die OpenCash heeft afgewezen of beperkt, of waarvan de vereffening is afgelopen.
 
 ![Opzegging intrekken in de 30 dagen alleen lezen](/screenshots/nl/opzegging-intrekken.webp)
 

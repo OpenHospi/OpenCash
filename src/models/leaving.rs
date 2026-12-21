@@ -22,7 +22,7 @@ use super::{
     Vereniging, VerenigingId, VerenigingStatus, today,
 };
 use crate::encryption::{self, KeyError};
-use crate::mail::{DeletionConfirmedMail, LeavingNotice};
+use crate::mail::{DeletionConfirmedMail, LeavingNotice, LeavingWithdrawnNotice};
 
 /// The days after the end date that everything stays readable and the export downloads.
 // NOTE: Verordening (EU) 2023/2854 art. 25 lid 2 onder a and g; verwerkersovereenkomst art. 15 lid 4.
@@ -131,15 +131,15 @@ impl Vereniging {
         .map(drop)
     }
 
-    /// Withdraws the vereniging's own notice, until the last of its read-only days, and makes it
-    /// active again at once.
+    /// Withdraws the vereniging's own notice, until the last of its read-only days, makes it active
+    /// again at once, and tells the bestuur and the role address.
     ///
     /// # Errors
     ///
     /// Returns a `403` for a user who is no bestuurslid and for a vereniging that was rejected,
     /// suspended or liquidated, a `404` when there is nothing to withdraw, [`LeaveError::Passed`]
     /// once the read-only days passed or the key is deleted, and the database's error.
-    // NOTE: owner decision on #1390 (2026-12-21). The lock waits for an exit deletion that started,
+    // NOTE: owner decisions on #1390 and #1416 (2026-12-21). The lock waits for an exit deletion that started,
     // and the date is read after it, so a withdrawal and the deletion never both succeed; the trigger
     // `notice_stands` refuses it once the key went whatever the clock says.
     pub async fn withdraw_leaving(actor: &User) -> laravel::Result<()> {
@@ -173,7 +173,15 @@ impl Vereniging {
             actor.vereniging_id.into(),
             None,
         )
+        .await?;
+
+        LeavingWithdrawnNotice {
+            vereniging: actor.vereniging_id,
+            by: actor.id,
+        }
+        .dispatch()
         .await
+        .map(drop)
     }
 
     /// Tells whether the end date is the vereniging's own notice, so a bestuurslid may withdraw it:

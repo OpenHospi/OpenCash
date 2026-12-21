@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption;
-use app::mail::{DeletionConfirmedMail, LeavingMail, LeavingNotice};
+use app::mail::{DeletionConfirmedMail, LeavingMail, LeavingNotice, LeavingWithdrawnMail, LeavingWithdrawnNotice};
 use app::models::Locale;
 use app::models::{
     AuditAction, AuditRecord, CongressusSync, Grant, Kostenplaats, LeaveError, Person, TENANT_TABLES, User, UserId,
@@ -372,6 +372,68 @@ async fn only_the_bestuur_withdraws_during_the_read_only_days(app: Application) 
     );
     withdraw(&app, a, &pen).await.assert_redirect();
     assert_eq!(leaves_on(a).await?, None);
+
+    Ok(())
+}
+
+// NOTE: owner decision on #1416 (2026-12-21): a withdrawal, before the end date or during the
+// read-only days, mails the bestuur and the role address who withdrew and that the vereniging stays.
+#[laravel::test]
+async fn a_withdrawal_tells_the_bestuur_and_the_role_address(app: Application) -> laravel::Result<()> {
+    let queue = queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    b.scope(async || bestuurslid(&pen_b, "BestuurB").await).await?;
+    let (bestuur, lid) = a
+        .scope(async || {
+            let bestuur = bestuurslid(&pen, "Bestuurslid").await?;
+            let lid = member("Lid").await?;
+            let sealed =
+                encryption::encrypt(a, &format!("verenigingen/{a}/role_address"), b"bestuur@example.test").await?;
+            db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {a}")
+                .update()
+                .await?;
+            Ok((bestuur, lid))
+        })
+        .await?;
+    set_end_date(&app, b, &pen_b, later(10)).await;
+
+    // Three mails: B's penningmeester shares the address of A's.
+    let check = async |withdrawals: usize, when: &str| -> laravel::Result<()> {
+        let pushed = queue.pushed::<LeavingWithdrawnNotice>();
+        assert_eq!(pushed.len(), withdrawals, "{when}");
+        let job = pushed[withdrawals - 1].job();
+        assert_eq!((job.vereniging, job.by), (a, bestuur.id), "{when}");
+        let mail = mail::fake();
+        app.job(LeavingWithdrawnNotice { ..*job }).await.assert_succeeded();
+        mail.assert_sent_times::<LeavingWithdrawnMail>(3);
+        for to in ["pen@example.test", "Bestuurslid@example.test", "bestuur@example.test"] {
+            mail.assert_sent_to::<LeavingWithdrawnMail>(to);
+        }
+        for sent in mail.sent::<LeavingWithdrawnMail>() {
+            assert!(
+                !sent.has_to("Lid@example.test") && !sent.has_to("BestuurB@example.test"),
+                "neither a member nor another vereniging hears of it ({when})"
+            );
+            assert!(sent.html().unwrap_or_default().contains("Bestuurslid"), "{when}");
+        }
+        Ok(())
+    };
+
+    set_end_date(&app, a, &pen, later(10)).await;
+    withdraw(&app, a, &lid).await.assert_forbidden();
+    assert!(
+        queue.pushed::<LeavingWithdrawnNotice>().is_empty(),
+        "a refused withdrawal mails nothing"
+    );
+    withdraw(&app, a, &bestuur).await.assert_redirect();
+    check(1, "before the end date").await?;
+
+    set_end_date(&app, a, &pen, later(0)).await;
+    app.travel(1.day());
+    withdraw(&app, a, &bestuur).await.assert_redirect();
+    check(2, "during the read-only days").await?;
+    assert_eq!(leaves_on(b).await?, Some(later(9)), "B's notice stands");
 
     Ok(())
 }
