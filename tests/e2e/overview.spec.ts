@@ -53,7 +53,10 @@ test('the overview shows the figures, the commissies and the last entries the se
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'overzicht');
 
-    await clickThrough(page.getByRole('link', { name: 'Algemeen openen' }));
+    // The card's one link stretches over it, so a click on the card's middle opens the kostenplaats.
+    await clickThrough(
+        page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'Algemeen openen' }) }),
+    );
     await expect(page.getByRole('heading', { level: 1, name: '100 Algemeen' })).toBeVisible();
 });
 

@@ -242,6 +242,15 @@ chain is an incident: compare the chain with the newest backup and the
 anchors (`bao list audit-anchors/<chain>`) before anything else changes.
 The run also fails while the engine or the policy is missing.
 
+The run also lists the chains at the top of the engine
+(`bao list audit-anchors`). A `vereniging-<id>` chain whose vereniging no
+longer exists fails the run unless the admin chain holds the `key_deleted`
+record of the exit or rejection deletion (`docs/ARCHITECTURE.md` 4.11), so the removal of a whole
+vereniging outside that flow shows (#1428). The log names the chain. Anchors
+of an earlier database stay, so rebuilding the database from scratch needs
+the owner to empty the engine first, as root:
+`bao secrets disable audit-anchors && bao secrets enable -path=audit-anchors -version=1 kv`.
+
 On a server initialised before the anchors (#1410), the owner adds both once.
 As `admin` on the OpenBao server, with `o` a copy of
 `deploy/hetzner/openbao/root/` of the release:

@@ -3,7 +3,7 @@
 
 use app::audit_anchors::{self, AnchorError, Chain};
 use app::config::services::OpenBao;
-use app::models::{AuditAction, AuditRecord, Grant, Invitation, Role, UserId, VerenigingId};
+use app::models::{AuditAction, AuditRecord, Grant, Invitation, Role, TENANT_TABLES, UserId, Vereniging, VerenigingId};
 use laravel::db;
 use laravel::http::client;
 use laravel::task;
@@ -11,6 +11,7 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use super::database::with_own_database;
+use super::deletion::liquidated;
 use super::encryption::{bao, periodic_token, server_policy};
 use super::verenigingen::{give_role, member, vereniging};
 
@@ -373,6 +374,11 @@ async fn the_apps_token_cannot_change_or_remove_an_anchor(_app: Application) -> 
     assert_eq!(status(deleted), 403);
     let read = client::get(&anchor).token(&token).await?;
     assert_eq!(status(read), 403);
+    // The hourly run lists the chains at the top of the engine (#1428).
+    let chains = client::get(format!("{address}/v1/audit-anchors/?list=true"))
+        .token(&token)
+        .await?;
+    assert_eq!(status(chains), 200);
 
     Ok(())
 }
@@ -412,6 +418,73 @@ async fn concurrent_writers_of_a_vereniging_make_one_chain(app: Application) -> 
             assert_eq!(count, before + 4);
             assert_eq!(last, i64::try_from(count).ok());
             own.command_args(["audit:verify", "1"]).await.assert_successful();
+
+            Ok(())
+        },
+    )
+    .await
+}
+
+/// Removes every row of `vereniging` as the owner of the tables could, outside the exit flow.
+async fn remove_directly(vereniging: VerenigingId) -> laravel::Result<()> {
+    // The deferred checks of the vereniging's own creation run first, or no table may change.
+    let mut sql = String::from("SET CONSTRAINTS ALL IMMEDIATE; SET LOCAL ROLE opencash_owner;");
+    for table in TENANT_TABLES.iter().chain(&["verenigingen"]) {
+        sql += &format!("ALTER TABLE {table} DISABLE TRIGGER USER;");
+    }
+    for table in TENANT_TABLES {
+        sql += &format!("DELETE FROM {table} WHERE vereniging_id = {vereniging};");
+    }
+    sql += &format!("DELETE FROM verenigingen WHERE id = {vereniging}; SET CONSTRAINTS ALL IMMEDIATE;");
+    for table in TENANT_TABLES.iter().chain(&["verenigingen"]) {
+        sql += &format!("ALTER TABLE {table} ENABLE TRIGGER USER;");
+    }
+    sql += "SET LOCAL ROLE opencash;";
+
+    vereniging
+        .scope(async || {
+            db::transaction(async |tx| tx.query(db::AssertSqlSafe(sql.as_str())).unprepared().await.map(drop)).await
+        })
+        .await
+}
+
+// NOTE: OWASP ASVS 5.0 16.4.2: a vereniging leaves only through the exit or rejection deletion; one
+// whose rows went another way leaves anchors that the run finds without its key_deleted record.
+#[laravel::test]
+async fn an_anchored_vereniging_removed_outside_the_exit_flow_fails_the_run(app: Application) -> laravel::Result<()> {
+    random_vereniging_id().await?;
+    let (id, pen) = vereniging(&app, "Removed").await?;
+    id.scope(async || give_role(&pen, member("one").await?.id, Grant::Bestuur).await.map(drop))
+        .await?;
+    assert_eq!(audit_anchors::anchor(Chain::Vereniging(id)).await?.broken, None);
+    assert!(!audit_anchors::vanished().await?.contains(&id), "it still exists");
+
+    remove_directly(id).await?;
+
+    assert!(id.scope(async || Vereniging::find(id).await).await?.is_none());
+    // The hourly run fails with AnchorError::Vanished for each id this lists; the run itself would
+    // anchor the seeded verenigingen, whose ids every test database copy shares.
+    assert!(audit_anchors::vanished().await?.contains(&id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_anchored_vereniging_removed_by_the_exit_flow_passes(app: Application) -> laravel::Result<()> {
+    with_own_database(
+        &app,
+        "an_anchored_vereniging_removed_by_the_exit_flow",
+        4,
+        &[],
+        async |own| {
+            let gone = liquidated(own).await?;
+            let anchored = audit_anchors::anchor(Chain::Vereniging(gone)).await?;
+            assert!(anchored.records > 0, "the chain has records to anchor");
+
+            Vereniging::delete_departed().await?;
+
+            assert!(gone.scope(async || Vereniging::find(gone).await).await?.is_none());
+            assert!(!audit_anchors::vanished().await?.contains(&gone));
 
             Ok(())
         },

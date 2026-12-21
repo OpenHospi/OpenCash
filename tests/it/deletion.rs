@@ -28,7 +28,7 @@ use super::verenigingen::accepted;
 
 /// Founds a vereniging whose vereffening ended 100 days ago, so its 90 days have passed, and
 /// returns it.
-async fn liquidated(own: &Application) -> laravel::Result<VerenigingId> {
+pub(crate) async fn liquidated(own: &Application) -> laravel::Result<VerenigingId> {
     let start = unique_id();
     db::query!("SELECT setval('verenigingen_id_seq', {start})")
         .statement()
