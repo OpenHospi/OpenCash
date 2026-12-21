@@ -992,6 +992,14 @@ test('an answered question says the answer is sent and offers no second answer',
 
 /** Fails when the boxes of `a` and `b` share any area. */
 async function expectApart(a: Locator, b: Locator) {
+    // Text in the fallback font wraps onto more lines than in Plus Jakarta Sans, so the boxes are
+    // read once both are drawn and the font has loaded (it loads only once text asks for it).
+    await a.waitFor();
+    await b.waitFor();
+    await a.page().evaluate(async () => {
+        await document.fonts.load('1em "Plus Jakarta Sans Variable"');
+        await document.fonts.ready;
+    });
     const [one, two] = [await a.boundingBox(), await b.boundingBox()];
     expect(one && two).toBeTruthy();
     if (!one || !two) {
