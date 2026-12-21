@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { FormDataConvertible, RequestPayload } from '@inertiajs/core';
+import { useSyncExternalStore } from 'react';
 
 /** The authenticator's answer as `PublicKeyCredential.toJSON()` gives it, ready to post. */
 export type PasskeyAnswer = Record<string, FormDataConvertible>;
@@ -35,6 +36,16 @@ export function passkeysSupported(): boolean {
         'PublicKeyCredential' in window &&
         typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function'
     );
+}
+
+const neverChanges = () => () => undefined;
+
+/**
+ * Tells whether the browser reads WebAuthn options from JSON, for rendering: `undefined` on the
+ * server and while the page hydrates, so the server's HTML and the first client render agree.
+ */
+export function usePasskeysSupported(): boolean | undefined {
+    return useSyncExternalStore(neverChanges, passkeysSupported, () => undefined);
 }
 
 /** Asks the authenticator for a new passkey and returns its answer as JSON for the server. */

@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useMessages, validationMessage } from '@/lang';
-import { getPasskey, passkeysSupported, type RequestOptions } from '@/passkey';
+import { getPasskey, type RequestOptions, usePasskeysSupported } from '@/passkey';
 
 interface Props {
     left: number;
@@ -38,14 +38,15 @@ export default function Herstelcodes({ left, total, confirm }: Props) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [cancelled, setCancelled] = useState(false);
     const [busy, setBusy] = useState(false);
-    const supported = passkeysSupported();
-    const message = !supported
-        ? t.passkey.unsupported
-        : cancelled
-          ? m.cancelled
-          : errors.credential
-            ? validationMessage(t, errors.credential)
-            : null;
+    const supported = usePasskeysSupported();
+    const message =
+        supported === false
+            ? t.passkey.unsupported
+            : cancelled
+              ? m.cancelled
+              : errors.credential
+                ? validationMessage(t, errors.credential)
+                : null;
 
     async function renew(options: RequestOptions) {
         setBusy(true);
@@ -79,7 +80,7 @@ export default function Herstelcodes({ left, total, confirm }: Props) {
                         )}
                     </div>
                     <AlertDialog>
-                        <AlertDialogTrigger render={<Button variant="outline" disabled={busy || !supported} />}>
+                        <AlertDialogTrigger render={<Button variant="outline" disabled={busy || supported !== true} />}>
                             {m.newCodes}
                         </AlertDialogTrigger>
                         <AlertDialogContent>

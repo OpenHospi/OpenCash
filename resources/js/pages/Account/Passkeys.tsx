@@ -26,7 +26,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 import { useMessages, validationMessage } from '@/lang';
-import { type CreationOptions, createPasskey, getPasskey, type PasskeyAnswer, passkeysSupported } from '@/passkey';
+import { type CreationOptions, createPasskey, getPasskey, type PasskeyAnswer, usePasskeysSupported } from '@/passkey';
 import { useForm } from '@/lib/form';
 
 interface Props {
@@ -71,20 +71,22 @@ export default function Passkeys({
     const [cancelled, setCancelled] = useState(false);
     const [busy, setBusy] = useState(false);
     const href = '/account/passkeys';
-    const supported = passkeysSupported() && (confirm !== null || issuer !== null);
-    const message = !supported
-        ? t.passkey.unsupported
-        : cancelled
-          ? m.cancelled
-          : page.flash.issuer === 'other_account'
-            ? t.signIn.issuer.other_account
-            : page.flash.issuer !== undefined
-              ? t.signIn.issuer.refused
-              : page.flash.hardwareKey === true
-                ? validationMessage(t, 'hardwareKey')
-                : errors.credential || errors.name
-                  ? validationMessage(t, errors.credential ?? errors.name)
-                  : null;
+    const browser = usePasskeysSupported();
+    const supported = browser === true && (confirm !== null || issuer !== null);
+    const message =
+        browser === false || (browser === true && !supported)
+            ? t.passkey.unsupported
+            : cancelled
+              ? m.cancelled
+              : page.flash.issuer === 'other_account'
+                ? t.signIn.issuer.other_account
+                : page.flash.issuer !== undefined
+                  ? t.signIn.issuer.refused
+                  : page.flash.hardwareKey === true
+                    ? validationMessage(t, 'hardwareKey')
+                    : errors.credential || errors.name
+                      ? validationMessage(t, errors.credential ?? errors.name)
+                      : null;
 
     /** Runs the ceremonies, then sends their answers; a cancelled prompt changes nothing. */
     async function change(ceremonies: () => Promise<PasskeyAnswer>, send: (payload: PasskeyAnswer) => void) {

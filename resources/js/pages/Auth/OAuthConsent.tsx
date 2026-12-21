@@ -13,7 +13,7 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner';
 import { useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
-import { getPasskey, type PasskeyAnswer, passkeysSupported, type RequestOptions } from '@/passkey';
+import { getPasskey, type PasskeyAnswer, type RequestOptions, usePasskeysSupported } from '@/passkey';
 
 type Scope = keyof Messages['oauthConsent']['scopes'];
 type Problem = keyof Messages['oauthConsent']['problems'];
@@ -86,6 +86,7 @@ function Consent({
     const { errors } = page.props;
     const [processing, setProcessing] = useState(false);
     const [cancelled, setCancelled] = useState(false);
+    const supported = usePasskeysSupported();
     const alert = cancelled ? o.cancelled : errors.credential ? validationMessage(t, errors.credential) : null;
 
     const answer = (approve: boolean, confirmation?: PasskeyAnswer) =>
@@ -165,7 +166,7 @@ function Consent({
                     </Button>
                 ) : (
                     <Button
-                        disabled={processing || (confirm !== null && !passkeysSupported())}
+                        disabled={processing || (confirm !== null && supported !== true)}
                         onClick={() => void approve()}
                     >
                         {processing && <Spinner data-icon="inline-start" />}
