@@ -9,6 +9,7 @@ import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/rea
 
 import { ThemeProvider } from '@/components/theme-provider';
 import { loadMessages, locales } from '@/lang';
+import { holdsPasskeyChallenge } from '@/passkey';
 
 import type { AppLayout as Frame } from './layouts/AppLayout';
 
@@ -72,6 +73,18 @@ for (const event of ['success', 'navigate'] as const) {
         document.documentElement.lang = detail.page.props.locale;
     });
 }
+
+// A passkey challenge answers once and the server keeps the last one it made, so a page the history
+// restores asks the server for its challenges again; the signup visits each of its steps anew itself.
+router.on('navigate', ({ detail }) => {
+    if (
+        detail.type === 'history' &&
+        detail.page.component !== 'Auth/Signup' &&
+        holdsPasskeyChallenge(detail.page.props)
+    ) {
+        router.reload();
+    }
+});
 
 if (import.meta.env.DEV && typeof document !== 'undefined') {
     document.addEventListener('laravel:restarted', (event) => {

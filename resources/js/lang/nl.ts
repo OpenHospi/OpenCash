@@ -2725,11 +2725,17 @@ const nl = {
     passkey: {
         title: 'Inloggen met je passkey',
         vereniging: (name: string) => `Log in bij ${name}.`,
-        retry: 'Opnieuw proberen',
         other: 'Ander e-mailadres',
         unsupported: 'Deze browser kan geen passkeys gebruiken. Open deze pagina in een recente browser.',
         cancelled: 'Het inloggen is afgebroken.',
         lost: 'Passkey kwijt?',
+        failures: {
+            exists: 'Dit apparaat heeft deze passkey al. Log ermee in of kies een ander apparaat.',
+            device: 'Dit apparaat kan deze passkey niet maken. Kies een ander apparaat.',
+            insecure: 'Je browser staat een passkey op dit adres niet toe.',
+            timedOut: 'Je passkey gaf geen antwoord. Probeer het opnieuw.',
+            invalid: 'De gegevens voor je passkey kloppen niet. Laad de pagina opnieuw.',
+        },
     },
     recover: {
         title: 'Account herstellen',

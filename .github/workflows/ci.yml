@@ -378,6 +378,8 @@ jobs:
             tests: --grep-invert=(screens|feedback|page-props)\.spec\.ts --shard=1/2
           - name: journeys 2
             tests: --grep-invert=(screens|feedback|page-props)\.spec\.ts --shard=2/2
+          - name: webkit
+            tests: tests/e2e/passkey-states.spec.ts
     env:
       TESTS: ${{ matrix.tests }}
       # The first page of every visit renders on the SSR server, as in production (scripts/e2e/serve.sh).
@@ -397,9 +399,11 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/setup-node
-      # The Chromium build that the locked @playwright/test release names.
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      # The browser builds that the locked @playwright/test release names.
+      - name: Install the browsers
+        env:
+          BROWSER: ${{ matrix.name == 'webkit' && 'webkit' || 'chromium' }}
+        run: npx playwright install --with-deps chromium "$BROWSER"
       # Built ahead so the journeys' 10-minute server timeout covers the start alone.
       - name: Build the server
         run: cargo build --locked
@@ -407,14 +411,18 @@ jobs:
       # each colour scheme is sharded on its own: every job runs the same
       # journeys in light and in dark, each run in its own output folder.
       - name: Playwright journeys with the axe scan, light
+        if: ${{ matrix.name != 'webkit' }}
         run: |
           read -ra tests <<<"$TESTS"
           npm run test:e2e -- --project=light "${tests[@]}" --output=test-results/light
       - name: Playwright journeys with the axe scan, dark
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.name != 'webkit' }}
         run: |
           read -ra tests <<<"$TESTS"
           npm run test:e2e -- --project=dark "${tests[@]}" --output=test-results/dark
+      - name: Playwright journeys in WebKit
+        if: ${{ matrix.name == 'webkit' }}
+        run: npm run test:e2e -- --project=webkit "$TESTS" --output=test-results/webkit
       # The trace of each failed journey's retry; open it with `npx playwright show-trace`.
       - name: Upload the Playwright traces
         if: failure()

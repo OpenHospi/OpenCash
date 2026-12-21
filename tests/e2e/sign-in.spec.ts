@@ -194,6 +194,7 @@ test('a passkey the server no longer knows is signalled to the browser', async (
     await signals.clear();
     await key.holdsOnly(stale);
     await page.goto('/sign-in/passkey');
+    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(refused).toBeVisible();
     await expect.poll(signals.last).toBe(unknown);
     await expect.poll(async () => (await key.credentials()).length).toBe(0);
@@ -225,10 +226,11 @@ test('a hardware security key enrols and signs in', async ({ page }, testInfo) =
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
     await page.goto('/sign-in/passkey');
+    await clickThrough(page.getByRole('button', { name: 'Inloggen met passkey' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
-test('a passkey prompt that fails offers to try again', async ({ page }, testInfo) => {
+test('a passkey prompt that fails says so and lets you try again', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const { link } = invite(testInfo);
     const key = await authenticator(page, { transport: 'internal' });
@@ -243,8 +245,9 @@ test('a passkey prompt that fails offers to try again', async ({ page }, testInf
 
     await key.verifies(false);
     await page.goto('/sign-in/passkey');
+    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(page.getByRole('alert')).toContainText('Het inloggen is afgebroken.');
-    await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Inloggen met passkey' })).toBeEnabled();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '4-opnieuw-proberen');
 
@@ -255,8 +258,50 @@ test('a passkey prompt that fails offers to try again', async ({ page }, testInf
     await screenshot(page, testInfo, '4-opnieuw-proberen-en');
 
     await key.verifies(true);
-    await clickThrough(page.getByRole('button', { name: 'Try again' }));
+    await clickThrough(page.getByRole('button', { name: 'Sign in with a passkey' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+});
+
+// NOTE: WebAuthn Level 3, 1.3.4 and 5.6: the browser runs one request at a time, and an aborted
+// request lets go some time after the abort; Safari kept the next prompt back until then.
+test('the passkey button waits until the autofill request has let go', async ({ page }) => {
+    test.setTimeout(120_000);
+    const { link } = invite(test.info());
+    await authenticator(page, { transport: 'internal' });
+    // The autofill request waits for a pick, as with a person, and lets go 300 ms after its abort.
+    await page.addInitScript(() => {
+        const get = navigator.credentials.get.bind(navigator.credentials);
+        let held = false;
+        navigator.credentials.get = (options) => {
+            if (held) {
+                return Promise.reject(new DOMException('A request is already pending.', 'NotAllowedError'));
+            }
+            if (options?.mediation !== 'conditional') {
+                return get(options);
+            }
+            held = true;
+            return new Promise((_, reject) => {
+                options.signal?.addEventListener('abort', () =>
+                    setTimeout(() => {
+                        held = false;
+                        reject(new DOMException('Aborted.', 'AbortError'));
+                    }, 300),
+                );
+            });
+        };
+    });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await downloading;
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
+    await page.getByRole('button', { name: /Sam Proef/ }).click();
+    await clickThrough(page.getByRole('menuitem', { name: 'Uitloggen', exact: true }));
+    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+
+    await clickThrough(page.getByRole('button', { name: 'Inloggen met passkey' }));
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
 // NOTE: WebAuthn Level 3, 5.8.4: the hybrid transport is a phone that scans the QR code and acts as
@@ -278,6 +323,7 @@ test('a phone as the key (hybrid) enrols and signs in', async ({ page }, testInf
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
     await page.goto('/sign-in/passkey');
+    await clickThrough(page.getByRole('button', { name: 'Inloggen met passkey' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
@@ -365,8 +411,9 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
     await signedOut;
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
-    const home = answered(page, '/home');
     await page.goto('/sign-in/passkey');
+    const home = answered(page, '/home');
+    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await home;
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
@@ -471,6 +518,7 @@ test('one address at two verenigingen switches between them in the sidebar', asy
     // the page, which closes the menu.
     if (!(await page.getByRole('menu').isVisible())) await switcher.click();
     await clickThrough(page.getByRole('menuitem', { name: /Studentenvereniging Écht/ }));
+    await clickThrough(page.getByRole('button', { name: 'Inloggen met passkey' }));
     await expect(page.getByRole('button', { name: /^Studentenvereniging Écht.*Vereniging wisselen$/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
