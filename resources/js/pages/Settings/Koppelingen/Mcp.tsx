@@ -58,7 +58,7 @@ export default function Mcp({ integration, details, canEdit }: Props) {
                 <h3 id={`${id}-switch`} className="font-medium">
                     {m.switch}
                 </h3>
-                <Hint text={m.switchHint} />
+                <Hint text={m.switchHint} href={m.manualUrl} />
             </div>
             {details && (
                 <section aria-labelledby={`${id}-connections`} className="flex flex-col gap-3">

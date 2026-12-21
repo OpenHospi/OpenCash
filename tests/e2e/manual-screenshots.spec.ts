@@ -56,10 +56,13 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'ponto', path: '/_fixtures/instellingen/ponto' },
     { name: 'recommand', path: '/_fixtures/instellingen/recommand' },
     { name: 'congressus', path: '/_fixtures/instellingen/congressus' },
+    { name: 'mcp-koppeling', path: '/_fixtures/instellingen/mcp' },
+    { name: 'koppeling-toestaan', path: '/_fixtures/koppelen' },
     { name: 'export', path: '/_fixtures/instellingen/export' },
     { name: 'profiel', path: '/_fixtures/account/profiel' },
     { name: 'passkeys', path: '/_fixtures/account/passkeys', sizes: ['desktop', 'phone'] },
     { name: 'sessies', path: '/_fixtures/account/sessies' },
+    { name: 'gekoppelde-apps', path: '/_fixtures/account/apps' },
 ];
 
 const languages = [
