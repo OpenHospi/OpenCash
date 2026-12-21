@@ -22,7 +22,7 @@ You see four figures. Click a figure to open the report behind it.
 
 Below them are the **Commissies**: every cost centre marked Commissie, with its income, expenses and balance. **To do** lists what is still open, each line a link to its list: expense claims to pay, documents to link, your drafts, the open items with what is to receive and to pay, and an ended financial year that is not closed yet, with the day its annual accounts are due. The treasurer and the aspirant-penningmeester also see the bank lines to process, the expense claims to review and, per bank account, the date of the last statement with any difference or gap between statements. You only see what you may open. With nothing open it reads **Nothing is open.** **Latest entries** shows the newest entries.
 
-While the year has no entries yet, the **New entry** button is here; after that you find it under **Entries**.
+While the year has no entries yet, the **New entry** button is here, with **To do** beside it when something is open; after that you find the button under **Entries**.
 
 ## Get started
 

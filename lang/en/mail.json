@@ -143,6 +143,12 @@
         "body": ":vereniging leaves OpenCash after :date. After that everything stays readable and exportable for 30 days; then OpenCash deletes the records. Until the end of those 30 days any board member can withdraw the notice under Settings > Export and leaving; everything then works again at once.",
         "why": "You get this e-mail because you are on the board of :vereniging, or because the vereniging signed up with this address."
     },
+    "leaving_withdrawn": {
+        "subject": "Notice withdrawn: :vereniging stays with OpenCash",
+        "title": "Notice withdrawn",
+        "body": ":name withdrew the notice of :vereniging. The vereniging stays active in OpenCash and everything works as before.",
+        "why": "You get this e-mail because you are on the board of :vereniging, or because the vereniging signed up with this address."
+    },
     "deletion_confirmed": {
         "subject": "The records of :vereniging have been deleted",
         "title": "Deleted from OpenCash",

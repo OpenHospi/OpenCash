@@ -83,7 +83,10 @@ pub mod xaf_switch;
 mod year_end;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
-pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
+pub use account::{
+    Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsCode, RgsGroup, RgsMove,
+    ShowWhen,
+};
 pub use address_list::{AddressList, ListError};
 pub use admin::{
     Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminKvkNumberRequest, AdminLogo,
@@ -172,8 +175,8 @@ pub use mollie_webhook::MolliePull;
 pub use open_work::{OpenItem, OpenWork};
 pub use passkey::notice::PasskeyChange;
 pub use passkey::{
-    Check, Passkey, PasskeyError, PasskeyReset, RECOVERY_CODE_LIFETIME, Recovered, Recovery, ResetError, backed_up,
-    device_bound,
+    CHALLENGE_LIFETIME, Challenge, Check, Passkey, PasskeyError, PasskeyReset, RECOVERY_CODE_LIFETIME, Recovered,
+    Recovery, ResetError, backed_up, device_bound,
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, PontoStart, ReadOutcome};

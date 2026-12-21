@@ -4,7 +4,8 @@
 import { expect, test } from './test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, clickThrough, screenshot, seedCast, signInAsPenningmeester } from './session';
+import { invoice } from './pdf';
+import { answered, authenticator, clickThrough, screenshot, seedCast, signInAsPenningmeester } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -157,4 +158,33 @@ test('what is still open shows on the overview and in the handover dialog, each 
     await screenshot(page, testInfo, 'overdragen-open-werk');
     await clickThrough(dialog.getByRole('link', { name: '1 concept' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Concepten' })).toBeVisible();
+});
+
+test('a boekjaar without entries still shows what is open, and the documents line opens the documents to link', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.goto('/documenten');
+    await page.getByRole('button', { name: 'Uploaden' }).click();
+    await page
+        .getByLabel('Bestanden')
+        .setInputFiles({ name: 'factuur-zaalhuur.pdf', mimeType: 'application/pdf', buffer: invoice() });
+    const uploaded = answered(page, '/documenten');
+    await page.getByRole('dialog').getByRole('button', { name: 'Uploaden' }).click();
+    await uploaded;
+
+    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await expect(page.getByText('Nog geen boekingen')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Te doen' })).toBeVisible();
+    const documents = page.getByRole('link', { name: '1 document te koppelen' });
+    await expect(documents).toHaveAttribute('href', '/documenten');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'overzicht-leeg-open-werk');
+
+    await clickThrough(documents);
+    await expect(page.getByRole('heading', { level: 1, name: 'Documenten' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Nog te koppelen/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('button', { name: 'factuur-zaalhuur.pdf', exact: true })).toBeVisible();
 });

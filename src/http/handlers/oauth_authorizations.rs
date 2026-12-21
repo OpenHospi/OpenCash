@@ -14,12 +14,13 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, RequestChallengeResponse, Webauthn};
 
-use crate::http::handlers::account_passkeys::{CHALLENGE_LIFETIME, refusal, refused};
+use crate::http::handlers::account_passkeys::{refusal, refused};
 use crate::http::handlers::issuer_sign_in;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
 use crate::mcp::client::{ClientError, McpClient, host_of};
 use crate::mcp::{self, Scope, Scopes};
+use crate::models::CHALLENGE_LIFETIME;
 use crate::models::{Issuer, IssuerGrant, LedgerPolicy, McpGrant, Passkey, User, Vereniging, switched_on};
 
 /// How long after signing in a user may approve a client without signing in afresh.

@@ -1,6 +1,6 @@
 ---
 name: chart-of-accounts-rgs
-description: Accounts carry RGS codes that drive reports plus a decimal account number (one length per vereniging, default 4; rubriek 7 only inkoopwaarde); curated default for student associations of 86 accounts, about 73 on and the rest one click away (docs/research/default-chart-of-accounts.md, owner 2026-12-15); reservations are bestemmingsreserves, never costs; the penningmeester enables, adds, renames, renumbers, disables (owner 2026-12-14)
+description: Accounts carry RGS codes that drive reports plus a decimal account number (one length per vereniging, default 4; rubriek 7 only inkoopwaarde); curated default for student associations of 86 accounts, about 73 on and the rest one click away (docs/research/default-chart-of-accounts.md, owner 2026-12-15); reservations are bestemmingsreserves, never costs; the penningmeester enables, adds, renames, renumbers, disables; the RGS short descriptions ship with the codes though RGS states no terms (owner 2026-12-14, 2026-12-21)
 metadata:
   type: project
 ---
@@ -36,5 +36,7 @@ a number next to the RGS code, and RGS allows it (research 2026-12-14).
 account with postings or change its RGS code after a closed year; the btw
 rubriek comes from a btw code per line, the vpb onderneming split is a
 per-account default overridable per line. The default list is reviewed by
-the owner before it ships. RGS files stay cache only (no stated terms).
+the owner before it ships. RGS files stay cache only (no stated terms),
+except the codes' short descriptions, which OpenCash ships and shows beside
+each code (owner, 2026-12-21: "A. Toch tonen", #1396).
 Related: [[rules-as-code]], [[kostenplaatsen]].

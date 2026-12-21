@@ -16,6 +16,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.char("debit_credit").length(1).nullable();
             table.text("omslagcode").nullable();
             table.boolean("bookable");
+            table.text("description");
             table.primary(["version", "code"]);
             table.unique(["version", "code", "bookable"]);
             table
@@ -32,10 +33,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     let codes = include_str!("../rgs/rgs-3.9.csv");
+    // The description is the last field and may hold commas.
     db::query!(
         "INSERT INTO rgs_codes
-         SELECT '3.9', f[1], nullif(f[2], ''), f[3]::smallint, nullif(f[4], ''), nullif(f[5], ''), f[6]::boolean
-         FROM regexp_split_to_table({codes}::text, E'\\n') AS line, string_to_array(line, ',') AS f
+         SELECT '3.9', f[1], nullif(f[2], ''), f[3]::smallint, nullif(f[4], ''), nullif(f[5], ''), f[6]::boolean, f[7]
+         FROM regexp_split_to_table({codes}::text, E'\\n') AS line,
+              regexp_match(line, '^([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),(.*)$') AS f
          WHERE line <> '' AND line NOT LIKE '#%'"
     )
     .insert()

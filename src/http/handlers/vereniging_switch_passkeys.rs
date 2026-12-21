@@ -13,7 +13,7 @@ use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, Webauthn}
 
 use crate::http::handlers::vereniging_switches::{TARGET, Target};
 use crate::http::handlers::{home, passkey_sign_in};
-use crate::models::{Passkey, PasskeyError, User, Vereniging};
+use crate::models::{Challenge, Passkey, PasskeyError, User, Vereniging};
 
 const CEREMONY: &str = "vereniging_switch_passkey";
 
@@ -21,7 +21,7 @@ const CEREMONY: &str = "vereniging_switch_passkey";
 #[derive(Serialize, Deserialize)]
 struct Ceremony {
     target: Target,
-    state: PasskeyAuthentication,
+    state: Challenge<PasskeyAuthentication>,
 }
 
 /// Asks for a passkey of the account the switch goes to; the browser offers that account's own
@@ -39,7 +39,13 @@ pub async fn show(webauthn: Inject<Webauthn>, session: Session) -> laravel::Resu
             Ok((Vereniging::find_or_fail(target.vereniging).await?.name, options, state))
         })
         .await?;
-    session.put(CEREMONY, Ceremony { target, state });
+    session.put(
+        CEREMONY,
+        Ceremony {
+            target,
+            state: Challenge::new(state),
+        },
+    );
     let page: Page = inertia::render(
         "Auth/Passkey",
         props! {
@@ -70,6 +76,7 @@ pub async fn store(
     else {
         laravel::validation::invalid!(credential => "passkey");
     };
+    let state = state.fresh()?;
     let outcome = target
         .vereniging
         .scope(async || {
