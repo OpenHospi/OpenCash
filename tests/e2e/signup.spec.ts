@@ -38,7 +38,7 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     test.setTimeout(180_000);
     const email = `pen-${testInfo.project.name}-${Date.now()}@example.test`;
     const name = `Dispuut Proef ${testInfo.project.name} ${Date.now()}`;
-    await authenticator(page, { transport: 'internal' });
+    const key = await authenticator(page, { transport: 'internal' });
     const progress = (step: number) => page.getByRole('progressbar', { name: `Stap ${step} van 3` });
 
     await page.goto('/aanmelden');
@@ -129,6 +129,25 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await expect(page.getByRole('button', { name: 'Passkey aanmaken' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-passkey');
+    // A cancelled prompt says so and leaves the button to try again.
+    await key.verifies(false);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Het aanmaken is afgebroken.');
+    await key.verifies(true);
+    // The page opened again in another tab takes a new challenge, so the server refuses the answer to
+    // this one; the refusal brings a new challenge and stays in view.
+    const other = await page.context().newPage();
+    await other.goto('/aanmelden/passkey');
+    await other.close();
+    const refused = page.waitForResponse(
+        (response) => response.url().endsWith('/aanmelden/passkey') && response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await refused;
+    // Every request the refusal starts has ended, and the message is still there.
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('alert')).toHaveText('Deze passkey werd niet geaccepteerd. Probeer het opnieuw.');
+    await expect(page.getByRole('button', { name: 'Passkey aanmaken' })).toBeEnabled();
     await clickThrough(page.getByRole('button', { name: 'Passkey aanmaken' }));
 
     await expect(page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem')).toHaveCount(10);

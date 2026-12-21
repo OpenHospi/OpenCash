@@ -11,7 +11,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
 import { useForm } from '@/lib/form';
-import { getPasskey, type RequestOptions } from '@/passkey';
+import { failureMessage, getPasskey, type PasskeyAnswer, type RequestOptions, usePasskeyCeremony } from '@/passkey';
 
 interface Props {
     name: string;
@@ -40,33 +40,26 @@ export default function Profiel({ name, email, pendingEmail, synced, confirm, is
     const renamed = page.flash.renamed === true;
     const form = useForm({ name });
     const [newEmail, setNewEmail] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [cancelled, setCancelled] = useState(false);
+    const { busy, failure, run } = usePasskeyCeremony();
     const needsIssuer = confirm === null && issuer && !reauthenticated;
     const canChangeEmail = !synced && (confirm !== null || issuer);
     const emailError = errors.email && validationMessage(t, errors.email);
-    const alert = cancelled
-        ? m.cancelled
+    const alert = failure
+        ? failureMessage(t, failure, m.cancelled)
         : page.flash.issuer !== undefined
           ? t.signIn.issuer.refused
           : errors.credential
             ? validationMessage(t, errors.credential)
             : null;
 
-    async function askEmail() {
-        setBusy(true);
-        setCancelled(false);
-        try {
-            const confirmation = confirm === null ? undefined : await getPasskey(confirm);
+    function askEmail() {
+        const send = (confirmation: PasskeyAnswer | undefined, done: () => void) =>
             router.post(
                 '/account/e-mail',
                 { email: newEmail, confirmation },
-                { preserveScroll: true, onSuccess: () => setNewEmail(''), onFinish: () => setBusy(false) },
+                { preserveScroll: true, onSuccess: () => setNewEmail(''), onFinish: done },
             );
-        } catch {
-            setCancelled(true);
-            setBusy(false);
-        }
+        void run((signal) => (confirm === null ? Promise.resolve(undefined) : getPasskey(confirm, { signal })), send);
     }
 
     return (
@@ -132,7 +125,7 @@ export default function Profiel({ name, email, pendingEmail, synced, confirm, is
                             if (needsIssuer) {
                                 router.post('/account/passkeys/issuer', { back: 'profiel' });
                             } else {
-                                void askEmail();
+                                askEmail();
                             }
                         }}
                     >

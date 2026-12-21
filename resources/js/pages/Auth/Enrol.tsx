@@ -30,7 +30,7 @@ export default function Enrol({
                 button={t.enrol.button}
                 cancelled={t.enrol.cancelled}
                 action="/passkeys"
-                ceremony={() => createPasskey(options)}
+                ceremony={(signal) => createPasskey(options, signal)}
             />
             {issuer && <InvitationIssuerButton issuer={issuer} />}
         </AuthFrame>

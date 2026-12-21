@@ -48,6 +48,8 @@ export default defineConfig({
     projects: [
         { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
         { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
+        // WebKit has no virtual authenticator, so only the journeys with a stubbed navigator.credentials run there.
+        { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: 'passkey-states.spec.ts' },
     ],
     webServer: {
         command: 'bash scripts/e2e/serve.sh',

@@ -13,7 +13,14 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner';
 import { useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
-import { getPasskey, type PasskeyAnswer, type RequestOptions, usePasskeysSupported } from '@/passkey';
+import {
+    failureMessage,
+    getPasskey,
+    type PasskeyAnswer,
+    type RequestOptions,
+    usePasskeyCeremony,
+    usePasskeysSupported,
+} from '@/passkey';
 
 type Scope = keyof Messages['oauthConsent']['scopes'];
 type Problem = keyof Messages['oauthConsent']['problems'];
@@ -85,29 +92,32 @@ function Consent({
     const page = usePage<{ errors: Record<string, string> }>();
     const { errors } = page.props;
     const [processing, setProcessing] = useState(false);
-    const [cancelled, setCancelled] = useState(false);
+    const { busy, failure, run } = usePasskeyCeremony();
     const supported = usePasskeysSupported();
-    const alert = cancelled ? o.cancelled : errors.credential ? validationMessage(t, errors.credential) : null;
+    const alert = failure
+        ? failureMessage(t, failure, o.cancelled)
+        : errors.credential
+          ? validationMessage(t, errors.credential)
+          : null;
 
-    const answer = (approve: boolean, confirmation?: PasskeyAnswer) =>
+    const answer = (approve: boolean, confirmation?: PasskeyAnswer, done?: () => void) =>
         router.post(page.url, confirmation === undefined ? { approve } : { approve, confirmation }, {
             onStart: () => setProcessing(true),
-            onFinish: () => setProcessing(false),
+            onFinish: () => {
+                setProcessing(false);
+                done?.();
+            },
         });
 
-    async function approve() {
-        setCancelled(false);
+    function approve() {
         if (confirm === null) {
             answer(true);
             return;
         }
-        setProcessing(true);
-        try {
-            answer(true, await getPasskey(confirm));
-        } catch {
-            setCancelled(true);
-            setProcessing(false);
-        }
+        void run(
+            (signal) => getPasskey(confirm, { signal }),
+            (confirmation, done) => answer(true, confirmation, done),
+        );
     }
 
     return (
@@ -165,10 +175,7 @@ function Consent({
                         {o.signInAgain}
                     </Button>
                 ) : (
-                    <Button
-                        disabled={processing || (confirm !== null && supported !== true)}
-                        onClick={() => void approve()}
-                    >
+                    <Button disabled={processing || busy || (confirm !== null && supported !== true)} onClick={approve}>
                         {processing && <Spinner data-icon="inline-start" />}
                         {confirm === null ? o.approve : o.approveWithPasskey}
                     </Button>

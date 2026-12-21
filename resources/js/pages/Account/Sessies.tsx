@@ -22,7 +22,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { useFormat, useMessages, validationMessage } from '@/lang';
-import { getPasskey, type RequestOptions, usePasskeysSupported } from '@/passkey';
+import {
+    failureMessage,
+    getPasskey,
+    type PasskeyAnswer,
+    type RequestOptions,
+    usePasskeyCeremony,
+    usePasskeysSupported,
+} from '@/passkey';
 
 interface Session {
     /** The platform and the browser the session's last request reported; null when it named none. */
@@ -53,33 +60,31 @@ export default function Sessies({ sessions, confirm, issuer, reauthenticated }: 
     const page = usePage<{ errors: Record<string, string> }>();
     const { errors } = page.props;
     const ended = page.flash.endedOthers === true;
-    const [busy, setBusy] = useState(false);
-    const [cancelled, setCancelled] = useState(false);
+    const { busy, failure, run } = usePasskeyCeremony();
+    const [ending, setEnding] = useState(false);
     const others = sessions.some((session) => !session.current);
     const supported = usePasskeysSupported();
-    const alert = cancelled ? m.cancelled : errors.credential ? validationMessage(t, errors.credential) : null;
+    const alert = failure
+        ? failureMessage(t, failure, m.cancelled)
+        : errors.credential
+          ? validationMessage(t, errors.credential)
+          : null;
 
-    function end(confirmation?: Awaited<ReturnType<typeof getPasskey>>) {
+    function end(confirmation: PasskeyAnswer | undefined, done: () => void) {
         router.delete('/sessions/others', {
             data: confirmation === undefined ? {} : { confirmation },
             preserveScroll: true,
-            onFinish: () => setBusy(false),
+            onFinish: done,
         });
     }
 
-    async function endOthers() {
-        setBusy(true);
-        setCancelled(false);
+    function endOthers() {
         if (confirm === null) {
-            end();
+            setEnding(true);
+            end(undefined, () => setEnding(false));
             return;
         }
-        try {
-            end(await getPasskey(confirm));
-        } catch {
-            setCancelled(true);
-            setBusy(false);
-        }
+        void run((signal) => getPasskey(confirm, { signal }), end);
     }
 
     return (
@@ -131,7 +136,7 @@ export default function Sessies({ sessions, confirm, issuer, reauthenticated }: 
                             <Button
                                 variant="destructive"
                                 className="self-start"
-                                disabled={busy || (confirm !== null && supported !== true)}
+                                disabled={busy || ending || (confirm !== null && supported !== true)}
                             />
                         }
                     >
@@ -144,7 +149,7 @@ export default function Sessies({ sessions, confirm, issuer, reauthenticated }: 
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                            <AlertDialogAction variant="destructive" onClick={() => void endOthers()}>
+                            <AlertDialogAction variant="destructive" onClick={() => endOthers()}>
                                 {m.endOthers}
                             </AlertDialogAction>
                         </AlertDialogFooter>
