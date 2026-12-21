@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
 import { CircleCheckIcon, CircleIcon, ChevronRightIcon, InfoIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import type { Shell } from '@/components/app-sidebar';
+import { CardLink, linkCard } from '@/components/card-link';
 import { useBoekjaar } from '@/components/boekjaar-menu';
 import { BudgetWarningMark } from '@/components/budget-report';
 import { type KvkExtractAsk, KvkExtractCard } from '@/components/kvk-extract-card';
@@ -224,17 +226,13 @@ function Figure({
 }) {
     const t = useMessages();
     return (
-        <Card className="@container/card">
+        <Card className={cn('@container/card', linkCard)}>
             <CardHeader>
                 <CardDescription>{label}</CardDescription>
                 <CardAction>
-                    <Link
-                        href={href}
-                        aria-label={t.home.openFigure(label)}
-                        className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
-                    >
-                        <ChevronRightIcon />
-                    </Link>
+                    <CardLink href={href} aria-label={t.home.openFigure(label)} className="text-muted-foreground">
+                        <ChevronRightIcon className="size-4" />
+                    </CardLink>
                 </CardAction>
                 <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{value}</CardTitle>
                 {children}
@@ -359,7 +357,7 @@ function Books({ ledger }: { ledger: Ledger }) {
                     </h2>
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         {commissies.map((commissie) => (
-                            <Card key={commissie.id} className="@container/card">
+                            <Card key={commissie.id} className={cn('@container/card', linkCard)}>
                                 <CardHeader>
                                     <CardDescription>
                                         <span className="tabular-nums">{commissie.number}</span> {commissie.name}
@@ -368,13 +366,13 @@ function Books({ ledger }: { ledger: Ledger }) {
                                         {money(commissie.saldo)}
                                     </CardTitle>
                                     <CardAction>
-                                        <Link
+                                        <CardLink
                                             href={commissie.href}
                                             aria-label={t.home.openKostenplaats(commissie.name)}
-                                            className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                                            className="text-muted-foreground"
                                         >
-                                            <ChevronRightIcon />
-                                        </Link>
+                                            <ChevronRightIcon className="size-4" />
+                                        </CardLink>
                                     </CardAction>
                                 </CardHeader>
                                 <CardFooter>
