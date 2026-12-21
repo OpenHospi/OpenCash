@@ -46,7 +46,9 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/relaties');
     const search = page.getByRole('searchbox', { name: 'Relaties zoeken' });
+    const searched = answered(page);
     await search.fill('fiets');
+    await searched;
     await expect(page).toHaveURL(/zoek=fiets/);
     await page.getByRole('button', { name: 'Openstaand' }).click();
     await clickThrough(page.getByRole('option', { name: /Te ontvangen/ }));

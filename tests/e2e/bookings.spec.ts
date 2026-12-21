@@ -85,17 +85,21 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
     await expect(page.getByText('Geen resultaten')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boekingen-zoeken');
-    await page.getByRole('button', { name: 'Wis filters' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Wis filters' }));
     await page.getByRole('button', { name: 'Soort', exact: true }).click();
+    const memoriaal = answered(page);
     await page.getByRole('option', { name: /Memoriaal/ }).click();
     await expect(page).toHaveURL(/soort%5B%5D=memoriaal/);
     await page.keyboard.press('Escape');
+    await memoriaal;
     // The kind follows the money: a memoriaal that pays from the bank lists as Geld uit.
     await expect(page.getByText('Geen resultaten')).toBeVisible();
     await page.getByRole('button', { name: /^Soort/ }).click();
+    const geldUit = answered(page);
     await page.getByRole('option', { name: /Geld uit/ }).click();
     await expect(page).toHaveURL(/soort%5B%5D=uit/);
     await page.keyboard.press('Escape');
+    await geldUit;
     await expect(page.getByText('2 boekingen')).toBeVisible();
     await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
