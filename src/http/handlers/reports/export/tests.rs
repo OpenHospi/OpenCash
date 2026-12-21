@@ -19,19 +19,27 @@ fn a_spreadsheet_cell_holds_the_decimal_euros() {
 }
 
 #[test]
-fn long_text_is_cut_with_an_ellipsis() {
-    assert_eq!(shortened("Borrel", 6), "Borrel");
-    assert_eq!(shortened("Borrel november", 6), "Borre…");
+fn a_footer_label_takes_the_page_and_the_count() {
+    assert_eq!(numbered("Pagina :page van :pages", 2, 12), "Pagina 2 van 12");
+    assert_eq!(numbered("Page :page of :pages", 12, 12), "Page 12 of 12");
 }
 
+fn webp(side: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    image::RgbaImage::from_pixel(side, side, image::Rgba([24, 56, 240, 255]))
+        .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::WebP)
+        .expect("a WebP");
+    bytes
+}
+
+// NOTE: ASVS 5.0 15.2.2: only a stored logo's own size is decoded into a PDF.
 #[test]
-fn a_note_wraps_at_the_words_and_keeps_its_paragraphs() {
-    assert_eq!(
-        wrapped("Activa tegen verkrijgingsprijs\nVorderingen", 18),
-        ["Activa tegen", "verkrijgingsprijs", "Vorderingen"]
-    );
-    assert_eq!(
-        wrapped("een overlangwoordzonderspatie", 6),
-        ["een", "overlangwoordzonderspatie"]
-    );
+fn a_logo_of_another_size_is_refused() {
+    use crate::models::vereniging_logo::SIDE;
+
+    let logo = pdf::raw_image(&webp(SIDE)).expect("a stored logo decodes");
+    assert_eq!((logo.width, logo.height), (SIDE as usize, SIDE as usize));
+    assert!(pdf::raw_image(&webp(64)).is_err());
+    assert!(pdf::raw_image(&webp(SIDE + 1)).is_err());
+    assert!(pdf::raw_image(b"no image").is_err());
 }

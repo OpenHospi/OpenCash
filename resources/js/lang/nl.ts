@@ -137,10 +137,10 @@ const nl = {
                 },
                 rapporten: {
                     title: 'Rapporten',
-                    body: 'Grootboek, saldibalans, balans, staat van baten en lasten, kostenplaatsen, openstaande posten en reserves per boekjaar, en het btw-overzicht per tijdvak.',
+                    body: 'Grootboek, saldibalans, balans, staat van baten en lasten, kostenplaatsen, openstaande posten en reserves per boekjaar, het ALV-overzicht, en het btw-overzicht per tijdvak.',
                     points: [
                         'Begroting naast realisatie, met Over budget',
-                        'De jaarstukken als één PDF om te tekenen',
+                        'Het ALV-overzicht als één PDF om te tekenen',
                         'Exporteren naar Excel, CSV en PDF',
                         'Cijfers voor je eigen verslag: OpenCash dient niets in bij de Belastingdienst',
                     ],
@@ -743,7 +743,7 @@ const nl = {
         relaties: 'Relaties',
         herziening: 'Herziening btw',
         betalingenAanPersonen: 'Betalingen aan personen',
-        jaarstukken: 'Jaarstukken',
+        alvOverzicht: 'ALV-overzicht',
         instellingen: 'Instellingen',
         onderdelen: 'Onderdelen',
     },
@@ -2061,6 +2061,21 @@ const nl = {
         caption: (report: string, year: string) => `${report} ${year}`,
         filters: { debiteuren: 'Debiteuren' },
         clearFilter: (filter: string) => `Filter ${filter} weghalen`,
+        alv: {
+            states: { open: 'Concept', afgesloten: 'Afgesloten', vastgesteld: 'Vastgesteld' },
+            adoptedOn: (date: string) => `Vastgesteld op de ALV van ${date}`,
+            voorlopig: 'voorlopig',
+            sections: {
+                voorblad: 'Voorblad',
+                balans: 'Balans, met het jaar ervoor',
+                resultaat: 'Staat van baten en lasten, met het jaar ervoor',
+                kostenplaatsen: 'Begroting en realisatie per kostenplaats, met de reserveringen',
+                next: (year: string) => `Begroting ${year}`,
+                toelichting: 'Toelichting: grondslagen, verloop eigen vermogen en vaste activa, openstaande posten',
+                ondertekening: 'Een pagina om te tekenen',
+            },
+            noBegroting: 'nog geen begroting',
+        },
     },
     settings: {
         vereniging: {

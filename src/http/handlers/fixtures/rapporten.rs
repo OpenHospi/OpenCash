@@ -346,6 +346,16 @@ pub async fn show(
                 },
             )
         }
+        "alv-overzicht" => inertia::render(
+            "Rapporten/AlvOverzicht",
+            props! {
+                shell,
+                state => "open",
+                vastgesteldOn => Value::Null,
+                begroting => json!({ "name": "Begroting 2026-2027", "adoptedOn": "2026-09-24" }),
+                next => json!({ "label": "2027-2028", "name": "Begroting 2027-2028" }),
+            },
+        ),
         _ => return Err(laravel::abort(404)),
     })
 }

@@ -52,7 +52,7 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     await page.getByRole('button', { name: 'Exporteren' }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('menuitem', { name: 'PDF' }).click();
-    expect((await download).suggestedFilename()).toBe('Jaarstukken 2026-2027.pdf');
+    expect((await download).suggestedFilename()).toBe('ALV-overzicht 2026-2027.pdf');
 
     // The open points only warn: with a reason the boekjaar closes.
     await page.getByRole('button', { name: 'Boekjaar afsluiten' }).click();

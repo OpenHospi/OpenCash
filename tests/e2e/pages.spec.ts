@@ -25,10 +25,9 @@ test('the home page shows its figures in the frame', async ({ page }) => {
     await page.goto('/_fixtures/home');
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     await expect(page.getByText('€ 12.345,67')).toBeVisible();
-    await expect(page.locator('[data-sidebar=sidebar]').getByRole('link', { name: 'Overzicht' })).toHaveAttribute(
-        'aria-current',
-        'page',
-    );
+    await expect(
+        page.locator('[data-sidebar=sidebar]').getByRole('link', { name: 'Overzicht', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('a[aria-current=page]')).toHaveCount(1);
     await expect(page.getByRole('table', { name: 'Laatste boekingen' })).toBeVisible();
     await expectNoAxeViolations(page);

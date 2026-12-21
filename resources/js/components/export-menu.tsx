@@ -12,10 +12,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useMessages } from '@/lang';
 
-const formats = ['xlsx', 'csv', 'pdf'] as const;
+type Format = 'xlsx' | 'csv' | 'pdf';
 
-/** Offers a report as Excel, CSV or PDF; the server builds the file at `href` with `formaat` added. */
-export function ExportMenu({ href }: { href?: string }) {
+/** Offers a report in `formats`, by default Excel, CSV and PDF; the server builds the file at `href` with `formaat` added. */
+export function ExportMenu({ href, formats = ['xlsx', 'csv', 'pdf'] }: { href?: string; formats?: Format[] }) {
     const e = useMessages().exporteren;
 
     return (

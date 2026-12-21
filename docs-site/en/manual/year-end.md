@@ -36,9 +36,9 @@ The **Reserves** report under **Reports** shows each reserve with its movement p
 
 Choose **Close financial year**. After that the year takes no new entries. When points are still open, or the Mollie balance disagrees with the books, OpenCash asks why you close anyway. When something has to be added later, reopen the year under [Financial years](./chart-and-years.md#financial-years).
 
-## Annual accounts
+## General meeting overview
 
-Under **Annual accounts**, choose **Export** and then **PDF**, **Excel** or **CSV**. The annual accounts hold the balance sheet and the income and expenditure with the year before, the movement of the reserves, the accounting policies and the open items at the balance sheet date. The PDF has lines for the signatures. The board members sign the balance sheet and the income and expenditure on paper and keep that themselves.
+Under **General meeting overview**, choose **Export** and then **PDF** or **Excel**. It is the same document as under [Reports](./reports.md#general-meeting-overview): the annual accounts and the budget beside the actuals, with a page to sign. The board members sign on paper and keep that themselves.
 
 With **Edit accounting policies** you rewrite the text about the accounting policies; left empty, OpenCash uses the default text.
 
