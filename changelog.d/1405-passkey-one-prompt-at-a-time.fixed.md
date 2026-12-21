@@ -1,1 +1,0 @@
-- A passkey prompt opens only when you click its button, a new one ends the one before, and a prompt Safari never shows can be started again. Every refused or cancelled passkey now says why.

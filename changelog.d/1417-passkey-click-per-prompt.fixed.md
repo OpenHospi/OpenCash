@@ -1,1 +1,0 @@
-- Adding a passkey on the passkeys page takes two clicks, one for the passkey you hold and one for the new one, so Safari opens both prompts. A passkey prompt left open for more than 10 minutes says it expired and asks you to try again.
