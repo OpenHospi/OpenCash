@@ -4,7 +4,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, screenshot } from './session';
+import { answered, authenticator, invite, screenshot } from './session';
 
 test('the penningmeester chooses how members sign in and sees only the steps of that choice', async ({
     page,
@@ -18,7 +18,9 @@ test('the penningmeester chooses how members sign in and sees only the steps of 
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.getByRole('link', { name: 'Instellingen' }).click();
+    const settings = answered(page, '/settings/sign-in');
     await page.getByRole('link', { name: 'Inloggen' }).click();
+    await settings;
 
     // Without an issuer the page asks the one question, and offers no domains.
     await expect(page.getByRole('heading', { level: 3, name: 'Hoe loggen leden in?' })).toBeVisible();
@@ -46,7 +48,9 @@ test('the penningmeester chooses how members sign in and sees only the steps of 
     await page.getByRole('textbox', { name: 'Issuer-URL' }).fill('https://leden.example.invalid');
     await page.getByLabel('Client ID').fill('opencash-app');
     await page.getByLabel('Client secret').fill('synthetic-secret');
+    const refused = answered(page, '/settings/sign-in');
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    await refused;
     await expect(page.getByText('De uitgever is niet bereikbaar')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'inloggen-onbereikbaar');

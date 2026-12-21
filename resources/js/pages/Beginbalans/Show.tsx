@@ -21,7 +21,7 @@ import { MakeAssetDialog } from '@/components/make-asset-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type Xaf, XafMapping, XafUpload } from '@/components/xaf-import';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -132,9 +132,9 @@ export default function Show({
                     <ArrowRightLeftIcon />
                     <AlertTitle>{t.aanDeSlag.items.overstap}</AlertTitle>
                     <AlertDescription>{t.aanDeSlag.hints.overstap}</AlertDescription>
-                    <div className="col-start-2 mt-2">
+                    <AlertAction>
                         <XafUpload />
-                    </div>
+                    </AlertAction>
                 </Alert>
             )}
             {canEnter && xaf?.rows ? (

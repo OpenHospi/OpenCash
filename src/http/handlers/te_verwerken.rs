@@ -130,6 +130,14 @@ pub async fn index(
         .into_iter()
         .filter(|line| rekening.is_none_or(|rekening| line.bank_account_id == rekening))
         .collect();
+    // A bank account's label names it alone: each ledger account holds one bank account.
+    let label = rekening.and_then(|rekening| names.get(&rekening));
+    let of_account = |lines: Vec<Value>| -> Vec<Value> {
+        lines
+            .into_iter()
+            .filter(|line| label.is_none_or(|label| line["account"] == *label))
+            .collect()
+    };
     let can_book = user.can(LedgerPolicy::configure, ()).await?;
     let mut due = Vec::new();
     if can_book {
@@ -175,8 +183,8 @@ pub async fn index(
             accounts,
             rekening,
             lines => lines(vereniging, &shown, &names).await?,
-            foreignLines => foreign_lines(vereniging, rekening, &names).await?,
-            changedByBank => changed_by_bank(vereniging, rekening, &names).await?,
+            foreignLines => of_account(foreign_lines(vereniging, &names).await?),
+            changedByBank => of_account(changed_by_bank(vereniging, &names).await?),
             parked => parked(vereniging).await?,
             invoices => InvoiceProposal::waiting(vereniging).await?,
             receivables => receivables(vereniging).await?,
@@ -304,18 +312,17 @@ pub async fn lines(
 }
 
 /// Describes each waiting line in another currency: its bank account, date, counterparty, texts,
-/// currency and the amount in it as an exact decimal; of `rekening` alone when it is given.
-async fn foreign_lines(
+/// currency and the amount in it as an exact decimal.
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when the details do not decrypt.
+pub async fn foreign_lines(
     vereniging: VerenigingId,
-    rekening: Option<BankAccountId>,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
     let mut lines = Vec::new();
-    for line in ForeignLine::waiting(vereniging)
-        .await?
-        .into_iter()
-        .filter(|line| rekening.is_none_or(|rekening| line.bank_account_id == rekening))
-    {
+    for line in ForeignLine::waiting(vereniging).await? {
         let details = line.decrypt_details().await?;
         let account = details
             .account
@@ -338,10 +345,13 @@ async fn foreign_lines(
 
 /// Describes each booked line the bank changed afterwards, with each part it changed as the line
 /// has it and as the bank now gives it, and the entry it got, for the penningmeester to correct
-/// with a new entry where needed; of `rekening` alone when it is given.
-async fn changed_by_bank(
+/// with a new entry where needed.
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when the values do not decrypt.
+pub async fn changed_by_bank(
     vereniging: VerenigingId,
-    rekening: Option<BankAccountId>,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
     let party = |details: &LineDetails| {
@@ -352,11 +362,7 @@ async fn changed_by_bank(
         (!parts.is_empty()).then(|| parts.join(" · "))
     };
     let mut lines = Vec::new();
-    for line in BankLine::changed_by_bank(vereniging)
-        .await?
-        .into_iter()
-        .filter(|line| rekening.is_none_or(|rekening| line.bank_account_id == rekening))
-    {
+    for line in BankLine::changed_by_bank(vereniging).await? {
         let Some(bank) = line.bank_values().await? else {
             continue;
         };
