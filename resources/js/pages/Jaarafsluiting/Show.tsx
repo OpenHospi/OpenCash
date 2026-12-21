@@ -118,7 +118,7 @@ export default function Show({
                     {error('boekjaar')}
                 </p>
             )}
-            <Alert>
+            <Alert variant={canEdit ? 'attention' : 'default'}>
                 <CalendarClockIcon />
                 <AlertTitle>{j.due(date(term.due))}</AlertTitle>
                 <AlertDescription>
