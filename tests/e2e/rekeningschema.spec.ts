@@ -17,6 +17,7 @@ test('the penningmeester reads the chart of accounts on its RGS codes', async ({
     await expect(page.getByRole('heading', { level: 2, name: 'Rekeningschema' })).toBeVisible();
     const lustrum = page.getByRole('row', { name: /0510 Bestemmingsreserve lustrum/ });
     await expect(lustrum).toContainText('BEivBerBer');
+    await expect(lustrum).toContainText('Bestemmingsreserve');
     // No later RGS release is loaded, so no move waits.
     await expect(page.getByRole('button', { name: 'Overstap bevestigen' })).toHaveCount(0);
     await expectNoAxeViolations(page);
@@ -49,9 +50,15 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
 
     await page.getByRole('button', { name: 'Rekening toevoegen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Rekening toevoegen' });
+    // The codes are found by the words of their description or their heading, under that heading.
     const code = dialog.getByRole('combobox', { name: 'RGS-code' });
-    await code.fill('WBedAlkOal');
-    await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
+    await code.fill('huisvesting huur');
+    await expect(page.getByRole('group', { name: 'Huisvestingskosten', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Betaalde huur WBedHuiBeh' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await code.fill('algemene kosten');
+    await page.getByRole('option', { name: 'Algemene kosten WBedAlkOal', exact: true }).click();
+    await expect(code).toHaveValue('Algemene kosten (WBedAlkOal)');
     await dialog.getByLabel('Nummer').fill('1990');
     await dialog.getByLabel('Naam', { exact: true }).fill('Kosten kascommissie');
     await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
@@ -89,13 +96,13 @@ test('the penningmeester chooses a code for each account a later RGS release lea
     const split = page.getByRole('combobox', { name: '4200 Huur verenigingsruimte (nu WBedHuiBeh)' });
     await split.click();
     await expect(page.getByRole('option')).toHaveCount(2);
-    await page.getByRole('option', { name: 'WBedHuiLee' }).click();
-    await expect(split).toHaveValue('WBedHuiLee');
+    await page.getByRole('option', { name: 'Leefbaarheid WBedHuiLee' }).click();
+    await expect(split).toHaveValue('Leefbaarheid (WBedHuiLee)');
 
     const unmapped = page.getByRole('combobox', { name: '4290 Overige huisvestingskosten (nu WBedHuiOhvOhv)' });
     await unmapped.fill('WBedHuiOnt');
-    await page.getByRole('option', { name: 'WBedHuiOnt', exact: true }).click();
-    await expect(unmapped).toHaveValue('WBedHuiOnt');
+    await page.getByRole('option', { name: 'Onderhoud terreinen WBedHuiOnt', exact: true }).click();
+    await expect(unmapped).toHaveValue('Onderhoud terreinen (WBedHuiOnt)');
     await expectNoAxeViolations(page);
     await expect(page.getByRole('button', { name: 'Overstap bevestigen' })).toBeEnabled();
 

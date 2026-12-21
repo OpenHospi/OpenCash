@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import { RgsCodeSelect, type RgsGroup } from '@/components/rgs-code-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -63,7 +64,7 @@ export interface Xaf {
     /** The btw tijdvakken before the switch, which the vereniging filed from the package before. */
     filed?: { startsOn: string; endsOn: string }[];
     accounts?: (Numbered & { balans: boolean })[];
-    rgsCodes?: string[];
+    rgsCodes?: RgsGroup[];
     kostenplaatsen?: Numbered[];
     /** The active subkostenplaatsen per kostenplaats, or null while the layer is off. */
     subkostenplaatsen?: Record<string, Numbered[]> | null;
@@ -296,17 +297,13 @@ export function XafMapping({ xaf }: { xaf: Xaf }) {
                                 </div>
                                 {choice.account === NEW && (
                                     <div className="flex flex-col gap-1">
-                                        <NumberedSelect
+                                        <RgsCodeSelect
                                             id={`${id}-rgs`}
                                             name={`rows[${index}][rgs_code]`}
                                             label={`${x.rgs} (${row.accId} ${row.name})`}
                                             labelClassName="sr-only"
-                                            items={(xaf.rgsCodes ?? [])
-                                                .filter((code) => code.startsWith(side))
-                                                .map((code) => ({ value: code, number: '', name: code }))}
+                                            groups={(xaf.rgsCodes ?? []).filter((group) => group.code.startsWith(side))}
                                             defaultValue={choice.rgs_code || null}
-                                            limit={50}
-                                            placeholder={t.rekeningschema.searchCode}
                                             onValue={(value) => set(index, { rgs_code: value })}
                                         />
                                         {error(`rows.${index}.rgs_code`) && (

@@ -239,7 +239,12 @@ impl XafSwitch {
             "codes",
         )?;
         let chart = Account::chart(vereniging, boekjaar.starts_on).await?;
-        let bookable: BTreeSet<String> = Account::rgs_codes().await?.into_iter().collect();
+        let bookable: BTreeSet<String> =
+            db::query!("SELECT code FROM rgs_codes WHERE version = current_rgs_version() AND bookable")
+                .select_as::<String>()
+                .await?
+                .into_iter()
+                .collect();
         let opening = switch.opening_saldi().await?;
         let filed = filing_dates(&switch.filed_tijdvakken().await?, &choices.filed)?;
 

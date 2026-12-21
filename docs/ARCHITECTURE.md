@@ -224,7 +224,7 @@ A vereniging is an ondernemer by what it does, not by registration (Wet OB 1968 
 
 ### 4.8 Chart of accounts on RGS
 
-**Decided (owner, 2026-12-14).** Every account carries an RGS code, and the jaarrekening and VPB reports run on that code, never on the number or name. OpenCash loads the full RGS schema (3.9 has no selection for verenigingen) into `rgs_codes`, without RGS descriptions (no stated reuse terms).
+**Decided (owner, 2026-12-14).** Every account carries an RGS code, and the jaarrekening and VPB reports run on that code, never on the number or name. OpenCash loads the full RGS schema (3.9 has no selection for verenigingen) into `rgs_codes`, with each code's short description (Omschrijving (verkort)), which the code pickers and the chart show; RGS states no reuse terms, and the owner decided on 2026-12-21 to ship the descriptions anyway (#1396).
 
 - **Numbers.** A required decimal number per account, digits only stored as text, one length per vereniging (4, 5 or 6, default 4; a longer length pads with zeros), unique per vereniging. Postings reference the account, so renumbering is allowed with an audit record. A first digit that does not fit the RGS side warns. Rubriek 7 holds only inkoopwaarde; other costs go in 4 by nature with the kostenplaats as dimension.
 - **Default chart (owner, 2026-12-15).** 86 accounts for student associations, 73 on and 13 one click away, in [research/default-chart-of-accounts.md](research/default-chart-of-accounts.md), checked by `scripts/rgs/check-default-chart.py`.

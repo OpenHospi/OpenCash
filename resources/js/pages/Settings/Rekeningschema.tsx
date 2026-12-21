@@ -10,7 +10,7 @@ import { ClientDataTable } from '@/components/data-table/client-data-table';
 import { DataTableColumnHeader } from '@/components/data-table/column-header';
 import type { DataTableColumn } from '@/components/data-table/data-table';
 import { FormDialog } from '@/components/form-dialog';
-import { NumberedSelect } from '@/components/numbered-select';
+import { RgsCodeSelect, type RgsCode, type RgsGroup } from '@/components/rgs-code-select';
 import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -35,6 +35,7 @@ interface ChartAccount {
     nameNl: string;
     nameEn: string;
     rgs: string;
+    rgsDescription: string;
     kind: AccountKind;
     enabled: boolean;
     /** Its omzet is exempt from btw, which the pro rata of the herziening counts. */
@@ -47,7 +48,7 @@ interface RgsChoice {
     number: string;
     name: string;
     rgs: string;
-    options: string[];
+    options: RgsCode[];
     chosen: string | null;
 }
 
@@ -61,7 +62,7 @@ interface Props {
     accounts: ChartAccount[];
     numberLength: number;
     /** The bookable codes of the release, loaded when a dialog asks for them. */
-    rgsCodes?: string[];
+    rgsCodes?: RgsGroup[];
     rgsMove: RgsMove | null;
     canEdit: boolean;
 }
@@ -86,7 +87,9 @@ export default function Rekeningschema({ accounts, numberLength, rgsCodes, rgsMo
         (account) =>
             (show === 'alle' || account.enabled === (show === 'aan')) &&
             (needle === '' ||
-                [account.number, account.name, account.rgs].some((text) => text.toLocaleLowerCase().includes(needle))),
+                [account.number, account.name, account.rgs, account.rgsDescription].some((text) =>
+                    text.toLocaleLowerCase().includes(needle),
+                )),
     );
 
     return (
@@ -182,13 +185,12 @@ function RgsNotice({ move, canEdit }: { move: RgsMove; canEdit: boolean }) {
                     >
                         {move.choices.map((choice) => (
                             <div key={choice.id} className="flex flex-col gap-1">
-                                <NumberedSelect
+                                <RgsCodeSelect
                                     id={`rgs-${choice.id}`}
                                     name={`codes[${choice.id}]`}
                                     label={r.choiceFor(`${choice.number} ${choice.name}`, choice.rgs)}
-                                    items={choice.options.map((code) => ({ value: code, number: '', name: code }))}
+                                    groups={[{ code: choice.rgs, description: '', codes: choice.options }]}
                                     defaultValue={choice.chosen}
-                                    placeholder={t.rekeningschema.searchCode}
                                     onValue={(value) =>
                                         form.setData('codes', { ...form.data.codes, [choice.id]: value })
                                     }
@@ -262,7 +264,7 @@ function Chart({
 }: {
     accounts: ChartAccount[];
     numberLength: number;
-    rgsCodes?: string[];
+    rgsCodes?: RgsGroup[];
     canEdit: boolean;
 }) {
     const t = useMessages();
@@ -344,7 +346,15 @@ function Chart({
             id: 'rgs',
             accessorKey: 'rgs',
             header: ({ column }) => <DataTableColumnHeader column={column} title={r.rgs} />,
-            meta: { className: 'hidden font-mono text-xs sm:table-cell' },
+            cell: ({ row }) => (
+                <span className="flex max-w-64 flex-col">
+                    <span className="font-mono text-xs">{row.original.rgs}</span>
+                    <span className="truncate text-xs text-muted-foreground" title={row.original.rgsDescription}>
+                        {row.original.rgsDescription}
+                    </span>
+                </span>
+            ),
+            meta: { className: 'hidden sm:table-cell' },
         },
         {
             id: 'aan',
@@ -423,7 +433,7 @@ function Chart({
 }
 
 /** Adds an account under an RGS code. */
-function AddAccount({ numberLength, rgsCodes }: { numberLength: number; rgsCodes?: string[] }) {
+function AddAccount({ numberLength, rgsCodes }: { numberLength: number; rgsCodes?: RgsGroup[] }) {
     const t = useMessages();
     const [open, setOpen] = useState(false);
 
@@ -449,7 +459,7 @@ function AccountDialog({
     onOpenChange: (open: boolean) => void;
     account?: ChartAccount;
     numberLength: number;
-    rgsCodes?: string[];
+    rgsCodes?: RgsGroup[];
 }) {
     const t = useMessages();
     const r = t.rekeningschema;
@@ -487,14 +497,12 @@ function AccountDialog({
         >
             {rgsCodes ? (
                 <div className="flex flex-col gap-1">
-                    <NumberedSelect
+                    <RgsCodeSelect
                         id={`${id}-rgs`}
                         name="rgs_code"
                         label={r.rgs}
-                        items={rgsCodes.map((code) => ({ value: code, number: '', name: code }))}
+                        groups={rgsCodes}
                         defaultValue={form.data.rgs_code || null}
-                        limit={50}
-                        placeholder={r.searchCode}
                         onValue={(value) => form.setData('rgs_code', value)}
                     />
                     {error('rgs_code') && <FieldError>{error('rgs_code')}</FieldError>}

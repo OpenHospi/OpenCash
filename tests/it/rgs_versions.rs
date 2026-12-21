@@ -23,7 +23,7 @@ const NEXT: &str = "99.0";
 /// BEivOreRvh (0590) no code.
 async fn load_next_release() -> laravel::Result<()> {
     let codes = format!(
-        "{}WBedHuiBex,WBedHui,4,D,,t\nBEivBerBex,BEivBer,4,C,,t\n",
+        "{}WBedHuiBex,WBedHui,4,D,,t,Betaalde zaalhuur\nBEivBerBex,BEivBer,4,C,,t,Bestemmingsreserve, apart\n",
         include_str!("../../database/rgs/rgs-3.9.csv")
     );
     let mut mapping = String::new();
@@ -432,7 +432,13 @@ async fn the_rekeningschema_shows_the_move_and_only_the_penningmeester_confirms_
         .equals("rgsMove.confirmed", false)
         .has_count("rgsMove.choices", 3)
         .equals("rgsMove.choices.0.number", "0510")
-        .equals("rgsMove.choices.0.options", json!(["BEivBerBer", "BEivBerBex"]))
+        .equals(
+            "rgsMove.choices.0.options",
+            json!([
+                { "code": "BEivBerBer", "description": "Bestemmingsreserve" },
+                { "code": "BEivBerBex", "description": "Bestemmingsreserve, apart" },
+            ]),
+        )
         .equals("rgsMove.choices.2.number", "0590")
         .equals("canEdit", true);
     for reader in &readers {

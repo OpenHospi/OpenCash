@@ -39,7 +39,13 @@ the tree, and `scripts/checks/versions.sh` fails when a copy reaches it.
   workbook and site state no terms either. So, by the rule of
   `.claude/rules/vendored-inputs.md`, cache only: code may be generated
   from the cached files and cite element names and RGS codes, but no copy is
-  committed. Size alone (about 150 MB zipped, 1.1 GB unpacked per NT SBR
+  committed. One exception, decided by the owner on 2026-12-21 (#1396):
+  OpenCash ships the RGS codes' short descriptions (Omschrijving (verkort))
+  although no terms are stated, so a penningmeester can tell the codes
+  apart. `scripts/rgs/generate-codes.py` writes them into
+  `database/rgs/rgs-3.9.csv`; the workbook itself stays cache only.
+  (Re-checked 2026-12-21: referentiegrootboekschema.nl still states no
+  licence or reuse terms; RGS is under the governance of SBR since 2015.) Size alone (about 150 MB zipped, 1.1 GB unpacked per NT SBR
   package) would also rule out committing the packages whole.
 
 ## Files

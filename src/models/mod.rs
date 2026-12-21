@@ -83,7 +83,10 @@ pub mod xaf_switch;
 mod year_end;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
-pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
+pub use account::{
+    Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsCode, RgsGroup, RgsMove,
+    ShowWhen,
+};
 pub use address_list::{AddressList, ListError};
 pub use admin::{
     Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminDocumentStorage, AdminKvkNumberRequest, AdminLogo,

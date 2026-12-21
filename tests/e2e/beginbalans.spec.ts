@@ -165,7 +165,7 @@ test('the penningmeester reads in the last year closed elsewhere and maps its ac
     await expect(page.getByRole('combobox', { name: 'OpenCash-rekening (4210 Kosten Acie)' })).toHaveValue(/^4090 /);
     const code = page.getByRole('combobox', { name: 'RGS-code (4999 Diverse kosten)' });
     await code.fill('WBedAlkOal');
-    await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
+    await page.getByRole('option', { name: 'Algemene kosten WBedAlkOal', exact: true }).click();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-xaf');
     await clickThrough(page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }));
@@ -199,7 +199,7 @@ test('the penningmeester switches to OpenCash in the middle of the boekjaar', as
     await expect(page.getByRole('combobox', { name: 'Koppeling voor Kostenplaats 210' })).toBeVisible();
     const code = page.getByRole('combobox', { name: 'RGS-code (4999 Diverse kosten)' });
     await code.fill('WBedAlkOal');
-    await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
+    await page.getByRole('option', { name: 'Algemene kosten WBedAlkOal', exact: true }).click();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-xaf-overstap');
     await clickThrough(page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }));
@@ -246,7 +246,7 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await expect(page.getByLabel(/^Ingediend op \(/)).toHaveValue('');
     const code = page.getByRole('combobox', { name: 'RGS-code (4999 Diverse kosten)' });
     await code.fill('WBedAlkOal');
-    await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
+    await page.getByRole('option', { name: 'Algemene kosten WBedAlkOal', exact: true }).click();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-xaf-aangiften');
     await clickThrough(page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }));

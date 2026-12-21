@@ -80,6 +80,7 @@ pub struct Bookable {
     pub name: String,
     pub name_en: String,
     pub rgs_code: String,
+    pub rgs_description: String,
     pub kind: AccountKind,
     /// A kas or bank account, which Geld in and Geld uit book against.
     pub money: bool,
@@ -97,6 +98,7 @@ struct BookableRow {
     name_en: Vec<u8>,
     kostenplaats_id: Option<KostenplaatsId>,
     rgs_code: String,
+    rgs_description: String,
     debit_credit: Option<String>,
     rubriek_debit_credit: Option<String>,
     money: bool,
@@ -331,15 +333,41 @@ impl Account {
         listed(vereniging, on, true).await
     }
 
-    /// Lists the bookable codes of the RGS release a new account of the current vereniging takes.
+    /// Lists the bookable codes of the RGS release a new account of the current vereniging takes,
+    /// under their parent; a level 4 parent is headed with its own parent too, because the short
+    /// descriptions of level 5 repeat under each (Investeringen).
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn rgs_codes() -> laravel::Result<Vec<String>> {
-        db::query!("SELECT code FROM rgs_codes WHERE version = current_rgs_version() AND bookable ORDER BY code")
-            .select_as::<String>()
-            .await
+    pub async fn rgs_codes() -> laravel::Result<Vec<RgsGroup>> {
+        db::query!(
+            "SELECT p.code, CASE p.level WHEN 3 THEN p.description ELSE g.description || ' · ' || p.description END AS description,
+                    jsonb_agg(jsonb_build_object('code', c.code, 'description', c.description) ORDER BY c.code) AS codes
+               FROM rgs_codes c
+               JOIN rgs_codes p ON p.version = c.version AND p.code = c.parent
+               JOIN rgs_codes g ON g.version = p.version AND g.code = p.parent
+              WHERE c.version = current_rgs_version() AND c.bookable
+              GROUP BY p.code, p.level, p.description, g.description
+              ORDER BY p.code"
+        )
+        .select_as::<RgsGroup>()
+        .await
+    }
+
+    /// Describes `codes` of RGS release `version`, by code.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn rgs_described(version: &str, codes: &[String]) -> laravel::Result<Vec<RgsCode>> {
+        let codes = codes.join(",");
+        db::query!(
+            "SELECT code, description FROM rgs_codes
+              WHERE version = {version} AND code = ANY(string_to_array({codes}, ',')) ORDER BY code"
+        )
+        .select_as::<RgsCode>()
+        .await
     }
 
     /// Decrypts the Dutch and the English name.
@@ -371,6 +399,22 @@ impl Account {
     pub fn fits_side(number: &str, rgs_code: &str) -> bool {
         rgs_code.starts_with('B') == number.starts_with(['0', '1', '2', '3'])
     }
+}
+
+/// An RGS code with its Omschrijving (verkort) from the RGS workbook, in Dutch, the only language it has.
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize, db::FromRow)]
+pub struct RgsCode {
+    pub code: String,
+    pub description: String,
+}
+
+/// A heading of an RGS release, such as WBedHui Huisvestingskosten, with the bookable codes under it.
+#[derive(Debug, Serialize, db::FromRow)]
+pub struct RgsGroup {
+    pub code: String,
+    pub description: String,
+    #[db(json)]
+    pub codes: Vec<RgsCode>,
 }
 
 /// An account on its way to a later RGS release: the bookable codes the mapping gives it, and the
@@ -458,12 +502,12 @@ impl Account {
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn rubriek_codes(version: &str, rgs_code: &str) -> laravel::Result<Vec<String>> {
+    pub async fn rubriek_codes(version: &str, rgs_code: &str) -> laravel::Result<Vec<RgsCode>> {
         db::query!(
-            "SELECT code FROM rgs_codes
+            "SELECT code, description FROM rgs_codes
               WHERE version = {version} AND bookable AND left(code, 4) = left({rgs_code}, 4) ORDER BY code"
         )
-        .select_as::<String>()
+        .select_as::<RgsCode>()
         .await
     }
 
@@ -584,7 +628,8 @@ impl Account {
 // NOTE: RGS 3.9: BLimKas and BLimBan are the kas and bank accounts.
 async fn listed(vereniging: VerenigingId, on: Date, disabled: bool) -> laravel::Result<Vec<Bookable>> {
     let rows = db::query!(
-        "SELECT a.id, a.enabled, a.number, a.name, a.name_en, a.kostenplaats_id, a.rgs_code, r.debit_credit,
+        "SELECT a.id, a.enabled, a.number, a.name, a.name_en, a.kostenplaats_id, a.rgs_code,
+                r.description AS rgs_description, r.debit_credit,
                 rubriek.debit_credit AS rubriek_debit_credit,
                 a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money, a.vrijgesteld
            FROM accounts a
@@ -606,6 +651,7 @@ async fn listed(vereniging: VerenigingId, on: Date, disabled: bool) -> laravel::
                 row.rubriek_debit_credit.as_deref(),
             ),
             rgs_code: row.rgs_code,
+            rgs_description: row.rgs_description,
             id: row.id,
             enabled: row.enabled,
             number: row.number,

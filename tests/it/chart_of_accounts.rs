@@ -62,7 +62,28 @@ async fn the_chart_lists_disabled_accounts_and_loads_the_rgs_codes_on_request(ap
             .iter()
             .any(|row| row["number"] == "1120" && row["enabled"] == false && row["fitsSide"] == true)
     });
-    page.reload_only(&["rgsCodes"]).await.has_count("rgsCodes", 4792);
+    page.satisfies("accounts", |accounts: Vec<Value>| {
+        accounts
+            .iter()
+            .any(|row| row["rgs"] == "WBedHuiBeh" && row["rgsDescription"] == "Betaalde huur")
+    });
+    // Each bookable code once, with its description, under its parent.
+    page.reload_only(&["rgsCodes"])
+        .await
+        .satisfies("rgsCodes", |groups: Vec<Value>| {
+            let codes: usize = groups
+                .iter()
+                .map(|group| group["codes"].as_array().map_or(0, Vec::len))
+                .sum();
+            let huisvesting = groups.iter().find(|group| group["code"] == "WBedHui");
+            codes == 4792
+                && huisvesting.is_some_and(|group| {
+                    group["description"] == "Huisvestingskosten"
+                        && group["codes"].as_array().is_some_and(|codes| {
+                            codes.contains(&json!({ "code": "WBedHuiBeh", "description": "Betaalde huur" }))
+                        })
+                })
+        });
 
     Ok(())
 }
