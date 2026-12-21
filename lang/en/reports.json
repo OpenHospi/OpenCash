@@ -37,6 +37,7 @@
     "btwId": "VAT ID",
     "totalBtw": "To pay or to reclaim",
     "previous": "Prior year",
+    "page": "Page :page of :pages",
     "signatures": "Signed by the board members",
     "signature": "Signature",
     "verloopEigenVermogen": "Movement in equity",

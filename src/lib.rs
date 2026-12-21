@@ -19,6 +19,7 @@ pub mod models;
 pub mod mollie;
 pub mod oidc;
 pub mod outbound;
+pub mod pdf;
 pub mod ponto;
 pub mod recommand;
 pub mod routes;

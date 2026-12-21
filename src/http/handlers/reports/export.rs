@@ -9,10 +9,7 @@ use std::io::{Cursor, Write};
 
 use laravel::http::Download;
 use laravel::prelude::*;
-use printpdf::{
-    BuiltinFont, Mm, Op, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt, RawImage, RawImageData,
-    RawImageFormat, TextItem, XObjectId, XObjectTransform,
-};
+use printpdf::PdfDocument;
 use rust_xlsxwriter::{Format as CellFormat, Workbook, Worksheet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -22,7 +19,8 @@ use zip::write::SimpleFileOptions;
 use opencash_money::Cents;
 
 use crate::models::Locale;
-use crate::models::vereniging_logo::SIDE;
+
+mod pdf;
 
 /// The file a report goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -130,79 +128,20 @@ impl Table {
         Ok(Download::new(name, contents))
     }
 
-    /// Writes the table as a PDF, with the signing lines labelled in its language.
+    /// Writes the table as a PDF in OpenCash's house style, with the signing page when signed.
     ///
     /// # Errors
     ///
-    /// Returns a `500` when the strings lack a label.
+    /// Returns a `500` when a font does not parse or the strings lack a label.
     pub(crate) fn pdf_file(&self) -> laravel::Result<Vec<u8>> {
-        Ok(PdfDocument::new(&self.heading())
-            .with_pages(self.pages()?)
-            .save(&PdfSaveOptions::default(), &mut Vec::new()))
-    }
+        let mut document = PdfDocument::new(&self.heading());
+        let mut layout = pdf::Layout::new(&mut document)?;
+        layout.table(self)?;
+        let page = self.text("page")?;
 
-    /// Lays the table out as PDF pages, with the signing lines labelled in its language.
-    fn pages(&self) -> laravel::Result<Vec<PdfPage>> {
-        let mut pages = self.pdf();
-        if self.signed {
-            pages.push(self.signing_page()?);
-        }
-        Ok(pages)
-    }
-
-    /// Lays out the page the bestuurders sign: eight blank lines for a name, a function, a date and
-    /// a signature, and room for the reason a bestuurder does not sign.
-    // NOTE: BW 2:48 lid 1: the bestuurders sign the balans and the staat van baten en lasten, and
-    // a missing signature is explained. OpenCash does not know who sits on the bestuur (#1377).
-    fn signing_page(&self) -> laravel::Result<PdfPage> {
-        const SIGNERS: usize = 8;
-        let [name, function, date, signature] =
-            ["name", "function", "date", "signature"].map(|key| self.text(key).map(|label| format!("{label} ")));
-        let (name, function, date, signature) = (name?, function?, date?, signature?);
-        let mut ops = Vec::new();
-        let mut y = LONG - MARGIN;
-        write(
-            &mut ops,
-            MARGIN,
-            y,
-            BuiltinFont::HelveticaBold,
-            &self.text("signatures")?,
-        );
-        y -= LINE;
-        for _ in 0..SIGNERS {
-            y -= 2.0 * LINE;
-            write(
-                &mut ops,
-                MARGIN,
-                y,
-                BuiltinFont::Helvetica,
-                &format!("{name}{BLANK}{BLANK}"),
-            );
-            write(
-                &mut ops,
-                MARGIN + 95.0,
-                y,
-                BuiltinFont::Helvetica,
-                &format!("{function}{BLANK}"),
-            );
-            y -= 2.0 * LINE;
-            write(&mut ops, MARGIN, y, BuiltinFont::Helvetica, &format!("{date}{BLANK}"));
-            write(
-                &mut ops,
-                MARGIN + 95.0,
-                y,
-                BuiltinFont::Helvetica,
-                &format!("{signature}{BLANK}"),
-            );
-        }
-        y -= 3.0 * LINE;
-        write(&mut ops, MARGIN, y, BuiltinFont::Helvetica, &self.text("reason")?);
-        for _ in 0..2 {
-            y -= 2.0 * LINE;
-            write(&mut ops, MARGIN, y, BuiltinFont::Helvetica, &BLANK.repeat(5));
-        }
-
-        Ok(PdfPage::new(Mm(SHORT), Mm(LONG), ops))
+        Ok(layout.finish(document, &self.heading(), |number, count| {
+            numbered(&page, number, count)
+        }))
     }
 
     /// The title line above the table: the report and its boekjaar.
@@ -281,141 +220,6 @@ impl Table {
 
         Ok(())
     }
-
-    /// Lays the table out on A4 pages in Helvetica, the amounts right-aligned in Courier.
-    // NOTE: ISO 32000-1 9.6.2.2: the 14 standard fonts need no embedding; Courier's glyphs are all
-    // 600 units wide, which right-aligns an amount without font metrics.
-    fn pdf(&self) -> Vec<PdfPage> {
-        // A Courier glyph is 0.6 of the font size wide; one point is 0.3528 mm.
-        const COURIER: f32 = 0.6 * SIZE * 0.3528;
-        const AMOUNT: f32 = 30.0;
-
-        let amounts = self.columns.len().saturating_sub(self.text_columns());
-        // A4 in landscape when the amounts would leave less than a third of a portrait page for text.
-        let (width, height) = if AMOUNT * amounts as f32 > (SHORT - 2.0 * MARGIN) * 2.0 / 3.0 {
-            (LONG, SHORT)
-        } else {
-            (SHORT, LONG)
-        };
-        // The first column (the account, the description) takes two shares of the room for text.
-        let shares = self.text_columns() + 1;
-        let share = (width - 2.0 * MARGIN - AMOUNT * amounts as f32) / shares as f32;
-        let mut pages = Vec::new();
-        let mut ops = Vec::new();
-        let mut y = height - MARGIN;
-        let row = |ops: &mut Vec<Op>, y: f32, cells: &[Cow<'_, str>], amount: &[bool], bold: bool| {
-            let mut x = MARGIN;
-            for (index, (cell, &is_amount)) in cells.iter().zip(amount).enumerate() {
-                if is_amount {
-                    let width = COURIER * cell.chars().count() as f32;
-                    write(ops, x + AMOUNT - width, y, BuiltinFont::Courier, cell);
-                    x += AMOUNT;
-                } else {
-                    let font = if bold {
-                        BuiltinFont::HelveticaBold
-                    } else {
-                        BuiltinFont::Helvetica
-                    };
-                    let width = if index == 0 { 2.0 * share } else { share };
-                    write(ops, x, y, font, &shortened(cell, fits(width)));
-                    x += width;
-                }
-            }
-        };
-        let headings: Vec<String> = std::iter::once(self.heading())
-            .chain(
-                self.sections
-                    .iter()
-                    .map(|section| format!("{} {}", section.title, self.boekjaar)),
-            )
-            .collect();
-        let blocks = std::iter::once((&self.columns, &self.rows))
-            .chain(self.sections.iter().map(|section| (&section.columns, &section.rows)));
-        for (index, (heading, (columns, rows))) in headings.iter().zip(blocks).enumerate() {
-            if index > 0 {
-                y -= 3.0 * LINE;
-                if y - 3.0 * LINE < MARGIN {
-                    pages.push(PdfPage::new(Mm(width), Mm(height), std::mem::take(&mut ops)));
-                    y = height - MARGIN;
-                }
-            }
-            let kinds = amount_columns(columns.len(), rows);
-            write(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, heading);
-            y -= 2.0 * LINE;
-            // A heading wider than its column wraps at the words, its lines under each other.
-            let lines: Vec<Vec<String>> = columns
-                .iter()
-                .zip(&kinds)
-                .enumerate()
-                .map(|(index, (column, &is_amount))| {
-                    let room = match (is_amount, index) {
-                        (true, _) => (AMOUNT / COURIER) as usize - 1,
-                        (false, 0) => fits(2.0 * share),
-                        (false, _) => fits(share),
-                    };
-                    wrapped(column, room)
-                })
-                .collect();
-            let depth = lines.iter().map(Vec::len).max().unwrap_or(1);
-            for line in 0..depth {
-                let header: Vec<Cow<'_, str>> = lines
-                    .iter()
-                    .map(|column| Cow::Borrowed(column.get(line).map_or("", String::as_str)))
-                    .collect();
-                row(&mut ops, y, &header, &kinds, true);
-                if line + 1 < depth {
-                    y -= LINE;
-                }
-            }
-            for cells in rows {
-                y -= LINE;
-                if y < MARGIN {
-                    pages.push(PdfPage::new(Mm(width), Mm(height), std::mem::take(&mut ops)));
-                    y = height - MARGIN;
-                }
-                let shown: Vec<Cow<'_, str>> = cells
-                    .iter()
-                    .map(|cell| match cell {
-                        Cell::Text(text) => Cow::Borrowed(text.as_str()),
-                        Cell::Cents(cents) => Cow::Owned(self.locale.money(*cents)),
-                        Cell::Empty => Cow::Borrowed(""),
-                    })
-                    .collect();
-                row(&mut ops, y, &shown, &kinds, false);
-            }
-        }
-        pages.push(PdfPage::new(Mm(width), Mm(height), ops));
-
-        pages
-    }
-
-    fn text_columns(&self) -> usize {
-        amount_columns(self.columns.len(), &self.rows)
-            .iter()
-            .filter(|amount| !**amount)
-            .count()
-    }
-}
-
-/// A blank of twelve underscores to write on by hand.
-const BLANK: &str = "____________";
-
-/// Writes `value` at `x`, `y` millimetres in `font`.
-fn write(ops: &mut Vec<Op>, x: f32, y: f32, font: BuiltinFont, value: &str) {
-    ops.extend([
-        Op::StartTextSection,
-        Op::SetFont {
-            font: PdfFontHandle::Builtin(font),
-            size: Pt(SIZE),
-        },
-        Op::SetTextCursor {
-            pos: Point::new(Mm(x), Mm(y)),
-        },
-        Op::ShowText {
-            items: vec![TextItem::Text(value.to_owned())],
-        },
-        Op::EndTextSection,
-    ]);
 }
 
 /// Tells per column of `width` whether it holds amounts: any row with cents in it.
@@ -453,20 +257,6 @@ fn write_sheet(sheet: &mut Worksheet, heading: &str, columns: &[String], rows: &
     Ok(())
 }
 
-/// The width and height of A4 in millimetres, the margin around a page, the font size in points
-/// and the height of a line in millimetres.
-const SHORT: f32 = 210.0;
-const LONG: f32 = 297.0;
-const MARGIN: f32 = 15.0;
-const SIZE: f32 = 9.0;
-const LINE: f32 = 5.0;
-
-/// How many characters of Helvetica fit in `width` millimetres: about half the font size per
-/// character, with one kept free.
-fn fits(width: f32) -> usize {
-    ((width / (0.5 * SIZE * 0.3528)) as usize).saturating_sub(1)
-}
-
 /// Cuts a sheet name to the 31 characters Excel allows (Excel, "Rename a worksheet").
 fn sheet_name(title: &str) -> String {
     title.chars().take(31).collect()
@@ -498,60 +288,6 @@ pub struct Note {
 }
 
 impl Note {
-    /// Lays the text out on portrait A4 pages in Helvetica, wrapped at the words, under the image
-    /// `logo` when given.
-    fn pages(&self, logo: Option<XObjectId>) -> Vec<PdfPage> {
-        // The logo is a square drawn LOGO millimetres wide: its pixels at the dpi that makes it so.
-        const LOGO: f32 = 30.0;
-        let mut pages = Vec::new();
-        let mut ops = Vec::new();
-        let mut y = LONG - MARGIN;
-        if let Some(id) = logo {
-            y -= LOGO;
-            ops.push(Op::UseXobject {
-                id,
-                transform: XObjectTransform {
-                    translate_x: Some(Mm(MARGIN).into()),
-                    translate_y: Some(Mm(y).into()),
-                    dpi: Some(SIDE as f32 * 25.4 / LOGO),
-                    ..Default::default()
-                },
-            });
-            y -= 2.0 * LINE;
-        }
-        let lines = std::iter::once((BuiltinFont::HelveticaBold, self.title.clone()))
-            .chain(std::iter::once((BuiltinFont::Helvetica, String::new())))
-            .chain(
-                wrapped(&self.text, fits(SHORT - 2.0 * MARGIN))
-                    .into_iter()
-                    .map(|line| (BuiltinFont::Helvetica, line)),
-            );
-        for (font, line) in lines {
-            if y < MARGIN {
-                pages.push(PdfPage::new(Mm(SHORT), Mm(LONG), std::mem::take(&mut ops)));
-                y = LONG - MARGIN;
-            }
-            ops.extend([
-                Op::StartTextSection,
-                Op::SetFont {
-                    font: PdfFontHandle::Builtin(font),
-                    size: Pt(SIZE),
-                },
-                Op::SetTextCursor {
-                    pos: Point::new(Mm(MARGIN), Mm(y)),
-                },
-                Op::ShowText {
-                    items: vec![TextItem::Text(line)],
-                },
-                Op::EndTextSection,
-            ]);
-            y -= LINE;
-        }
-        pages.push(PdfPage::new(Mm(SHORT), Mm(LONG), ops));
-
-        pages
-    }
-
     /// Writes the title and the text on a sheet of their own, the text wrapped in one wide cell.
     fn sheet(&self, workbook: &mut Workbook) -> laravel::Result<()> {
         let sheet = workbook.add_worksheet().set_name(sheet_name(&self.title))?;
@@ -561,39 +297,6 @@ impl Note {
 
         Ok(())
     }
-}
-
-/// Decodes a WebP image to the pixels a PDF holds, its transparency kept.
-fn raw_image(webp: &[u8]) -> laravel::Result<RawImage> {
-    let image = image::load_from_memory_with_format(webp, image::ImageFormat::WebP)?.to_rgba8();
-    Ok(RawImage {
-        width: usize::try_from(image.width())?,
-        height: usize::try_from(image.height())?,
-        pixels: RawImageData::U8(image.into_raw()),
-        data_format: RawImageFormat::RGBA8,
-        tag: Vec::new(),
-    })
-}
-
-/// Breaks `text` into lines of at most `fits` characters at the spaces, keeping its line breaks; a
-/// word longer than a line gets a line of its own.
-fn wrapped(text: &str, fits: usize) -> Vec<String> {
-    let mut lines = Vec::new();
-    for paragraph in text.lines() {
-        let mut line = String::new();
-        for word in paragraph.split_whitespace() {
-            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > fits {
-                lines.push(std::mem::take(&mut line));
-            }
-            if !line.is_empty() {
-                line.push(' ');
-            }
-            line.push_str(word);
-        }
-        lines.push(line);
-    }
-
-    lines
 }
 
 impl Bundle {
@@ -607,22 +310,25 @@ impl Bundle {
         let (extension, contents) = match format {
             Format::Pdf => {
                 let mut document = PdfDocument::new(&heading);
-                let mut pages = Vec::new();
-                for part in &self.parts {
+                let mut layout = pdf::Layout::new(&mut document)?;
+                let mut page = None;
+                for (index, part) in self.parts.iter().enumerate() {
                     match part {
-                        Part::Table(table) => pages.extend(table.pages()?),
+                        Part::Table(table) => {
+                            layout.table(table)?;
+                            page.get_or_insert(table.text("page")?);
+                        }
                         Part::Note(note) => {
                             let logo = match &note.logo {
-                                Some(webp) => Some(document.add_image(&raw_image(webp)?)),
+                                Some(webp) => Some(document.add_image(&pdf::raw_image(webp)?)),
                                 None => None,
                             };
-                            pages.extend(note.pages(logo));
+                            layout.note(note, logo, index == 0);
                         }
                     }
                 }
-                let pdf = document
-                    .with_pages(pages)
-                    .save(&PdfSaveOptions::default(), &mut Vec::new());
+                let page = page.or_abort(500)?;
+                let pdf = layout.finish(document, &heading, |number, count| numbered(&page, number, count));
                 ("pdf", pdf)
             }
             Format::Xlsx => {
@@ -678,13 +384,11 @@ fn euros(cents: i64) -> f64 {
     cents as f64 / 100.0
 }
 
-/// Cuts text to `fits` characters, with an ellipsis when it was longer.
-fn shortened(text: &str, fits: usize) -> Cow<'_, str> {
-    if text.chars().count() <= fits {
-        Cow::Borrowed(text)
-    } else {
-        Cow::Owned(text.chars().take(fits.saturating_sub(1)).chain(['…']).collect())
-    }
+/// Fills the page number and the page count into a footer label such as "Pagina :page van :pages".
+fn numbered(label: &str, number: usize, count: usize) -> String {
+    label
+        .replace(":pages", &count.to_string())
+        .replace(":page", &number.to_string())
 }
 
 #[cfg(test)]

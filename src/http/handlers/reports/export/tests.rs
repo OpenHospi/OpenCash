@@ -19,19 +19,7 @@ fn a_spreadsheet_cell_holds_the_decimal_euros() {
 }
 
 #[test]
-fn long_text_is_cut_with_an_ellipsis() {
-    assert_eq!(shortened("Borrel", 6), "Borrel");
-    assert_eq!(shortened("Borrel november", 6), "Borre…");
-}
-
-#[test]
-fn a_note_wraps_at_the_words_and_keeps_its_paragraphs() {
-    assert_eq!(
-        wrapped("Activa tegen verkrijgingsprijs\nVorderingen", 18),
-        ["Activa tegen", "verkrijgingsprijs", "Vorderingen"]
-    );
-    assert_eq!(
-        wrapped("een overlangwoordzonderspatie", 6),
-        ["een", "overlangwoordzonderspatie"]
-    );
+fn a_footer_label_takes_the_page_and_the_count() {
+    assert_eq!(numbered("Pagina :page van :pages", 2, 12), "Pagina 2 van 12");
+    assert_eq!(numbered("Page :page of :pages", 12, 12), "Page 12 of 12");
 }

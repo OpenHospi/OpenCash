@@ -17,7 +17,6 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use opencash_money::{Amount, Side, Signed};
-use printpdf::{PdfDocument, PdfParseOptions};
 use serde_json::{Value, json};
 use zip::ZipArchive;
 
@@ -401,6 +400,29 @@ async fn the_pdf_carries_the_logo_of_the_vereniging(app: Application) -> laravel
     let pdf = get(&app, a, &pen, &query).await;
     pdf.assert_ok();
     assert!(image(&pdf), "the voorblad draws the logo");
+    // The house style of assets/brand/README.md: Plus Jakarta Sans, regular and bold, embedded,
+    // never a standard font.
+    let document = lopdf::Document::load_mem(pdf.bytes()).expect("a PDF");
+    let dictionaries: Vec<_> = document
+        .objects
+        .values()
+        .filter_map(|object| object.as_dict().ok())
+        .collect();
+    let embedded = dictionaries
+        .iter()
+        .filter(|dictionary| dictionary.has(b"FontFile2"))
+        .count();
+    assert_eq!(embedded, 2, "two embedded TrueType faces");
+    let standard = dictionaries
+        .iter()
+        .filter_map(|dictionary| dictionary.get(b"BaseFont").ok()?.as_name().ok())
+        .filter(|name| {
+            [b"Helvetica".as_slice(), b"Courier"]
+                .iter()
+                .any(|base| name.starts_with(base))
+        })
+        .count();
+    assert_eq!(standard, 0, "no standard font");
 
     Ok(())
 }
@@ -448,9 +470,17 @@ async fn every_ledger_role_reads_the_alv_overzicht_and_a_member_none(app: Applic
     Ok(())
 }
 
-/// Reads the PDF in the response.
-fn parsed(pdf: &TestResponse) -> PdfDocument {
-    PdfDocument::parse(pdf.bytes(), &PdfParseOptions::default(), &mut Vec::new()).expect("a PDF")
+/// The text of each page of the PDF in the response, its whitespace collapsed.
+fn pages(pdf: &TestResponse) -> Vec<String> {
+    let document = lopdf::Document::load_mem(pdf.bytes()).expect("a PDF");
+    document
+        .get_pages()
+        .keys()
+        .map(|page| {
+            let text = document.extract_text(&[*page]).expect("the text extracts");
+            text.split_whitespace().collect::<Vec<_>>().join(" ")
+        })
+        .collect()
 }
 
 // NOTE: BW 2:48 lid 1 and the owner decision on #1377 (2026-12-21): the bestuurders sign on a page
@@ -461,21 +491,26 @@ async fn the_last_page_has_blank_lines_for_the_bestuurders(app: Application) -> 
     let (a, pen) = vereniging(&app, "A").await?;
     let year = books(&pen, a).await?;
 
-    let pdf = parsed(&get(&app, a, &pen, &format!("boekjaar={year}&formaat=pdf")).await);
-    let text = pdf.extract_text();
-    let last = text.last().map(|page| page.join(" ")).expect("a page");
+    let text = pages(&get(&app, a, &pen, &format!("boekjaar={year}&formaat=pdf")).await);
+    let last = text.last().expect("a page");
     assert!(last.starts_with("Ondertekend door de bestuurders"), "{last}");
     assert_eq!(last.matches("Handtekening").count(), 8, "{last}");
     assert_eq!(last.matches("Functie").count(), 8, "{last}");
     assert!(last.contains("Reden als een bestuurder niet tekent:"), "{last}");
     assert!(!last.contains("Pen"), "no name from the app: {last}");
     assert_eq!(
-        text.iter()
-            .filter(|page| page.iter().any(|line| line.contains("Handtekening")))
-            .count(),
+        text.iter().filter(|page| page.contains("Handtekening")).count(),
         1,
         "only the last page is signed"
     );
+    let count = text.len();
+    for (index, page) in text.iter().enumerate() {
+        assert!(
+            page.contains(&format!("ALV-overzicht 2026-2027 Pagina {} van {count}", index + 1)),
+            "page {} lacks its footer: {page}",
+            index + 1
+        );
+    }
 
     Ok(())
 }
