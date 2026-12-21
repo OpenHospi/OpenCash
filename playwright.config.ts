@@ -35,6 +35,8 @@ process.env.SIGN_IN_LIMIT_PER_ADDRESS = String(60 * availableParallelism());
 export default defineConfig({
     testDir: 'tests/e2e',
     globalSetup: './tests/e2e/global-setup.ts',
+    // Every journey stands on its own, so the CI shards split by test and spread the long ones.
+    fullyParallel: true,
     forbidOnly: Boolean(process.env.CI),
     // On CI a failed journey runs once more with a trace, which the e2e job uploads; a journey that
     // passes only on the retry still fails the run.
