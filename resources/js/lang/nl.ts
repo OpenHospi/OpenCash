@@ -86,7 +86,7 @@ const nl = {
             items: {
                 encryption: ['Eigen sleutel', 'Elke vereniging heeft een eigen sleutel voor haar gegevens.'],
                 hosting: ['In de EU', 'OpenCash draait bij Hetzner in Duitsland.'],
-                access: ['Niemand kijkt mee', 'Het OpenCash-team heeft geen toegang tot je boekhouding.'],
+                access: ['Niemand kijkt mee', 'Het OpenCash-team leest je boekhouding niet mee.'],
                 signIn: ['Geen wachtwoorden', 'Je logt in via je vereniging of met een passkey.'],
             },
         },
@@ -274,24 +274,46 @@ const nl = {
         securityPage: {
             lead: 'De boekhouding is van je vereniging.',
             items: {
+                hosting: [
+                    'Waar staan onze gegevens?',
+                    'In Duitsland, bij Hetzner: de app, de database, je documenten en, op een eigen server, de sleutels. De back-ups staan versleuteld in een tweede datacenter van Hetzner in Duitsland. E-mail gaat via Google Workspace, foutmeldingen naar Sentry in de EU, zonder bedragen of persoonsgegevens.',
+                ],
                 encryption: [
-                    'Een eigen sleutel per vereniging',
-                    'De gegevens van elke vereniging staan versleuteld onder een eigen sleutel. Die sleutel ligt in een sleutelkluis op een eigen server, die alleen de app gebruikt.',
+                    'Wat is versleuteld?',
+                    "Elke vereniging heeft een eigen sleutel (AES-256). Daarmee staan namen, IBAN's, omschrijvingen, documenten en bankbestanden versleuteld. Bedragen en datums niet: zo controleert de database dat elke boeking in balans is.",
                 ],
                 access: [
-                    'Niemand van OpenCash kijkt mee',
-                    'Het OpenCash-team heeft geen toegang tot je boekhouding, ook niet voor support. Bij een vraag deel je zelf je scherm.',
-                ],
-                hosting: [
-                    'Hosting in de EU',
-                    'OpenCash draait bij Hetzner in Duitsland. De verbinding gebruikt een sleuteluitwisseling die ook tegen quantumcomputers bestand is, en back-ups staan versleuteld op een tweede locatie.',
+                    'Kan het OpenCash-team meelezen?',
+                    'Nee. Elke vereniging heeft een eigen sleutel. Die staat op een aparte server: de app kan hem gebruiken, het beheerscherm van OpenCash niet. Alleen de beheerder van de stichting heeft toegang tot die server, en elk gebruik van een sleutel wordt gelogd. Voor hulp deelt de penningmeester zelf het scherm.',
                 ],
                 signIn: [
-                    'Inloggen zonder wachtwoord',
-                    'Je logt in via het inlogsysteem van je vereniging, of met een passkey op je telefoon, laptop of beveiligingssleutel, met herstelcodes als reserve.',
+                    'Hoe log je in?',
+                    'Zonder wachtwoord: via het inlogsysteem van je vereniging of met een passkey. Wie de hele boekhouding ziet, gebruikt altijd een tweede stap. Na 30 minuten niets doen ben je uitgelogd.',
+                ],
+                roles: [
+                    'Wie in de vereniging ziet wat?',
+                    'Het bestuur, de aspirant-penningmeester en de kascommissie lezen de hele boekhouding. De penningmeester boekt, en een bestuurslid als de penningmeester dat aanzet. Een lid ziet alleen de eigen declaraties. Alleen de penningmeester verandert rollen.',
+                ],
+                backups: [
+                    'Zijn er back-ups?',
+                    'Ja, elke nacht, versleuteld, in een tweede datacenter. Ze blijven 35 dagen bewaard. Elke maand zet OpenCash de nieuwste back-up op proef terug.',
+                ],
+                audit: [
+                    'Wordt bijgehouden wie wat doet?',
+                    'Ja. Elke boeking en elke wijziging van rollen komt in een logboek. Niemand kan via OpenCash een regel daarin aanpassen of wissen.',
+                ],
+                leaving: [
+                    'Wat als we stoppen?',
+                    'Een bestuurslid zet een einddatum. Daarna kunnen jullie nog 30 dagen alles lezen en downloaden. Dan wist OpenCash jullie gegevens, de sleutel eerst; de back-ups verlopen binnen 35 dagen. Een justitiële vordering kan het wissen uitstellen.',
+                ],
+                connection: [
+                    'Hoe is de verbinding beveiligd?',
+                    'Met TLS 1.3 en een sleuteluitwisseling die ook tegen quantumcomputers bestand is (X25519MLKEM768). Na elke update en elke dag controleert OpenCash dat opencash.nl en app.opencash.nl die gebruiken.',
                 ],
                 openSource: ['Open source', 'Iedereen kan de code lezen en controleren.'],
             },
+            manual: 'https://docs.opencash.nl/handleiding/veiligheid-en-privacy',
+            readMore: 'Lees meer',
             read: 'Lees ook',
         },
         aboutPage: {
