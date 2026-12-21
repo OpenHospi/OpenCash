@@ -60,6 +60,39 @@ impl BtwForm {
     }
 }
 
+// NOTE: Belastingdienst, "Invullen rubrieken" (pages/sv-invullen-rubrieken.html, ROUNDING_SOURCE):
+// "Als je de btw-aangifte invult, rond je alle bedragen af op hele euro's. Dit mag je in het
+// voordeel van de stichting of vereniging doen." Omzet and btw owed round toward minus infinity and
+// the voorbelasting (5b) toward plus infinity, so a negative amount also lowers what is owed.
+impl BtwRubriek {
+    /// Returns the omzet as the aangifte takes it: whole euros, rounded down, in cents.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Overflow`] for an amount within a euro of the range's end.
+    pub fn aangifte_omzet(&self, omzet: Cents) -> Result<Cents, Overflow> {
+        euros_down(omzet)
+    }
+
+    /// Returns the btw as the aangifte takes it: whole euros, rounded up for the voorbelasting and
+    /// down for the rest, in cents.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Overflow`] for an amount within a euro of the range's end.
+    pub fn aangifte_btw(&self, btw: Cents) -> Result<Cents, Overflow> {
+        if self.code == "5b" {
+            Ok(euros_down(btw.negated())?.negated())
+        } else {
+            euros_down(btw)
+        }
+    }
+}
+
+fn euros_down(cents: Cents) -> Result<Cents, Overflow> {
+    Cents::new(cents.get().div_euclid(100).checked_mul(100).ok_or(Overflow)?)
+}
+
 /// The two btw tariffs a booking line names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]

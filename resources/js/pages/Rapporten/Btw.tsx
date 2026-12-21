@@ -36,11 +36,16 @@ interface Tijdvak {
     to: string;
 }
 
-/** One rubriek of the aangifte; null where the form has no field, `href` where lines lie behind it. */
+/**
+ * One rubriek of the aangifte, exact and in the whole euros the aangifte takes; null where the form
+ * has no field, `href` where lines lie behind it.
+ */
 interface BtwRow {
     rubriek: Rubriek;
     base: number | null;
     btw: number | null;
+    aangifteBase: number | null;
+    aangifteBtw: number | null;
     href: string | null;
 }
 
@@ -56,6 +61,7 @@ interface Props {
     tijdvakken: Tijdvak[];
     sections: { section: `${keyof Messages['rapporten']['sections']}`; rows: BtwRow[] }[];
     total: number;
+    aangifteTotal: number;
     btwId: string | null;
     /** The tijdvak's aangegeven mark; null for a tijdvak the vereniging was not btw-plichtig in. */
     aangifte: { from: string; mark: Mark | null } | null;
@@ -78,24 +84,44 @@ interface Props {
 }
 
 /** The omzet and the btw of one tijdvak per rubriek of the aangifte, laid out like the form; a figure opens its lines. */
-export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, aangifte, canMark, errors, drill }: Props) {
+export default function Btw({
+    tijdvak,
+    tijdvakken,
+    sections,
+    total,
+    aangifteTotal,
+    btwId,
+    aangifte,
+    canMark,
+    errors,
+    drill,
+}: Props) {
     const t = useMessages();
     const r = t.rapporten;
-    const { money, date } = useFormat();
+    const { money, whole, date } = useFormat();
     const label = (period: Tijdvak) => `${date(period.from)} – ${date(period.to)}`;
     const shown = label(tijdvak);
-    // A field the form does not have stays blank; every other figure is an amount, € 0,00 included.
-    const figure = (row: BtwRow, cents: number | null) =>
-        cents === null ? null : cents !== 0 && row.href ? (
-            <Link
-                href={row.href}
-                aria-label={`${money(cents)}, ${r.openRubriek(row.rubriek)}`}
-                className="underline-offset-4 hover:underline"
-            >
-                {money(cents)}
+    // A field the form does not have stays blank. The exact amount shows under the aangifte's whole
+    // euros where the rounding changed it.
+    const amount = (rounded: number, exact: number) => (
+        <>
+            {whole(rounded)}
+            {rounded !== exact && (
+                <span className="block text-xs text-muted-foreground">
+                    <span className="sr-only">{r.exact} </span>
+                    {money(exact)}
+                </span>
+            )}
+        </>
+    );
+    const figure = (row: BtwRow, rounded: number | null, exact: number | null) =>
+        rounded === null || exact === null ? null : exact !== 0 && row.href ? (
+            <Link href={row.href} className="underline-offset-4 hover:underline">
+                {amount(rounded, exact)}
+                <span className="sr-only">, {r.openRubriek(row.rubriek)}</span>
             </Link>
         ) : (
-            money(cents)
+            amount(rounded, exact)
         );
     const items = tijdvakken.map((period) => ({ value: period.from, label: label(period) }));
 
@@ -158,7 +184,10 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, aangi
                                         {r.base}
                                     </TableHead>
                                     <TableHead scope="col" className="text-right">
-                                        {r.btw}
+                                        <span className="inline-flex items-center gap-1">
+                                            <Hint text={r.aangifteHint} />
+                                            {r.btw}
+                                        </span>
                                     </TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -188,10 +217,10 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, aangi
                                                 {r.rubrieken[row.rubriek]}
                                             </TableHead>
                                             <TableCell className="text-right tabular-nums">
-                                                {figure(row, row.base)}
+                                                {figure(row, row.aangifteBase, row.base)}
                                             </TableCell>
                                             <TableCell className="text-right tabular-nums">
-                                                {figure(row, row.btw)}
+                                                {figure(row, row.aangifteBtw, row.btw)}
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -205,7 +234,7 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, aangi
                                     </TableHead>
                                     <TableCell />
                                     <TableCell className="text-right font-medium tabular-nums">
-                                        {money(total)}
+                                        {amount(aangifteTotal, total)}
                                     </TableCell>
                                 </TableRow>
                             </TableFooter>

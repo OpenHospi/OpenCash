@@ -52,6 +52,9 @@ struct Asked {
     /// The penningmeester tests the issuer from the settings, which the answer goes back to.
     #[serde(default)]
     settings: bool,
+    /// The user lets an MCP client act for them, whose grant the issuer's refresh token keeps.
+    #[serde(default)]
+    mcp: bool,
 }
 
 /// A re-authentication the issuer proved, kept in the session until a change uses it; `at` is the
@@ -123,8 +126,9 @@ pub(crate) async fn accept(
     send(&issuer, Some(invited), None, false, session, inertia).map(Some)
 }
 
-/// Sends the signed-in user to their issuer to sign in again (ASVS 5.0 7.5.1), or returns `None`
-/// when the vereniging has no issuer or the user does not sign in through it.
+/// Sends the signed-in user to their issuer to sign in again (ASVS 5.0 7.5.1), for an MCP consent
+/// (`mcp`) asking the refresh token that keeps its grant, or returns `None` when the vereniging has
+/// no issuer or the user does not sign in through it.
 ///
 /// # Errors
 ///
@@ -132,6 +136,7 @@ pub(crate) async fn accept(
 pub(crate) async fn reauthenticate(
     user: &User,
     settings: bool,
+    mcp: bool,
     session: &Session,
     inertia: &Inertia,
 ) -> laravel::Result<Option<HttpResponse>> {
@@ -146,6 +151,7 @@ pub(crate) async fn reauthenticate(
         at: laravel::now().timestamp().as_second(),
         link: false,
         settings,
+        mcp,
     };
 
     send(&issuer, None, Some(asked), false, session, inertia).map(Some)
@@ -175,6 +181,7 @@ pub(crate) async fn link(
         at: laravel::now().timestamp().as_second(),
         link: true,
         settings,
+        mcp: false,
     };
 
     send(&issuer, None, Some(asked), false, session, inertia).map(Some)
@@ -217,7 +224,7 @@ fn send(
         issuer.scopes(),
         &binding,
         asked.is_some(),
-        issuer.google(),
+        issuer.google() && asked.is_some_and(|asked| asked.mcp),
     )?;
     session.put(
         PENDING,
@@ -341,12 +348,13 @@ async fn confirm(
         .filter(|user| pending.reauthentication.is_some_and(|asked| asked.user == user.id));
     let link = pending.reauthentication.is_some_and(|asked| asked.link);
     let settings = pending.reauthentication.is_some_and(|asked| asked.settings);
+    let mcp = pending.reauthentication.is_some_and(|asked| asked.mcp);
     let result = match user {
         Some(mut user) => {
             pending
                 .vereniging
                 .scope(async || {
-                    let (mut issuer, _, token) = answer(callback, pending).await?;
+                    let (mut issuer, tokens, token) = answer(callback, pending).await?;
                     if link {
                         issuer.link(&token, &mut user).await?;
                     } else if issuer.signs_in_as(&token, &user).await? {
@@ -357,6 +365,14 @@ async fn confirm(
                         session.put(REAUTHENTICATED, Reauthenticated { user: user.id, at });
                     } else {
                         return Err(OidcError::Invalid("sub").into());
+                    }
+                    if mcp {
+                        if let Some(refresh_token) = &tokens.refresh_token {
+                            IssuerGrant::keep(&user, refresh_token).await?;
+                        }
+                        issuer
+                            .saw_refresh_token(issuer.google(), tokens.refresh_token.is_some())
+                            .await?;
                     }
                     issuer.confirm(&token).await
                 })
@@ -464,7 +480,7 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
     if let Some(refresh_token) = &tokens.refresh_token {
         IssuerGrant::keep(&user, refresh_token).await?;
     }
-    issuer.saw_refresh_token(tokens.refresh_token.is_some()).await?;
+    issuer.saw_refresh_token(false, tokens.refresh_token.is_some()).await?;
     issuer.confirm(&token).await?;
     let one_factor = !oidc::multi_factor(&token.amr);
     // NOTE: ASVS 5.0 6.1.3 and 6.3.4 (ARCHITECTURE 4.4): the strength the `amr` proved is recorded per

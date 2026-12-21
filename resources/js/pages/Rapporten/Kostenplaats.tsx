@@ -3,22 +3,16 @@
 
 import { Link } from '@inertiajs/react';
 
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { type FacetFilter, narrowed, type TableState } from '@/components/data-table/state';
+
 import { BudgetWarningMark } from '@/components/budget-report';
 import { ExportMenu } from '@/components/export-menu';
 import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subkostenplaatsen-table';
-import { buttonVariants } from '@/components/ui/button';
-import {
-    Card,
-    CardAction,
-    CardContent,
-    CardDescription,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useFormat, useMessages } from '@/lang';
 import { cn } from 'cn';
 
@@ -28,24 +22,38 @@ interface Props {
     /** The begrote saldo in the current version, the realised saldo less it and the warning on the lasten; null without a begroting. */
     budget: { saldo: number; left: number; warning: 'near' | 'over' | null } | null;
     /** Null when the kostenplaats has no subkostenplaatsen; the last row is "Zonder subkostenplaats". */
-    subkostenplaatsen: Subkostenplaats[] | null;
-    /** The subkostenplaats whose lines show, named, or with a null name for the lines without one. */
-    filter: { name: string | null } | null;
-    lines: {
-        /** Null for a line of the XAF the vereniging switched with. */
-        id: number | null;
-        number: string;
-        date: string;
-        description: string;
-        account: string;
-        subkostenplaats: string | null;
-        /** Positive for baten, negative for lasten. */
-        cents: number;
-    }[];
+    split: Subkostenplaats[] | null;
+    /** The subkostenplaatsen the lines filter on, by number. */
+    subkostenplaatsen: { value: string; label: string }[];
+    /** The accounts of the lines, by number. */
+    accounts: { value: string; label: string }[];
+    rows: Line[];
+    table: TableState;
+}
+
+interface Line {
+    /** Null for a line of the XAF the vereniging switched with. */
+    id: number | null;
+    number: string;
+    date: string;
+    description: string;
+    account: string;
+    subkostenplaats: string | null;
+    /** Positive for baten, negative for lasten. */
+    cents: number;
 }
 
 /** One kostenplaats in the boekjaar: its figures, the same per subkostenplaats, and its lines. */
-export default function Kostenplaats({ kostenplaats, totals, budget, subkostenplaatsen, filter, lines }: Props) {
+export default function Kostenplaats({
+    kostenplaats,
+    totals,
+    budget,
+    split,
+    subkostenplaatsen,
+    accounts,
+    rows,
+    table,
+}: Props) {
     const chosen = useBoekjaar();
     const t = useMessages();
     const a = t.subkostenplaatsen;
@@ -53,8 +61,79 @@ export default function Kostenplaats({ kostenplaats, totals, budget, subkostenpl
     const year = chosen.label;
     const title = `${kostenplaats.number} ${kostenplaats.name}`;
     const href = `/rapporten/kostenplaatsen/${kostenplaats.id}`;
-    const filterName = filter && (filter.name ?? a.without);
-    const heading = filterName ? a.lines(filterName) : a.recent;
+    const page = `${href}?boekjaar=${chosen.id}`;
+    const filters: FacetFilter[] = [
+        ...(split
+            ? [
+                  {
+                      name: 'subkostenplaats',
+                      title: a.label,
+                      // The server's value for the lines without a subkostenplaats is 0.
+                      options: [...subkostenplaatsen, { value: '0', label: a.without }],
+                  },
+              ]
+            : []),
+        { name: 'rekening', title: t.newBooking.account, options: accounts },
+    ];
+    const columns: DataTableColumn<Line>[] = [
+        {
+            id: 'datum',
+            accessorKey: 'date',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
+            cell: ({ row }) => date(row.original.date),
+            meta: { className: 'whitespace-nowrap tabular-nums' },
+        },
+        {
+            id: 'omschrijving',
+            accessorKey: 'description',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.description} />,
+            cell: ({ row }) => (
+                <>
+                    {row.original.description}
+                    <div className="text-muted-foreground tabular-nums">
+                        {row.original.id === null ? (
+                            row.original.number
+                        ) : (
+                            <Link
+                                href={`/boekingen/${row.original.id}`}
+                                className="underline-offset-4 hover:underline"
+                                aria-label={t.rekening.openEntry(row.original.number)}
+                            >
+                                {row.original.number}
+                            </Link>
+                        )}
+                    </div>
+                </>
+            ),
+        },
+        {
+            id: 'rekening',
+            accessorKey: 'account',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.newBooking.account} />,
+            cell: ({ row }) => row.original.account,
+            meta: { className: 'hidden md:table-cell' },
+        },
+        ...(split
+            ? [
+                  {
+                      id: 'subkostenplaats',
+                      header: a.label,
+                      enableSorting: false,
+                      cell: ({ row }: { row: { original: Line } }) => row.original.subkostenplaats ?? a.without,
+                      meta: { className: 'hidden lg:table-cell' },
+                  } satisfies DataTableColumn<Line>,
+              ]
+            : []),
+        {
+            id: 'bedrag',
+            accessorKey: 'cents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.amount} className="justify-end" />
+            ),
+            cell: ({ row }) => money(row.original.cents),
+            meta: { className: 'text-right tabular-nums' },
+        },
+    ];
     const figures = [
         { label: t.figures.baten, value: totals.baten },
         { label: t.figures.lasten, value: totals.lasten },
@@ -77,7 +156,7 @@ export default function Kostenplaats({ kostenplaats, totals, budget, subkostenpl
             ]
                 .filter(Boolean)
                 .join(' · ')}
-            action={<ExportMenu href={`${href}?boekjaar=${chosen.id}`} />}
+            action={<ExportMenu href={page} />}
         >
             <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-3', budget && 'sm:grid-cols-2 lg:grid-cols-4')}>
                 {figures.map((figure) => (
@@ -105,7 +184,7 @@ export default function Kostenplaats({ kostenplaats, totals, budget, subkostenpl
                     </Card>
                 )}
             </div>
-            {subkostenplaatsen && (
+            {split && (
                 <Card>
                     <CardHeader>
                         <CardTitle>
@@ -113,77 +192,28 @@ export default function Kostenplaats({ kostenplaats, totals, budget, subkostenpl
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <SubkostenplaatsenTable kostenplaats={title} subkostenplaatsen={subkostenplaatsen} />
+                        <SubkostenplaatsenTable kostenplaats={title} subkostenplaatsen={split} />
                     </CardContent>
                 </Card>
             )}
-            <Card>
-                <CardHeader>
-                    <CardTitle>
-                        <h2>{heading}</h2>
-                    </CardTitle>
-                    {filter && (
-                        <CardAction>
-                            <Link
-                                href={`${href}?boekjaar=${chosen.id}`}
-                                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                            >
-                                {a.allLines}
-                            </Link>
-                        </CardAction>
-                    )}
-                </CardHeader>
-                <CardContent>
-                    {lines.length === 0 ? (
-                        <p className="text-muted-foreground">{t.rapporten.empty}</p>
-                    ) : (
-                        <Table>
-                            <TableCaption className="sr-only">{t.rapporten.caption(heading, year)}</TableCaption>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t.common.date}</TableHead>
-                                    <TableHead>{t.common.description}</TableHead>
-                                    <TableHead className="hidden md:table-cell">{t.newBooking.account}</TableHead>
-                                    {subkostenplaatsen && !filter && (
-                                        <TableHead className="hidden lg:table-cell">{a.label}</TableHead>
-                                    )}
-                                    <TableHead className="text-right">{t.common.amount}</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {lines.map((line, index) => (
-                                    <TableRow key={`${line.id}-${index}`}>
-                                        <TableCell className="tabular-nums">{date(line.date)}</TableCell>
-                                        <TableCell className="whitespace-normal">
-                                            {line.description}
-                                            <div className="text-muted-foreground tabular-nums">
-                                                {line.id === null ? (
-                                                    line.number
-                                                ) : (
-                                                    <Link
-                                                        href={`/boekingen/${line.id}`}
-                                                        className="underline-offset-4 hover:underline"
-                                                        aria-label={t.rekening.openEntry(line.number)}
-                                                    >
-                                                        {line.number}
-                                                    </Link>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="hidden md:table-cell">{line.account}</TableCell>
-                                        {subkostenplaatsen && !filter && (
-                                            <TableCell className="hidden lg:table-cell">
-                                                {line.subkostenplaats ?? a.without}
-                                            </TableCell>
-                                        )}
-                                        <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    )}
-                </CardContent>
-            </Card>
+            <section className="flex flex-col gap-3">
+                <h2 className="text-lg font-semibold">{a.lines}</h2>
+                {table.page.total === 0 && !narrowed(table, filters) ? (
+                    <p className="text-muted-foreground">{t.rapporten.empty}</p>
+                ) : (
+                    <DataTable
+                        href={page}
+                        state={table}
+                        data={rows}
+                        columns={columns}
+                        defaultSort={{ sort: 'datum', dir: 'desc' }}
+                        filters={filters}
+                        search={{ placeholder: t.rekening.search, label: t.rekening.search }}
+                        caption={t.rapporten.caption(a.lines, year)}
+                        count={t.rekening.count}
+                    />
+                )}
+            </section>
         </Page>
     );
 }

@@ -98,10 +98,10 @@ async fn google_takes_no_address(app: Application) -> laravel::Result<()> {
 }
 
 // NOTE: Google, "OpenID Connect", "Authentication URI parameters" and "Refresh tokens": a refresh
-// token only for `access_type=offline` and only at the first code exchange, so every sign-in asks
-// consent (#1348).
+// token only for `access_type=offline` and only at the first code exchange. Only an MCP grant needs
+// one, so an ordinary sign-in shows no consent screen (#1357).
 #[laravel::test]
-async fn google_is_asked_for_a_refresh_token(app: Application) -> laravel::Result<()> {
+async fn an_ordinary_google_sign_in_asks_no_refresh_token(app: Application) -> laravel::Result<()> {
     let _http = fake().with(
         "accounts.google.com/.well-known/openid-configuration",
         document(GOOGLE, &["openid", "email", "profile"]),
@@ -116,9 +116,63 @@ async fn google_is_asked_for_a_refresh_token(app: Application) -> laravel::Resul
     let location = url::Url::parse(start.header("location").expect("a redirect")).expect("a URL");
     assert!(location.as_str().starts_with(&format!("{GOOGLE}/authorize?")));
     let query: HashMap<_, _> = location.query_pairs().into_owned().collect();
-    assert_eq!(query["access_type"], "offline");
-    assert_eq!(query["prompt"], "consent");
+    assert!(!query.contains_key("access_type"));
+    assert!(!query.contains_key("prompt"));
     assert_eq!(query["scope"], "openid email profile");
+
+    Ok(())
+}
+
+/// Signs a member in through the fake issuer, then makes the vereniging's issuer Google; returns the
+/// member's session.
+async fn google_member(app: &Application) -> laravel::Result<TestResponse> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(app, "A").await?;
+    connect(app, a, &pen).await;
+    let session = join(app, &idp, a, "1234", "lid@example.test").await;
+    session.assert_redirect_to("/home");
+    a.scope(async || {
+        let mut issuer = Issuer::of(a).await?.expect("the issuer");
+        update!(issuer {
+            kind: IssuerKind::Generic,
+            issuer: GOOGLE.to_owned(),
+            authorization_endpoint: format!("{GOOGLE}/authorize"),
+        })
+        .await
+        .map(drop)
+    })
+    .await?;
+
+    Ok(session)
+}
+
+/// Asks a re-authentication with `body` and returns the query of the request sent to Google.
+async fn reauthentication(app: &Application, session: &TestResponse, body: Value) -> HashMap<String, String> {
+    let start = app
+        .post("/account/passkeys/issuer")
+        .with_cookies_from(session)
+        .json(body)
+        .await;
+    let location = url::Url::parse(start.header("location").expect("a redirect")).expect("a URL");
+    assert!(location.as_str().starts_with(&format!("{GOOGLE}/authorize?")));
+    location.query_pairs().into_owned().collect()
+}
+
+// NOTE: Google, "OpenID Connect", "Refresh tokens", and OIDC Core 1.0 section 3.1.2.1: the fresh
+// sign-in an MCP consent asks gets the refresh token that keeps the grant past the session (#1357).
+#[laravel::test]
+async fn google_is_asked_for_a_refresh_token_only_for_an_mcp_consent(app: Application) -> laravel::Result<()> {
+    let session = google_member(&app).await?;
+
+    let mcp = reauthentication(&app, &session, json!({ "back": "toestemming" })).await;
+    assert_eq!(mcp["access_type"], "offline");
+    assert_eq!(mcp["prompt"], "login consent");
+    assert_eq!(mcp["max_age"], "0");
+
+    let other = reauthentication(&app, &session, json!({ "back": "profiel" })).await;
+    assert!(!other.contains_key("access_type"));
+    assert_eq!(other["prompt"], "login");
 
     Ok(())
 }

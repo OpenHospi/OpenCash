@@ -32,6 +32,8 @@
     "rubriek": "Rubriek",
     "omzet": "Omzet",
     "btwAmount": "Btw",
+    "aangifteOmzet": "Omzet in de aangifte",
+    "aangifteBtw": "Btw in de aangifte",
     "btwId": "Btw-id",
     "totalBtw": "Te betalen of terug te vragen",
     "previous": "Vorig jaar",

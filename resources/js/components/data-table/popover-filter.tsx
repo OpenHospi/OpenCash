@@ -6,9 +6,11 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
-import { useMessages } from '@/lang';
+import { useFormat, useMessages } from '@/lang';
 
 interface Props {
     title: string;
@@ -71,5 +73,49 @@ export function DataTablePopoverFilter({ title, value, children, onApply, onClea
                 </form>
             </PopoverContent>
         </Popover>
+    );
+}
+
+/** A date range: the first and the last day it keeps, each optional. */
+export interface DateRange {
+    van: string | null;
+    tot: string | null;
+}
+
+/** A filter of a data table on a date range, with both days in its popover. */
+export function DataTableDateFilter({
+    title,
+    range,
+    onChange,
+}: {
+    title: string;
+    range: DateRange;
+    onChange: (range: DateRange) => void;
+}) {
+    const t = useMessages();
+    const { date } = useFormat();
+    const [van, setVan] = useState(range.van ?? '');
+    const [tot, setTot] = useState(range.tot ?? '');
+    const value =
+        range.van || range.tot
+            ? [range.van && date(range.van), range.tot && date(range.tot)].map((day) => day || '…').join(' – ')
+            : null;
+
+    return (
+        <DataTablePopoverFilter
+            title={title}
+            value={value}
+            onApply={() => onChange({ van: van || null, tot: tot || null })}
+            onClear={() => onChange({ van: null, tot: null })}
+        >
+            <Field>
+                <FieldLabel htmlFor="van">{t.table.from}</FieldLabel>
+                <Input id="van" type="date" value={van} onChange={(event) => setVan(event.target.value)} />
+            </Field>
+            <Field>
+                <FieldLabel htmlFor="tot">{t.table.to}</FieldLabel>
+                <Input id="tot" type="date" value={tot} onChange={(event) => setTot(event.target.value)} />
+            </Field>
+        </DataTablePopoverFilter>
     );
 }

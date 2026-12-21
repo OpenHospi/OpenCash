@@ -21,9 +21,9 @@ mod kostenplaatsen;
 mod saldi;
 mod statements;
 
-pub use account_lines::{AccountLine, Selection, account_lines, opening};
+pub use account_lines::{AccountLine, Opening, account_lines, opening};
 pub use btw::{BtwFigure, BtwLine, btw_figures, btw_lines, btw_tijdvakken};
-pub use kostenplaatsen::{KostenplaatsLine, KostenplaatsSaldo, Lines, kostenplaats_lines, kostenplaats_saldi};
+pub use kostenplaatsen::{KostenplaatsLine, KostenplaatsSaldo, kostenplaats_lines, kostenplaats_saldi};
 pub use saldi::{AccountSaldo, OpeningSaldo, beginbalans, earlier_result, opening_saldi, result_account, saldi};
 pub(crate) use saldi::{SaldoRow, decrypted};
 pub use statements::{

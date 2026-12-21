@@ -225,9 +225,10 @@ test('a kostenplaats in the report opens to its subkostenplaatsen', async ({ pag
     await page.getByRole('button', { name: 'Subkostenplaatsen van Activiteitencommissie' }).click();
     await expect(page.getByRole('link', { name: 'Zonder subkostenplaats' })).toBeVisible();
     await gala.click();
-    await expect(page).toHaveURL(/kostenplaatsen\/3\?subkostenplaats=Gala$/);
+    await expect(page).toHaveURL(/kostenplaatsen\/3\?subkostenplaats(\[\]|%5B%5D)=3$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('310 Activiteitencommissie');
-    await expect(page.getByRole('heading', { name: 'Regels van Gala' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Subkostenplaats/ })).toContainText('310.01 Gala');
+    await expect(page.getByText('2 regels', { exact: true })).toBeVisible();
 });
 
 test('the subkostenplaats of a line follows its kostenplaats and leaves out inactive ones', async ({ page }) => {
@@ -512,7 +513,8 @@ test('the btw report reads like the aangifte and opens the lines behind a figure
     }
     await expect(page.getByRole('row', { name: /^1c / })).toContainText('0');
     await expect(page.getByText('OpenCash toont alleen de cijfers en dient niets in.')).toBeVisible();
-    await page.getByRole('link', { name: '€ 124,50, Regels van rubriek 5b openen' }).click();
+    // The aangifte takes the voorbelasting in whole euros, rounded up in the vereniging's favour.
+    await page.getByRole('link', { name: /^€ 125 exact € 124,50 ?, Regels van rubriek 5b openen$/ }).click();
     await expect(page.getByRole('heading', { name: 'Regels van rubriek 5b' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Regels van rubriek 5b' }).getByRole('row')).toHaveCount(4);
     await page.goto('/_fixtures/rapporten/btw?tijdvak=2026-10-01');

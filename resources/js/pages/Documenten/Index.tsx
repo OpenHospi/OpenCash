@@ -21,7 +21,7 @@ import { FormDialog } from '@/components/form-dialog';
 import { useBoekjaar } from '@/components/boekjaar-menu';
 import { DataTableColumnHeader } from '@/components/data-table/column-header';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
-import { DataTablePopoverFilter } from '@/components/data-table/popover-filter';
+import { DataTableDateFilter, DataTablePopoverFilter } from '@/components/data-table/popover-filter';
 import { type FacetFilter, type TableState, tableHref } from '@/components/data-table/state';
 import { DocumentPreview } from '@/components/document-preview';
 import { Page } from '@/components/page';
@@ -256,8 +256,6 @@ function Archive({
     const d = t.documenten;
     const { date, money } = useFormat();
     const boekjaar = useBoekjaar().id;
-    const [van, setVan] = useState(range.van ?? '');
-    const [tot, setTot] = useState(range.tot ?? '');
     const [bedrag, setBedrag] = useState<number | null>(range.bedrag);
     const filters: FacetFilter[] = [
         {
@@ -284,10 +282,6 @@ function Archive({
     };
     const go = (next: Range) =>
         router.get(tableHref(at(next), table, filters, SORT, {}), {}, { preserveScroll: true, replace: true });
-    const dates =
-        range.van || range.tot
-            ? [range.van && date(range.van), range.tot && date(range.tot)].map((day) => day || '…').join(' – ')
-            : null;
     const columns: DataTableColumn<Archived>[] = [
         {
             id: 'naam',
@@ -414,21 +408,11 @@ function Archive({
             controlsActive={Object.values(range).some((value) => value !== null)}
             controls={
                 <>
-                    <DataTablePopoverFilter
+                    <DataTableDateFilter
                         title={t.common.date}
-                        value={dates}
-                        onApply={() => go({ ...range, van: van || null, tot: tot || null })}
-                        onClear={() => go({ ...range, van: null, tot: null })}
-                    >
-                        <Field>
-                            <FieldLabel htmlFor="van">{d.from}</FieldLabel>
-                            <Input id="van" type="date" value={van} onChange={(event) => setVan(event.target.value)} />
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="tot">{d.to}</FieldLabel>
-                            <Input id="tot" type="date" value={tot} onChange={(event) => setTot(event.target.value)} />
-                        </Field>
-                    </DataTablePopoverFilter>
+                        range={range}
+                        onChange={(dates) => go({ ...range, ...dates })}
+                    />
                     <DataTablePopoverFilter
                         title={d.amount}
                         value={range.bedrag === null ? null : money(range.bedrag)}

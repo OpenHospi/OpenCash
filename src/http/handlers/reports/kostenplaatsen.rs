@@ -10,16 +10,19 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use opencash_money::Cents;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::account_name;
 use super::export::{Cell, Format, Section, Table};
+use crate::http::table::{self, Dir, Facet, TableQuery};
 use crate::models::Locale;
-use crate::models::report::{self, Descriptions, Lines};
+use crate::models::report::{self, Descriptions};
 use crate::models::{
-    Begroting, BegrotingId, Boekjaar, BoekjaarId, BudgetWarning, BudgetWarnings, Kostenplaats, KostenplaatsId,
-    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, booked_reserves,
+    AccountId, Begroting, BegrotingId, Boekjaar, BoekjaarId, BudgetWarning, BudgetWarnings, JournalEntryId,
+    Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, booked_reserves,
 };
 use crate::models::{Boekjaren, Kostenplaatsgroep};
 
@@ -437,20 +440,49 @@ fn label(start: i32, name: Option<&String>) -> String {
 /// The `versie` that shows every version of the begroting side by side.
 const COMPARE: &str = "vergelijken";
 
-/// Picks the boekjaar and the lines the page lists: one subkostenplaats's, or `zonder` for those
-/// without one.
+/// Picks the boekjaar, the file to export to, and how the lines sort and narrow: the facets
+/// subkostenplaats (0 for none) and rekening.
 #[laravel::query]
 pub struct ShowQuery {
-    boekjaar: Option<BoekjaarId>,
+    pub boekjaar: Option<BoekjaarId>,
+    pub formaat: Option<Format>,
+    #[default]
+    pub sort: LineSort,
+    #[default]
+    pub subkostenplaats: Vec<SubkostenplaatsId>,
+    #[default]
+    pub rekening: Vec<AccountId>,
+}
+
+/// The columns the lines of a kostenplaats sort on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum LineSort {
+    #[default]
+    Datum,
+    Omschrijving,
+    Rekening,
+    Bedrag,
+}
+
+/// A line of the kostenplaats page; baten positive.
+#[derive(Serialize)]
+struct LineRow {
+    id: Option<JournalEntryId>,
+    number: String,
+    date: Date,
+    description: String,
+    account: String,
     subkostenplaats: Option<String>,
-    formaat: Option<Format>,
+    cents: Cents,
 }
 
 /// Shows one kostenplaats in the boekjaar: its baten, lasten and saldo, the same per
-/// subkostenplaats with "Zonder subkostenplaats", and its lines.
+/// subkostenplaats with "Zonder subkostenplaats", and its lines as a data table.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<KostenplaatsId>,
+    Query(table): Query<TableQuery>,
     Query(query): Query<ShowQuery>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -474,14 +506,6 @@ pub async fn show(
     let labelled = |sub: SubkostenplaatsId| {
         let found = subs.iter().find(|found| found.id == sub)?;
         Some(format!("{} {}", found.code(&place), sub_names.get(&sub)?))
-    };
-    let (lines, filter) = match query.subkostenplaats.as_deref() {
-        None => (Lines::All, None),
-        Some("zonder") => (Lines::Without, Some(json!({ "name": null }))),
-        Some(asked) => {
-            let sub = asked.parse::<SubkostenplaatsId>().ok().or_abort(404)?;
-            (Lines::Of(sub), Some(json!({ "name": labelled(sub).or_abort(404)? })))
-        }
     };
     let totals = report::kostenplaats_saldi(boekjaar)
         .await?
@@ -532,9 +556,11 @@ pub async fn show(
         table.rows.push(sum);
         return Ok(table.download(format)?.into_response());
     }
-    let href = |filter: &str| {
+    // The facet's value for the lines without a subkostenplaats; no subkostenplaats has id 0.
+    let zonder = SubkostenplaatsId::from(0);
+    let href = |sub: SubkostenplaatsId| {
         format!(
-            "/rapporten/kostenplaatsen/{id}?boekjaar={}&subkostenplaats={filter}",
+            "/rapporten/kostenplaatsen/{id}?boekjaar={}&subkostenplaats[]={sub}",
             boekjaar.id
         )
     };
@@ -549,28 +575,91 @@ pub async fn show(
                 "baten": found.map_or(Cents::ZERO, |row| row.baten),
                 "lasten": found.map_or(Cents::ZERO, |row| row.lasten),
                 "saldo": found.map_or(Cents::ZERO, |row| row.saldo),
-                "href": sub.map_or_else(|| href("zonder"), |sub| href(&sub.id.to_string())),
+                "href": href(sub.map_or(zonder, |sub| sub.id)),
             })
         };
         subs.iter().map(Some).chain([None]).map(row).collect()
     });
-    let rows = report::kostenplaats_lines(boekjaar, id, lines).await?;
-    let descriptions = Descriptions::of(vereniging, rows.iter().map(|line| &line.source)).await?;
+    let lines = report::kostenplaats_lines(boekjaar, id).await?;
+    let descriptions = Descriptions::of(vereniging, lines.iter().map(|line| &line.source)).await?;
     let locale = Locale::of(&request);
-    let lines = rows
+    let mut accounts: Vec<(AccountId, String)> = Vec::new();
+    for line in &lines {
+        if !accounts.iter().any(|(id, _)| *id == line.account_id) {
+            let label = format!(
+                "{} {}",
+                line.account_number,
+                account_name(locale, &line.account_name, &line.account_name_en)
+            );
+            accounts.push((line.account_id, label));
+        }
+    }
+    accounts.sort_by(|a, b| a.1.cmp(&b.1));
+    let mut rekening = Facet::new(query.rekening, accounts.iter().map(|(id, _)| *id).collect());
+    let mut options: Vec<SubkostenplaatsId> = subs.iter().map(|sub| sub.id).collect();
+    options.push(zonder);
+    let mut subkostenplaats = Facet::new(query.subkostenplaats, options);
+    let wanted = table.search().map(str::to_lowercase);
+    let mut rows = Vec::new();
+    for line in &lines {
+        let description = descriptions.get(&line.source)?;
+        let number = line.source.label(Some(boekjaar));
+        if wanted
+            .as_deref()
+            .is_some_and(|wanted| !description.to_lowercase().contains(wanted) && !number.contains(wanted))
+        {
+            continue;
+        }
+        let sub = [line.subkostenplaats_id.unwrap_or(zonder)];
+        let account = [line.account_id];
+        let keeps = [subkostenplaats.keeps(&sub), rekening.keeps(&account)];
+        if table::others(&keeps, 0) {
+            subkostenplaats.count(&sub);
+        }
+        if table::others(&keeps, 1) {
+            rekening.count(&account);
+        }
+        if keeps.iter().all(|keeps| *keeps) {
+            rows.push(LineRow {
+                id: line.source.entry(),
+                number,
+                date: line.booked_on,
+                description: description.to_owned(),
+                account: accounts
+                    .iter()
+                    .find(|(id, _)| *id == line.account_id)
+                    .map(|(_, label)| label.clone())
+                    .unwrap_or_default(),
+                subkostenplaats: line.subkostenplaats_id.and_then(labelled),
+                cents: line.cents,
+            });
+        }
+    }
+    let sorted = table.sorted(query.sort, Dir::Desc);
+    match sorted.column {
+        // The lines come newest first.
+        LineSort::Datum => {
+            if sorted.dir == Dir::Asc {
+                rows.reverse();
+            }
+        }
+        LineSort::Omschrijving => sorted.sort_by(&mut rows, |row| table::natural(&row.description)),
+        LineSort::Rekening => sorted.sort_by(&mut rows, |row| table::natural(&row.account)),
+        LineSort::Bedrag => sorted.sort_by(&mut rows, |row| row.cents),
+    }
+    let mut facets = serde_json::Map::from_iter([("rekening".to_owned(), rekening.json())]);
+    if !subs.is_empty() {
+        facets.insert("subkostenplaats".to_owned(), subkostenplaats.json());
+    }
+    let (rows, state) = table.page(rows, &sorted, facets)?;
+    let accounts: Vec<Value> = accounts
+        .into_iter()
+        .map(|(id, label)| json!({ "value": id.to_string(), "label": label }))
+        .collect();
+    let subkostenplaatsen: Vec<Value> = subs
         .iter()
-        .map(|line| {
-            Ok(json!({
-                "id": line.source.entry(),
-                "number": line.source.label(Some(boekjaar)),
-                "date": line.booked_on,
-                "description": descriptions.get(&line.source)?,
-                "account": format!("{} {}", line.account_number, account_name(locale, &line.account_name, &line.account_name_en)),
-                "subkostenplaats": line.subkostenplaats_id.and_then(labelled),
-                "cents": line.cents,
-            }))
-        })
-        .collect::<laravel::Result<Vec<_>>>()?;
+        .filter_map(|sub| Some(json!({ "value": sub.id.to_string(), "label": labelled(sub.id)? })))
+        .collect();
     Ok(inertia::render(
         "Rapporten/Kostenplaats",
         props! {
@@ -587,9 +676,11 @@ pub async fn show(
                 "saldo": totals.as_ref().map_or(Cents::ZERO, |totals| totals.saldo),
             }),
             budget,
-            subkostenplaatsen => split,
-            filter,
-            lines,
+            split,
+            subkostenplaatsen,
+            accounts,
+            rows,
+            table => state,
         },
     )
     .into_response())

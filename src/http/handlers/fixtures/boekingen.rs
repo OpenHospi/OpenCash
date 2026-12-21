@@ -12,8 +12,9 @@ use super::{
     subkostenplaats_ids, total, writes,
 };
 use crate::http::handlers::journal_entries::{Correctie, Sort};
+use crate::http::handlers::reports::grootboek::LineSort;
 use crate::http::table::{self, Dir, Facet, TableQuery};
-use crate::models::BookingKind;
+use crate::models::{BookingKind, KostenplaatsId};
 
 /// The sort and the facets of the list, as the real list reads them.
 #[laravel::query]
@@ -627,19 +628,27 @@ type Line = (
     bool,
 );
 
-/// Chooses the account (`?nummer=1100`) and whether corrected pairs hide (`?verberg=1`).
+/// Chooses the account (`?nummer=1100`), and filters and pages its lines as the real page does.
 #[laravel::query]
-pub struct AccountQuery {
+pub struct FixtureAccountQuery {
     #[default]
     nummer: String,
     #[default]
-    verberg: u8,
+    kostenplaats: Vec<KostenplaatsId>,
+    #[default]
+    correctie: Vec<Correctie>,
 }
 
-/// Shows the lines of one account in the boekjaar with a running balance, from its beginsaldo to
-/// its eindsaldo; the server computes every balance.
-pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let hide_corrected = query.verberg == 1;
+/// Shows the lines of one account in the boekjaar with a running balance, filtered, searched and
+/// A line of the account fixture: date, entry, description, kostenplaats, cents and corrected.
+type AccountLine<'a> = (String, String, String, Option<&'a str>, i64, bool);
+
+/// paged as the real page does; the Bank has 60 contributie lines more, so it pages.
+pub async fn account(
+    Query(query): Query<FixtureAccountQuery>,
+    Query(table): Query<TableQuery>,
+    Query(variant): Query<Variant>,
+) -> laravel::Result<Page> {
     let (account, begin, rows): (Value, i64, Vec<Line>) = match query.nummer.as_str() {
         "4300" => (
             json!({ "id": 4300, "number": "4300", "name": "Drukwerk", "kind": "lasten" }),
@@ -708,32 +717,124 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
             ],
         ),
     };
-    let mut saldo = begin;
-    let lines: Vec<Value> = rows
+    let mut rows: Vec<AccountLine<'_>> = rows
         .into_iter()
-        .filter(|row| !hide_corrected || !row.5)
-        .map(
-            |(date, number, description, kostenplaats, cents, corrected)| -> laravel::Result<Value> {
-                saldo = total([saldo, cents])?;
-                Ok(json!({
-                    "id": number[5..].parse::<u32>().ok(), "number": number, "date": date, "description": description,
-                    "kostenplaats": kostenplaats.map(numbered), "debit": cents.max(0), "credit": (-cents).max(0),
-                    "saldo": saldo, "corrected": corrected,
-                }))
-            },
-        )
-        .collect::<laravel::Result<_>>()?;
+        .map(|(date, entry, description, place, cents, corrected)| {
+            (
+                date.to_owned(),
+                entry.to_owned(),
+                description.to_owned(),
+                place,
+                cents,
+                corrected,
+            )
+        })
+        .collect();
+    if account["number"] == "1100" {
+        for n in 1..=60_u32 {
+            let day = 4 + n / 3;
+            rows.push((
+                format!("2026-{:02}-{:02}", 10 + day / 31, 1 + day % 31),
+                format!("2026-{:04}", 25 + n),
+                format!("Contributie lid {n:03}"),
+                None,
+                4_500,
+                false,
+            ));
+        }
+    }
+    let number = |name: &str| {
+        KOSTENPLAATSEN
+            .iter()
+            .find(|place| place.1 == name)
+            .and_then(|place| place.0.parse::<i64>().ok())
+            .map_or(KostenplaatsId::from(0), KostenplaatsId::from)
+    };
+    let mut options: Vec<KostenplaatsId> = KOSTENPLAATSEN
+        .iter()
+        .filter_map(|place| place.0.parse::<i64>().ok())
+        .map(KostenplaatsId::from)
+        .collect();
+    options.push(KostenplaatsId::from(0));
+    let mut kostenplaats = Facet::new(query.kostenplaats, options);
+    let mut correctie = Facet::of(query.correctie);
+    let wanted = table.search().map(str::to_lowercase);
+    let (mut saldo, mut kept, mut lines) = (begin, 0_usize, Vec::new());
+    for (date, entry, description, place, cents, corrected) in rows {
+        let places = [place.map_or(KostenplaatsId::from(0), number)];
+        let state = [if corrected { Correctie::Ja } else { Correctie::Nee }];
+        let keeps = [kostenplaats.keeps(&places), correctie.keeps(&state)];
+        if table::others(&keeps, 0) {
+            kostenplaats.count(&places);
+        }
+        if table::others(&keeps, 1) {
+            correctie.count(&state);
+        }
+        if !keeps.iter().all(|keeps| *keeps) {
+            continue;
+        }
+        saldo = total([saldo, cents])?;
+        kept += 1;
+        if wanted
+            .as_deref()
+            .is_some_and(|wanted| !description.to_lowercase().contains(wanted) && !entry.contains(wanted))
+        {
+            continue;
+        }
+        lines.push((
+            kept - 1,
+            cents,
+            json!({
+                "id": entry[5..].parse::<u32>().ok(), "number": entry, "date": date, "description": description,
+                "kostenplaats": place.map(numbered), "debit": cents.max(0), "credit": (-cents).max(0),
+                "saldo": saldo, "corrected": corrected,
+            }),
+        ));
+    }
+    let sorted = table.sorted(LineSort::Datum, Dir::Asc);
+    if sorted.dir == Dir::Desc {
+        lines.reverse();
+    }
+    let facets = serde_json::Map::from_iter([
+        ("kostenplaats".to_owned(), kostenplaats.json()),
+        ("correctie".to_owned(), correctie.json()),
+    ]);
+    let (lines, state) = table.page(lines, &sorted, facets)?;
+    let earliest = lines.iter().min_by_key(|line| line.0);
+    let latest = lines.iter().max_by_key(|line| line.0);
+    let first = earliest.is_none_or(|line| line.0 == 0);
+    let last = latest.is_none_or(|line| line.0 + 1 == kept);
+    let before = earliest.map_or(Ok(begin), |line| {
+        total([line.2["saldo"].as_i64().unwrap_or_default(), -line.1])
+    })?;
+    let edge = |line: Option<&(usize, i64, Value)>, fallback: &str| {
+        line.map_or_else(|| json!(fallback), |line| line.2["date"].clone())
+    };
+    let begin = json!({
+        "date": if first { json!("2026-09-01") } else { edge(earliest, "2026-09-01") },
+        "saldo": before, "first": first,
+    });
+    let end = json!({
+        "date": if last { json!("2027-08-31") } else { edge(latest, "2027-08-31") },
+        "saldo": latest.map_or(saldo, |line| line.2["saldo"].as_i64().unwrap_or_default()),
+        "last": last,
+    });
+    let rows: Vec<Value> = lines.into_iter().map(|line| line.2).collect();
+    let options: Vec<Value> = KOSTENPLAATSEN
+        .iter()
+        .map(|&(number, name)| json!({ "value": number.trim_start_matches('0'), "number": number, "name": name }))
+        .collect();
     Ok(inertia::render(
         "Rapporten/Rekening",
         props! {
             shell => shell(&variant),
             account,
-            begin => json!({ "date": "2026-09-01", "saldo": begin }),
-            end => json!({ "date": "2026-10-03", "saldo": saldo }),
-            lines,
-            periods => ["2026-09", "2026-10"],
-            kostenplaatsen => kostenplaatsen(),
-            filters => json!({ "period": null, "kostenplaats": null, "hideCorrected": hide_corrected }),
+            begin,
+            end,
+            rows,
+            table => state,
+            range => json!({ "van": null, "tot": null }),
+            kostenplaatsen => options,
         },
     ))
 }

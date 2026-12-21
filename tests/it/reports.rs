@@ -509,8 +509,11 @@ async fn an_account_page_runs_from_its_beginsaldo_to_its_eindsaldo(app: Applicat
         .assert_inertia()
         .component("Rapporten/Rekening")
         .equals("account.kind", "bezitting");
-    assert_eq!(prop(&first, "begin"), json!({ "date": "2026-09-01", "saldo": 0 }));
-    let lines = prop(&first, "lines");
+    assert_eq!(
+        prop(&first, "begin"),
+        json!({ "date": "2026-09-01", "saldo": 0, "first": true })
+    );
+    let lines = prop(&first, "rows");
     assert_eq!(
         pairs(&lines, "saldo"),
         owned(&[
@@ -526,7 +529,10 @@ async fn an_account_page_runs_from_its_beginsaldo_to_its_eindsaldo(app: Applicat
         (lines[2]["debit"].as_i64(), lines[2]["credit"].as_i64()),
         (Some(0), Some(12_000))
     );
-    assert_eq!(prop(&first, "end"), json!({ "date": "2027-08-31", "saldo": 75_000 }));
+    assert_eq!(
+        prop(&first, "end"),
+        json!({ "date": "2027-08-31", "saldo": 75_000, "last": true })
+    );
 
     let second = get(
         &app,
@@ -563,13 +569,12 @@ async fn the_kostenplaats_page_splits_its_figures_per_subkostenplaats(app: Appli
     let page = get(&app, &base, a, &pen).await;
     page.assert_inertia()
         .component("Rapporten/Kostenplaats")
-        .equals("kostenplaats.number", "210")
-        .equals("filter", Value::Null);
+        .equals("kostenplaats.number", "210");
     assert_eq!(
         prop(&page, "totals"),
         json!({ "baten": 0, "lasten": 15_000, "saldo": -15_000 })
     );
-    let split = prop(&page, "subkostenplaatsen");
+    let split = prop(&page, "split");
     assert_eq!(
         split
             .as_array()
@@ -583,21 +588,35 @@ async fn the_kostenplaats_page_splits_its_figures_per_subkostenplaats(app: Appli
             (Value::Null, Some(3_000), Some(-3_000)),
         ]
     );
-    assert_eq!(prop(&page, "lines").as_array().map(Vec::len), Some(2));
-
-    let november = get(&app, &format!("{base}&subkostenplaats={}", books.november), a, &pen).await;
-    assert_eq!(prop(&november, "filter"), json!({ "name": "210.01 Borrel november" }));
+    assert_eq!(prop(&page, "rows").as_array().map(Vec::len), Some(2));
+    assert_eq!(split[0]["href"], format!("{base}&subkostenplaats[]={}", books.november));
+    let counts = &prop(&page, "table")["facets"]["subkostenplaats"]["counts"];
     assert_eq!(
-        pairs(&prop(&november, "lines"), "cents"),
+        (
+            &counts[books.november.to_string()],
+            &counts[books.december.to_string()],
+            &counts["0"]
+        ),
+        (&json!(1), &json!(0), &json!(1))
+    );
+    assert_eq!(prop(&page, "accounts")[0]["label"], "4010 Eten en drinken");
+
+    let november = get(&app, &format!("{base}&subkostenplaats[]={}", books.november), a, &pen).await;
+    assert_eq!(
+        pairs(&prop(&november, "rows"), "cents"),
         owned(&[("2026-0003", -12_000)])
     );
-    let december = get(&app, &format!("{base}&subkostenplaats={}", books.december), a, &pen).await;
-    assert_eq!(prop(&december, "lines"), json!([]));
-    let without = get(&app, &format!("{base}&subkostenplaats=zonder"), a, &pen).await;
-    assert_eq!(
-        pairs(&prop(&without, "lines"), "cents"),
-        owned(&[("2026-0004", -3_000)])
-    );
+    assert_eq!(prop(&november, "rows")[0]["subkostenplaats"], "210.01 Borrel november");
+    let december = get(&app, &format!("{base}&subkostenplaats[]={}", books.december), a, &pen).await;
+    assert_eq!(prop(&december, "rows"), json!([]));
+    let without = get(&app, &format!("{base}&subkostenplaats[]=0"), a, &pen).await;
+    assert_eq!(pairs(&prop(&without, "rows"), "cents"), owned(&[("2026-0004", -3_000)]));
+    let cheapest = get(&app, &format!("{base}&sort=bedrag&dir=desc"), a, &pen).await;
+    assert_eq!(prop(&cheapest, "rows")[0]["cents"], -3_000);
+    let oldest = get(&app, &format!("{base}&dir=asc"), a, &pen).await;
+    assert_eq!(prop(&oldest, "rows")[0]["number"], "2026-0003");
+    let searched = get(&app, &format!("{base}&zoek=2026-0004"), a, &pen).await;
+    assert_eq!(prop(&searched, "rows").as_array().map(Vec::len), Some(1));
 
     let list = get(
         &app,
@@ -850,7 +869,7 @@ async fn the_account_of_the_result_opens_with_the_earlier_result(app: Applicatio
 // NOTE: the approved fixture of the account page: a month, one kostenplaats, and corrected
 // entries hidden; the saldi follow the selection.
 #[laravel::test]
-async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entries(
+async fn the_account_page_narrows_to_dates_a_kostenplaats_and_uncorrected_entries_and_searches(
     app: Application,
 ) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
@@ -874,21 +893,16 @@ async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entr
     let base = format!("/rapporten/grootboek/{bank}?boekjaar={}", books.first);
 
     let page = get(&app, &base, a, &pen).await;
-    let periods = prop(&page, "periods");
-    assert_eq!(periods.as_array().map(Vec::len), Some(12));
-    assert_eq!(periods[0], "2026-09");
-    assert_eq!(
-        prop(&page, "filters"),
-        json!({ "period": null, "kostenplaats": null, "hideCorrected": false })
-    );
+    assert_eq!(prop(&page, "range"), json!({ "van": null, "tot": null }));
+    assert_eq!(prop(&page, "table")["facets"]["correctie"]["counts"]["ja"], 2);
 
-    let october = get(&app, &format!("{base}&periode=2026-10"), a, &pen).await;
+    let october = get(&app, &format!("{base}&van=2026-10-01&tot=2026-10-31"), a, &pen).await;
     assert_eq!(
         prop(&october, "begin"),
-        json!({ "date": "2026-10-01", "saldo": 100_000 })
+        json!({ "date": "2026-10-01", "saldo": 100_000, "first": true })
     );
     assert_eq!(
-        pairs(&prop(&october, "lines"), "saldo"),
+        pairs(&prop(&october, "rows"), "saldo"),
         owned(&[
             ("2026-0002", 150_000),
             ("2026-0003", 138_000),
@@ -897,18 +911,47 @@ async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entr
             ("2026-0008", 135_000),
         ])
     );
-    assert_eq!(prop(&october, "end"), json!({ "date": "2026-10-31", "saldo": 135_000 }));
-
-    let uncorrected = get(&app, &format!("{base}&periode=2026-10&verberg=true"), a, &pen).await;
     assert_eq!(
-        pairs(&prop(&uncorrected, "lines"), "saldo"),
+        prop(&october, "end"),
+        json!({ "date": "2026-10-31", "saldo": 135_000, "last": true })
+    );
+    let newest = get(&app, &format!("{base}&van=2026-10-01&tot=2026-10-31&dir=desc"), a, &pen).await;
+    assert_eq!(prop(&newest, "rows")[0]["number"], "2026-0008");
+    assert_eq!(prop(&newest, "begin")["saldo"], 100_000);
+
+    // A search hides lines but keeps each saldo, and the page starts after the hidden ones.
+    let borrel_line = get(
+        &app,
+        &format!("{base}&van=2026-10-01&tot=2026-10-31&zoek=borrel"),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(
+        pairs(&prop(&borrel_line, "rows"), "saldo"),
+        owned(&[("2026-0003", 138_000)])
+    );
+    assert_eq!(
+        prop(&borrel_line, "begin"),
+        json!({ "date": "2026-10-10", "saldo": 150_000, "first": false })
+    );
+
+    let uncorrected = get(
+        &app,
+        &format!("{base}&van=2026-10-01&tot=2026-10-31&correctie[]=nee"),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(
+        pairs(&prop(&uncorrected, "rows"), "saldo"),
         owned(&[("2026-0002", 150_000), ("2026-0003", 138_000), ("2026-0004", 135_000)])
     );
 
     let borrel = get(
         &app,
         &format!(
-            "/rapporten/grootboek/{food}?boekjaar={}&kostenplaats={}",
+            "/rapporten/grootboek/{food}?boekjaar={}&kostenplaats[]={}",
             books.first, books.borrel
         ),
         a,
@@ -916,7 +959,7 @@ async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entr
     )
     .await;
     assert_eq!(
-        pairs(&prop(&borrel, "lines"), "saldo"),
+        pairs(&prop(&borrel, "rows"), "saldo"),
         owned(&[
             ("2026-0003", 12_000),
             ("2026-0004", 15_000),
@@ -925,14 +968,13 @@ async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entr
         ])
     );
 
-    get(&app, &format!("{base}&periode=2027-09"), a, &pen)
-        .await
-        .assert_not_found();
+    // A range outside the boekjaar keeps no line; another vereniging's kostenplaats keeps none.
+    let later = get(&app, &format!("{base}&van=2027-09-01"), a, &pen).await;
+    assert_eq!(prop(&later, "rows"), json!([]));
     let (b, _) = vereniging(&app, "B").await?;
     let foreign = b.scope(async || Kostenplaats::seed(b, 220, "Bar").await).await?.id;
-    get(&app, &format!("{base}&kostenplaats={foreign}"), a, &pen)
-        .await
-        .assert_not_found();
+    let other = get(&app, &format!("{base}&kostenplaats[]={foreign}"), a, &pen).await;
+    assert_eq!(prop(&other, "rows"), json!([]));
 
     Ok(())
 }
@@ -1275,6 +1317,17 @@ async fn the_balans_warns_when_the_algemene_reserve_falls_below_its_floor(app: A
     Ok(())
 }
 
+/// The rows of the btw overview's `sections`, by rubriek.
+fn btw_rows(page: &TestResponse) -> BTreeMap<String, Value> {
+    prop(page, "sections")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|section| section["rows"].as_array().cloned().unwrap_or_default())
+        .map(|row| (row["rubriek"].as_str().unwrap_or_default().to_owned(), row))
+        .collect()
+}
+
 /// A line with a btw-code.
 async fn btw_line(number: &str, side: Side, cents: i64, code: &str) -> laravel::Result<NewLine> {
     let mut line = line(number, side, cents, None, None).await?;
@@ -1352,13 +1405,7 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
         prop(&page, "tijdvak"),
         json!({ "from": "2026-09-01", "to": "2026-11-30" })
     );
-    let rows: BTreeMap<String, Value> = prop(&page, "sections")
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|section| section["rows"].as_array().cloned().unwrap_or_default())
-        .map(|row| (row["rubriek"].as_str().unwrap_or_default().to_owned(), row))
-        .collect();
+    let rows = btw_rows(&page);
     assert_eq!(
         (&rows["1a"]["base"], &rows["1a"]["btw"]),
         (&json!(10_000), &json!(2_100))
@@ -1369,6 +1416,7 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
     assert_eq!(rows["1b"]["href"], Value::Null);
     assert_eq!(rows["1a"]["href"], "/rapporten/btw?tijdvak=2026-09-01&rubriek=1a");
     assert_eq!(prop(&page, "total"), json!(1_890));
+    assert_eq!(prop(&page, "aangifteTotal"), json!(1_800));
     assert_eq!(prop(&page, "drill"), Value::Null);
 
     let drill = get(&app, "/rapporten/btw?tijdvak=2026-09-01&rubriek=1a", a, &pen).await;
@@ -1393,9 +1441,9 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
     let csv = get(&app, "/rapporten/btw?tijdvak=2026-09-01&formaat=csv", a, &pen).await;
     csv.assert_ok()
         .assert_download("Btw-overzicht 2026-09-01 – 2026-11-30.csv");
-    assert!(csv.text().contains("\nBtw-id NL123456789B01,,\n"), "{}", csv.text());
+    assert!(csv.text().contains("\nBtw-id NL123456789B01,,,,\n"), "{}", csv.text());
     assert!(
-        csv.text().ends_with("Te betalen of terug te vragen,,18.90\n"),
+        csv.text().ends_with("Te betalen of terug te vragen,,18.90,,18.00\n"),
         "{}",
         csv.text()
     );
@@ -1412,6 +1460,86 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.12: a btw-code comes from the table of codes, never free text.
+// NOTE: Belastingdienst, "Invullen rubrieken": "rond je alle bedragen af op hele euro's. Dit mag
+// je in het voordeel van de stichting of vereniging doen." 5a sums the rounded rubrieken.
+#[laravel::test]
+async fn the_btw_overview_shows_the_whole_euros_of_the_aangifte(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    a.scope(async || {
+        BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+        let (d, c) = (Side::Debit, Side::Credit);
+        let entries = [
+            (
+                "Advertentie",
+                vec![
+                    line("1100", d, 12_199, None, None).await?,
+                    btw_line("8000", c, 10_049, "1a").await?,
+                    btw_line("1600", c, 2_150, "1a").await?,
+                ],
+            ),
+            (
+                "Kaartverkoop",
+                vec![
+                    line("1100", d, 1_089, None, None).await?,
+                    btw_line("8000", c, 999, "1b").await?,
+                    btw_line("1600", c, 90, "1b").await?,
+                ],
+            ),
+            (
+                "Creditnota",
+                vec![
+                    btw_line("8000", d, 1_050, "1c").await?,
+                    btw_line("1600", d, 220, "1c").await?,
+                    line("1100", c, 1_270, None, None).await?,
+                ],
+            ),
+            (
+                "Drukwerk",
+                vec![
+                    btw_line("4300", d, 1_000, "5b").await?,
+                    btw_line("1610", d, 201, "5b").await?,
+                    line("1100", c, 1_201, None, None).await?,
+                ],
+            ),
+        ];
+        for (description, lines) in entries {
+            post(&pen, date(2026, 10, 3), description, lines).await?;
+        }
+        Ok(())
+    })
+    .await?;
+
+    let page = get(&app, "/rapporten/btw?tijdvak=2026-09-01", a, &pen).await;
+    let rows = btw_rows(&page);
+    let figures = |code: &str| {
+        let row = &rows[code];
+        [&row["base"], &row["aangifteBase"], &row["btw"], &row["aangifteBtw"]].map(Value::clone)
+    };
+    assert_eq!(
+        figures("1a"),
+        [json!(10_049), json!(10_000), json!(2_150), json!(2_100)]
+    );
+    assert_eq!(figures("1b"), [json!(999), json!(900), json!(90), json!(0)]);
+    assert_eq!(figures("1c"), [json!(-1_050), json!(-1_100), json!(-220), json!(-300)]);
+    assert_eq!(figures("1e"), [json!(0), json!(0), Value::Null, Value::Null]);
+    assert_eq!(figures("5a"), [Value::Null, Value::Null, json!(2_020), json!(1_800)]);
+    assert_eq!(figures("5b"), [Value::Null, Value::Null, json!(201), json!(300)]);
+    assert_eq!(prop(&page, "total"), json!(1_819));
+    assert_eq!(prop(&page, "aangifteTotal"), json!(1_500));
+
+    let csv = get(&app, "/rapporten/btw?tijdvak=2026-09-01&formaat=csv", a, &pen).await;
+    assert!(csv.text().contains(",100.49,21.50,100.00,21.00\n"), "{}", csv.text());
+    assert!(csv.text().contains(",,2.01,,3.00\n"), "{}", csv.text());
+    assert!(
+        csv.text().ends_with("Te betalen of terug te vragen,,18.19,,15.00\n"),
+        "{}",
+        csv.text()
+    );
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_database_refuses_a_btw_code_it_does_not_know(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;

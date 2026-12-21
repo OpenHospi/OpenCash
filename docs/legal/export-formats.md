@@ -18,7 +18,7 @@ Under Reports you download every report of a financial year as Excel, CSV or PDF
 | Income and expenditure | Account, Kind, Amount, Prior year |
 | Cost centres | Cost centre, Actual Income, Actual Expenses, Balance. With a budget, Income and Expenses of every budget shown come first, and Difference from budget replaces Balance. |
 | One cost centre | Sub cost centre, Income, Expenses, Balance |
-| VAT overview | Box, Turnover, VAT |
+| VAT overview | Box, Turnover, VAT, Turnover in the return, VAT in the return |
 
 The file name is the report's name and the financial year, such as `Trial balance 2026-2027.csv`; for the VAT overview the period. With Dutch as your language, the names and columns are Dutch.
 

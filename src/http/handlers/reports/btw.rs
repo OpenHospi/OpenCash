@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The btw overview: per rubriek of the aangifte omzetbelasting the omzet and the btw of one
-//! tijdvak, from the lines with a btw-code. OpenCash reports the figures and never files them.
+//! tijdvak, from the lines with a btw-code, exact and in the whole euros the aangifte takes.
+//! OpenCash reports the figures and never files them.
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
@@ -19,7 +20,7 @@ use crate::models::report::{self, BtwFigure, Descriptions};
 use crate::models::{
     BoekjaarPolicy, Boekjaren, BtwAangifte, BtwStatus, LedgerPolicy, User, Vereniging, VerenigingId, today,
 };
-use crate::rules::BtwForm;
+use crate::rules::{BtwForm, BtwRubriek};
 
 /// Picks the tijdvak by its first day, the rubriek whose lines show, and the file to export to.
 #[laravel::query]
@@ -49,7 +50,7 @@ pub async fn show(
             .into_response());
     }
     let form = BtwForm::on(from).or_abort(404)?;
-    let overview = Overview::of(user.vereniging_id, from, to).await?;
+    let overview = Overview::of(form, user.vereniging_id, from, to).await?;
     let figure = |code: &str| overview.figure(code);
     let href = |code: &str| format!("/rapporten/btw?tijdvak={from}&rubriek={code}");
     let sections: Vec<Value> = form
@@ -61,17 +62,20 @@ pub async fn show(
                 .iter()
                 .map(|rubriek| {
                     let (omzet, btw) = overview.amounts(rubriek.code);
-                    json!({
+                    let (aangifte_omzet, aangifte_btw) = overview.aangifte(rubriek)?;
+                    Ok(json!({
                         "rubriek": rubriek.code,
                         "base": rubriek.omzet.map(|_| omzet),
                         "btw": rubriek.btw.map(|_| btw),
+                        "aangifteBase": rubriek.omzet.map(|_| aangifte_omzet),
+                        "aangifteBtw": rubriek.btw.map(|_| aangifte_btw),
                         "href": figure(rubriek.code).is_some().then(|| href(rubriek.code)),
-                    })
+                    }))
                 })
-                .collect();
-            json!({ "section": section.number, "rows": rows })
+                .collect::<laravel::Result<_>>()?;
+            Ok(json!({ "section": section.number, "rows": rows }))
         })
-        .collect();
+        .collect::<laravel::Result<_>>()?;
     let drill = match query.rubriek.as_deref().filter(|code| figure(code).is_some()) {
         Some(code) => {
             let lines = report::btw_lines(user.vereniging_id, code, from, to).await?;
@@ -128,6 +132,7 @@ pub async fn show(
             tijdvakken,
             sections,
             total => overview.total()?,
+            aangifteTotal => overview.aangifte_total()?,
             drill,
             btwId => Vereniging::find_or_fail(user.vereniging_id).await?.decrypt_btw_id().await?,
             aangifte,
@@ -137,31 +142,48 @@ pub async fn show(
     .into_response())
 }
 
-/// The figures of one tijdvak per rubriek, with the btw owed (5a) and the voorbelasting (5b).
+/// The figures of one tijdvak per rubriek, with the btw owed (5a) and the voorbelasting (5b),
+/// exact and as the aangifte takes them.
 // NOTE: GSP OB aangifte & Suppletie 2025_3: 509406 (5a) sums the btw of rubrieken 1a to 4b, and
-// 509408 is 509406 minus 509407 (5b).
+// 509408 is 509406 minus 509407 (5b); the aangifte sums the rounded rubrieken.
 struct Overview {
     figures: Vec<BtwFigure>,
     owed: Cents,
     voorbelasting: Cents,
+    aangifte_owed: Cents,
+    aangifte_voorbelasting: Cents,
 }
 
 impl Overview {
-    async fn of(vereniging: VerenigingId, from: Date, to: Date) -> laravel::Result<Self> {
+    async fn of(form: &BtwForm, vereniging: VerenigingId, from: Date, to: Date) -> laravel::Result<Self> {
         let figures = report::btw_figures(vereniging, from, to).await?;
+        let btw_of = |code: &str| {
+            figures
+                .iter()
+                .find(|figure| figure.rubriek == code)
+                .map_or(Cents::ZERO, |figure| figure.btw)
+        };
         let owed = figures
             .iter()
             .filter(|figure| !figure.rubriek.starts_with('5'))
             .try_fold(Cents::ZERO, |sum, figure| sum.checked_add(figure.btw))?;
-        let voorbelasting = figures
-            .iter()
-            .find(|figure| figure.rubriek == "5b")
-            .map_or(Cents::ZERO, |figure| figure.btw);
+        let voorbelasting = btw_of("5b");
+        let mut aangifte_owed = Cents::ZERO;
+        let mut aangifte_voorbelasting = Cents::ZERO;
+        for rubriek in form.rubrieken().filter(|rubriek| rubriek.btw.is_some()) {
+            match rubriek.code {
+                "5a" => {}
+                "5b" => aangifte_voorbelasting = rubriek.aangifte_btw(voorbelasting)?,
+                code => aangifte_owed = aangifte_owed.checked_add(rubriek.aangifte_btw(btw_of(code))?)?,
+            }
+        }
 
         Ok(Self {
             figures,
             owed,
             voorbelasting,
+            aangifte_owed,
+            aangifte_voorbelasting,
         })
     }
 
@@ -179,6 +201,23 @@ impl Overview {
         }
     }
 
+    /// The omzet and the btw of a rubriek as the aangifte takes them, in whole euros; 5a sums the
+    /// rounded btw of the rubrieken above it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an overflow for an amount within a euro of the range's end.
+    fn aangifte(&self, rubriek: &BtwRubriek) -> laravel::Result<(Cents, Cents)> {
+        match rubriek.code {
+            "5a" => Ok((Cents::ZERO, self.aangifte_owed)),
+            "5b" => Ok((Cents::ZERO, self.aangifte_voorbelasting)),
+            code => {
+                let (omzet, btw) = self.amounts(code);
+                Ok((rubriek.aangifte_omzet(omzet)?, rubriek.aangifte_btw(btw)?))
+            }
+        }
+    }
+
     /// The btw to pay, negative to get back.
     ///
     /// # Errors
@@ -186,6 +225,15 @@ impl Overview {
     /// Returns an overflow when the difference does not fit.
     fn total(&self) -> laravel::Result<Cents> {
         Ok(self.owed.checked_sub(self.voorbelasting)?)
+    }
+
+    /// The btw to pay as the aangifte computes it from its rounded rubrieken, negative to get back.
+    ///
+    /// # Errors
+    ///
+    /// Returns an overflow when the difference does not fit.
+    fn aangifte_total(&self) -> laravel::Result<Cents> {
+        Ok(self.aangifte_owed.checked_sub(self.aangifte_voorbelasting)?)
     }
 }
 
@@ -234,27 +282,40 @@ pub(crate) async fn table(
     locale: Locale,
 ) -> laravel::Result<Table> {
     let form = BtwForm::on(from).or_abort(404)?;
-    let overview = Overview::of(vereniging, from, to).await?;
-    let mut table = Table::new(locale, "btw", format!("{from} – {to}"))?.columns(&["rubriek", "omzet", "btwAmount"])?;
+    let overview = Overview::of(form, vereniging, from, to).await?;
+    let mut table = Table::new(locale, "btw", format!("{from} – {to}"))?.columns(&[
+        "rubriek",
+        "omzet",
+        "btwAmount",
+        "aangifteOmzet",
+        "aangifteBtw",
+    ])?;
     if let Some(btw_id) = Vereniging::find_or_fail(vereniging).await?.decrypt_btw_id().await? {
         table.rows.push(vec![
             Cell::Text(format!("{} {btw_id}", table.text("btwId")?)),
+            Cell::Empty,
+            Cell::Empty,
             Cell::Empty,
             Cell::Empty,
         ]);
     }
     for rubriek in form.rubrieken() {
         let (omzet, btw) = overview.amounts(rubriek.code);
+        let (aangifte_omzet, aangifte_btw) = overview.aangifte(rubriek)?;
         table.rows.push(vec![
             Cell::Text(format!("{} {}", rubriek.code, rubriek.label)),
             rubriek.omzet.map_or(Cell::Empty, |_| Cell::Cents(omzet)),
             rubriek.btw.map_or(Cell::Empty, |_| Cell::Cents(btw)),
+            rubriek.omzet.map_or(Cell::Empty, |_| Cell::Cents(aangifte_omzet)),
+            rubriek.btw.map_or(Cell::Empty, |_| Cell::Cents(aangifte_btw)),
         ]);
     }
     table.rows.push(vec![
         Cell::Text(table.text("totalBtw")?),
         Cell::Empty,
         Cell::Cents(overview.total()?),
+        Cell::Empty,
+        Cell::Cents(overview.aangifte_total()?),
     ]);
 
     Ok(table)
