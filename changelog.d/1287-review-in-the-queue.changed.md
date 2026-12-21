@@ -1,1 +1,0 @@
-- Under Beoordelen you decide on a declaratie in the queue itself: Goedkeuren or Afwijzen first, then the booking fields, each starting empty, or the reason open beside the bon, and the next declaratie follows; keyboard shortcuts make it quicker.

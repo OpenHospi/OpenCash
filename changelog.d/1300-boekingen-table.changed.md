@@ -1,1 +1,0 @@
-- Boekingen works like Relaties: filter on kostenplaats, kind (Geld uit, Geld in, Overboeking, Memoriaal) and correction with a count per value, sort on any column and page 25, 50 or 100 at a time. The lines of a relatie filter on boekjaar and account and sort on date, with the totals of the lines kept.

@@ -1,1 +1,0 @@
-- Profiel shows your whole e-mail address on a phone; a long address wraps instead of being cut off.

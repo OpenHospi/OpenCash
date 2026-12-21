@@ -1,1 +1,0 @@
-- The lines of a grootboekrekening and of a kostenplaats work like Boekingen: search, filters with a count per value and pages of 25, 50 or 100. An account page filters on kostenplaats, correctie and a date range, and each page starts with the saldo before its first line; a kostenplaats page filters on subkostenplaats and rekening and sorts on each column.

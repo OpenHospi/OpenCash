@@ -1,1 +1,0 @@
-- An MCP client connected by someone who signs in through the vereniging's own issuer now loses its access as soon as the issuer stops admitting that person, also after the 8-hour sign-in has ended. When the issuer cannot confirm the person for 8 hours, or the vereniging removes its issuer, the client's access ends as well.
