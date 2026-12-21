@@ -21,6 +21,11 @@ Dien je een declaratie in na de termijn van je vereniging, of voor een uitgave i
 
 ## Beoordelen
 
+<video controls preload="metadata" width="1440" height="900" aria-label="Video: een declaratie goedkeuren, boeken en uitbetalen">
+  <source src="/videos/nl/declaratie-beoordelen.webm" type="video/webm">
+  <track kind="captions" src="/videos/nl/declaratie-beoordelen.vtt" srclang="nl" label="Nederlands" default>
+</video>
+
 Onder **Declaraties**, **Beoordelen** staat links de wachtrij en rechts de gekozen declaratie, met de bon, wie haar indiende, de datum, het bedrag en het IBAN. OpenCash waarschuwt bij **Nieuw IBAN** (het lid gebruikte dit IBAN nog niet) en bij **Te laat ingediend**.
 
 ![Declaraties beoordelen](/screenshots/nl/declaraties-beoordelen.webp)

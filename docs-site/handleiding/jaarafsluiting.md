@@ -5,6 +5,11 @@
 
 Op het eind van het boekjaar maak je de boeken af, sluit je het boekjaar en maak je de jaarstukken voor de ALV. Open **Jaarafsluiting** en kies rechtsboven het boekjaar. Iedereen met een rol ziet de pagina; de penningmeester werkt haar af.
 
+<video controls preload="metadata" width="1440" height="900" aria-label="Video: de punten van het jaareinde afvinken en het boekjaar afsluiten">
+  <source src="/videos/nl/jaarafsluiting.webm" type="video/webm">
+  <track kind="captions" src="/videos/nl/jaarafsluiting.vtt" srclang="nl" label="Nederlands" default>
+</video>
+
 ## De punten van het jaareinde
 
 De pagina toont de punten die bij een jaareinde horen:

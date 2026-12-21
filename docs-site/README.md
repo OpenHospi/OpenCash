@@ -31,3 +31,22 @@ scripts/dev/with-scratch-services.sh <scratch dir> -- npm run screenshots:manual
 
 A new screen for the manual is one line in the `shots` list of that script, then a rerun. Check
 the changed images before you commit them.
+
+## Videos
+
+Four instruction videos live in `public/videos/nl/` and `public/videos/en/`: WebM (VP9) at 1440 by
+900 in the light theme, each with a WebVTT caption track `<name>.vtt` in its language, and no sound.
+A page shows one in a `<video controls>` with its `<track kind="captions">`, above the steps that
+describe the same task.
+
+`tests/e2e/manual-videos.spec.ts` records them from the running app, each from a new synthetic
+vereniging, and encodes them with the ffmpeg Playwright installs beside Chromium (or the one
+`FFMPEG` names). Record them again for every release:
+
+```sh
+scripts/dev/with-scratch-services.sh <scratch dir> -- npm run videos:manual
+```
+
+A recording is never byte-identical, so CI checks only that every video has its track and that
+the manual shows both (`scripts/checks/manual-videos.sh`). Watch the changed videos before you
+commit them.

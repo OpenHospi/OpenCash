@@ -244,8 +244,9 @@ their own files in the repository: the list in
 `docs-site/.vitepress/config.ts` decides which are published, and
 `docs/specs/` never is. The manual's screenshots come from
 `npm run screenshots:manual` (`tests/e2e/manual-screenshots.spec.ts`),
-light mode at 1440 px, synthetic data only. A change to a page the site
-renders passes its build:
+light mode at 1440 px, synthetic data only; its four videos come from
+`npm run videos:manual` (`tests/e2e/manual-videos.spec.ts`) the same
+way. A change to a page the site renders passes its build:
 
 ```sh
 cd docs-site

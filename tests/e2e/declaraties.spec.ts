@@ -4,33 +4,11 @@
 import { type Browser, expect, type Page, test, type TestInfo } from './test';
 
 import { expectNoAxeViolations } from './axe';
+import { iban } from './camt';
+import { fixtureReceipt } from './receipt';
 import { answered, authenticator, clickThrough, screenshot, seedCast } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
-
-/** A synthetic Dutch IBAN with the non-existent bank code TEST and valid check digits. */
-/** A synthetic Dutch IBAN at the bank `code`; an account number below ten fails the elfproef, so no real account has it. */
-function iban(number: number, code = 'TEST') {
-    const bban = `${code}${String(number).padStart(10, '0')}`;
-    const digits = Array.from(`${bban}NL00`, (c) => parseInt(c, 36).toString()).join('');
-    const remainder = Array.from(digits, Number).reduce((rest, digit) => (rest * 10 + digit) % 97, 0);
-    return `NL${String(98 - remainder).padStart(2, '0')}${bban}`;
-}
-
-/** The synthetic receipt `name` of the fixture pages as a PNG, drawn by the browser. */
-async function fixtureReceipt(page: Page, name: string) {
-    const encoded = await page.evaluate(async (source) => {
-        const image = new Image();
-        image.src = source;
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = image.naturalWidth * 2;
-        canvas.height = image.naturalHeight * 2;
-        canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL('image/png').split(',')[1] ?? '';
-    }, `/_fixtures/bon/${name}`);
-    return Buffer.from(encoded, 'base64');
-}
 
 /** Signs in through an invitation link in a new browser context of the project's colour scheme. */
 async function signedIn(browser: Browser, testInfo: TestInfo, link: string): Promise<Page> {

@@ -5,6 +5,11 @@
 
 At the end of the financial year you finish the books, close the year and make the annual accounts for the general meeting (ALV). Open **Year end** and choose the year at the top right. Everyone with a role sees the page; the treasurer works through it.
 
+<video controls preload="metadata" width="1440" height="900" aria-label="Video: tick the year-end points and close the financial year">
+  <source src="/videos/en/jaarafsluiting.webm" type="video/webm">
+  <track kind="captions" src="/videos/en/jaarafsluiting.vtt" srclang="en" label="English" default>
+</video>
+
 ## The year-end points
 
 The page shows the points that belong to a year end:

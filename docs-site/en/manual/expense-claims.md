@@ -21,6 +21,11 @@ When you submit after your association's deadline, or for an expense in a closed
 
 ## Review
 
+<video controls preload="metadata" width="1440" height="900" aria-label="Video: approve, book and pay out an expense claim">
+  <source src="/videos/en/declaratie-beoordelen.webm" type="video/webm">
+  <track kind="captions" src="/videos/en/declaratie-beoordelen.vtt" srclang="en" label="English" default>
+</video>
+
 Under **Expense claims**, **Review**, the queue is on the left and the chosen claim on the right, with the receipt, who submitted it, the date, the amount and the IBAN. OpenCash warns at **New IBAN** (the member has not used this IBAN before) and at **Submitted late**.
 
 ![Reviewing expense claims](/screenshots/en/declaraties-beoordelen.webp)

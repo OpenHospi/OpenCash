@@ -11,6 +11,11 @@ Een document is een PDF of een foto (JPEG, PNG, WebP of HEIC) van hoogstens 10 M
 
 ## Uploaden en later boeken
 
+<video controls preload="metadata" width="1440" height="900" aria-label="Video: een factuur uploaden en boeken vanuit het document">
+  <source src="/videos/nl/boeken-vanuit-document.webm" type="video/webm">
+  <track kind="captions" src="/videos/nl/boeken-vanuit-document.vtt" srclang="nl" label="Nederlands" default>
+</video>
+
 1. Kies **Uploaden** en kies de bestanden.
 2. Vul eventueel **Bedrag, datum en tegenpartij** in zoals ze op het document staan. Dan stelt OpenCash een bankregel voor.
 3. Het document staat onder **Nog te koppelen**.

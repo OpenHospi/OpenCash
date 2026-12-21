@@ -11,6 +11,11 @@ A document is a PDF or a photo (JPEG, PNG, WebP or HEIC) of at most 10 MB. You u
 
 ## Upload now, book later
 
+<video controls preload="metadata" width="1440" height="900" aria-label="Video: upload an invoice and book it from the document">
+  <source src="/videos/en/boeken-vanuit-document.webm" type="video/webm">
+  <track kind="captions" src="/videos/en/boeken-vanuit-document.vtt" srclang="en" label="English" default>
+</video>
+
 1. Choose **Upload** and choose the files.
 2. Optionally fill in **Amount, date and counterparty** as the document shows them. OpenCash then proposes a bank line.
 3. The document is under **To link**.

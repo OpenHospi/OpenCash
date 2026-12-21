@@ -99,3 +99,11 @@
     display: block;
     margin: 0 auto;
 }
+
+/* An instruction video takes the width of the text, at the 1440 by 900 it was recorded in. */
+.vp-doc video {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+}
