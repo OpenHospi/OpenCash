@@ -288,8 +288,15 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
         let tijdvakken = report::btw_tijdvakken(since.max(boekjaar.starts_on), boekjaar.ends_on).await?;
         for tijdvak in tijdvakken.into_iter().filter(|(from, _)| BtwForm::on(*from).is_some()) {
             let table = btw::table(vereniging, tijdvak, locale).await?;
+            // NOTE: the file name keeps the tijdvak as ISO dates on purpose, so the tijdvakken
+            // sort in order in the archive.
+            let (from, to) = tijdvak;
             archive
-                .add(&format!("rapporten/{}.pdf", table.heading()), &table.pdf_file()?, true)
+                .add(
+                    &format!("rapporten/{} {from} – {to}.pdf", table.title),
+                    &table.pdf_file()?,
+                    true,
+                )
                 .await?;
         }
     }

@@ -1440,7 +1440,7 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
     assert_eq!(prop(&next, "total"), json!(210));
     let csv = get(&app, "/rapporten/btw?tijdvak=2026-09-01&formaat=csv", a, &pen).await;
     csv.assert_ok()
-        .assert_download("Btw-overzicht 2026-09-01 – 2026-11-30.csv");
+        .assert_download("Btw-overzicht 1 september 2026 – 30 november 2026.csv");
     assert!(csv.text().contains("\nBtw-id NL123456789B01,,,,\n"), "{}", csv.text());
     assert!(
         csv.text().ends_with("Te betalen of terug te vragen,,18.90,,18.00\n"),

@@ -131,6 +131,25 @@ impl SignupContact {
 
         Ok(contact)
     }
+
+    /// Erases every contact whose signup was last approved or rejected 30 days ago or longer,
+    /// counted in Dutch calendar days, and returns how many went.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the database refuses the erase.
+    // NOTE: AVG art. 5 lid 1 onder c and e; owner decision of 2026-12-21 (#1439): after the decision
+    // the review needs no contact.
+    pub async fn erase_decided() -> laravel::Result<i64> {
+        let first_kept = super::today()?
+            .checked_sub(29.days())?
+            .in_tz("Europe/Amsterdam")?
+            .timestamp();
+        Ok(db::query!("SELECT erase_signup_contacts({first_kept})")
+            .scalar::<i64>()
+            .await?
+            .unwrap_or_default())
+    }
 }
 
 /// What a signup shares with the administration it may double.

@@ -579,7 +579,9 @@ async fn openstaande_posten_list_each_relatie_with_overig_last_and_add_up_to_the
         .acting_as(&pen)
         .with_session(session(a))
         .await;
-    csv.assert_ok().assert_download("Openstaande posten 2026-10-31.csv");
+    // NOTE: #1445: the heading and the file name write the date in full, as the ALV-overzicht does.
+    csv.assert_ok()
+        .assert_download("Openstaande posten per 31 oktober 2026.csv");
     assert_eq!(
         String::from_utf8_lossy(csv.bytes()),
         "Relatie,Te ontvangen,Te betalen\n\
@@ -598,7 +600,22 @@ async fn openstaande_posten_list_each_relatie_with_overig_last_and_add_up_to_the
             .await;
         file.assert_ok();
         assert!(file.bytes().starts_with(magic), "{format}");
+        if format == "pdf" {
+            let document = lopdf::Document::load_mem(file.bytes()).expect("a PDF");
+            let text = document.extract_text(&[1]).expect("the text extracts");
+            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(text.contains("Openstaande posten per 31 oktober 2026"), "{text}");
+            assert!(!text.contains("2026-10-31"), "{text}");
+        }
     }
+    let mut english = session(a);
+    english["locale"] = json!("en");
+    app.get("/rapporten/openstaande-posten?datum=2026-10-31&formaat=csv")
+        .acting_as(&pen)
+        .with_session(english)
+        .await
+        .assert_ok()
+        .assert_download("Open items as at 31 October 2026.csv");
 
     Ok(())
 }

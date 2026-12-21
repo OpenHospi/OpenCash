@@ -423,11 +423,12 @@ async fn a_domain_member_the_issuer_disables_loses_the_passkey_and_every_session
     Ok(())
 }
 
-// NOTE: decision on #1350 (owner, 2026-12-21): without a refresh token OpenCash never hears the
-// issuer's refusal, so the passkey signs the member in for one session time after the issuer last
-// vouched, and a sign-in there starts that time again.
+// NOTE: decision on #1350 (owner, 2026-12-21) and ASVS 5.0 7.4.2 (#1437): without a refresh token
+// OpenCash never hears the issuer's refusal, so the member stays signed in for one session time after
+// the issuer last vouched: a passkey session ends at its next request after that, the passkey waits,
+// and a sign-in there starts that time again.
 #[laravel::test]
-async fn without_a_refresh_token_the_passkey_waits_for_the_issuer_after_a_session_time(
+async fn without_a_refresh_token_the_member_waits_for_the_issuer_after_a_session_time(
     app: Application,
 ) -> laravel::Result<()> {
     let idp = Idp::new();
@@ -436,15 +437,27 @@ async fn without_a_refresh_token_the_passkey_waits_for_the_issuer_after_a_sessio
     assert_eq!(grant_count(a).await?, 0);
 
     app.travel((7 * 3600).seconds());
-    with_the_passkey(&app, &mut passkey).await.assert_authenticated();
+    let session = with_the_passkey(&app, &mut passkey).await;
+    session.assert_authenticated();
+    for _ in 0..2 {
+        app.travel((29 * 60).seconds());
+        app.get("/home").with_cookies_from(&session).await.assert_ok();
+    }
 
-    app.travel((2 * 3600).seconds());
+    // Eight hours and a minute after the issuer vouched; the passkey session itself is only an hour old.
+    app.travel((3 * 60).seconds());
+    app.get("/home")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/sign-in");
     with_the_passkey(&app, &mut passkey)
         .await
         .assert_invalid_messages(&[("credential", "issuerConfirm")])
         .assert_guest();
 
-    issuer_sign_in(&app, &idp, false).await.assert_redirect_to("/home");
+    let session = issuer_sign_in(&app, &idp, false).await;
+    session.assert_redirect_to("/home");
+    app.get("/home").with_cookies_from(&session).await.assert_ok();
     with_the_passkey(&app, &mut passkey).await.assert_authenticated();
 
     Ok(())
@@ -462,7 +475,9 @@ async fn the_issuer_does_not_decide_the_passkey_of_a_role_holder_or_an_invited_m
     a.scope(async || give_role(&pen, een.id, Grant::Bestuur).await.map(drop))
         .await?;
     app.travel((9 * 3600).seconds());
-    with_the_passkey(&app, &mut passkey).await.assert_authenticated();
+    let session = with_the_passkey(&app, &mut passkey).await;
+    session.assert_authenticated();
+    app.get("/home").with_cookies_from(&session).await.assert_ok();
 
     join(&app, &idp, a, "i1", "uitgenodigd@example.test")
         .await
@@ -472,9 +487,9 @@ async fn the_issuer_does_not_decide_the_passkey_of_a_role_holder_or_an_invited_m
     idp.answer_refresh(400, json!({ "error": "invalid_grant" }));
     app.travel(241.seconds());
     IssuerGrant::check_due().await?;
-    with_the_passkey(&app, &mut invited_passkey)
-        .await
-        .assert_authenticated();
+    let session = with_the_passkey(&app, &mut invited_passkey).await;
+    session.assert_authenticated();
+    app.get("/home").with_cookies_from(&session).await.assert_ok();
 
     Ok(())
 }

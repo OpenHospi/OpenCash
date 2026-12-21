@@ -122,8 +122,8 @@
     "alvOverzicht": "General meeting overview",
     "begroting": "Budget",
     "leden": "Members",
+    "per": "as at",
     "alv": {
-        "per": "as at",
         "until": "to",
         "concept": "Draft: the financial year is still open.",
         "afgesloten": "The financial year is closed and not yet adopted.",
