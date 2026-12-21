@@ -23,8 +23,10 @@ use laravel::time::SignedDuration;
 use serde_json::{Value, json};
 use url::Url;
 
+use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, join};
 use crate::roles::{Cast, as_user};
 use crate::sign_in::{UP, UV, enrolled, invited};
+use crate::verenigingen::vereniging;
 
 const CLIENT: &str = "https://client.example.test/oauth/metadata.json";
 const REDIRECT: &str = "https://client.example.test/callback";
@@ -986,6 +988,62 @@ async fn a_client_whose_host_resolves_to_loopback_is_never_fetched(app: Applicat
             .is_err_and(|error| error.kind() == std::io::ErrorKind::WouldBlock),
         "no connection reached the loopback address"
     );
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 7.5.3: a user without a passkey signs in again at the vereniging's issuer and comes
+// back to the same consent page.
+#[laravel::test(app = crate::my_account::sessions_in_the_database)]
+async fn an_issuer_user_signed_in_long_ago_allows_after_signing_in_again_there(
+    app: Application,
+) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery()).with(
+        "client.example.test/*",
+        document(CLIENT, "Synthetische client", &[REDIRECT]),
+    );
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    switch_on(a).await?;
+    let here = join(&app, &idp, a, "1234", "lid@example.test").await;
+    app.travel(11.minutes());
+
+    let consent = authorize(&request());
+    let page = app.get(&consent).with_cookies_from(&here).await;
+    page.assert_ok()
+        .assert_inertia()
+        .equals("confirm", Value::Null)
+        .equals("signInAgain", true);
+    app.post(&consent)
+        .with_cookies_from(&page)
+        .json(json!({ "approve": true }))
+        .await
+        .assert_invalid(&["credential"]);
+
+    let start = app
+        .post("/account/passkeys/issuer")
+        .with_cookies_from(&page)
+        .json(json!({ "back": "toestemming" }))
+        .await;
+    let asked = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("1234", &asked["nonce"])),
+        info("1234", "lid@example.test"),
+    );
+    let back = callback(&app, &start, &format!("code=c9&state={}", asked["state"])).await;
+    back.assert_redirect_to(consent.as_str());
+    let page = app.get(&consent).with_cookies_from(&back).await;
+    page.assert_inertia().equals("signInAgain", false);
+    let approved = app
+        .post(&consent)
+        .with_cookies_from(&page)
+        .header("x-inertia", "true")
+        .json(json!({ "approve": true }))
+        .await;
+    approved.assert_status(409);
+    assert!(param(&location(&approved), "code").is_some());
+    assert_eq!(grants(a).await?.len(), 1);
 
     Ok(())
 }

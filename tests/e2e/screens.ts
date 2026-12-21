@@ -187,6 +187,8 @@ export const screens: Screen[] = [
     { slug: 'mcp-koppelen', path: '/_fixtures/koppelen' },
     { slug: 'mcp-koppelen-lokaal', path: '/_fixtures/koppelen?client=lokaal' },
     { slug: 'mcp-koppelen-uit', path: '/_fixtures/koppelen?probleem=off' },
+    { slug: 'mcp-koppelen-passkey', path: '/_fixtures/koppelen?stap=passkey' },
+    { slug: 'mcp-koppelen-opnieuw', path: '/_fixtures/koppelen?stap=issuer' },
     { slug: 'beheer-inloggen', path: '/admin/sign-in' },
     { slug: 'beheer-verenigingen', path: '/_fixtures/beheer' },
     { slug: 'beheer-verenigingen-leeg', path: '/_fixtures/beheer?state=empty' },
