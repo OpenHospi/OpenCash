@@ -59,6 +59,7 @@ PostgreSQL, OpenBao and the database. ClamAV scans every upload; point
   bao server -dev &            # prints its address and root token
   export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN=<the root token>
   bao secrets enable transit
+  bao secrets enable -path=audit-anchors -version=1 kv
   ```
 
   Put the same address and token in `OPENBAO_ADDR` and `OPENBAO_TOKEN`.

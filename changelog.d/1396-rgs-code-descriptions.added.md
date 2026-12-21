@@ -1,1 +1,0 @@
-- The RGS code picker in the chart of accounts, the XAF import and the move to a later RGS release shows each code with its description, under its heading, and finds a code by a word of its description. The chart of accounts shows the description under each account's code.

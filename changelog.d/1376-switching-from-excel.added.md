@@ -1,1 +1,0 @@
-- The manual has a page on switching from Excel: start on the first day of a boekjaar and enter the beginbalans by hand. The page on switching from e-Boekhouden.nl now says to export the auditfile as version 3.2, per week or per month.

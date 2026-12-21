@@ -69,3 +69,9 @@ path "transit/datakey/plaintext/restore-canary-document" {
     "bits" = []
   }
 }
+# The anchors of the audit chains (src/audit_anchors.rs): the app adds an anchor and lists them,
+# and no token of the app server may overwrite or delete one, so a removed tail of a chain shows.
+# An anchor stays after its vereniging leaves; the deletion token has no right here either.
+path "audit-anchors/*" {
+  capabilities = ["create", "list"]
+}

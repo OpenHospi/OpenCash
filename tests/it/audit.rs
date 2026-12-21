@@ -1,12 +1,17 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use app::audit_anchors::{self, AnchorError, Chain};
+use app::config::services::OpenBao;
 use app::models::{AuditAction, AuditRecord, Grant, Invitation, Role, UserId, VerenigingId};
 use laravel::db;
+use laravel::http::client;
 use laravel::task;
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 use super::database::with_own_database;
+use super::encryption::{bao, periodic_token, server_policy};
 use super::verenigingen::{give_role, member, vereniging};
 
 async fn records() -> laravel::Result<Vec<(Option<UserId>, AuditAction, i64)>> {
@@ -230,6 +235,144 @@ async fn the_check_reports_the_first_broken_link(app: Application) -> laravel::R
             .assert_failed()
             .assert_error_output_contains(&format!("breaks at record {broken}."));
     }
+
+    Ok(())
+}
+
+/// Makes the next vereniging take a random id, as the anchors of every test share the run's OpenBao
+/// and the ids repeat across the test database copies.
+async fn random_vereniging_id() -> laravel::Result<()> {
+    run("SET LOCAL ROLE opencash_owner").await?;
+    run("SELECT setval('verenigingen_id_seq', 1000000 + floor(random() * 1e12)::bigint)").await?;
+    run("SET LOCAL ROLE opencash").await
+}
+
+// NOTE: OWASP ASVS 5.0 16.4.2: the owner of the tables removes the newest records, or removes them
+// and lets new ones take their numbers; the anchor in OpenBao shows both.
+#[laravel::test]
+async fn a_removed_tail_fails_against_its_anchor(app: Application) -> laravel::Result<()> {
+    random_vereniging_id().await?;
+    let (id, pen) = vereniging(&app, "Tail").await?;
+    let grant = async |name: &str| {
+        id.scope(async || give_role(&pen, member(name).await?.id, Grant::Bestuur).await.map(drop))
+            .await
+    };
+    for name in ["one", "two", "three"] {
+        grant(name).await?;
+    }
+    let anchored = audit_anchors::anchor(Chain::Vereniging(id)).await?;
+    assert_eq!(
+        (anchored.records, anchored.head_seq, anchored.broken),
+        (8, Some(8), None)
+    );
+    app.command_args(["audit:verify", &id.to_string()])
+        .await
+        .assert_successful()
+        .assert_error_output_contains("holds 8 intact records");
+
+    tamper(id, "DELETE FROM audit_records WHERE seq > 6").await?;
+    app.command_args(["audit:verify", &id.to_string()])
+        .await
+        .assert_failed()
+        .assert_error_output_contains("breaks at record 8.");
+
+    // The new record takes number 7, and the anchored record 8 is still missing.
+    grant("four").await?;
+    app.command_args(["audit:verify", &id.to_string()])
+        .await
+        .assert_failed()
+        .assert_error_output_contains("breaks at record 8.");
+    let refused = audit_anchors::anchor(Chain::Vereniging(id)).await.unwrap_err();
+    assert!(
+        matches!(refused.downcast_ref::<AnchorError>(), Some(AnchorError::Broken(_, 8))),
+        "{refused:?}"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_anchor_is_added_only_when_the_head_moved(app: Application) -> laravel::Result<()> {
+    random_vereniging_id().await?;
+    let (id, pen) = vereniging(&app, "Moved").await?;
+    let chain = Chain::Vereniging(id);
+    let first = audit_anchors::anchor(chain).await?;
+    audit_anchors::anchor(chain).await?;
+    id.scope(async || give_role(&pen, member("one").await?.id, Grant::Bestuur).await.map(drop))
+        .await?;
+    let second = audit_anchors::anchor(chain).await?;
+
+    let listed = bao("GET", &format!("audit-anchors/{chain}/?list=true"), json!({})).await?;
+    let keys = listed.json::<serde_json::Value>()?["data"]["keys"].clone();
+    let expected = [&first, &second].map(|c| {
+        format!(
+            "{}-{}",
+            c.head_seq.expect("a head"),
+            c.head_hash.as_deref().expect("a head")
+        )
+    });
+    assert_eq!(keys, json!(expected));
+
+    Ok(())
+}
+
+// NOTE: OWASP ASVS 5.0 16.4.2: the admin chain is anchored the same way.
+#[laravel::test]
+async fn a_removed_tail_of_the_admin_chain_fails_against_its_anchor(_app: Application) -> laravel::Result<()> {
+    // The admin user writes the chain over a connection of its own, outside this test's
+    // transaction, so the owner writes these records with the chain's trigger.
+    let as_owner = async |sql: &'static str| -> laravel::Result<()> {
+        run("SET LOCAL ROLE opencash_owner").await?;
+        run("ALTER TABLE admin_audit_records NO FORCE ROW LEVEL SECURITY").await?;
+        run(sql).await?;
+        run("ALTER TABLE admin_audit_records FORCE ROW LEVEL SECURITY").await?;
+        run("SET LOCAL ROLE opencash").await
+    };
+    as_owner(
+        "INSERT INTO admin_audit_records (actor, role, action)
+         SELECT 'synthetic-sub', 'support', 'signed_in' FROM generate_series(1, 3)",
+    )
+    .await?;
+    let anchored = audit_anchors::anchor(Chain::Admin).await?;
+    assert_eq!(anchored.broken, None);
+    let head = anchored.head_seq.expect("a head");
+
+    as_owner(
+        "ALTER TABLE admin_audit_records DISABLE TRIGGER append_only;
+         DELETE FROM admin_audit_records WHERE seq = (SELECT max(seq) FROM admin_audit_records);
+         ALTER TABLE admin_audit_records ENABLE TRIGGER append_only",
+    )
+    .await?;
+
+    assert_eq!(audit_anchors::check(Chain::Admin).await?.broken, Some(head));
+
+    Ok(())
+}
+
+// NOTE: OpenBao 2.7 policies: `create` writes a path that does not exist yet, and writing one that
+// does needs `update`; the app's policy has neither `update` nor `delete` on an anchor.
+#[laravel::test]
+async fn the_apps_token_cannot_change_or_remove_an_anchor(_app: Application) -> laravel::Result<()> {
+    server_policy("opencash-app").await?;
+    let token = periodic_token(&["opencash-app"]).await?;
+    let address = laravel::config().section::<OpenBao>().address.clone();
+    let anchor = format!(
+        "{address}/v1/audit-anchors/policy-test-{}/1-00",
+        db::query!("SELECT floor(random() * 1e12)::bigint")
+            .scalar::<i64>()
+            .await?
+            .expect("a number")
+    );
+
+    let status = |response: client::Response| response.status().as_u16();
+    let created = client::post(&anchor).token(&token).json(json!({ "seq": 1 })).await?;
+    assert_eq!(status(created), 204);
+    let overwritten = client::post(&anchor).token(&token).json(json!({ "seq": 2 })).await?;
+    assert_eq!(status(overwritten), 403);
+    let deleted = client::delete(&anchor).token(&token).await?;
+    assert_eq!(status(deleted), 403);
+    let read = client::get(&anchor).token(&token).await?;
+    assert_eq!(status(read), 403);
 
     Ok(())
 }

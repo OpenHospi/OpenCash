@@ -1,0 +1,201 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! Anchors the head of every audit chain in OpenBao, where the app's token can add an anchor but
+//! never change or remove one. Neither the database's owner nor root on the app server can then
+//! remove the newest records of a chain, or rewrite them, without a check failing on an anchor.
+//!
+//! An anchor is a key of OpenBao's KV engine at `audit-anchors/<chain>/<seq>-<hash>`; one list
+//! request returns every anchor of a chain. Anchors stay after a vereniging leaves: they hold a
+//! number and a hash of ids, and the token that may delete keys gets no right on them, so root on
+//! the app server cannot wipe them either.
+
+use std::fmt;
+use std::time::Duration;
+
+use laravel::db;
+use laravel::errors::Status;
+use laravel::http::client;
+use laravel::prelude::*;
+use serde::Deserialize;
+use serde_json::json;
+
+use crate::config::services::OpenBao;
+use crate::models::VerenigingId;
+use crate::outbound::{self, Unanswered};
+
+/// The KV version 1 engine of the anchors on the OpenBao server (`docs/operations/openbao.md`).
+const MOUNT: &str = "audit-anchors";
+/// The most a list of anchors may hold: about 90,000 anchors of one chain.
+const MAX_BYTES: usize = 8 * 1024 * 1024;
+/// How long OpenCash waits for a whole answer of OpenBao.
+const ANSWER_TIME: Duration = Duration::from_secs(10);
+
+/// One hash chain of audit records.
+#[derive(Clone, Copy, Debug)]
+pub enum Chain {
+    /// The `audit_records` of one vereniging.
+    Vereniging(VerenigingId),
+    /// The `admin_audit_records` of the platform.
+    Admin,
+}
+
+impl fmt::Display for Chain {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Vereniging(id) => write!(f, "vereniging-{id}"),
+            Self::Admin => f.write_str("admin"),
+        }
+    }
+}
+
+/// Why a chain could not be checked or anchored.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum AnchorError {
+    #[error("the audit chain {0} breaks at record {1}")]
+    Broken(Chain, i64),
+    #[error("the database answered no check of the audit chain {0}")]
+    Unchecked(Chain),
+    #[error("OpenBao cannot be reached for the audit anchors")]
+    #[status(503)]
+    Unreachable(#[from] Unanswered),
+    #[error("OpenBao refused the audit anchors with status {0}")]
+    Refused(u16),
+    #[error("OpenBao listed an audit anchor that is no seq and hash: {0}")]
+    Malformed(String),
+}
+
+/// What a check of a chain found.
+#[derive(Debug, db::FromRow)]
+pub struct Check {
+    /// How many records the chain holds.
+    pub records: i64,
+    /// The seq of the newest record.
+    pub head_seq: Option<i64>,
+    /// The hash of the newest record, in hex.
+    pub head_hash: Option<String>,
+    /// The first record whose link to the one before, or whose anchor, does not hold.
+    pub broken: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct Listed {
+    data: Keys,
+}
+
+#[derive(Deserialize)]
+struct Keys {
+    keys: Vec<String>,
+}
+
+/// Walks a chain and compares it with every anchor of it in OpenBao.
+///
+/// # Errors
+///
+/// Returns an [`AnchorError`] when OpenBao does not list the anchors, and the database's error.
+pub async fn check(chain: Chain) -> laravel::Result<Check> {
+    let anchors: serde_json::Value = anchors(chain)
+        .await?
+        .into_iter()
+        .map(|(seq, hash)| json!({ "seq": seq, "hash": hash }))
+        .collect();
+    let check = match chain {
+        Chain::Vereniging(id) => {
+            id.scope(async || {
+                db::query!("SELECT * FROM audit_chain_check({anchors})")
+                    .select_one_as::<Check>()
+                    .await
+            })
+            .await?
+        }
+        Chain::Admin => {
+            db::query!("SELECT * FROM admin_audit_chain_check({anchors})")
+                .select_one_as::<Check>()
+                .await?
+        }
+    };
+
+    Ok(check.ok_or(AnchorError::Unchecked(chain))?)
+}
+
+/// Checks a chain and anchors its head when it moved since the newest anchor.
+///
+/// # Errors
+///
+/// Returns [`AnchorError::Broken`] for a chain that does not hold, which is then not anchored; an
+/// [`AnchorError`] when OpenBao refuses or cannot be reached, and the database's error.
+pub async fn anchor(chain: Chain) -> laravel::Result<Check> {
+    let newest = anchors(chain).await?.into_iter().map(|(seq, _)| seq).max();
+    let check = check(chain).await?;
+    if let Some(seq) = check.broken {
+        return Err(AnchorError::Broken(chain, seq).into());
+    }
+    if let (Some(seq), Some(hash)) = (check.head_seq, &check.head_hash)
+        && newest.is_none_or(|newest| seq > newest)
+    {
+        let config = laravel::config();
+        let bao = config.section::<OpenBao>();
+        let request = client::post(format!("{}/v1/{MOUNT}/{chain}/{seq}-{hash}", bao.address))
+            .token(&bao.token)
+            .json(json!({ "seq": seq }));
+        let response = outbound::read(request, MAX_BYTES, ANSWER_TIME)
+            .await
+            .map_err(AnchorError::from)?;
+        if !response.successful() {
+            return Err(AnchorError::Refused(response.status.as_u16()).into());
+        }
+    }
+
+    Ok(check)
+}
+
+/// Checks and anchors the admin chain and the chain of every vereniging, hourly.
+///
+/// # Errors
+///
+/// Returns the first error after the other chains ran: a broken chain or an OpenBao that refuses
+/// or cannot be reached fails the run, which mails the team.
+pub async fn anchor_all() -> laravel::Result<()> {
+    let verenigingen = db::query!("SELECT audited_verenigingen()")
+        .select_as::<VerenigingId>()
+        .await?;
+    let mut first = None;
+    for chain in std::iter::once(Chain::Admin).chain(verenigingen.into_iter().map(Chain::Vereniging)) {
+        if let Err(error) = anchor(chain).await {
+            tracing::warn!(chain = %chain, error = %error, "the audit chain was not anchored");
+            first.get_or_insert(error);
+        }
+    }
+
+    first.map_or(Ok(()), Err)
+}
+
+/// Lists the anchors of a chain as seq and hash.
+// NOTE: OpenBao 2.7 KV version 1 API, LIST /:mount/:path: a prefix without keys answers 404 with an
+// empty `errors`; a missing mount or a refused token answers with an error message, never as none.
+async fn anchors(chain: Chain) -> Result<Vec<(i64, String)>, AnchorError> {
+    let config = laravel::config();
+    let bao = config.section::<OpenBao>();
+    let request = client::get(format!("{}/v1/{MOUNT}/{chain}/?list=true", bao.address)).token(&bao.token);
+    let response = outbound::read(request, MAX_BYTES, ANSWER_TIME).await?;
+    if response.status == StatusCode::NOT_FOUND && response.text().replace(' ', "").contains("\"errors\":[]") {
+        return Ok(Vec::new());
+    }
+    if !response.successful() {
+        return Err(AnchorError::Refused(response.status.as_u16()));
+    }
+    let listed = response
+        .json::<Listed>()
+        .map_err(|_| AnchorError::Malformed(response.text().into_owned()))?;
+
+    listed
+        .data
+        .keys
+        .into_iter()
+        .map(|key| {
+            key.split_once('-')
+                .and_then(|(seq, hash)| Some((seq.parse().ok()?, hash.to_owned())))
+                .ok_or(AnchorError::Malformed(key))
+        })
+        .collect()
+}
