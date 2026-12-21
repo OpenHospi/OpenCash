@@ -77,7 +77,7 @@ Een e-mailadres op een geverifieerd domein gaat bij het inloggen meteen naar je 
 
 Een geverifieerd domein laat nog niemand binnen. Zet **Iedereen met een @domein-account mag declaraties indienen** aan, dan logt iedereen die je uitgever op dat domein bevestigt in zonder uitnodiging, en kan declaraties indienen. Zet je het uit, dan eindigen hun sessies; rollen blijven. Zolang de schakelaar uit staat, nodig je leden uit met **Lijst of CSV** bij [Gebruikers en rollen](./gebruikers-en-rollen.md).
 
-Wie zo binnenkwam en geen rol heeft, houdt toegang zolang je uitgever hem toelaat, ook met een passkey. Schakel je het account bij je uitgever uit, dan eindigen zijn sessies en weigert OpenCash zijn passkey. Heeft je uitgever hem 8 uur niet bevestigd, dan logt hij eerst weer in via de vereniging; daarna werkt zijn passkey weer.
+Wie zo binnenkwam en geen rol heeft, houdt toegang zolang je uitgever hem toelaat, ook met een passkey. Schakel je het account bij je uitgever uit, dan eindigen zijn sessies en weigert OpenCash zijn passkey. Heeft je uitgever hem 8 uur niet bevestigd, dan eindigen zijn sessies en logt hij eerst weer in via de vereniging; daarna werkt zijn passkey weer.
 
 ## Testen en wijzigen
 

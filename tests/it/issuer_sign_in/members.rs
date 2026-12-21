@@ -510,9 +510,9 @@ async fn a_passkey_does_not_pass_the_switch(app: Application) -> laravel::Result
     // issuer last vouched.
     app.travel((9 * 3600).seconds());
     passkey.counter = 3;
-    crate::sign_in::signed_in(&app, "/sign-in/passkey", &passkey, UP | UV)
-        .await
-        .assert_authenticated();
+    let session = crate::sign_in::signed_in(&app, "/sign-in/passkey", &passkey, UP | UV).await;
+    session.assert_authenticated();
+    app.get("/home").with_cookies_from(&session).await.assert_ok();
 
     as_user(app.put(MEMBERS).json(json!({ "sign_in": false })), a, &pen)
         .await

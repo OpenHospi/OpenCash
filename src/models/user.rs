@@ -366,6 +366,22 @@ impl User {
         Ok(self.admitted_by == Admission::Domain && !self.holds_role().await?)
     }
 
+    /// Whether the user waits for the vereniging's issuer: a proven domain let them in, they hold no
+    /// role, and the issuer has not vouched for them within [`ISSUER_CONFIRMATION`]. Their sessions
+    /// end until a sign-in there.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: ASVS 5.0 7.4.2 (#1437): without a refresh token OpenCash never hears that the issuer
+    // disabled the user, so a session lasts no longer than the issuer's last word.
+    pub async fn awaits_issuer(&self) -> laravel::Result<bool> {
+        let confirmed = self
+            .issuer_confirmed_at
+            .is_some_and(|at| laravel::now().timestamp().duration_since(at) < ISSUER_CONFIRMATION);
+        Ok(!confirmed && self.bound_to_issuer().await?)
+    }
+
     /// Records that the vereniging's issuer vouched for the user now.
     ///
     /// # Errors

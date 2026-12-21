@@ -77,7 +77,7 @@ An e-mail address at a verified domain goes straight to your issuer at sign-in.
 
 A verified domain lets nobody in yet. Switch on **Everyone with an @domain account may submit expense claims**, and anyone your issuer confirms at that domain signs in without an invitation and can submit expense claims. Switch it off and their sessions end; roles stay. While the switch is off, invite members with **List or CSV** under [Users and roles](./users-and-roles.md).
 
-Someone who came in this way and holds no role keeps access while your issuer admits them, with a passkey too. Disable the account at your issuer and their sessions end and OpenCash refuses their passkey. When your issuer has not confirmed them for 8 hours, they sign in through the association first; after that their passkey works again.
+Someone who came in this way and holds no role keeps access while your issuer admits them, with a passkey too. Disable the account at your issuer and their sessions end and OpenCash refuses their passkey. When your issuer has not confirmed them for 8 hours, their sessions end and they sign in through the association first; after that their passkey works again.
 
 ## Test and change
 
