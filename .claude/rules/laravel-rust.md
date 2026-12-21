@@ -71,15 +71,16 @@ reads the new changelog and docs again for features that replace our code.
 
 - Forward-only: there is no `down` and no rollback (`migrations.md`,
   "Changing a migration that has run").
-- **Until the first real vereniging is on production, a migration is
-  edited in place**, never fixed by a migration on top, and every database,
-  production included, is rebuilt with `laravel migrate:fresh`; the owner
-  runs the production reset (owner, 2026-12-16 and 2026-12-18). The set
-  holds one migration per table or concern, in dependency order.
-- **From the first real vereniging on, a migration on a release is never
-  edited or renamed.** A schema change is a new migration made with `laravel
-  make:migration <name>` (`/db-migration`), and a change that rewrites
-  existing rows carries a test that runs it on seeded rows.
+- **A migration that shipped in a release is never edited, renamed or
+  removed** (owner, 2026-12-21: from v0.3.2 on, production is never
+  rebuilt), and neither is a file it loads, such as `database/rgs/`. A
+  schema change, a fix of a released migration included, is a new migration
+  made with `laravel make:migration <name>` (`/db-migration`), and a change
+  that rewrites existing rows carries a test that runs it on seeded rows.
+  `scripts/checks/released-migrations.sh` fails CI when a branch changes a
+  file of the newest release's migrations. A migration that has not shipped
+  may still be edited in its branch. The set holds the migrations in
+  dependency order.
 - The schema builder (`schema.md`) writes tables, columns, keys, indexes and
   checks; raw SQL only for what it lacks (row-level security, policies,
   triggers, partial indexes, `NULLS NOT DISTINCT`, grants), each with a

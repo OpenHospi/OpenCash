@@ -11,11 +11,9 @@ argument-hint: "<what the migration does, e.g. create kostenplaats budgets>"
 # /db-migration
 
 Migrations are part of the application crate and run in order by
-timestamp. Until the first real vereniging is on production, a migration is
-edited in place and every database rebuilt with `laravel migrate:fresh`;
-from then on, a migration on a release is never edited and every change is
-a new, forward-only migration (`.claude/rules/laravel-rust.md`,
-"Migrations").
+timestamp. A migration that shipped in a release is never edited, renamed
+or removed; every change is a new, forward-only migration
+(`.claude/rules/laravel-rust.md`, "Migrations").
 
 ## Steps
 
@@ -26,9 +24,9 @@ a new, forward-only migration (`.claude/rules/laravel-rust.md`,
    Laravel for Rust 0.3 renamed `AnyTransaction` and `AnyConnection` to
    `Transaction` and `Connection` (`upgrade.md`). Where the skill still
    shows the old names, the docs win.
-2. **Before the first release, edit the migration of the table** the change
-   belongs to. Otherwise, or for a new table, **generate the file** with the
-   CLI, never by hand, and always through the scratch services:
+2. **Generate a new migration** for every change, a fix of a released one
+   included. Only a migration that no release carries yet may be edited in
+   its own branch. Generate the file with the CLI, never by hand, and always through the scratch services:
    `scripts/dev/with-scratch-services.sh <scratch dir> -- laravel
    make:migration <snake_case_description>`. The CLI boots the app, which
    stops at startup without the database URL, OpenBao and `APP_ENV` the
@@ -59,8 +57,8 @@ a new, forward-only migration (`.claude/rules/laravel-rust.md`,
    in Rust (a deferred constraint trigger for balanced entries, no `UPDATE`
    or `DELETE` on posted rows).
 6. **Run it locally:** `laravel migrate`, or `laravel migrate:fresh`
-   (optionally `--seed`) after an edit in place, only on a local
-   development database. Never the production flag, never against a shared
+   (optionally `--seed`) after editing an unshipped migration, only on a
+   local development database. Never the production flag, never against a shared
    database; `block_dangerous.sh` refuses it. No schema dump is committed
    (`.claude/rules/laravel-rust.md`), so there is none to refresh.
 7. **Tests** (`.claude/rules/testing.md`): a test that the migration applies
@@ -72,7 +70,8 @@ a new, forward-only migration (`.claude/rules/laravel-rust.md`,
 
 ## Never
 
-- Never edit or reorder a migration that is on a release, never hand-name a
+- Never edit, rename, remove or reorder a migration that is on a release,
+  or a file it loads (`scripts/checks/released-migrations.sh` fails CI), never hand-name a
   migration file, and never give two parallel branches the same timestamp: generate
   each with the CLI in its own branch.
 - Never put real data in a migration or seeder.
