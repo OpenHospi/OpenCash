@@ -1,1 +1,0 @@
-- The manual shows four short instruction videos, in Dutch and English with captions: processing a bank statement, approving and paying out a declaratie, booking from a document and closing the boekjaar.

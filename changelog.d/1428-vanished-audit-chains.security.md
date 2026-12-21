@@ -1,1 +1,0 @@
-- The hourly audit-anchor check now also fails, and mails the team, when an anchored vereniging is gone without the exit or rejection deletion recorded in the admin chain.

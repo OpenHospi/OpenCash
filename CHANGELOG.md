@@ -10,6 +10,32 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+### Added
+
+- The manual shows four short instruction videos, in Dutch and English with captions: processing a bank statement, approving and paying out a declaratie, booking from a document and closing the boekjaar (#1375).
+- Rapporten › ALV-overzicht puts the jaarstukken and the overview for the general meeting in one PDF or Excel download: a voorblad with the vereniging's logo, the balans and the staat van baten en lasten with the year before, the begroting against the realisatie per kostenplaats, the next year's begroting when entered, the toelichting with the leden's open items as one total, and a page with blank lines to sign (BW 2:48 lid 1). It replaces the Jaarstukken download on Jaarafsluiting. Every report PDF now uses OpenCash's own font and colours, with a page number in the footer (#1377).
+
+### Changed
+
+- The key figures and the commissie cards on the Overzicht open their report from anywhere on the card, which lights up on hover (#1423).
+- The site says OpenCash is paid for by donations and sponsoring, and sends whoever wants to donate to the contact page (#1440).
+
+### Fixed
+
+- The Functies page no longer lists reading e-invoices and signing up as coming: both work. The Documenten part now names reading a UBL e-invoice as a purchase invoice, uploaded or over Peppol (#1431).
+- A member who signs in through a proven domain of the association, holds no role and gives OpenCash no refresh token is now signed out at the first request once eight hours pass since the association's own sign-in last vouched for them, also in a session opened with a passkey, until they sign in there again (#1437).
+- The Openstaande posten report and the btw overview write their dates in full in the heading and the file name ("Openstaande posten per 31 oktober 2026"), in Dutch and English. The yearly export keeps the btw tijdvak as sortable dates in its file names (#1445).
+
+### Security
+
+- The hourly audit-anchor check now also fails, and mails the team, when an anchored vereniging is gone without the exit or rejection deletion recorded in the admin chain (#1428).
+- Admin requests now use their own OpenBao token, which opens an applicant's contact and reaches no vereniging's key; the hourly audit-anchor check accepts a vereniging gone through the exit flow only when its key is gone from OpenBao too, and lists the verenigingen as the admin's database user only (#1435).
+- Blanking a page of a kept PDF now refuses a file whose internal streams unpack to more than 16 MB, and runs within the same time and slot limits as reading an upload, so a small crafted PDF cannot tie up the server (#1436).
+- The applicant's name and e-mail address and the vereniging's general e-mail address, kept for the review, are erased 30 days after the signup is approved or rejected (#1439).
+- An uploaded PDF is now refused when one of its streams unpacks to more than 200 MB, or one of its object streams to more than 16 MB, before it is read or drawn, so a small crafted PDF cannot take the server's memory (#1442).
+
 ## [0.3.2] - 2026-12-21
 
 ### Added
@@ -580,7 +606,8 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/OpenHospi/OpenCash/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/OpenHospi/OpenCash/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/OpenHospi/OpenCash/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/OpenHospi/OpenCash/compare/v0.2.0...v0.3.0

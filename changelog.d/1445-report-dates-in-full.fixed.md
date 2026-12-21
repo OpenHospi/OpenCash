@@ -1,1 +1,0 @@
-- The Openstaande posten report and the btw overview write their dates in full in the heading and the file name ("Openstaande posten per 31 oktober 2026"), in Dutch and English. The yearly export keeps the btw tijdvak as sortable dates in its file names.
