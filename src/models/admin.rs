@@ -326,6 +326,9 @@ pub struct AdminVereniging {
     pub duplicate_of: Option<VerenigingId>,
     pub duplicate_name: Option<String>,
     pub duplicate_on: Option<DuplicateOn>,
+    /// The applicant's contact, sealed; [`super::SignupContact::open`] opens it for the page.
+    #[serde(skip)]
+    pub contact: Option<String>,
 }
 
 impl AdminVereniging {

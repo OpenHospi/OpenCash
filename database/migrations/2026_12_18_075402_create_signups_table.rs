@@ -65,6 +65,18 @@ ALTER TABLE signups ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON signups USING (vereniging_id = current_vereniging());
 ";
 
+// The applicant's name and e-mail address and the general e-mail address, sealed under OpenBao's
+// platform key `signup-contacts`, for the review and to contact the applicant (owner, 2026-12-21,
+// #1394). The app only adds a row; the admin reads it through the admin view.
+// NOTE: docs/legal/privacyverklaring.md 1.1 and docs/ARCHITECTURE.md 4.3: it goes with the applicant's
+// account and with the vereniging.
+const CONTACT: &str = "
+ALTER TABLE signup_contacts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON signup_contacts USING (vereniging_id = current_vereniging());
+REVOKE ALL ON signup_contacts FROM opencash;
+GRANT INSERT (vereniging_id, user_id, contact) ON signup_contacts TO opencash;
+";
+
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("signups", |table| {
@@ -125,10 +137,26 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             );
         })
         .await?;
+    tx.schema()
+        .create("signup_contacts", |table| {
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.primary(["vereniging_id"]);
+            table.big_integer("user_id");
+            table
+                .foreign(["vereniging_id", "user_id"])
+                .references("users", ["vereniging_id", "id"])
+                .cascade_on_delete();
+            table.text("contact");
+        })
+        .await?;
     // The schema builder has no policies or function rights.
     tx.query(IN_USE).unprepared().await?;
     tx.query(DOUBLE).unprepared().await?;
     tx.query(REVIEW).unprepared().await?;
+    tx.query(CONTACT).unprepared().await?;
 
     Ok(())
 }

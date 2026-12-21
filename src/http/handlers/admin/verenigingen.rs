@@ -11,7 +11,7 @@ use crate::config::admin::AdminDashboard;
 use crate::http::table::{self, Dir, Facet, TableQuery};
 use crate::models::{
     Admin, AdminAction, AdminAuditRecord, AdminLogo, AdminQuestion, AdminTakeoverRequest, AdminVereniging,
-    VerenigingId, VerenigingStatus,
+    SignupContact, VerenigingId, VerenigingStatus,
 };
 
 /// How the list of verenigingen sorts and narrows.
@@ -119,7 +119,8 @@ pub async fn index(
     ))
 }
 
-/// Shows the metadata of one vereniging with its signup, and records that the admin opened it.
+/// Shows the metadata of one vereniging with its signup and who applied, and records that the admin
+/// opened it.
 pub async fn show(
     session: Session,
     dashboard: Section<AdminDashboard>,
@@ -133,6 +134,10 @@ pub async fn show(
         .order_by(AdminQuestion::record_id.asc())
         .get()
         .await?;
+    let contact = match &vereniging.contact {
+        Some(sealed) => Some(SignupContact::open(vereniging.id, sealed).await?),
+        None => None,
+    };
 
     Ok(inertia::render(
         "Admin/Vereniging",
@@ -144,6 +149,7 @@ pub async fn show(
             vereniging => vereniging,
             takeover => takeover,
             questions => questions,
+            contact => contact,
         },
     ))
 }

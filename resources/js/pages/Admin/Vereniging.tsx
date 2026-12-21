@@ -30,6 +30,14 @@ interface Props {
     vereniging: AdminVereniging;
     takeover: Takeover | null;
     questions: AdminQuestion[];
+    contact: Contact | null;
+}
+
+/** Who applied and how the vereniging is reached, for the review and to contact the applicant. */
+interface Contact {
+    name: string;
+    email: string;
+    role_address: string;
 }
 
 /** The last takeover request of the vereniging, as the admin view shows it: no name, no address. */
@@ -45,7 +53,16 @@ interface Takeover {
 }
 
 /** The metadata of one vereniging, with the decisions of the stichting's bestuur for that role. */
-export default function Vereniging({ base, admin, pendingCount, logoCount, vereniging, takeover, questions }: Props) {
+export default function Vereniging({
+    base,
+    admin,
+    pendingCount,
+    logoCount,
+    vereniging,
+    takeover,
+    questions,
+    contact,
+}: Props) {
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
@@ -123,6 +140,16 @@ export default function Vereniging({ base, admin, pendingCount, logoCount, veren
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Facts title={a.details} facts={facts} />
                 {signup.length > 0 && <Facts title={a.signup} facts={signup} />}
+                {contact && (
+                    <Facts
+                        title={a.applicant}
+                        facts={[
+                            [a.applicantName, contact.name],
+                            [a.applicantEmail, <Mail key="email" address={contact.email} />],
+                            [a.roleAddress, <Mail key="role" address={contact.role_address} />],
+                        ]}
+                    />
+                )}
                 {takeover && (
                     <TakeoverCard
                         takeover={takeover}
@@ -199,16 +226,17 @@ export default function Vereniging({ base, admin, pendingCount, logoCount, veren
     );
 }
 
+/** An e-mail address the team writes to from its own mail. */
+function Mail({ address }: { address: string }) {
+    return (
+        <a href={`mailto:${address}`} className="underline underline-offset-4">
+            {address}
+        </a>
+    );
+}
+
 /** A card of label and value pairs, with actions under them. */
-function Facts({
-    title,
-    facts,
-    children,
-}: {
-    title: string;
-    facts: [string, string | number][];
-    children?: ReactNode;
-}) {
+function Facts({ title, facts, children }: { title: string; facts: [string, ReactNode][]; children?: ReactNode }) {
     return (
         <Card>
             <CardHeader>

@@ -232,6 +232,43 @@ pub async fn sign_in_index(email: &str) -> laravel::Result<Vec<u8>> {
     Ok(STANDARD.decode(encoded).map_err(|_| KeyError::Malformed)?)
 }
 
+/// The Transit key that seals the contact of a signup for the review; it never leaves OpenBao.
+const SIGNUP_CONTACTS_KEY: &str = "signup-contacts";
+
+/// Seals the contact of a signup under OpenBao's platform key `signup-contacts`, which the app and
+/// the admin dashboard use and no vereniging's key touches (owner, 2026-12-21, #1394). Returns
+/// Transit's ciphertext, whose `vault:v<version>:` prefix names the key version.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`] when OpenBao fails.
+// NOTE: OpenBao 2.7 Transit API: POST /transit/keys/:name makes the key once and leaves an existing
+// one as it is; POST /transit/encrypt/:name seals with AES-256-GCM under the newest version.
+pub async fn seal_signup_contact(plaintext: &[u8]) -> laravel::Result<String> {
+    transit(
+        &format!("keys/{SIGNUP_CONTACTS_KEY}"),
+        json!({ "type": "aes256-gcm96" }),
+    )
+    .await?;
+    let body = json!({ "plaintext": STANDARD.encode(plaintext) });
+    let response = transit(&format!("encrypt/{SIGNUP_CONTACTS_KEY}"), body).await?;
+
+    Ok(data::<Wrapped>(&response)?.ciphertext)
+}
+
+/// Opens a contact [`seal_signup_contact`] sealed.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`] when OpenBao fails or refuses the ciphertext.
+pub async fn open_signup_contact(ciphertext: &str) -> laravel::Result<Vec<u8>> {
+    let body = json!({ "ciphertext": ciphertext });
+    let response = transit(&format!("decrypt/{SIGNUP_CONTACTS_KEY}"), body).await?;
+    let plaintext = data::<Unwrapped>(&response)?.plaintext;
+
+    Ok(STANDARD.decode(plaintext).map_err(|_| KeyError::Malformed)?)
+}
+
 /// Moves a value to the vereniging's current data key: returns it sealed again when only the
 /// retiring key opens it, and `None` when the current key already does.
 ///
