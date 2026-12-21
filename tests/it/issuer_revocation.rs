@@ -549,6 +549,48 @@ async fn an_mcp_grant_of_a_member_with_a_passkey_outlasts_the_sign_in(app: Appli
     Ok(())
 }
 
+// NOTE: ASVS 5.0 7.4.2 (ARCHITECTURE 4.15): past the session time a grant of a member without a
+// passkey rotates only while the issuer confirmed the member within one session time.
+#[laravel::test]
+async fn an_mcp_grant_past_the_session_time_rotates_once_the_issuer_admits(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen, _) = signed_in_member(&app, &idp).await?;
+    let (_, _, refresh) = connected_member(a, &pen).await?;
+
+    app.travel((9 * 3600).seconds());
+    IssuerGrant::check_due().await?;
+
+    refresh_mcp(&app, &refresh).await.assert_ok();
+    assert!(!audited(a).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_mcp_grant_past_the_session_time_without_a_recent_issuer_answer_ends(
+    app: Application,
+) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen, _) = signed_in_member(&app, &idp).await?;
+    let (_, _, refresh) = connected_member(a, &pen).await?;
+
+    // The issuer grant is still there, its last answer 9 hours old: the check has not run yet.
+    app.travel((9 * 3600).seconds());
+    assert_eq!(grants(a).await?.len(), 1);
+    let refused = refresh_mcp(&app, &refresh).await;
+    refused.assert_status(400);
+    assert_eq!(refused.json()["error"], "invalid_grant");
+    let ended = a
+        .scope(async || app::models::McpGrant::query().first().await)
+        .await?
+        .expect("the grant");
+    assert!(ended.revoked_at.is_some());
+
+    Ok(())
+}
+
 // NOTE: reliability.md, "Fail loud, never guess": one grant that cannot be checked stops no other
 // check; the run still reports the error.
 #[laravel::test]

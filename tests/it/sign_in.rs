@@ -1116,7 +1116,24 @@ async fn guests_are_limited_per_ipv6_64_and_per_ipv4_address(app: Application) -
 
 #[laravel::test]
 async fn webauthn_rs_core_lines_stay_out_of_the_log(app: Application) -> laravel::Result<()> {
-    assert!(app.config().logging.level.as_str().ends_with(",webauthn_rs_core=off"));
+    assert!(app.config().logging.level.as_str().contains(",webauthn_rs_core=off"));
+
+    Ok(())
+}
+
+fn rmcp_traced() -> Application {
+    app::testing::configure()
+        .with_envs([("LOG_LEVEL", "trace,rmcp=trace,rmcp::service=trace")])
+        .create()
+}
+
+// NOTE: ASVS 5.0 16.2.5: rmcp's trace lines carry the tool arguments, whatever LOG_LEVEL asks.
+#[laravel::test(app = rmcp_traced)]
+async fn rmcp_logs_at_info_at_most_whatever_log_level_says(app: Application) -> laravel::Result<()> {
+    assert_eq!(
+        app.config().logging.level.as_str(),
+        "trace,webauthn_rs_core=off,rmcp=info"
+    );
 
     Ok(())
 }

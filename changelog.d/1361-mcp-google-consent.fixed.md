@@ -1,0 +1,1 @@
+- Someone who signs in only with Google and has no passkey now always signs in again at Google when connecting an MCP client, also right after signing in, so the client keeps working past 8 hours while Google still admits them. The server logs of the MCP client's messages never hold the tool arguments, whatever the log level.

@@ -20,7 +20,7 @@ use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
 use crate::mcp::client::{ClientError, McpClient, host_of};
 use crate::mcp::{self, Scope, Scopes};
-use crate::models::{LedgerPolicy, McpGrant, Passkey, User, Vereniging, switched_on};
+use crate::models::{Issuer, IssuerGrant, LedgerPolicy, McpGrant, Passkey, User, Vereniging, switched_on};
 
 /// How long after signing in a user may approve a client without signing in afresh.
 // NOTE: docs/research/mcp-server.md 4.3 (5 to 15 minutes); ASVS 5.0 7.5.3: a sensitive change asks
@@ -170,7 +170,7 @@ pub async fn store(
     };
     let state = request.state.as_deref();
     let location = if reply.approve {
-        if !SignedIn::recent(&session, RECENT) {
+        if !SignedIn::recent(&session, RECENT) || offline_due(&user).await? {
             signed_in_afresh(&webauthn, &user, &session, &request_id, &body).await?;
         }
         let code = McpGrant::start(
@@ -193,16 +193,16 @@ pub async fn store(
     Ok(inertia::location(location)?.into_response())
 }
 
-/// Starts the fresh sign-in a session signed in longer than [`RECENT`] ago gives before it approves:
-/// returns the passkey challenge, or for a user without a passkey whether they sign in again at the
-/// vereniging's issuer first.
+/// Starts the fresh sign-in a session signed in longer than [`RECENT`] ago gives before it approves,
+/// or one whose Google refresh token is due ([`offline_due`]): returns the passkey challenge, or for a
+/// user without a passkey whether they sign in again at the vereniging's issuer first.
 async fn start_afresh(
     webauthn: &Webauthn,
     user: &User,
     session: &Session,
     page: &Request,
 ) -> laravel::Result<(Option<RequestChallengeResponse>, bool)> {
-    if SignedIn::recent(session, RECENT) {
+    if SignedIn::recent(session, RECENT) && !offline_due(user).await? {
         return Ok((None, false));
     }
     let held: Vec<_> = Passkey::of(user)
@@ -221,9 +221,7 @@ async fn start_afresh(
         );
         return Ok((Some(options), false));
     }
-    if user.issuer_subject_index.is_none()
-        || issuer_sign_in::holds_reauthentication(session, user.id, issuer_sign_in::FRESH)
-    {
+    if user.issuer_subject_index.is_none() || issuer_sign_in::holds_mcp_reauthentication(session, user.id) {
         return Ok((None, false));
     }
     if let Some(page) = page.uri().path_and_query() {
@@ -233,8 +231,8 @@ async fn start_afresh(
     Ok((None, true))
 }
 
-/// Checks the fresh sign-in of a session signed in longer than [`RECENT`] ago: the answer to the
-/// page's passkey challenge, or for a user without a passkey a sign-in again at the issuer.
+/// Checks the fresh sign-in [`start_afresh`] asked: the answer to the page's passkey challenge, or
+/// for a user without a passkey a sign-in again at the issuer that this consent asked.
 async fn signed_in_afresh(
     webauthn: &Webauthn,
     user: &User,
@@ -243,7 +241,7 @@ async fn signed_in_afresh(
     body: &Request,
 ) -> laravel::Result<()> {
     if Passkey::of(user).await?.is_empty() {
-        if issuer_sign_in::reauthenticated(session, user.id, issuer_sign_in::FRESH) {
+        if issuer_sign_in::mcp_reauthenticated(session, user.id) {
             return Ok(());
         }
         tracing::info!(
@@ -266,6 +264,24 @@ async fn signed_in_afresh(
     }
 
     Ok(())
+}
+
+/// Whether a user who signs in only at a Google issuer must sign in there again for this consent,
+/// however recent their sign-in: while no kept refresh token confirms them, since only that sign-in
+/// asks Google for one.
+// NOTE: ASVS 5.0 7.4.2 (docs/ARCHITECTURE.md 4.15): without the refresh token the grant ends with
+// the session time, because OpenCash never learns that Google disabled the user.
+async fn offline_due(user: &User) -> laravel::Result<bool> {
+    if user.issuer_subject_index.is_none()
+        || Passkey::query().filter(Passkey::user_id.eq(user.id)).exists().await?
+        || IssuerGrant::confirms(user.vereniging_id, user.id, laravel::now().timestamp()).await?
+    {
+        return Ok(false);
+    }
+
+    Ok(Issuer::of(user.vereniging_id)
+        .await?
+        .is_some_and(|issuer| issuer.google()))
 }
 
 /// Returns the browser to the consent page that sent it to sign in again at the issuer.
