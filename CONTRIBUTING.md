@@ -68,10 +68,10 @@ PostgreSQL, OpenBao and the database. ClamAV scans every upload; point
   cookie session driver. A shell that does not load your environment file,
   such as one in a git worktree, sets both itself:
   `export APP_ENV=local SESSION_DRIVER=database`.
-- **Rewritten migrations.** Until the first vereniging is on production, a
-  pull request may rewrite a migration in place. Rebuild your local
-  database after you pull one:
-  `laravel migrate:fresh --database migrations`.
+- **Migrations are forward only.** A migration that shipped in a release
+  is never edited; a schema change is a new migration made with
+  `laravel make:migration <name>`. `scripts/checks/released-migrations.sh`
+  checks it. After you pull, run `laravel migrate --database migrations`.
 
 Run the gate before you open a pull request:
 
