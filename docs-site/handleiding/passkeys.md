@@ -34,7 +34,7 @@ Log je alleen via je vereniging in en wil je een passkey toevoegen, dan stuurt O
 
 ## Account overdragen
 
-Geef je je rol door aan iemand anders, kies dan onder **Account overdragen** de knop **Overdragen** en vul de **Naam van de nieuwe persoon** in. Je logt eerst opnieuw in; daarna log je zelf niet meer in. Zie [Bestuurswissel](./gebruikers-en-rollen.md#bestuurswissel-een-account-overdragen).
+Geef je je rol door aan iemand anders, kies dan onder **Account overdragen** de knop **Overdragen** en vul de **Naam van de nieuwe persoon** in. Het venster toont onder **Zo staat het ervoor** wat nog openstaat; niets houdt de overdracht tegen. Je logt eerst opnieuw in; daarna log je zelf niet meer in. Zie [Bestuurswissel](./gebruikers-en-rollen.md#bestuurswissel-een-account-overdragen).
 
 ## Herstelcodes
 

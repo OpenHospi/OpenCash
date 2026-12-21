@@ -34,7 +34,7 @@ When you sign in only through your association and want to add a passkey, OpenCa
 
 ## Hand over your account
 
-When you pass your role on to someone else, choose **Hand over** under **Hand over account** and fill in the **Name of the new person**. You sign in again first; after that you no longer sign in yourself. See [Change of board](./users-and-roles.md#change-of-board-hand-an-account-over).
+When you pass your role on to someone else, choose **Hand over** under **Hand over account** and fill in the **Name of the new person**. The dialog shows under **Where things stand** what is still open; nothing holds the handover up. You sign in again first; after that you no longer sign in yourself. See [Change of board](./users-and-roles.md#change-of-board-hand-an-account-over).
 
 ## Recovery codes
 

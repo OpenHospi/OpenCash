@@ -14,11 +14,12 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use opencash_bank::{ArchiveError, Iban, MaskedIban, ReadError};
 use opencash_money::Cents;
+use serde::Serialize;
 
 use crate::encryption;
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, Kostenplaats, KostenplaatsId, LedgerPolicy, User, UserId,
-    VerenigingId, today,
+    Account, AccountId, AuditAction, AuditRecord, Kostenplaats, KostenplaatsId, LedgerPolicy, PontoAccount,
+    PontoConnection, User, UserId, VerenigingId, today,
 };
 
 mod file;
@@ -338,6 +339,60 @@ impl BankAccount {
         .or_abort(500)
     }
 
+    /// Sets the bank's last known balance against the ledger on that day; `None` before the first
+    /// statement with a closing balance.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and an error for a sum out of range.
+    // NOTE: decision of 2026-12-19 on #181: an account Ponto reads is set against Ponto's booked
+    // balance at its synchronization, and a difference warns; an uploaded one against the closing
+    // balance of its last statement.
+    pub async fn reconciliation(&self) -> laravel::Result<Option<Reconciliation>> {
+        let read_at = PontoConnection::of(self.vereniging_id)
+            .await?
+            .and_then(|connection| connection.read_at);
+        let read = PontoAccount::query()
+            .filter(PontoAccount::vereniging_id.eq(self.vereniging_id) & PontoAccount::bank_account_id.eq(self.id))
+            .first()
+            .await?;
+        // Only after OpenCash read every line up to Ponto's balance does a difference mean anything.
+        let balance = match read
+            .and_then(|read| read.current_balance_cents.zip(read.balance_at))
+            .filter(|&(_, at)| read_at.is_some_and(|read_at| read_at >= at))
+        {
+            Some((cents, at)) => Some((at.in_tz("Europe/Amsterdam")?.date(), cents, false, true)),
+            None => BankStatement::query()
+                .filter(
+                    BankStatement::vereniging_id.eq(self.vereniging_id)
+                        & BankStatement::bank_account_id.eq(self.id)
+                        & BankStatement::source.eq(UPLOAD),
+                )
+                .order_by(BankStatement::closing_on.desc())
+                .order_by(BankStatement::id.desc())
+                .first()
+                .await?
+                .and_then(|statement| {
+                    statement
+                        .closing_cents
+                        .map(|cents| (statement.closing_on, cents, statement.gap, false))
+                }),
+        };
+        let Some((statement, bank, gap, ponto)) = balance else {
+            return Ok(None);
+        };
+        let ledger = self.ledger_on(statement).await?;
+
+        Ok(Some(Reconciliation {
+            statement,
+            bank,
+            ledger,
+            difference: bank.checked_sub(ledger)?,
+            gap,
+            ponto,
+        }))
+    }
+
     /// Returns the blind index of `iban` under the vereniging's current key, for a data key
     /// replacement that rebuilds it.
     ///
@@ -347,4 +402,17 @@ impl BankAccount {
     pub(crate) async fn index_of_iban(vereniging: VerenigingId, iban: &str) -> laravel::Result<Vec<u8>> {
         encryption::blind_index(vereniging, IBAN_INDEX, iban.as_bytes()).await
     }
+}
+
+/// A bank account's last known balance beside the ledger on that day.
+#[derive(Debug, Serialize)]
+pub struct Reconciliation {
+    /// The day of the balance: the statement's closing date or Ponto's synchronization.
+    pub statement: Date,
+    pub bank: Cents,
+    pub ledger: Cents,
+    pub difference: Cents,
+    /// The statement does not follow on from the one before.
+    pub gap: bool,
+    pub ponto: bool,
 }
