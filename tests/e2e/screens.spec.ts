@@ -831,7 +831,7 @@ test('a negative amount puts the sign before the euro sign', async ({ page }) =>
 
 test('the lists show a kostenplaats with its number', async ({ page }) => {
     await page.goto('/_fixtures/boekingen');
-    await expect(page.getByRole('row', { name: /2026-0020/ })).toContainText('320 Reiscommissie');
+    await expect(page.getByRole('row', { name: /2026-0114/ })).toContainText('320 Reiscommissie');
     await page.goto('/_fixtures/home');
     await expect(page.getByRole('table', { name: 'Laatste boekingen' })).toContainText('340 Almanakcommissie');
 });

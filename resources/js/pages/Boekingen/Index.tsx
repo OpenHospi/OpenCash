@@ -2,18 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
-import { NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
+import { NotebookPenIcon, PlusIcon, Undo2Icon } from 'lucide-react';
 
 import { useBoekjaar } from '@/components/boekjaar-menu';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { type FacetFilter, narrowed, type TableState } from '@/components/data-table/state';
 import { Page } from '@/components/page';
-import { type PageOf, PageLinks } from '@/components/page-links';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
-import { Form } from '@/lib/form';
 
 interface Entry {
     id: number;
@@ -33,27 +32,106 @@ interface Props {
     canBook: boolean;
     /** The shown boekjaar is the first one, which holds the beginbalans. */
     beginbalans: boolean;
-    entries: Entry[];
-    /** What the list searched the descriptions and numbers of the boekjaar for. */
-    search: string | null;
-    page: PageOf;
+    /** The label of every kostenplaats by its id, as "210 Borrel". */
+    kostenplaatsen: Record<string, string>;
+    rows: Entry[];
+    table: TableState;
 }
 
 const BOEKINGEN = '/boekingen';
+const KINDS = ['uit', 'in', 'overboeking', 'memoriaal'] as const;
 
-/** The entries of a boekjaar, the newest first, after shadcn/ui's data table. */
-export default function Index({ canBook, beginbalans, entries, search, page }: Props) {
+/** The entries of a boekjaar, the newest first, as a data table (#1300). */
+export default function Index({ canBook, beginbalans, kostenplaatsen, rows, table }: Props) {
     const t = useMessages();
+    const b = t.boekingen;
     const { id: boekjaar, label: year } = useBoekjaar();
     const format = useFormat();
-    const href = (number: number) =>
-        `${BOEKINGEN}?${new URLSearchParams({ boekjaar: String(boekjaar), ...(search ? { zoek: search } : {}), page: String(number) })}`;
+    const filters: FacetFilter[] = [
+        {
+            name: 'kostenplaats',
+            title: t.common.kostenplaats,
+            options: [
+                ...Object.entries(kostenplaatsen)
+                    .sort(([, one], [, other]) => one.localeCompare(other))
+                    .map(([value, label]) => ({ value, label })),
+                // The server's value for an entry without a kostenplaats.
+                { value: '0', label: b.withoutKostenplaats },
+            ],
+        },
+        {
+            name: 'soort',
+            title: b.kind,
+            options: KINDS.map((kind) => ({ value: kind, label: t.newBooking.kinds[kind] })),
+        },
+        {
+            name: 'correctie',
+            title: b.correction,
+            options: (['ja', 'nee'] as const).map((value) => ({ value, label: b.corrections[value] })),
+        },
+    ];
+    const columns: DataTableColumn<Entry>[] = [
+        {
+            id: 'nummer',
+            accessorKey: 'number',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={b.number} />,
+            cell: ({ row }) => (
+                <span className="flex flex-col tabular-nums">
+                    {row.original.number}
+                    <span className="font-normal text-muted-foreground sm:hidden">
+                        {format.date(row.original.date)}
+                    </span>
+                </span>
+            ),
+            meta: { className: 'w-28' },
+        },
+        {
+            id: 'datum',
+            accessorKey: 'date',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
+            cell: ({ row }) => format.date(row.original.date),
+            meta: { className: 'hidden w-32 tabular-nums sm:table-cell' },
+        },
+        {
+            id: 'omschrijving',
+            accessorKey: 'description',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.description} />,
+            cell: ({ row }) => (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                    {row.original.description}
+                    {row.original.correction && (
+                        <Badge variant="secondary">
+                            <Undo2Icon />
+                            {b.correction}
+                        </Badge>
+                    )}
+                </span>
+            ),
+        },
+        {
+            id: 'kostenplaats',
+            accessorKey: 'kostenplaats',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.kostenplaats} />,
+            cell: ({ row }) => row.original.kostenplaats ?? '',
+            meta: { className: 'hidden md:table-cell' },
+        },
+        {
+            id: 'bedrag',
+            accessorKey: 'cents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.amount} className="justify-end" />
+            ),
+            cell: ({ row }) => format.money(row.original.cents),
+            meta: { className: 'text-right tabular-nums' },
+        },
+    ];
     const newEntry = (
         <Link href={`${BOEKINGEN}/nieuw`} className={buttonVariants()}>
             <PlusIcon data-icon="inline-start" />
-            {t.boekingen.new}
+            {b.new}
         </Link>
     );
+    const empty = table.page.total === 0 && !narrowed(table, filters);
 
     return (
         <Page
@@ -70,113 +148,32 @@ export default function Index({ canBook, beginbalans, entries, search, page }: P
                     </div>
                 )
             }
-            filters={
-                <>
-                    <Form action={BOEKINGEN} method="get" role="search" className="w-full sm:w-72">
-                        <input type="hidden" name="boekjaar" value={boekjaar} />
-                        <InputGroup>
-                            <InputGroupAddon>
-                                <SearchIcon />
-                            </InputGroupAddon>
-                            <InputGroupInput
-                                type="search"
-                                name="zoek"
-                                defaultValue={search ?? ''}
-                                aria-label={t.boekingen.searchIn(year)}
-                                placeholder={t.boekingen.search}
-                            />
-                        </InputGroup>
-                    </Form>
-                </>
-            }
         >
-            {entries.length === 0 && search ? (
-                <p className="text-muted-foreground">{t.boekingen.noMatch(search)}</p>
-            ) : entries.length === 0 ? (
+            {empty ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
                             <NotebookPenIcon />
                         </EmptyMedia>
-                        <EmptyTitle>{t.boekingen.emptyTitle}</EmptyTitle>
-                        <EmptyDescription>{t.boekingen.emptyLine}</EmptyDescription>
+                        <EmptyTitle>{b.emptyTitle}</EmptyTitle>
+                        <EmptyDescription>{b.emptyLine}</EmptyDescription>
                     </EmptyHeader>
                     {canBook && <EmptyContent>{newEntry}</EmptyContent>}
                 </Empty>
             ) : (
-                <div className="flex flex-col gap-4">
-                    <div className="overflow-hidden rounded-lg border">
-                        <Table>
-                            <TableCaption className="sr-only">{t.boekingen.caption(year)}</TableCaption>
-                            <TableHeader className="bg-muted">
-                                <TableRow>
-                                    <TableHead scope="col" className="hidden sm:table-cell">
-                                        {t.boekingen.number}
-                                    </TableHead>
-                                    <TableHead scope="col" className="hidden sm:table-cell">
-                                        {t.common.date}
-                                    </TableHead>
-                                    <TableHead scope="col">{t.common.description}</TableHead>
-                                    <TableHead scope="col" className="hidden md:table-cell">
-                                        {t.common.kostenplaats}
-                                    </TableHead>
-                                    <TableHead scope="col" className="text-right">
-                                        {t.common.amount}
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {entries.map((entry) => (
-                                    <TableRow key={entry.id}>
-                                        <TableCell className="hidden font-medium tabular-nums sm:table-cell">
-                                            <Link
-                                                href={`${BOEKINGEN}/${entry.id}`}
-                                                className="underline-offset-4 hover:underline"
-                                                aria-label={t.rekening.openEntry(entry.number)}
-                                            >
-                                                {entry.number}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell className="hidden tabular-nums sm:table-cell">
-                                            {format.date(entry.date)}
-                                        </TableCell>
-                                        <TableCell className="whitespace-normal sm:max-w-64">
-                                            <div className="text-muted-foreground tabular-nums sm:hidden">
-                                                <Link
-                                                    href={`${BOEKINGEN}/${entry.id}`}
-                                                    className="font-medium text-foreground underline-offset-4 hover:underline"
-                                                    aria-label={t.rekening.openEntry(entry.number)}
-                                                >
-                                                    {entry.number}
-                                                </Link>{' '}
-                                                · {format.date(entry.date)}
-                                            </div>
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                {entry.description}
-                                                {entry.correction && (
-                                                    <Badge variant="secondary">
-                                                        <Undo2Icon />
-                                                        {t.boekingen.correction}
-                                                    </Badge>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="hidden md:table-cell">
-                                            {entry.kostenplaats ?? ''}
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {format.money(entry.cents)}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                    <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
-                        <p className="text-sm text-muted-foreground">{t.boekingen.count(page.total)}</p>
-                        <PageLinks page={page} href={href} />
-                    </div>
-                </div>
+                <DataTable
+                    href={`${BOEKINGEN}?boekjaar=${boekjaar}`}
+                    state={table}
+                    data={rows}
+                    columns={columns}
+                    defaultSort={{ sort: 'nummer', dir: 'desc' }}
+                    filters={filters}
+                    search={{ placeholder: b.search, label: b.searchIn(year) }}
+                    caption={b.caption(year)}
+                    count={b.count}
+                    rowHref={(entry) => `${BOEKINGEN}/${entry.id}`}
+                    rowLabel={(entry) => t.rekening.openEntry(entry.number)}
+                />
             )}
         </Page>
     );

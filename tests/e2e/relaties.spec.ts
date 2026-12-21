@@ -82,9 +82,10 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await expect(page.getByRole('heading', { level: 1, name: 'Sponsor Fietsenmaker' })).toBeVisible();
     await expect(page.getByRole('row', { name: /Totaal/ })).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('combobox', { name: 'Boekjaar' }).click();
+    await page.getByRole('button', { name: 'Boekjaar', exact: true }).click();
     await page.getByRole('option', { name: /^20/ }).first().click();
-    await expect(page).toHaveURL(/boekjaar=/);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/boekjaar%5B%5D=/);
     await expect(page.getByRole('link', { name: 'Sponsorcontract' })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoAxeViolations(page);

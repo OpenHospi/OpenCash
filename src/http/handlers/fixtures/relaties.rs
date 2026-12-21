@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 use super::{Variant, shell, writes};
 use crate::http::handlers::relaties::{ListQuery, Openstaand, ShowQuery, Sort, Status};
-use crate::http::table::{self, Facet, TableQuery};
-use crate::models::RelatieKind;
+use crate::http::table::{self, Dir, Facet, TableQuery};
+use crate::models::{AccountId, BoekjaarId, RelatieKind};
 
 const FIRST: [&str; 12] = [
     "Anna", "Bram", "Daan", "Eva", "Fleur", "Jesse", "Lotte", "Milan", "Noor", "Ruben", "Sanne", "Thijs",
@@ -67,10 +67,10 @@ pub async fn index(
     Query(facets): Query<ListQuery>,
 ) -> laravel::Result<Page> {
     let wanted = list.search().map(str::to_lowercase);
-    let sort = facets.sort;
-    let mut soort = Facet::new(facets.soort);
-    let mut open = Facet::new(facets.openstaand);
-    let mut status = Facet::or(facets.status, &[Status::Actief]);
+    let sorted = list.sorted(facets.sort, Dir::Asc);
+    let mut soort = Facet::of(facets.soort);
+    let mut open = Facet::of(facets.openstaand);
+    let mut status = Facet::of(facets.status).or(&[Status::Actief]);
     let cents = |relatie: &Value, key: &str| relatie[key].as_i64().unwrap_or(0);
     let mut rows = Vec::new();
     for relatie in relaties() {
@@ -105,22 +105,22 @@ pub async fn index(
             rows.push(relatie);
         }
     }
-    match sort {
-        Sort::Naam => list.sort_by(&mut rows, |relatie| {
+    match sorted.column {
+        Sort::Naam => sorted.sort_by(&mut rows, |relatie| {
             relatie["name"].as_str().unwrap_or_default().to_lowercase()
         }),
-        Sort::Soort => list.sort_by(&mut rows, |relatie| {
+        Sort::Soort => sorted.sort_by(&mut rows, |relatie| {
             relatie["kind"].as_str().unwrap_or_default().to_owned()
         }),
-        Sort::TeOntvangen => list.sort_by(&mut rows, |relatie| cents(relatie, "receivable")),
-        Sort::TeBetalen => list.sort_by(&mut rows, |relatie| cents(relatie, "payable")),
+        Sort::TeOntvangen => sorted.sort_by(&mut rows, |relatie| cents(relatie, "receivable")),
+        Sort::TeBetalen => sorted.sort_by(&mut rows, |relatie| cents(relatie, "payable")),
     }
     let counts = serde_json::Map::from_iter([
         ("soort".to_owned(), soort.json()),
         ("openstaand".to_owned(), open.json()),
         ("status".to_owned(), status.json()),
     ]);
-    let (rows, state) = list.page(rows, sort, counts)?;
+    let (rows, state) = list.page(rows, &sorted, counts)?;
 
     Ok(inertia::render(
         "Relaties/Index",
@@ -135,7 +135,14 @@ pub async fn index(
 }
 
 /// A member with the contributie, declaraties and payments of two boekjaren.
-pub async fn show(Query(variant): Query<Variant>, Query(asked): Query<ShowQuery>) -> laravel::Result<Page> {
+pub async fn show(
+    Query(variant): Query<Variant>,
+    Query(table): Query<TableQuery>,
+    Query(asked): Query<ShowQuery>,
+) -> laravel::Result<Page> {
+    let wanted = table.search().map(str::to_lowercase);
+    let mut boekjaar_facet = Facet::new(asked.boekjaar, vec![BoekjaarId::from(3), BoekjaarId::from(2)]);
+    let mut rekening = Facet::new(asked.rekening, vec![AccountId::from(1250), AccountId::from(1610)]);
     let mut lines = Vec::new();
     let mut saldo = 0_i64;
     for (boekjaar, year) in [(2, 2025), (3, 2026)] {
@@ -192,10 +199,22 @@ pub async fn show(Query(variant): Query<Variant>, Query(asked): Query<ShowQuery>
             (12, 12, "Gala kaartje", "1250 Vorderingen op leden", 4_500, json!([])),
         ] {
             saldo = super::total([saldo, cents])?;
-            if asked
-                .boekjaar
-                .is_some_and(|asked| asked.to_string() != boekjaar.to_string())
+            let id = BoekjaarId::from(boekjaar);
+            let on = AccountId::from(account[..4].parse::<i64>()?);
+            if wanted
+                .as_ref()
+                .is_some_and(|wanted| !description.to_lowercase().contains(wanted))
             {
+                continue;
+            }
+            let keeps = [boekjaar_facet.keeps(&[id]), rekening.keeps(&[on])];
+            if table::others(&keeps, 0) {
+                boekjaar_facet.count(&[id]);
+            }
+            if table::others(&keeps, 1) {
+                rekening.count(&[on]);
+            }
+            if !keeps.iter().all(|keeps| *keeps) {
                 continue;
             }
             lines.push(json!({
@@ -216,6 +235,16 @@ pub async fn show(Query(variant): Query<Variant>, Query(asked): Query<ShowQuery>
             .filter_map(|line| line["cents"].as_i64().filter(|cents| *cents < 0)),
     )?;
 
+    let sorted = table.sorted(asked.sort, Dir::Asc);
+    if sorted.dir == Dir::Desc {
+        lines.reverse();
+    }
+    let facets = serde_json::Map::from_iter([
+        ("boekjaar".to_owned(), boekjaar_facet.json()),
+        ("rekening".to_owned(), rekening.json()),
+    ]);
+    let (rows, state) = table.page(lines, &sorted, facets)?;
+
     Ok(inertia::render(
         "Relaties/Show",
         props! {
@@ -225,10 +254,14 @@ pub async fn show(Query(variant): Query<Variant>, Query(asked): Query<ShowQuery>
                 "inactive": false, "memberNumber": "1042", "member": true,
             }),
             open => json!({ "receivable": 12_000, "payable": 0 }),
-            lines,
+            rows,
+            table => state,
             totals => json!({ "debit": debit, "credit": credit, "net": super::minus(debit, credit)? }),
             years => json!([{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }]),
-            query => json!({ "boekjaar": asked.boekjaar, "zoek": Value::Null }),
+            accounts => json!([
+                { "id": 1250, "label": "1250 Vorderingen op leden" },
+                { "id": 1610, "label": "1610 Te betalen declaraties" },
+            ]),
             canConfigure => writes(&variant.role),
         },
     ))

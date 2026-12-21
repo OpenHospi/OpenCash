@@ -73,3 +73,7 @@ OpenCash records two entries at once: a reversal that undoes the original, and t
 ## Remove personal data
 
 When a booked entry holds personal data that does not belong there, the treasurer takes it out with **Remove personal data**. Choose **What** (the description, the reason, the file name or counterparty of a document, or one page) and **Why**. The text becomes a placeholder and a page becomes blank. Amounts, accounts and dates stay.
+
+## Find a booking
+
+**Boekingen** shows the bookings of the financial year in the top bar, the newest first. Search by description or number, or choose values of **Cost centre**, **Kind** (Money out, Money in, Transfer or Journal) and **Correction** with the filters. Each value shows how many bookings it gives you. Click a column header to sort, and a booking to open it. The list shows 50 bookings a page; the search, filters, sort and page stay when you go back or share the link.

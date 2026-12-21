@@ -72,16 +72,33 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
     // Search runs on the server over the decrypted descriptions of the boekjaar.
     const search = page.getByRole('searchbox', { name: /Zoeken in/ });
     await search.fill('TAART');
-    await search.press('Enter');
+    await expect(page).toHaveURL(/zoek=TAART/);
     await expect(page.getByText('1 boeking', { exact: true })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await search.fill('lustrum');
-    await search.press('Enter');
-    await expect(page.getByText('Geen boekingen met “lustrum” in dit boekjaar.')).toBeVisible();
+    await expect(page.getByText('Geen resultaten')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boekingen-zoeken');
+    await page.getByRole('button', { name: 'Wis filters' }).click();
+    await page.getByRole('button', { name: 'Soort', exact: true }).click();
+    await page.getByRole('option', { name: /Memoriaal/ }).click();
+    await expect(page).toHaveURL(/soort%5B%5D=memoriaal/);
+    await page.keyboard.press('Escape');
+    // The kind follows the money: a memoriaal that pays from the bank lists as Geld uit.
+    await expect(page.getByText('Geen resultaten')).toBeVisible();
+    await page.getByRole('button', { name: /^Soort/ }).click();
+    await page.getByRole('option', { name: /Geld uit/ }).click();
+    await expect(page).toHaveURL(/soort%5B%5D=uit/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('2 boekingen')).toBeVisible();
+    await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Sorteren op bedrag' }).click();
+    await page.getByRole('menuitem', { name: 'Oplopend' }).click();
+    await expect(page).toHaveURL(/sort=bedrag&dir=asc/);
+    await expectNoAxeViolations(page);
 });
 
 test('a concept keeps a half-filled booking for its author until Boeken posts it', async ({ page }, testInfo) => {

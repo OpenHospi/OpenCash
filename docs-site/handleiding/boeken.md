@@ -73,3 +73,7 @@ OpenCash legt twee boekingen tegelijk vast: een tegenboeking die het origineel o
 ## Gegevens verwijderen
 
 Staat er een persoonsgegeven in een geboekte boeking dat er niet in hoort, dan haalt de penningmeester het eruit met **Gegevens verwijderen**. Kies **Wat** (de omschrijving, de reden, de bestandsnaam of tegenpartij van een document, of één pagina) en **Waarom**. De tekst wordt `[verwijderd]` en een pagina wordt leeg. Bedragen, rekeningen en datums blijven staan.
+
+## Boekingen terugvinden
+
+**Boekingen** toont de boekingen van het boekjaar uit de bovenbalk, de nieuwste eerst. Zoek op omschrijving of nummer, of kies met de filters een of meer waarden van **Kostenplaats**, **Soort** (Geld uit, Geld in, Overboeking of Memoriaal) en **Correctie**. Elke waarde toont hoeveel boekingen je ermee krijgt. Klik op een kolomkop om te sorteren, en op een boeking om haar te openen. De lijst toont 50 boekingen per pagina; zoekopdracht, filters, sortering en pagina blijven staan als je terugbladert of de link deelt.
