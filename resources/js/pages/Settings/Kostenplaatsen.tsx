@@ -34,9 +34,9 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMessages, validationMessage } from '@/lang';
-import type { Messages } from '@/lang/nl';
 import { useForm } from '@/lib/form';
 
 interface Kostenplaats {
@@ -98,7 +98,8 @@ interface Props {
     canViewUsers: boolean;
 }
 
-type Shown = keyof Messages['kostenplaatsen']['shown'];
+const SHOWN = ['all', 'active', 'inactive'] as const;
+type Shown = (typeof SHOWN)[number];
 
 const SETTINGS = '/settings/kostenplaatsen';
 
@@ -120,7 +121,6 @@ export default function Kostenplaatsen({
     const { errors } = usePage().props;
     const sections = useVerenigingSections(canViewUsers);
     const [shown, setShown] = useState<Shown>('all');
-    const shownItems = (Object.keys(k.shown) as Shown[]).map((value) => ({ value, label: k.shown[value] }));
     const columns: DataTableColumn<Kostenplaats>[] = [
         {
             id: 'nummer',
@@ -192,34 +192,32 @@ export default function Kostenplaatsen({
                         </AlertDescription>
                     </Alert>
                 )}
-                <Field orientation="horizontal" className="w-auto">
-                    <FieldLabel htmlFor="kostenplaatsen-shown" className="flex-none">
-                        {k.show}
-                    </FieldLabel>
-                    <Select
-                        items={shownItems}
-                        value={shown}
-                        onValueChange={(value: Shown | null) => value && setShown(value)}
+                <div className="flex flex-col gap-4">
+                    <ToggleGroup
+                        variant="outline"
+                        spacing={0}
+                        aria-label={k.show}
+                        value={[shown]}
+                        onValueChange={(value: string[]) => {
+                            const next = SHOWN.find((option) => option === value[0]);
+                            if (next) setShown(next);
+                        }}
+                        className="self-start"
                     >
-                        <SelectTrigger id="kostenplaatsen-shown" className="w-40">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {shownItems.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
-                <ClientDataTable
-                    data={kostenplaatsen.filter((kostenplaats) => visible(shown, kostenplaats.active))}
-                    columns={columns}
-                    defaultSort={{ id: 'nummer' }}
-                    caption={k.caption}
-                    rowId={(kostenplaats) => String(kostenplaats.id)}
-                />
+                        {SHOWN.map((option) => (
+                            <ToggleGroupItem key={option} value={option}>
+                                {k.shown[option]}
+                            </ToggleGroupItem>
+                        ))}
+                    </ToggleGroup>
+                    <ClientDataTable
+                        data={kostenplaatsen.filter((kostenplaats) => visible(shown, kostenplaats.active))}
+                        columns={columns}
+                        defaultSort={{ id: 'nummer' }}
+                        caption={k.caption}
+                        rowId={(kostenplaats) => String(kostenplaats.id)}
+                    />
+                </div>
                 <Groups groups={groups} canConfigure={canConfigure} />
                 <Subkostenplaatsen
                     {...subkostenplaatsen}

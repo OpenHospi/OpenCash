@@ -23,7 +23,6 @@ import type { DataTableColumn } from '@/components/data-table/data-table';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { Hint } from '@/components/hint';
-import { EmailAddress } from '@/components/email-address';
 import { RowActions, rowActionsCell, type RowAction, type RowDialog } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { useVerenigingSections } from '@/lib/settings-sections';
@@ -239,13 +238,14 @@ export default function Users({ people, invites, me, can, startSkipped, list, to
             cell: ({ row }) => (
                 <>
                     <div className="font-medium">{row.original.name}</div>
-                    <div className="text-muted-foreground">
-                        <EmailAddress address={row.original.email} />
+                    <div className="truncate text-muted-foreground" title={row.original.email}>
+                        {row.original.email}
                     </div>
                     <div className="mt-1 sm:hidden">{role(row.original)}</div>
                 </>
             ),
-            meta: { className: 'wrap-break-word' },
+            // On a phone the column takes the room the others leave, so a long address truncates.
+            meta: { className: 'w-full max-w-0 wrap-break-word sm:w-auto sm:max-w-none' },
         },
         {
             id: 'rol',
