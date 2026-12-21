@@ -34,7 +34,7 @@ test('the penningmeester records the btw status and turns on boekverkoop', async
     await page.getByRole('button', { name: 'Ingangsdatum' }).click();
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Status vastleggen' }));
     await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
     await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
 
@@ -60,7 +60,7 @@ test('the penningmeester enters the btw-id, which VIES checks and the btw overvi
     await page.getByRole('button', { name: 'Ingangsdatum' }).click();
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Status vastleggen' }));
 
     const btwId = page.getByRole('textbox', { name: 'Btw-id' });
     const save = page.getByRole('button', { name: 'Opslaan' });
