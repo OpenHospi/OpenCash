@@ -105,7 +105,6 @@ fn shell(variant: &Variant) -> Value {
             "alleDeclaraties" => "/_fixtures/declaraties/alle",
             "uitbetalen" => "/_fixtures/declaraties/uitbetalen",
             "betalingenAanPersonen" => "/_fixtures/betalingen-aan-personen",
-            "relaties" => "/_fixtures/relaties",
             "grootboek" => "/_fixtures/rapporten/grootboek",
             "saldibalans" => "/_fixtures/rapporten/saldibalans",
             "balans" => "/_fixtures/rapporten/balans",
