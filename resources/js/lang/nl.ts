@@ -1565,7 +1565,7 @@ const nl = {
         leavesOn: (date: string) => `Laatste dag: ${date}`,
         readOnlyUntil: (date: string) => `Alleen lezen tot en met ${date}`,
         moveButton: 'Einddatum verzetten',
-        withdrawButton: 'Intrekken',
+        withdrawButton: 'Opzegging intrekken',
     },
     mail: {
         title: 'E-mail',

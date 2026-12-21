@@ -84,6 +84,26 @@ END $$;
 CREATE TRIGGER hold_waits_for_exit_deletion BEFORE INSERT ON admin_audit_records
     FOR EACH ROW WHEN (NEW.action IN ('hold_started', 'objection_received')) EXECUTE FUNCTION hold_waits_for_exit_deletion();
 
+-- A bestuurslid withdraws the vereniging's own notice during its read-only days (#1390), but never
+-- once the exit deletion took its key, so a withdrawal and the deletion never both succeed.
+CREATE FUNCTION notice_stands() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+    gone boolean;
+BEGIN
+    PERFORM set_config('opencash.exit_deletion', 'on', true);
+    gone := EXISTS (SELECT FROM admin_audit_records WHERE action = 'key_deleted' AND vereniging_id = OLD.id);
+    PERFORM set_config('opencash.exit_deletion', '', true);
+    IF gone THEN
+        RAISE EXCEPTION 'the key of vereniging % is deleted, so its notice stands', OLD.id
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'exit_notice_stands';
+    END IF;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION notice_stands() FROM PUBLIC;
+CREATE TRIGGER notice_stands BEFORE UPDATE OF leaves_on ON verenigingen
+    FOR EACH ROW WHEN (OLD.leaves_on IS NOT NULL AND NEW.leaves_on IS NULL) EXECUTE FUNCTION notice_stands();
+
 CREATE FUNCTION erase_vereniging(tables text[]) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE

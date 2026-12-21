@@ -50,8 +50,9 @@ const STILL_WRITABLE: [&str; 6] = [
     "/language",
 ];
 
-/// What a user still removes in a vereniging that reads only: access is always reduced (#1223).
-const STILL_REMOVABLE: [&str; 2] = ["integrations/mcp", "mcp-grants/*"];
+/// What a user still removes in a vereniging that reads only: access, which is always reduced
+/// (#1223), and the notice, which a bestuurslid withdraws during the read-only days (#1390).
+const STILL_REMOVABLE: [&str; 3] = ["integrations/mcp", "mcp-grants/*", "settings/vertrek"];
 
 /// The session's record of a sign-in: the vereniging every request runs in, and when.
 #[derive(Serialize, Deserialize)]
