@@ -118,6 +118,7 @@ terminal. With the init's root token it runs:
 ```sh
 bao operator init -recovery-shares=1 -recovery-threshold=1
 bao secrets enable transit
+bao secrets enable -path=audit-anchors -version=1 kv
 bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl
 bao policy write opencash-backup /etc/openbao/policies/opencash-backup.hcl
 bao policy write opencash-key-delete /etc/openbao/policies/opencash-key-delete.hcl
@@ -213,6 +214,46 @@ What the drill showed about policies:
 - The token cannot read a key, encrypt, export, get a plaintext data key,
   touch a key outside `vereniging-`, or delete one (each a 403;
   `encryption::only_the_deletion_token_deletes_a_key`).
+
+### The audit anchors
+
+Every hour the app walks each audit chain and writes its head as a key
+`audit-anchors/<chain>/<seq>-<hash>` in a KV version 1 engine
+(`src/audit_anchors.rs`, `docs/ARCHITECTURE.md` 4.2). The app's policy
+grants only this:
+
+```hcl
+path "audit-anchors/*" {
+  capabilities = ["create", "list"]
+}
+```
+
+KV version 1 writes a path that exists only with `update`, so the token can
+add an anchor and never overwrite one, delete one or read one back; it lists
+them, and the key names carry the seq and hash
+(`audit::the_apps_token_cannot_change_or_remove_an_anchor`). No token on
+the app server has more. Anchors stay after a vereniging leaves (owner,
+2026-12-21).
+
+A failed `audit-anchors` run in `opencash-schedule.service` mails
+`ALERT_TO`. Its log names the chain and the first broken record. A broken
+chain is an incident: compare the chain with the newest backup and the
+anchors (`bao list audit-anchors/<chain>`) before anything else changes.
+The run also fails while the engine or the policy is missing.
+
+On a server initialised before the anchors (#1410), the owner adds both once.
+As `admin` on the OpenBao server, with `o` a copy of
+`deploy/hetzner/openbao/root/` of the release:
+
+```sh
+sudo install -m 640 -o root -g openbao "$o/etc/opencash/openbao/opencash-app.hcl" /etc/openbao/policies/
+sudo install -m 755 "$o/usr/local/sbin/opencash-bao-init" /usr/local/sbin/
+sudo opencash-bao-root sh -c 'bao secrets enable -path=audit-anchors -version=1 kv &&
+  bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl'
+```
+
+The app's token reads its policy at each request, so the next hourly run
+anchors every chain.
 
 ### The deletion token
 

@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
 # Starts the test OpenBao in dev mode (OpenBao documentation, "Dev server
-# mode") with the Transit engine at transit/, as the app expects. The root
+# mode") with the Transit engine at transit/ and the KV engine of the audit
+# anchors at audit-anchors/, as the app expects. The root
 # token is random per job and lives only in this job's environment.
 #
 # Usage: VERSION=<x.y.z> SHA256=<of the linux_amd64 tarball> start.sh
@@ -26,6 +27,7 @@ nohup ./bao server -dev -dev-root-token-id="$token" -dev-listen-address=127.0.0.
 export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN="$token"
 timeout 60 bash -c 'until ./bao status >/dev/null 2>&1; do sleep 1; done'
 ./bao secrets enable transit
+./bao secrets enable -path=audit-anchors -version=1 kv
 
 {
   echo "OPENBAO_ADDR=$BAO_ADDR"

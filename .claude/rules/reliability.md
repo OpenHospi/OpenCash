@@ -50,8 +50,10 @@ a wish, so a new rule comes with its check.
 
 - **Every change to financial data leaves an audit record:** who, when,
   what, from which request or job, in the same transaction as the change.
-  The audit log is append-only and its records are hash-chained, so a
-  removed or altered record is detectable. (Tier 2 and 3.)
+  The audit log is append-only and its records are hash-chained, and the
+  head of every chain is anchored hourly in OpenBao, where the app can add
+  an anchor and never change or remove one. A removed or altered record
+  from before the last anchor is detectable. (Tier 2 and 3.)
 - **Retention follows OpenCash's schedule.** The bewaarplicht (BW 2:10
   lid 3, AWR art. 52 lid 4; for onroerende zaken of a btw-ondernemer Wet
   OB 1968 art. 34a) rests on the vereniging;
