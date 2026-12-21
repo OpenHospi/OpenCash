@@ -3,7 +3,7 @@
 
 # Belangenafweging OpenCash
 
-> Versie 1.1 van 21 december 2026. Vastgesteld door het bestuur van Stichting OpenHospi op 21 december 2026.
+> Versie 1.2 van 21 december 2026. Vastgesteld door het bestuur van Stichting OpenHospi op 21 december 2026.
 
 Stichting OpenHospi gebruikt voor aanmeldingen en hun controle, aanvragen om een administratie over te nemen, beveiligingslogs, foutmeldingen en e-mail over aanmeldingen en hulp het gerechtvaardigd belang als grondslag (AVG art. 6 lid 1 onder f). De accounts van gebruikers, de uitnodigingen en de e-mail aan gebruikers verwerkt de stichting in opdracht van de vereniging, volgens de verwerkersovereenkomst; de grondslag daarvoor kiest de vereniging. Die grondslag vraagt drie toetsen: is het belang gerechtvaardigd, is de verwerking nodig, en wegen de belangen van de mensen zelf niet zwaarder (AVG overweging 47). Deze pagina legt die toetsen vast. De [privacyverklaring](privacyverklaring.md) noemt per verwerking de gegevens en de bewaartermijn.
 
@@ -26,7 +26,7 @@ Deze belangen zijn echt en nu aanwezig: zonder deze verwerkingen werkt OpenCash 
 ## 2. Nodig, en niet meer dan nodig
 
 - Een aanmelding kan niet zonder naam en e-mailadres: zonder bevestigd e-mailadres kan iemand een vereniging aanmelden op naam van een ander, en de vereniging moet de aanmelder kunnen bereiken.
-- Het controleteam ziet naam en e-mailadres van wie aanmeldt en het algemene e-mailadres van de vereniging, om de aanmelding te beoordelen en contact op te nemen. Het beoordeelt de rol in het bestuur, het domein van het e-mailadres, hoe iemand inlogt, de gegevens van de vereniging en de uitslag van een KvK-uittreksel, en vergelijkt niets met het handelsregister.
+- Het controleteam ziet naam en e-mailadres van wie aanmeldt en het algemene e-mailadres van de vereniging, om de aanmelding te beoordelen en contact op te nemen; OpenCash wist die gegevens 30 dagen na de beslissing over de aanmelding, goedgekeurd of afgewezen. Het beoordeelt de rol in het bestuur, het domein van het e-mailadres, hoe iemand inlogt, de gegevens van de vereniging en de uitslag van een KvK-uittreksel, en vergelijkt niets met het handelsregister.
 - De aanmelding vraagt geen geboortedatum, kopie van een identiteitsbewijs of uittreksel. Een KvK-uittreksel is vrijwillig; alleen een overname vraagt er een, omdat de administratie dan naar iemand gaat die de huidige rolhouders niet uitnodigden. Van het uittreksel bewaart OpenCash geen namen of geboortedata, alleen de uitslag.
 - Wordt een aanmelding afgewezen, dan verdwijnen naam en e-mailadres met de administratie 30 dagen na de definitieve beslissing, en de reden van de afwijzing na hoogstens 12 maanden. Naam en e-mailadres van wie een overname aanvraagt, verdwijnen zodra de aanvraag eindigt.
 - De tellers van inlogpogingen bestaan 1 minuut en bevatten een hash van de sessie, nooit de sessie zelf.
