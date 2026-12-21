@@ -5,7 +5,6 @@ import {
     BookOpenIcon,
     ChartColumnIcon,
     CheckIcon,
-    ClockIcon,
     FileTextIcon,
     LandmarkIcon,
     LayersIcon,
@@ -15,11 +14,11 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
-import { IconTile, PageTitle, ShotPanel, SiteLayout, Soon, type Publisher, type Screenshot } from '@/components/site';
+import { IconTile, PageTitle, ShotPanel, SiteLayout, type Publisher, type Screenshot } from '@/components/site';
 import { useMessages } from '@/lang';
 import { screenshots } from '@/lib/site-screenshots';
 
-/** Shows what OpenCash does now, each part with a screenshot, and what is planned. */
+/** Shows what OpenCash does now, each part with a screenshot. */
 export default function Features({ publisher, signupsOpen }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const page = t.featuresPage;
@@ -88,26 +87,6 @@ export default function Features({ publisher, signupsOpen }: { publisher: Publis
                         </section>
                     );
                 })}
-
-                <section aria-labelledby="planned" className="flex flex-col gap-8">
-                    <h2 id="planned" className="text-3xl font-extrabold tracking-tight">
-                        {page.planned.title}
-                    </h2>
-                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {page.planned.items.map((item) => (
-                            <li key={item} className="flex items-start gap-3 rounded-lg border bg-card p-4">
-                                <ClockIcon
-                                    className="mt-0.5 size-5 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <span className="flex flex-1 flex-wrap items-center gap-2">
-                                    {item}
-                                    <Soon />
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
             </div>
         </SiteLayout>
     );
