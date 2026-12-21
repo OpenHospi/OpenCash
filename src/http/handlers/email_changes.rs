@@ -13,9 +13,10 @@ use laravel::validation::{Validate, invalid};
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, Webauthn};
 
-use crate::http::handlers::account_passkeys::{CHALLENGE_LIFETIME, refusal, refused};
+use crate::http::handlers::account_passkeys::{refusal, refused};
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::{issuer_sign_in, profiles};
+use crate::models::CHALLENGE_LIFETIME;
 use crate::models::{Passkey, ProfileError, User};
 
 const CEREMONY: &str = "email_change";

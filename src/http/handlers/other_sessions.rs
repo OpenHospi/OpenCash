@@ -11,10 +11,11 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, Webauthn};
 
-use crate::http::handlers::account_passkeys::{CHALLENGE_LIFETIME, refusal, refused};
+use crate::http::handlers::account_passkeys::{refusal, refused};
 use crate::http::handlers::issuer_sign_in;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
+use crate::models::CHALLENGE_LIFETIME;
 use crate::models::{Passkey, User};
 
 const CEREMONY: &str = "other_sessions";

@@ -11,7 +11,7 @@ use webauthn_rs::prelude::{
 };
 
 use super::notice::PasskeyChange;
-use super::{Passkey, PasskeyError, lock, registration};
+use super::{Passkey, PasskeyError, lock, refused, registration};
 use crate::encryption;
 use crate::mail::PasskeyNotice;
 use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User};
@@ -111,7 +111,7 @@ impl Passkey {
     ) -> laravel::Result<i64> {
         let credential = webauthn
             .finish_passkey_registration(answer, state)
-            .map_err(|_| PasskeyError::Refused)?;
+            .map_err(|error| refused(&error))?;
         lock(user).await?;
 
         let id = Self::store(user, &credential, name).await.map_err(|error| {

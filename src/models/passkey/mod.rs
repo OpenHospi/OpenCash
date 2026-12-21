@@ -5,12 +5,14 @@
 //! <https://www.w3.org/TR/webauthn-3/>), and the recovery codes issued with the first one.
 
 mod ceremonies;
+mod challenge;
 mod hardware_key;
 mod management;
 pub mod notice;
 mod recovery;
 mod reset;
 
+pub use challenge::{CHALLENGE_LIFETIME, Challenge};
 pub use hardware_key::device_bound;
 pub(crate) use recovery::six_digits;
 pub use recovery::{Check, RECOVERY_CODE_LIFETIME, Recovered, Recovery};
@@ -25,7 +27,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use webauthn_rs::prelude::{
     AuthenticationResult, COSEAlgorithm, CreationChallengeResponse, Credential as WebauthnCredential, CredentialID,
-    Passkey as Credential, PasskeyRegistration, Url, Uuid, Webauthn, WebauthnBuilder,
+    Passkey as Credential, PasskeyRegistration, Url, Uuid, Webauthn, WebauthnBuilder, WebauthnError,
 };
 use webauthn_rs_proto::ResidentKeyRequirement;
 
@@ -237,6 +239,14 @@ fn owner(handle: Uuid) -> (VerenigingId, UserId) {
     let id = |bytes: &[u8]| i64::from_be_bytes(bytes.try_into().unwrap_or_default());
 
     (id(vereniging).into(), id(user).into())
+}
+
+/// Logs why WebAuthn refused an answer and returns the refusal the user sees.
+// NOTE: ASVS 5.0 16.3.1: a failed authentication is logged; the error's text names only the check
+// that failed, never a value of the answer.
+fn refused(error: &WebauthnError) -> PasskeyError {
+    tracing::info!(reason = %error, "WebAuthn refused a passkey answer");
+    PasskeyError::Refused
 }
 
 fn credential_hash(credential_id: &[u8]) -> Vec<u8> {

@@ -41,6 +41,8 @@ import { useForm } from '@/lib/form';
 interface Props {
     passkeys: Passkey[];
     confirm: { publicKey: PublicKeyCredentialRequestOptionsJSON } | null;
+    /** Whether the user signed in afresh with a held passkey, which allows one new passkey. */
+    confirmed: boolean;
     /** For a user without a passkey who signs in through the issuer: whether they signed in there again. */
     issuer: { reauthenticated: boolean; handover: boolean } | null;
     /** Whether the user's account signs in through the vereniging's issuer too; null without an issuer. */
@@ -60,12 +62,13 @@ interface Props {
 
 /**
  * The user's own passkeys. Adding or removing one asks for a fresh sign-in with a passkey the user
- * holds first (ASVS 5.0 7.5.1); the server checks both answers in one request. A user without a
- * passkey signs in again at the issuer before adding the first.
+ * holds first (ASVS 5.0 7.5.1); adding takes it as a step of its own. A user without a passkey
+ * signs in again at the issuer before adding the first.
  */
 export default function Passkeys({
     passkeys,
     confirm,
+    confirmed: signedInAfresh,
     issuer,
     issuerLink,
     add,
@@ -111,13 +114,22 @@ export default function Passkeys({
         async (signal: AbortSignal) =>
             ceremony(confirm === null ? null : await getPasskey(confirm, { signal }), signal);
 
+    // NOTE: WebAuthn Level 3, 5.1.3: create() needs a click of its own, and Safari spends the
+    // click on a get() before it (https://webkit.org/blog/11312/), so the fresh sign-in comes first.
+    const confirmFirst = () =>
+        change(
+            async (signal) => ({ confirmation: confirm && (await getPasskey(confirm, { signal })) }),
+            (data, done) =>
+                router.post(`${href}/confirmation`, data, {
+                    preserveState: true,
+                    preserveScroll: true,
+                    onFinish: done,
+                }),
+        );
+
     const addPasskey = (name: string) =>
         change(
-            confirmed(async (confirmation, signal) => ({
-                ...(confirmation && { confirmation }),
-                credential: await createPasskey(add, signal),
-                name,
-            })),
+            async (signal) => ({ credential: await createPasskey(add, signal), name }),
             (payload, done) => router.post(href, payload, { preserveScroll: true, onFinish: done }),
         );
 
@@ -147,6 +159,9 @@ export default function Passkeys({
                     proposedName={proposedName}
                     disabled={busy || !supported}
                     issuer={issuer}
+                    confirmFirst={confirm !== null && !signedInAfresh}
+                    failed={message !== null}
+                    onConfirm={confirmFirst}
                     onAdd={addPasskey}
                 />
             }
@@ -252,17 +267,32 @@ function AddDialog({
     proposedName,
     disabled,
     issuer,
+    confirmFirst,
+    failed,
+    onConfirm,
     onAdd,
 }: {
     proposedName: string;
     disabled: boolean;
     issuer: Props['issuer'];
+    /** The dialog asks a held passkey first, then, after the server took it, creates the new one. */
+    confirmFirst: boolean;
+    failed: boolean;
+    onConfirm: () => void;
     onAdd: (name: string) => void;
 }) {
     const t = useMessages();
     const m = t.myAccount;
     const [open, setOpen] = useState(issuer?.reauthenticated === true && !issuer.handover);
     const [name, setName] = useState(proposedName);
+    // A refused or cancelled step shows its message on the page, so the dialog gets out of the way.
+    const [shownFailure, setShownFailure] = useState(failed);
+    if (failed !== shownFailure) {
+        setShownFailure(failed);
+        if (failed) {
+            setOpen(false);
+        }
+    }
 
     if (issuer && !issuer.reauthenticated) {
         return (
@@ -297,8 +327,13 @@ function AddDialog({
                 </Button>
             }
             title={m.addPasskey}
-            submit={m.next}
+            line={confirmFirst ? m.passkeyFirst : undefined}
+            submit={confirmFirst ? m.next : t.enrol.button}
             onSubmit={() => {
+                if (confirmFirst) {
+                    onConfirm();
+                    return;
+                }
                 setOpen(false);
                 onAdd(name.trim());
             }}

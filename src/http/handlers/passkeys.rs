@@ -28,12 +28,13 @@ pub async fn store(
     let (Some(answer), Some(enrolment)) = (answer::<RegisterPublicKeyCredential>(&request), enrolment) else {
         laravel::validation::invalid!(credential => "passkey");
     };
+    let state = enrolment.state.fresh()?;
     let enrolled = enrolment
         .vereniging
         .scope(async || {
             let invitation = Invitation::open(enrolment.user, enrolment.invitation).await?;
             let user = User::find_or_fail(enrolment.user).await?;
-            let credential = Passkey::verify(&webauthn, &answer, &enrolment.state)?;
+            let credential = Passkey::verify(&webauthn, &answer, &state)?;
             let codes = Passkey::enrol(&user, &credential, proposed_name(&request)).await?;
             invitation.accept().await?;
 

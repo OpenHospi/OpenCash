@@ -12,7 +12,7 @@ use webauthn_rs::prelude::{
     RequestChallengeResponse, Webauthn,
 };
 
-use super::{Passkey, PasskeyError, credential_hash, device_bound, lock, owner, registration};
+use super::{Passkey, PasskeyError, credential_hash, device_bound, lock, owner, refused, registration};
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, PasskeyChange, Person, User, UserId, VerenigingId};
 
@@ -66,7 +66,7 @@ impl Passkey {
     ) -> laravel::Result<Credential> {
         Ok(webauthn
             .finish_passkey_registration(answer, state)
-            .map_err(|_| PasskeyError::Refused)?)
+            .map_err(|error| refused(&error))?)
     }
 
     /// Stores a user's first passkey, which [`Passkey::verify`] verified, and returns the recovery
@@ -157,7 +157,7 @@ impl Passkey {
     ) -> laravel::Result<()> {
         let result = webauthn
             .finish_passkey_authentication(answer, state)
-            .map_err(|_| PasskeyError::Refused)?;
+            .map_err(|error| refused(&error))?;
 
         Self::used(user.vereniging_id, user.id, &result).await
     }
@@ -200,7 +200,7 @@ impl Passkey {
     ) -> laravel::Result<(User, bool)> {
         let (handle, credential_id) = webauthn
             .identify_discoverable_authentication(answer)
-            .map_err(|_| PasskeyError::Refused)?;
+            .map_err(|error| refused(&error))?;
         let (vereniging, user) = owner(handle);
         if link.is_some_and(|link| link != vereniging) {
             return Err(PasskeyError::Refused.into());
@@ -223,7 +223,7 @@ impl Passkey {
                 let credential: Credential = serde_json::from_slice(&opened)?;
                 let result = webauthn
                     .finish_discoverable_authentication_v2(answer, state, &credential)
-                    .map_err(|_| PasskeyError::Refused)?;
+                    .map_err(|error| refused(&error))?;
                 let user = User::find(user).await?.ok_or(PasskeyError::Refused)?;
 
                 Ok(Self::admit(&user, &credential, &result).await?.map(|due| (user, due)))
@@ -270,7 +270,7 @@ impl Passkey {
     ) -> laravel::Result<Option<bool>> {
         let result = webauthn
             .finish_passkey_authentication(answer, state)
-            .map_err(|_| PasskeyError::Refused)?;
+            .map_err(|error| refused(&error))?;
         let credential = Self::of(user)
             .await?
             .into_iter()

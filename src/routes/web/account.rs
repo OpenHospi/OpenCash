@@ -7,9 +7,9 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_handovers, account_passkeys, account_sessions, appearance, email_changes, issuer_links,
-    issuer_reauthentications, mcp_grants, other_sessions, profiles, recovery_code_sets, recovery_codes, second_factor,
-    sessions, sign_in, vereniging_switch_passkeys, vereniging_switches,
+    account_handovers, account_passkey_confirmations, account_passkeys, account_sessions, appearance, email_changes,
+    issuer_links, issuer_reauthentications, mcp_grants, other_sessions, profiles, recovery_code_sets, recovery_codes,
+    second_factor, sessions, sign_in, vereniging_switch_passkeys, vereniging_switches,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -32,6 +32,9 @@ pub fn routes(route: &mut Router) {
     route.delete("/mcp-grants/{grant}", mcp_grants::destroy);
     route
         .post("/account/passkeys", account_passkeys::store)
+        .middleware(throttle_sign_in);
+    route
+        .post("/account/passkeys/confirmation", account_passkey_confirmations::store)
         .middleware(throttle_sign_in);
     route
         .post("/account/passkeys/issuer", issuer_reauthentications::store)
