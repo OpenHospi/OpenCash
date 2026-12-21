@@ -515,8 +515,10 @@ async fn the_e_mail_page_answers_every_address_outside_a_verified_domain_alike(
                 .props
                 .clone()
         );
-        // The passkey challenge is new on every page; the rest must not differ.
-        props.as_object_mut().expect("props").remove("options");
+        // The passkey challenge and the CSP nonce are new on every page; the rest must not differ.
+        let props_map = props.as_object_mut().expect("props");
+        props_map.remove("options");
+        props_map.remove("cspNonce");
         answers.push((
             posted.status(),
             posted.header("location").map(str::to_owned),

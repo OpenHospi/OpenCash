@@ -109,8 +109,8 @@ async fn figures(app: &Application, a: VerenigingId, pen: &User, pages: &[String
     for page in pages {
         let response = app.get(page).acting_as(pen).with_session(session(a)).await;
         let mut props = response.assert_ok().assert_inertia().page().props.clone();
-        // The flash, the errors and the user's own data are no figures.
-        for shared in ["auth", "flash", "errors", "vereniging", "locale"] {
+        // The flash, the errors, the user's own data and the response's nonce are no figures.
+        for shared in ["auth", "flash", "errors", "vereniging", "locale", "cspNonce"] {
             props.remove(shared);
         }
         // The top bar lists the boekjaren, so the deleted one leaves that list.
