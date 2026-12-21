@@ -354,9 +354,10 @@ jobs:
   # Playwright drives the built app in Chromium, light and dark, with the axe
   # scan (WCAG 2.2 A and AA) on every page (.claude/rules/testing.md). The
   # server runs against the TLS PostgreSQL of rust-test (scripts/e2e/serve.sh).
-  # In one job the journeys took 20 to 27 minutes, so they run in three shards;
-  # a shard takes 9 to 12 minutes on a pull request (page-props alone takes 6),
-  # and the timeout leaves room for the merge queue's slower runs.
+  # In one job the journeys took 20 to 27 minutes, so they run in three shards.
+  # Playwright shards by test count, so a long journey is split into tests of
+  # its own (page-props walks each role in its own test), and the timeout
+  # leaves room for the merge queue's slower runs.
   e2e:
     name: e2e (${{ matrix.shard }})
     runs-on: ubuntu-latest

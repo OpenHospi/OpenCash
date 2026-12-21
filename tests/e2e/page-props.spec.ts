@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { expect, test, type Page, type Response } from '@playwright/test';
+import { expect, test, type Page, type Response, type TestInfo } from '@playwright/test';
 
 import { screens } from './screens';
 import { authenticator, seedCast } from './session';
@@ -16,18 +16,19 @@ type Seen = { url: string; component: string; props: Record<string, unknown> };
 // `props!` keeps each key as written (laravel-rust `inertia.md`), so a snake_case key or a field the
 // page does not know reaches the page silently. TypeScript's excess property check on an object
 // literal finds it: every page's props become a literal that must satisfy the page's own type.
-test('every page receives only the props its TypeScript type declares', async ({ browser, request }, testInfo) => {
-    test.skip(testInfo.project.name !== 'light', 'the props are the same in every colour scheme');
-    test.setTimeout(600_000);
+// Each role walks in a test of its own, so the walks run on several workers and shards.
+test.describe.configure({ mode: 'parallel' });
 
-    const routes = pageRoutes();
-    const cast = seedCast();
-    const seen: Seen[] = [];
+test('every guest page receives only the props its TypeScript type declares', async ({ request }, testInfo) => {
+    test.skip(testInfo.project.name !== 'light', 'the props are the same in every colour scheme');
 
     const guestPaths = [
-        ...routes.filter((route) => !route.signedIn).flatMap((route) => fill(route.uri, {}) ?? []),
+        ...pageRoutes()
+            .filter((route) => !route.signedIn)
+            .flatMap((route) => fill(route.uri, {}) ?? []),
         ...screens.map((screen) => screen.path),
     ];
+    const seen: Seen[] = [];
     for (const url of guestPaths) {
         const response = await request.get(url);
         expect(response.ok(), url).toBe(true);
@@ -36,10 +37,19 @@ test('every page receives only the props its TypeScript type declares', async ({
         seen.push({ url, ...inertiaPage(await response.text(), url) });
     }
 
-    // Every role signs in through its invitation, as a person does, then walks every signed-in
-    // route and every link the pages offer.
-    const signedInPaths = routes.filter((route) => route.signedIn).flatMap((route) => fill(route.uri, {}) ?? []);
-    for (const { role, link } of cast.invitations) {
+    typecheck(seen, testInfo);
+});
+
+for (const role of ['penningmeester', 'bestuur', 'kascommissie', 'aspirant', 'lid']) {
+    test(`every page the ${role} sees receives only the props its TypeScript type declares`, async ({
+        browser,
+    }, testInfo) => {
+        test.skip(testInfo.project.name !== 'light', 'the props are the same in every colour scheme');
+        test.setTimeout(300_000);
+
+        // The role signs in through its invitation, as a person does, then walks every signed-in
+        // route and every link the pages offer.
+        const link = seedCast().invitations.find((invitation) => invitation.role === role)?.link ?? '';
         const context = await browser.newContext();
         const page = await context.newPage();
         const pending: Promise<Seen | undefined>[] = [];
@@ -53,18 +63,23 @@ test('every page receives only the props its TypeScript type declares', async ({
         await downloading;
         await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
         await expect(page).toHaveURL(/\/home$/);
-        await walk(page, signedInPaths);
+        await walk(
+            page,
+            pageRoutes()
+                .filter((route) => route.signedIn)
+                .flatMap((route) => fill(route.uri, {}) ?? []),
+        );
 
-        const pages = (await Promise.all(pending)).filter((page) => page !== undefined);
+        const seen = (await Promise.all(pending)).filter((page) => page !== undefined);
         await context.close();
-        const components = pages.map((page) => page.component);
-        expect(components, role).toEqual(expect.arrayContaining(['Auth/Enrol', 'Auth/RecoveryCodes', 'Home']));
-        seen.push(...pages);
-    }
+        expect(
+            seen.map((page) => page.component),
+            role,
+        ).toEqual(expect.arrayContaining(['Auth/Enrol', 'Auth/RecoveryCodes', 'Home']));
 
-    // Inside the repository, so tsc finds its node_modules types whatever --output points at.
-    typecheck(seen, path.join(process.cwd(), 'node_modules', '.cache', 'page-props', testInfo.project.name));
-});
+        typecheck(seen, testInfo);
+    });
+}
 
 /** The GET routes that render a page, from the server's own route list, without the fixtures. */
 function pageRoutes() {
@@ -159,7 +174,9 @@ function inertiaPage(html: string, url: string): { component: string; props: Rec
 }
 
 /** Writes every page's props as a literal that must satisfy its page's type, and runs tsc on it. */
-function typecheck(seen: Seen[], directory: string) {
+function typecheck(seen: Seen[], testInfo: TestInfo) {
+    // Inside the repository, so tsc finds its node_modules types whatever --output points at.
+    const directory = path.join(process.cwd(), 'node_modules', '.cache', 'page-props', testInfo.testId);
     const checks = new Map<string, string>();
     const components = [...new Set(seen.map((page) => page.component))];
     for (const page of seen) {
