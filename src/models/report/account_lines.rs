@@ -10,14 +10,13 @@ use super::{Source, result_account, source};
 use crate::models::{AccountId, Boekjaar, JournalEntryId, KostenplaatsId, XafLineId};
 use opencash_money::Cents;
 
-/// A line of an account in a boekjaar, with the saldo after it, debit positive.
+/// A line of an account in a boekjaar, debit positive.
 #[derive(Debug)]
 pub struct AccountLine {
     pub source: Source,
     pub booked_on: Date,
     pub kostenplaats_id: Option<KostenplaatsId>,
     pub amount: Cents,
-    pub saldo: Cents,
     /// The entry reverses another, or another reverses it.
     pub corrected: bool,
 }
@@ -31,51 +30,47 @@ struct AccountLineRow {
     booked_on: Date,
     kostenplaats_id: Option<KostenplaatsId>,
     amount: Cents,
-    saldo: Cents,
     corrected: bool,
 }
 
-/// Which lines of an account the page shows: a period of the boekjaar, one kostenplaats, and
-/// whether corrected entries stay out.
-#[derive(Clone, Copy, Debug)]
-pub struct Selection {
-    pub from: Date,
-    pub to: Date,
-    pub kostenplaats: Option<KostenplaatsId>,
-    pub hide_corrected: bool,
+/// The saldo of an account before a day, split by kostenplaats and by whether the entry is
+/// corrected, so a page adds up the parts its filters keep.
+#[derive(Debug)]
+pub struct Opening(Vec<OpeningPart>);
+
+#[derive(Debug, db::FromRow)]
+struct OpeningPart {
+    kostenplaats_id: Option<KostenplaatsId>,
+    corrected: bool,
+    amount: Cents,
 }
 
-impl Selection {
-    /// Selects every line of the boekjaar.
-    pub fn whole(boekjaar: &Boekjaar) -> Self {
-        Self {
-            from: boekjaar.starts_on,
-            to: boekjaar.ends_on,
-            kostenplaats: None,
-            hide_corrected: false,
-        }
+impl Opening {
+    /// Adds up the parts whose kostenplaats (`None` for none) and correction `keeps` passes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the sum overflows.
+    pub fn of(&self, keeps: impl Fn(Option<KostenplaatsId>, bool) -> bool) -> laravel::Result<Cents> {
+        self.0
+            .iter()
+            .filter(|part| keeps(part.kostenplaats_id, part.corrected))
+            .try_fold(Cents::ZERO, |sum, part| Ok(sum.checked_add(part.amount)?))
     }
 }
 
-/// Returns the saldo of the selected lines of an account before `selection.from`, debit
-/// positive: those of the boekjaren before for a balance account, with the earlier result on the
-/// account of the result of the boekjaar, the beginbalans, and those of the boekjaar before the
-/// period.
+/// Returns the saldo of an account before `from`, debit positive: the lines of the boekjaren
+/// before for a balance account, with the earlier result on the account of the result of the
+/// boekjaar, the beginbalans, and the lines of the boekjaar before `from`.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Selection) -> laravel::Result<Cents> {
+pub async fn opening(boekjaar: &Boekjaar, account: AccountId, from: Date) -> laravel::Result<Opening> {
     let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
     let carries = result_account(boekjaar).await? == Some(account);
-    let Selection {
-        from,
-        kostenplaats,
-        hide_corrected,
-        ..
-    } = *selection;
-    db::query!(
-        "SELECT coalesce(sum(l.amount), 0)::bigint
+    let parts = db::query!(
+        "SELECT l.kostenplaats_id, l.corrected, sum(l.amount)::bigint AS amount
            FROM ledger_lines l
            JOIN boekjaren y ON y.vereniging_id = l.vereniging_id AND y.id = l.boekjaar_id
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
@@ -87,16 +82,16 @@ pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Select
             AND ((y.starts_on < {starts_on}
                   AND ((l.account_id = {account} AND k.rgs_code LIKE 'B%') OR ({carries} AND k.rgs_code LIKE 'W%')))
                  OR (y.id = {id} AND l.account_id = {account} AND (l.booked_on < {from} OR l.opens)))
-            AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})
-            AND NOT ({hide_corrected} AND l.corrected)"
+          GROUP BY l.kostenplaats_id, l.corrected"
     )
-    .scalar::<Cents>()
-    .await
-    .map(Option::unwrap_or_default)
+    .select_as::<OpeningPart>()
+    .await?;
+
+    Ok(Opening(parts))
 }
 
-/// Lists the selected lines of an account in `boekjaar` by date and entry number, each with the
-/// saldo after it, starting from `begin`; the beginbalans is in `begin`.
+/// Lists the lines of an account in `boekjaar` from `from` to `to` by date and entry number; the
+/// beginbalans is in [`opening`].
 ///
 /// # Errors
 ///
@@ -104,25 +99,15 @@ pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Select
 pub async fn account_lines(
     boekjaar: &Boekjaar,
     account: AccountId,
-    selection: &Selection,
-    begin: Cents,
+    from: Date,
+    to: Date,
 ) -> laravel::Result<Vec<AccountLine>> {
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
-    let Selection {
-        from,
-        to,
-        kostenplaats,
-        hide_corrected,
-    } = *selection;
     let rows = db::query!(
-        "SELECT journal_entry_id, number, xaf_line_id, transaction, booked_on, kostenplaats_id, amount,
-                ({begin} + sum(amount) OVER (ORDER BY booked_on, number NULLS FIRST, id))::bigint AS saldo,
-                corrected
+        "SELECT journal_entry_id, number, xaf_line_id, transaction, booked_on, kostenplaats_id, amount, corrected
            FROM ledger_lines l
           WHERE l.vereniging_id = {vereniging} AND l.account_id = {account} AND l.boekjaar_id = {id}
             AND NOT l.opens AND l.booked_on BETWEEN {from} AND {to}
-            AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})
-            AND NOT ({hide_corrected} AND l.corrected)
           ORDER BY booked_on, number NULLS FIRST, id"
     )
     .select_as::<AccountLineRow>()
@@ -135,7 +120,6 @@ pub async fn account_lines(
                 booked_on: row.booked_on,
                 kostenplaats_id: row.kostenplaats_id,
                 amount: row.amount,
-                saldo: row.saldo,
                 corrected: row.corrected,
             })
         })

@@ -70,8 +70,12 @@ interface Props<TData extends RowData> {
     rowHref?: (row: TData) => string;
     /** The name of a row's link, when its first cell does not say what it opens. */
     rowLabel?: (row: TData) => string;
+    /** Rows before the rows of the page, such as the saldo they start from. */
+    before?: ReactNode;
     /** Rows after the rows of the page, such as a total. */
     after?: ReactNode;
+    /** Classes of a row, such as muted text for a corrected line. */
+    rowClassName?: (row: TData) => string | undefined;
     /** Controls of the page's own next to the facets, such as a date range kept in `href`. */
     controls?: ReactNode;
     /** Whether those controls narrow the table, so "Wis filters" shows. */
@@ -101,7 +105,9 @@ export function DataTable<TData extends RowData>({
     count,
     rowHref,
     rowLabel,
+    before,
     after,
+    rowClassName,
     controls,
     controlsActive = false,
     resetHref = href,
@@ -178,12 +184,16 @@ export function DataTable<TData extends RowData>({
                         ))}
                     </TableHeader>
                     <TableBody>
+                        {before}
                         {table.getRowModel().rows.map((row) => {
                             const target = rowHref?.(row.original);
                             return (
                                 <TableRow
                                     key={row.id}
-                                    className={cn(target && 'relative cursor-pointer has-focus-visible:bg-muted/50')}
+                                    className={cn(
+                                        target && 'relative cursor-pointer has-focus-visible:bg-muted/50',
+                                        rowClassName?.(row.original),
+                                    )}
                                 >
                                     {row.getAllCells().map((cell, place) => (
                                         <TableCell

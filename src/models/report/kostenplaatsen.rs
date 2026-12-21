@@ -3,6 +3,8 @@
 
 //! The baten, lasten and saldo of each kostenplaats on the result accounts.
 
+use std::collections::HashMap;
+
 use laravel::db;
 use laravel::time::civil::Date;
 
@@ -25,6 +27,7 @@ pub struct KostenplaatsSaldo {
 pub struct KostenplaatsLine {
     pub source: Source,
     pub booked_on: Date,
+    pub account_id: AccountId,
     pub account_number: String,
     pub account_name: String,
     pub account_name_en: String,
@@ -45,14 +48,6 @@ struct LineRow {
     account_name_en: Vec<u8>,
     subkostenplaats_id: Option<SubkostenplaatsId>,
     cents: Cents,
-}
-
-/// Which lines of a kostenplaats to list.
-#[derive(Clone, Copy, Debug)]
-pub enum Lines {
-    All,
-    Without,
-    Of(SubkostenplaatsId),
 }
 
 /// Sums baten, lasten and saldo per kostenplaats in `boekjaar`, over the result accounts, as
@@ -92,14 +87,8 @@ pub async fn kostenplaats_saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<Kost
 pub async fn kostenplaats_lines(
     boekjaar: &Boekjaar,
     kostenplaats: KostenplaatsId,
-    lines: Lines,
 ) -> laravel::Result<Vec<KostenplaatsLine>> {
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
-    let (all, sub) = match lines {
-        Lines::All => (true, None),
-        Lines::Without => (false, None),
-        Lines::Of(sub) => (false, Some(sub)),
-    };
     let rows = db::query!(
         "SELECT l.journal_entry_id, l.number, l.xaf_line_id, l.transaction, l.booked_on, a.id AS account_id,
                 a.number AS account_number, a.name AS account_name, a.name_en AS account_name_en,
@@ -110,19 +99,26 @@ pub async fn kostenplaats_lines(
                                         AND s.account_id = l.account_id
           WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id}
             AND l.kostenplaats_id = {kostenplaats} AND coalesce(s.rgs_code, a.rgs_code) LIKE 'W%'
-            AND ({all} OR l.subkostenplaats_id IS NOT DISTINCT FROM {sub})
           ORDER BY l.booked_on DESC, l.number DESC NULLS LAST, l.id DESC"
     )
     .select_as::<LineRow>()
     .await?;
 
+    let mut names = HashMap::new();
     let mut shown = Vec::with_capacity(rows.len());
     for row in rows {
-        let (account_name, account_name_en) =
-            decrypt_names(vereniging, row.account_id, &row.account_name, &row.account_name_en).await?;
+        let (account_name, account_name_en) = match names.get(&row.account_id) {
+            Some(both) => Clone::clone(both),
+            None => {
+                let both = decrypt_names(vereniging, row.account_id, &row.account_name, &row.account_name_en).await?;
+                names.insert(row.account_id, both.clone());
+                both
+            }
+        };
         shown.push(KostenplaatsLine {
             source: source(row.journal_entry_id, row.number, row.xaf_line_id, row.transaction)?,
             booked_on: row.booked_on,
+            account_id: row.account_id,
             account_number: row.account_number,
             account_name,
             account_name_en,

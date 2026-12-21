@@ -509,8 +509,11 @@ async fn an_account_page_runs_from_its_beginsaldo_to_its_eindsaldo(app: Applicat
         .assert_inertia()
         .component("Rapporten/Rekening")
         .equals("account.kind", "bezitting");
-    assert_eq!(prop(&first, "begin"), json!({ "date": "2026-09-01", "saldo": 0 }));
-    let lines = prop(&first, "lines");
+    assert_eq!(
+        prop(&first, "begin"),
+        json!({ "date": "2026-09-01", "saldo": 0, "first": true })
+    );
+    let lines = prop(&first, "rows");
     assert_eq!(
         pairs(&lines, "saldo"),
         owned(&[
@@ -526,7 +529,10 @@ async fn an_account_page_runs_from_its_beginsaldo_to_its_eindsaldo(app: Applicat
         (lines[2]["debit"].as_i64(), lines[2]["credit"].as_i64()),
         (Some(0), Some(12_000))
     );
-    assert_eq!(prop(&first, "end"), json!({ "date": "2027-08-31", "saldo": 75_000 }));
+    assert_eq!(
+        prop(&first, "end"),
+        json!({ "date": "2027-08-31", "saldo": 75_000, "last": true })
+    );
 
     let second = get(
         &app,
@@ -563,13 +569,12 @@ async fn the_kostenplaats_page_splits_its_figures_per_subkostenplaats(app: Appli
     let page = get(&app, &base, a, &pen).await;
     page.assert_inertia()
         .component("Rapporten/Kostenplaats")
-        .equals("kostenplaats.number", "210")
-        .equals("filter", Value::Null);
+        .equals("kostenplaats.number", "210");
     assert_eq!(
         prop(&page, "totals"),
         json!({ "baten": 0, "lasten": 15_000, "saldo": -15_000 })
     );
-    let split = prop(&page, "subkostenplaatsen");
+    let split = prop(&page, "split");
     assert_eq!(
         split
             .as_array()
@@ -583,21 +588,35 @@ async fn the_kostenplaats_page_splits_its_figures_per_subkostenplaats(app: Appli
             (Value::Null, Some(3_000), Some(-3_000)),
         ]
     );
-    assert_eq!(prop(&page, "lines").as_array().map(Vec::len), Some(2));
-
-    let november = get(&app, &format!("{base}&subkostenplaats={}", books.november), a, &pen).await;
-    assert_eq!(prop(&november, "filter"), json!({ "name": "210.01 Borrel november" }));
+    assert_eq!(prop(&page, "rows").as_array().map(Vec::len), Some(2));
+    assert_eq!(split[0]["href"], format!("{base}&subkostenplaats[]={}", books.november));
+    let counts = &prop(&page, "table")["facets"]["subkostenplaats"]["counts"];
     assert_eq!(
-        pairs(&prop(&november, "lines"), "cents"),
+        (
+            &counts[books.november.to_string()],
+            &counts[books.december.to_string()],
+            &counts["0"]
+        ),
+        (&json!(1), &json!(0), &json!(1))
+    );
+    assert_eq!(prop(&page, "accounts")[0]["label"], "4010 Eten en drinken");
+
+    let november = get(&app, &format!("{base}&subkostenplaats[]={}", books.november), a, &pen).await;
+    assert_eq!(
+        pairs(&prop(&november, "rows"), "cents"),
         owned(&[("2026-0003", -12_000)])
     );
-    let december = get(&app, &format!("{base}&subkostenplaats={}", books.december), a, &pen).await;
-    assert_eq!(prop(&december, "lines"), json!([]));
-    let without = get(&app, &format!("{base}&subkostenplaats=zonder"), a, &pen).await;
-    assert_eq!(
-        pairs(&prop(&without, "lines"), "cents"),
-        owned(&[("2026-0004", -3_000)])
-    );
+    assert_eq!(prop(&november, "rows")[0]["subkostenplaats"], "210.01 Borrel november");
+    let december = get(&app, &format!("{base}&subkostenplaats[]={}", books.december), a, &pen).await;
+    assert_eq!(prop(&december, "rows"), json!([]));
+    let without = get(&app, &format!("{base}&subkostenplaats[]=0"), a, &pen).await;
+    assert_eq!(pairs(&prop(&without, "rows"), "cents"), owned(&[("2026-0004", -3_000)]));
+    let cheapest = get(&app, &format!("{base}&sort=bedrag&dir=desc"), a, &pen).await;
+    assert_eq!(prop(&cheapest, "rows")[0]["cents"], -3_000);
+    let oldest = get(&app, &format!("{base}&dir=asc"), a, &pen).await;
+    assert_eq!(prop(&oldest, "rows")[0]["number"], "2026-0003");
+    let searched = get(&app, &format!("{base}&zoek=2026-0004"), a, &pen).await;
+    assert_eq!(prop(&searched, "rows").as_array().map(Vec::len), Some(1));
 
     let list = get(
         &app,
@@ -850,7 +869,7 @@ async fn the_account_of_the_result_opens_with_the_earlier_result(app: Applicatio
 // NOTE: the approved fixture of the account page: a month, one kostenplaats, and corrected
 // entries hidden; the saldi follow the selection.
 #[laravel::test]
-async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entries(
+async fn the_account_page_narrows_to_dates_a_kostenplaats_and_uncorrected_entries_and_searches(
     app: Application,
 ) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
@@ -874,21 +893,16 @@ async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entr
     let base = format!("/rapporten/grootboek/{bank}?boekjaar={}", books.first);
 
     let page = get(&app, &base, a, &pen).await;
-    let periods = prop(&page, "periods");
-    assert_eq!(periods.as_array().map(Vec::len), Some(12));
-    assert_eq!(periods[0], "2026-09");
-    assert_eq!(
-        prop(&page, "filters"),
-        json!({ "period": null, "kostenplaats": null, "hideCorrected": false })
-    );
+    assert_eq!(prop(&page, "range"), json!({ "van": null, "tot": null }));
+    assert_eq!(prop(&page, "table")["facets"]["correctie"]["counts"]["ja"], 2);
 
-    let october = get(&app, &format!("{base}&periode=2026-10"), a, &pen).await;
+    let october = get(&app, &format!("{base}&van=2026-10-01&tot=2026-10-31"), a, &pen).await;
     assert_eq!(
         prop(&october, "begin"),
-        json!({ "date": "2026-10-01", "saldo": 100_000 })
+        json!({ "date": "2026-10-01", "saldo": 100_000, "first": true })
     );
     assert_eq!(
-        pairs(&prop(&october, "lines"), "saldo"),
+        pairs(&prop(&october, "rows"), "saldo"),
         owned(&[
             ("2026-0002", 150_000),
             ("2026-0003", 138_000),
@@ -897,18 +911,47 @@ async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entr
             ("2026-0008", 135_000),
         ])
     );
-    assert_eq!(prop(&october, "end"), json!({ "date": "2026-10-31", "saldo": 135_000 }));
-
-    let uncorrected = get(&app, &format!("{base}&periode=2026-10&verberg=true"), a, &pen).await;
     assert_eq!(
-        pairs(&prop(&uncorrected, "lines"), "saldo"),
+        prop(&october, "end"),
+        json!({ "date": "2026-10-31", "saldo": 135_000, "last": true })
+    );
+    let newest = get(&app, &format!("{base}&van=2026-10-01&tot=2026-10-31&dir=desc"), a, &pen).await;
+    assert_eq!(prop(&newest, "rows")[0]["number"], "2026-0008");
+    assert_eq!(prop(&newest, "begin")["saldo"], 100_000);
+
+    // A search hides lines but keeps each saldo, and the page starts after the hidden ones.
+    let borrel_line = get(
+        &app,
+        &format!("{base}&van=2026-10-01&tot=2026-10-31&zoek=borrel"),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(
+        pairs(&prop(&borrel_line, "rows"), "saldo"),
+        owned(&[("2026-0003", 138_000)])
+    );
+    assert_eq!(
+        prop(&borrel_line, "begin"),
+        json!({ "date": "2026-10-10", "saldo": 150_000, "first": false })
+    );
+
+    let uncorrected = get(
+        &app,
+        &format!("{base}&van=2026-10-01&tot=2026-10-31&correctie[]=nee"),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(
+        pairs(&prop(&uncorrected, "rows"), "saldo"),
         owned(&[("2026-0002", 150_000), ("2026-0003", 138_000), ("2026-0004", 135_000)])
     );
 
     let borrel = get(
         &app,
         &format!(
-            "/rapporten/grootboek/{food}?boekjaar={}&kostenplaats={}",
+            "/rapporten/grootboek/{food}?boekjaar={}&kostenplaats[]={}",
             books.first, books.borrel
         ),
         a,
@@ -916,7 +959,7 @@ async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entr
     )
     .await;
     assert_eq!(
-        pairs(&prop(&borrel, "lines"), "saldo"),
+        pairs(&prop(&borrel, "rows"), "saldo"),
         owned(&[
             ("2026-0003", 12_000),
             ("2026-0004", 15_000),
@@ -925,14 +968,13 @@ async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entr
         ])
     );
 
-    get(&app, &format!("{base}&periode=2027-09"), a, &pen)
-        .await
-        .assert_not_found();
+    // A range outside the boekjaar keeps no line; another vereniging's kostenplaats keeps none.
+    let later = get(&app, &format!("{base}&van=2027-09-01"), a, &pen).await;
+    assert_eq!(prop(&later, "rows"), json!([]));
     let (b, _) = vereniging(&app, "B").await?;
     let foreign = b.scope(async || Kostenplaats::seed(b, 220, "Bar").await).await?.id;
-    get(&app, &format!("{base}&kostenplaats={foreign}"), a, &pen)
-        .await
-        .assert_not_found();
+    let other = get(&app, &format!("{base}&kostenplaats[]={foreign}"), a, &pen).await;
+    assert_eq!(prop(&other, "rows"), json!([]));
 
     Ok(())
 }
