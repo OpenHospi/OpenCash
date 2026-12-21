@@ -243,6 +243,24 @@ function Figure({
     );
 }
 
+/** What is still open, as the server counts it. */
+function Todo({ items }: { items: OpenWorkItem[] }) {
+    const t = useMessages();
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>
+                    <h2>{t.home.todo}</h2>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <OpenWork items={items} />
+            </CardContent>
+        </Card>
+    );
+}
+
 function Books({ ledger }: { ledger: Ledger }) {
     const boekjaar = useBoekjaar().id;
     const t = useMessages();
@@ -250,7 +268,7 @@ function Books({ ledger }: { ledger: Ledger }) {
     const { figures, todo, commissies, entries } = ledger;
 
     if (entries.length === 0) {
-        return (
+        const empty = (
             <Empty className="border border-dashed">
                 <EmptyHeader>
                     <EmptyMedia variant="icon">
@@ -268,6 +286,15 @@ function Books({ ledger }: { ledger: Ledger }) {
                     </EmptyContent>
                 )}
             </Empty>
+        );
+
+        return todo.length === 0 ? (
+            empty
+        ) : (
+            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <Todo items={todo} />
+                {empty}
+            </div>
         );
     }
 
@@ -368,16 +395,7 @@ function Books({ ledger }: { ledger: Ledger }) {
                 </section>
             )}
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>
-                            <h2>{t.home.todo}</h2>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <OpenWork items={todo} />
-                    </CardContent>
-                </Card>
+                <Todo items={todo} />
                 <Card>
                     <CardHeader>
                         <CardTitle id="laatste-boekingen">

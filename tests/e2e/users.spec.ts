@@ -142,6 +142,7 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     // Invited into the bestuur, she signs in with the passkey she has, and holds the role.
     const roleLink = await inviteNoorAs(page, vereniging, 'Bestuur');
     await noor.goto(roleLink);
+    await noor.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(noor).toHaveURL(/\/home$/);
     await page.reload();
     const row = page.getByRole('row', { name: /Noor Lid/ });
@@ -183,6 +184,7 @@ test('an invitation answered with a passkey the server no longer knows is signal
     const { id: unknown, credential: stale } = unknownTwin(enrolled);
     await key.holdsOnly(stale);
     await noor.goto(await inviteNoorAs(page, vereniging, 'Bestuur'));
+    await noor.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(
         noor.getByRole('alert').filter({ hasText: 'OpenCash kent deze passkey niet. Kies een andere passkey.' }),
     ).toBeVisible();

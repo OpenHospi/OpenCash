@@ -148,7 +148,8 @@ version of its data key (`opencash-key-versions`) into
 key before it stores the vereniging, and `keys:rotate` adds a key version
 before it rewraps the data key, so each line has its key in that snapshot.
 `opencash-backup-new-key` starts `backup.service` when a line is new. The
-`sign-in-lookup` key, made at the first sign-in, waits for the nightly run.
+`sign-in-lookup` key, made at the first sign-in, and the `signup-contacts`
+key, made at the first signup, wait for the nightly run.
 The backup token reaches no key names. The OpenBao server holds no bucket key
 and no backup passphrase.
 

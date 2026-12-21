@@ -85,6 +85,54 @@ pub struct Signup {
     pub duplicate_on: Option<DuplicateOn>,
 }
 
+/// Who applied and how the vereniging is reached, for the review and to contact the applicant
+/// (owner, 2026-12-21, #1394). It is sealed under OpenBao's platform key `signup-contacts`, never
+/// under the vereniging's key, so the admin dashboard opens it; the vereniging's id inside binds it
+/// to its row.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignupContact {
+    pub vereniging: VerenigingId,
+    pub name: String,
+    pub email: String,
+    /// The vereniging's general e-mail address, such as `bestuur@`.
+    pub role_address: String,
+}
+
+impl SignupContact {
+    /// Seals the contact and stores it beside the signup of the current vereniging.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`crate::encryption::KeyError`] or the database's error.
+    pub async fn store(&self, applicant: UserId) -> laravel::Result<()> {
+        let contact = encryption::seal_signup_contact(&serde_json::to_vec(self)?).await?;
+        let vereniging = self.vereniging;
+        // The app holds no SELECT on the table, so the insert returns nothing.
+        db::query!(
+            "INSERT INTO signup_contacts (vereniging_id, user_id, contact) VALUES ({vereniging}, {applicant}, {contact})"
+        )
+        .insert()
+        .await?;
+
+        Ok(())
+    }
+
+    /// Opens the contact the admin view gives for `vereniging`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`crate::encryption::KeyError`] when OpenBao fails, or
+    /// [`crate::encryption::KeyError::Undecryptable`] for a contact of another vereniging.
+    pub async fn open(vereniging: VerenigingId, sealed: &str) -> laravel::Result<Self> {
+        let contact: Self = serde_json::from_slice(&encryption::open_signup_contact(sealed).await?)?;
+        if contact.vereniging != vereniging {
+            return Err(encryption::KeyError::Undecryptable.into());
+        }
+
+        Ok(contact)
+    }
+}
+
 /// What a signup shares with the administration it may double.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -222,6 +270,14 @@ impl Signup {
             duplicate_of,
             duplicate_on,
         })
+        .await?;
+        SignupContact {
+            vereniging: id,
+            name: applicant.name.clone(),
+            email: applicant.email.clone(),
+            role_address: registration.role_address.clone(),
+        }
+        .store(user.id)
         .await?;
         let codes = Passkey::enrol(&user, credential, passkey_name).await?;
         let invitation = Invitation::query()

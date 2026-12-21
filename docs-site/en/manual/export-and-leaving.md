@@ -33,7 +33,7 @@ The board and the association's general e-mail address get an e-mail, and every 
 
 After the end date you can still read and export everything for 30 days. Download the export of every year in that time: after it, that is your only copy.
 
-During those 30 days any board member can still withdraw the notice with **Withdraw the notice**. Everything then works again at once, the connections too. This is not possible for an association that OpenCash rejected or restricted, or whose liquidation has ended.
+During those 30 days any board member can still withdraw the notice with **Withdraw the notice**. Everything then works again at once, the connections too. A withdrawal, before or after the end date, mails the board and the general e-mail address who withdrew the notice and that the association stays. This is not possible for an association that OpenCash rejected or restricted, or whose liquidation has ended.
 
 ![Withdrawing the notice during the 30 read-only days](/screenshots/en/opzegging-intrekken.webp)
 

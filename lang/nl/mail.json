@@ -143,6 +143,12 @@
         "body": ":vereniging verlaat OpenCash na :date. Daarna blijft alles 30 dagen te lezen en te exporteren; daarna verwijdert OpenCash de administratie. Tot het eind van die 30 dagen kan elk bestuurslid de opzegging intrekken onder Instellingen > Export en opzeggen; dan werkt alles meteen weer.",
         "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat de vereniging zich met dit adres aanmeldde."
     },
+    "leaving_withdrawn": {
+        "subject": "Opzegging ingetrokken: :vereniging blijft bij OpenCash",
+        "title": "Opzegging ingetrokken",
+        "body": ":name heeft de opzegging van :vereniging ingetrokken. De vereniging blijft actief in OpenCash en alles werkt weer zoals voorheen.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat de vereniging zich met dit adres aanmeldde."
+    },
     "deletion_confirmed": {
         "subject": "De administratie van :vereniging is verwijderd",
         "title": "Verwijderd uit OpenCash",

@@ -1086,10 +1086,21 @@ async fn the_signup_records_the_acceptance_of_both_texts_and_mails_them(app: App
     assert_eq!(audited, 2);
 
     mail.assert_sent_times::<AgreementMail>(2);
+    let names: Vec<String> = [
+        ("verwerkersovereenkomst", LegalText::Verwerkersovereenkomst),
+        ("gebruiksvoorwaarden", LegalText::Gebruiksvoorwaarden),
+    ]
+    .into_iter()
+    .map(|(name, text)| format!("{name}-{}.pdf", text.version().expect("a version").label))
+    .collect();
     for address in ["pen@example.test", "bestuur@example.test"] {
         mail.assert_sent_where::<AgreementMail>(|sent| {
             sent.has_to(address)
-                && sent.attachments().len() == 2
+                && sent
+                    .attachments()
+                    .iter()
+                    .map(|attachment| (attachment.file_name(), attachment.mime_type()))
+                    .eq(names.iter().map(|name| (name.as_str(), "application/pdf")))
                 && sent
                     .text()
                     .is_some_and(|text| text.contains("Pen") && text.contains("secretaris"))

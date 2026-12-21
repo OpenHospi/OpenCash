@@ -1,0 +1,1 @@
+- Overzicht shows the Te doen card also while the boekjaar has no entries yet, and the count of documents to link now equals the list Nog te koppelen on Documenten, which its line opens.

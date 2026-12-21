@@ -34,6 +34,25 @@ path "transit/hmac/sign-in-lookup" {
     "input" = []
   }
 }
+# The applicant's contact for the review, sealed under one platform key (#1394).
+path "transit/keys/signup-contacts" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "type" = ["aes256-gcm96"]
+  }
+}
+path "transit/encrypt/signup-contacts" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "plaintext" = []
+  }
+}
+path "transit/decrypt/signup-contacts" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "ciphertext" = []
+  }
+}
 path "auth/token/renew-self" {
   capabilities = ["update"]
 }

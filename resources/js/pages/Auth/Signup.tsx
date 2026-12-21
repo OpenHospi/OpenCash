@@ -112,8 +112,7 @@ export default function Signup(props: Props) {
                                 button={t.enrol.button}
                                 cancelled={t.enrol.cancelled}
                                 action="/aanmelden/passkey"
-                                ceremony={() => createPasskey(props.options)}
-                                onError={() => router.reload({ only: ['options'] })}
+                                ceremony={(signal) => createPasskey(props.options, signal)}
                             />
                         ) : (
                             <Card>

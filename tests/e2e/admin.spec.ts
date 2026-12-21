@@ -274,6 +274,17 @@ test('the vereniging page shows its metadata and its signup as cards', async ({ 
     await expect(page.getByRole('heading', { level: 2, name: 'Gegevens' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Aanmelding' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Aanmeldingen' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Aanvrager' })).toBeVisible();
+    await expect(page.getByText('Sam Voorbeeld', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'voorzitter@example.org' })).toHaveAttribute(
+        'href',
+        'mailto:voorzitter@example.org',
+    );
+    await expect(page.getByRole('link', { name: 'bestuur@example.org' })).toHaveAttribute(
+        'href',
+        'mailto:bestuur@example.org',
+    );
+    await expectNoAxeViolations(page);
 });
 
 test('support approves, asks or rejects a pending signup, and reads the answer', async ({ page }) => {
