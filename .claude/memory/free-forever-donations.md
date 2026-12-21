@@ -1,6 +1,6 @@
 ---
 name: free-forever-donations
-description: OpenCash is free forever, financed by donations: never subscriptions, paid plans, paywalls or feature tiers; Mollie is never used to bill OpenCash customers; donations via Open Collective through a fiscal host, which one is open; no ANBI status (owner 2026-12-14, 2026-12-15, 2026-12-20)
+description: OpenCash is free forever, financed by donations and sponsoring (a logo on the website in return): never subscriptions, paid plans, paywalls or feature tiers; Mollie is never used to bill OpenCash customers; donations via Open Collective through a fiscal host, which one is open; no ANBI status (owner 2026-12-14, 2026-12-15, 2026-12-20, 2026-12-21)
 metadata:
   type: project
 ---
@@ -36,3 +36,8 @@ host accepts it, and then links to that page.
 tied to payment, or a "pro" feature. The admin dashboard's metadata holds
 no subscription state to sell. A donation link points to the Open Collective page once it
 exists; OpenCash itself processes no donation. Related: [[integrations]], [[admin-never-reads-ledger]].
+
+**Sponsoring (owner, 2026-12-21).** Besides donations, OpenCash takes sponsoring; the only counterpart is the sponsor's logo on the website. A sponsor gets no say in what is built, no advertising in the app and no data. Sponsoring with a counterpart is a supply for btw purposes, so who receives the money (the fiscal host or the stichting) and its btw treatment are settled when the first sponsor signs.
+
+**Why:** donations alone may not cover hosting and upkeep; a logo is the simplest counterpart.
+**How to apply:** sponsor logos are local files on the site, no third-party scripts or tracking; never a sponsor placement inside the app.

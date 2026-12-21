@@ -74,11 +74,11 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
 - **Observability:** Sentry, organisation `stichting-openhospi` in the EU
   region (`de.sentry.io`). Never send ledger data, amounts tied to a person,
   or personal data to Sentry.
-- **Free forever, financed by donations.** Never subscriptions, paid
+- **Free forever, financed by donations and sponsoring.** Never subscriptions, paid
   plans, paywalls or feature tiers; no agent designs pricing or billing.
   Mollie serves only the verenigingen's own payments, never billing of
   OpenCash customers. Donations go through Open Collective
-  through a fiscal host; which one is open.
+  through a fiscal host; which one is open. A sponsor gets only its logo on the website (owner, 2026-12-21).
 - **Reports only, no filing.** OpenCash produces the figures and
   overviews for BTW, VPB and the jaarrekening; it never files an aangifte
   with the Belastingdienst (no Digipoort or SBR filing integration).
