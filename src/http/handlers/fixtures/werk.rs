@@ -279,9 +279,15 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
     ))
 }
 
-/// The real Jaarafsluiting of 2025-2026: the cash count ticked, five bank lines waiting, and the
-/// proposed resultaatbestemming with an addition to and a withdrawal from the lustrum reserve.
+/// The real Jaarafsluiting of 2025-2026, chosen in the boekjaar menu while it is still open: the
+/// cash count ticked, seven bank lines waiting, and the proposed resultaatbestemming with an
+/// addition to the lustrum reserve and a withdrawal from the reserve for the new tap.
 pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let mut shell = shell(&variant);
+    if let Some(boekjaar) = shell.get_mut("boekjaar").filter(|boekjaar| !boekjaar.is_null()) {
+        boekjaar["shown"] = json!(2);
+        boekjaar["list"][1]["closed"] = json!(false);
+    }
     let items = [
         ("kasopname", true),
         ("voorraadtelling", false),
@@ -294,11 +300,11 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
     Ok(inertia::render(
         "Jaarafsluiting/Show",
         props! {
-            shell => shell(&variant),
+            shell => shell,
             boekjaar => json!({ "id": 2, "label": "2025-2026", "end": "2026-08-31", "state": "open" }),
             checklist => json!({
                 "items": items.map(|(item, ticked)| json!({ "item": item, "ticked": ticked })),
-                "teVerwerken": 5,
+                "teVerwerken": 7,
                 "debiteuren": 13210,
             }),
             kassen => json!([
@@ -310,7 +316,10 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
             grondslagen => Table::new(Locale::Nl, "grondslagen", String::new())?.text("grondslagenDefault")?,
             bestemming => json!({
                 "result": 95000,
-                "lines": [{ "account": 4, "name": "0510 Bestemmingsreserve lustrum", "added": 150000, "withdrawn": 184000 }],
+                "lines": [
+                    { "account": 4, "name": "0510 Bestemmingsreserve lustrum", "added": 250000, "withdrawn": 0 },
+                    { "account": 5, "name": "0520 Reserve nieuwe tap", "added": 0, "withdrawn": 250000 },
+                ],
                 "restTo": "0500 Algemene reserve",
                 "entry": null,
             }),

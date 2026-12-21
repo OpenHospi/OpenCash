@@ -40,7 +40,7 @@ Whoever may book can switch on **May book** for a board member who books too, su
 
 ## Change or revoke a role
 
-Only the treasurer changes or revokes a role, through the **...** menu of the row. Whoever loses their role stays a member and can submit expense claims. You cannot revoke the last treasurer, nor your own role as treasurer; hand your account over to your successor.
+Only the treasurer changes or revokes a role, through the **...** menu of the row. A member without a role gets one there with **Give a role**. Whoever loses their role stays a member and can submit expense claims. You cannot revoke the last treasurer, nor your own role as treasurer; hand your account over to your successor.
 
 Whoever gets another role is signed out everywhere and signs in with the new role.
 

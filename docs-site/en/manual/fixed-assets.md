@@ -36,9 +36,9 @@ Once a year the treasurer books the depreciation of all assets in one entry: at 
 
 ## Dispose or sell
 
-When you sell an asset or throw it away, choose **Dispose or sell**.
+When you sell an asset or throw it away, choose **Dispose or sell** in the **⋯** menu of the asset.
 
-1. Enter the **Date**, and for a sale the **Proceeds** and **Received on**.
+1. Enter the **Date**, and for a sale the **Proceeds** and **Received on**. When the sale is taxed, tick **VAT charged on the sale**.
 2. Choose **Calculate the difference**. OpenCash shows the **Gain on disposal** or **Loss on disposal**.
 3. Choose **Book the disposal**.
 

@@ -7,13 +7,13 @@ De begroting zet per kostenplaats de begrote baten en lasten van een boekjaar va
 
 ## Een begroting invullen
 
-1. Kies **Nieuwe versie**. De eerste versie heet **Begroting**; kies **Opslaan**.
+1. Kies **Nieuwe versie**. De eerste versie heet **Begroting**. Heeft de ALV haar al vastgesteld, vul dan ook de **Datum ALV-besluit** in. Kies **Opslaan**.
 2. Vul per kostenplaats de **Begrote baten** en **Begrote lasten** in, en onderaan het bedrag voor **Onvoorzien**. OpenCash rekent het **Saldo** zelf uit.
 3. Kies **Opslaan**.
 
-![De begroting invullen](/screenshots/nl/begroting.webp)
-
 Tot de ALV de begroting vaststelt, heet de versie voorlopig en kun je haar blijven wijzigen.
+
+![Een voorlopige versie van de begroting](/screenshots/nl/begroting.webp)
 
 ## Vaststellen en herbegroten
 
@@ -24,7 +24,7 @@ Een vastgestelde versie verandert niet meer. Moet er toch iets anders, kies dan 
 
 ## Begroting naast realisatie
 
-Het rapport **Kostenplaatsen** onder **Rapporten** zet per kostenplaats de begroting naast wat er geboekt is, met het verschil. Een kostenplaats boven haar budget krijgt **Over budget**. Bij **Versie** kies je één versie, of **Begroting naast herbegroting**. Exporteren kan naar Excel, CSV en PDF.
+Het rapport **Kostenplaatsen** onder **Rapporten** zet per kostenplaats de begroting naast wat er geboekt is, met het verschil. Een kostenplaats boven haar budget krijgt een waarschuwingsteken; wijs het aan voor **Over budget**. Bij **Versie** kies je één versie, of **Begroting naast herbegroting**. Exporteren kan naar Excel, CSV en PDF.
 
 ![Begroting naast realisatie](/screenshots/nl/begroting-rapport.webp)
 
@@ -32,6 +32,6 @@ Een budget blokkeert nooit: je kunt altijd boeken, ook boven het budget. Wel waa
 
 ## Waarschuwingen en reserves
 
-- **Waarschuwen vanaf:** het deel van de begrote lasten waarboven een kostenplaats **Bijna op** krijgt, standaard 80%. Boven 100% is ze **Over budget**.
+- **Waarschuwen vanaf:** het deel van de begrote lasten waarboven een kostenplaats het teken **Bijna op** krijgt, standaard 80%. Boven 100% is ze **Over budget**.
 - **Ondergrens algemene reserve:** komt de algemene reserve daaronder, dan waarschuwt de [Balans](./rapporten.md).
 - **Reserveringen:** per versie plan je per bestemmingsreserve een toevoeging of onttrekking. De algemene reserve krijgt wat overblijft. Het rapport Kostenplaatsen zet ze naast wat de resultaatbestemming boekte.

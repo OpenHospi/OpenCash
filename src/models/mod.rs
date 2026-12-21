@@ -205,7 +205,7 @@ pub use user::{
 pub use user_profile::{EMAIL_CONFIRMATION_LIFETIME, ProfileError};
 pub use user_session::UserSession;
 pub use vereniging::{
-    IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
+    IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, ReadOnly, Vereniging, VerenigingId,
     VerenigingStatus,
 };
 pub use vereniging_details::VerenigingPolicy;

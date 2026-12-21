@@ -19,7 +19,7 @@ The page shows the points that belong to a year end:
 - Depreciation booked (see [Fixed assets](./fixed-assets.md#depreciate))
 - Appropriation of the result booked
 
-Each point shows what OpenCash knows, such as the number of lines in To process or when the cash was counted, with **Open** to the page. The treasurer ticks a point when it is done. A point never blocks.
+Each point shows what OpenCash knows, such as the number of lines in To process or when the cash was counted, with the arrow › to the page. The treasurer ticks the other points when they are done; To process is empty follows the list by itself. A point never blocks.
 
 ## Appropriation of the result
 
@@ -44,6 +44,6 @@ With **Edit accounting policies** you rewrite the text about the accounting poli
 
 ## The deadline for the general meeting
 
-At the top the page shows when the annual accounts are due at the general meeting: six months after the financial year (BW 2:48 lid 1), or the number of months from your statutes that you enter at **Term**. When the general meeting extends the term, choose **Record an extension** and enter **Extended until** and the **Date of the ALV**.
+At the top the page shows when the annual accounts are due at the general meeting: six months after the financial year (BW 2:48 lid 1), or the number of months from your statutes that you enter at **Term**. When the general meeting extends the term, choose **Term**, enter **Extended until** and the **Date of the ALV** under **Extension by the ALV**, and choose **Save**.
 
 When the general meeting has adopted the annual accounts, record it with **Adopt** under [Financial years](./chart-and-years.md#financial-years).

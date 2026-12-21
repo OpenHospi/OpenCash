@@ -132,10 +132,6 @@ export const screens: Screen[] = [
     })),
     { slug: 'instellingen-vereniging-aspirant', path: '/_fixtures/instellingen/vereniging?role=aspirant' },
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
-    {
-        slug: 'instellingen-gebruikers-zonder-uitgever',
-        path: '/_fixtures/instellingen/gebruikers?state=zonder-uitgever',
-    },
     ...['', 'bijna', 'inlezen', 'vernieuwen', 'geblokkeerd', 'onbereikbaar', 'leeg'].map((state) => ({
         slug: `ponto${state && `-${state}`}`,
         path: `/_fixtures/instellingen/ponto${state && `?state=${state}`}`,

@@ -79,6 +79,8 @@ test('the catalogue shows one card per integration with its status, and each car
     await expect(card('Mollie').getByText('Gekoppeld')).toBeVisible();
     await expect(card('Ponto').getByText('Actie nodig')).toBeVisible();
     await expect(card('Congressus').getByRole('button', { name: 'Koppelen' })).toBeVisible();
+    // OpenCash reads members and sales invoices from Congressus, never payments.
+    await expect(card('Congressus')).toContainText('Leden en verkoopfacturen uit Congressus.');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'koppelingen-catalogus');
 
@@ -101,6 +103,7 @@ test('each integration page shows its status and actions', async ({ page }, test
 
     await page.goto('/_fixtures/instellingen/congressus');
     await expect(page.getByText('42 facturen gelezen', { exact: false })).toBeVisible();
+    await expect(page.getByText('Factuur 1017: het veld price_incl ontbreekt of klopt niet')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nu ophalen' })).toBeVisible();
     await page.getByRole('button', { name: 'Vervangen' }).click();
     await expect(page.getByRole('dialog', { name: 'Koppelen met Congressus' })).toBeVisible();

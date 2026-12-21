@@ -47,7 +47,11 @@ export async function createPasskey(options: CreationOptions): Promise<PasskeyAn
 
 /** Tells whether the browser offers passkeys in the autofill of a `webauthn` field (WebAuthn Level 3, 5.1). */
 export async function conditionalMediationAvailable(): Promise<boolean> {
-    return passkeysSupported() && (await PublicKeyCredential.isConditionalMediationAvailable?.()) === true;
+    if (!passkeysSupported()) {
+        return false;
+    }
+    // NOTE: some headless and embedded browsers reject this check; no autofill then.
+    return (await PublicKeyCredential.isConditionalMediationAvailable?.().catch(() => false)) === true;
 }
 
 /**

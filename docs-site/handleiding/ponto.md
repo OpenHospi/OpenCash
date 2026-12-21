@@ -13,7 +13,7 @@ Met Ponto leest OpenCash de bankregels zelf in, zonder dat je afschriften upload
 
 ![Ponto onder Koppelingen](/screenshots/nl/ponto.webp)
 
-Elke betaal- of spaarrekening in euro wordt vanzelf een bankrekening van de vereniging. Een rekening zonder IBAN of in een andere munt leest OpenCash niet; de pagina zegt dat bij de rekening.
+Elke betaal- of spaarrekening in euro wordt vanzelf een bankrekening van de vereniging. Een andere euro-rekening met IBAN voeg je zelf toe met **Voeg toe bij Bankrekeningen**; daarna leest OpenCash haar in. Een rekening zonder IBAN of in een andere munt leest OpenCash niet; de pagina zegt dat bij de rekening.
 
 ## Inlezen
 
