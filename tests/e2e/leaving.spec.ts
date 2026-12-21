@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, screenshot, seedCast } from './session';
+import { authenticator, clickThrough, screenshot, seedCast } from './session';
 
 test('one bestuurslid sets the end date and another withdraws it', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
@@ -18,20 +18,20 @@ test('one bestuurslid sets the end date and another withdraws it', async ({ brow
         await page.getByRole('button', { name: 'Downloaden' }).click();
         await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
         await page.getByRole('link', { name: 'Instellingen' }).click();
-        await page.getByRole('link', { name: 'Export en opzeggen' }).click();
+        await clickThrough(page.getByRole('link', { name: 'Export en opzeggen' }));
         await expect(page.getByRole('heading', { level: 2, name: 'Export en opzeggen' })).toBeVisible();
         return page;
     };
 
     const pen = await signIn('penningmeester');
-    await pen.getByRole('button', { name: 'Opzeggen' }).click();
+    await clickThrough(pen.getByRole('button', { name: 'Opzeggen' }));
     await expect(pen.getByText('Bevestig dat de vereniging haar administratie zelf bewaart.')).toBeVisible();
     await expectNoAxeViolations(pen);
 
     await pen.getByRole('button', { name: 'Einddatum' }).click();
     await pen.locator(`[data-day="${lastOfThisMonth()}"] button`).click();
     await pen.getByRole('checkbox', { name: 'De vereniging bewaart haar administratie zelf, 7 jaar lang' }).click();
-    await pen.getByRole('button', { name: 'Opzeggen' }).click();
+    await clickThrough(pen.getByRole('button', { name: 'Opzeggen' }));
     await expect(pen.getByText(/^Laatste dag: /)).toBeVisible();
     await expect(pen.getByRole('button', { name: 'Einddatum verzetten' })).toBeVisible();
     await expectNoAxeViolations(pen);
@@ -39,7 +39,7 @@ test('one bestuurslid sets the end date and another withdraws it', async ({ brow
 
     const bestuur = await signIn('bestuur');
     await expect(bestuur.getByText(/^Laatste dag: /)).toBeVisible();
-    await bestuur.getByRole('button', { name: 'Intrekken' }).click();
+    await clickThrough(bestuur.getByRole('button', { name: 'Intrekken' }));
     await expect(bestuur.getByText('Na opzeggen 30 dagen alleen lezen, daarna wordt alles verwijderd.')).toBeVisible();
     await expectNoAxeViolations(bestuur);
 });

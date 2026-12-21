@@ -4,14 +4,14 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { signInAsPenningmeester } from './session';
+import { clickThrough, signInAsPenningmeester } from './session';
 
 test('the penningmeester counts the kas and books the difference with a reason', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('link', { name: 'Kas', exact: true }).click();
+    await clickThrough(page.getByRole('link', { name: 'Kas', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Kas' })).toBeVisible();
     await expect(page.getByText('Nog geen kasopnames')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -24,19 +24,19 @@ test('the penningmeester counts the kas and books the difference with a reason',
     await page.getByRole('textbox', { name: 'Geteld' }).fill('12,50');
     await expect(status).toContainText('Verschil');
     await expect(status).toContainText('12,50');
-    await page.getByRole('button', { name: 'Kasopname boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Kasopname boeken' }));
     await expect(page.getByText('Geef de reden van het verschil.')).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.getByRole('textbox', { name: 'Reden van het verschil' }).fill('Fooi borrel niet geboekt');
-    await page.getByRole('button', { name: 'Kasopname boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Kasopname boeken' }));
     const row = page.getByRole('row', { name: /Fooi borrel niet geboekt/ });
     await expect(row).toContainText('12,50');
-    await row.getByRole('link').click();
+    await clickThrough(row.getByRole('link'));
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Boeking');
     await expect(page.getByRole('main')).toContainText('Kasopname');
 
-    await page.getByRole('link', { name: 'Jaarafsluiting' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Jaarafsluiting' }));
     await expect(page.getByText(/Kas geteld op/)).toBeVisible();
 });
 

@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester marks a btw tijdvak as aangegeven and takes the mark off', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -19,7 +19,7 @@ test('the penningmeester marks a btw tijdvak as aangegeven and takes the mark of
     while (!(await firstDay.isVisible())) await page.locator('.rdp-button_previous').click();
     await firstDay.getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Status vastleggen' }));
     await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
     await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
 
@@ -31,11 +31,11 @@ test('the penningmeester marks a btw tijdvak as aangegeven and takes the mark of
     await dialog.getByRole('button', { name: 'Aangegeven op' }).click();
     await page.locator('[data-today]').getByRole('button').click();
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Aangegeven', exact: true }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Aangegeven', exact: true }));
     await expect(page.getByText(/^Aangegeven op /)).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'btw-aangiften');
 
-    await page.getByRole('button', { name: /^Markering weghalen van/ }).click();
+    await clickThrough(page.getByRole('button', { name: /^Markering weghalen van/ }));
     await expect(page.getByText('Niet aangegeven')).toBeVisible();
 });

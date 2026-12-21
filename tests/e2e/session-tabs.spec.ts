@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, screenshot, seedCast } from './session';
+import { authenticator, clickThrough, invite, screenshot, seedCast } from './session';
 
 /** Enrols a new vereniging's penningmeester in `page` and returns the passkey. */
 async function enrol(page: Page, testInfo: Parameters<typeof invite>[0]) {
@@ -15,7 +15,7 @@ async function enrol(page: Page, testInfo: Parameters<typeof invite>[0]) {
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     // The sign-in page would take the passkey from its autofill at once and sign straight back in.
     await key.verifies(false);
@@ -38,7 +38,7 @@ for (const menuitem of ['Uitloggen', 'Overal uitloggen']) {
 
         await page.bringToFront();
         await page.getByRole('button', { name: /Sam Proef/ }).click();
-        await page.getByRole('menuitem', { name: menuitem, exact: true }).click();
+        await clickThrough(page.getByRole('menuitem', { name: menuitem, exact: true }));
         await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
         // The other tab leaves without a click, a key or a focus.
@@ -80,11 +80,11 @@ test('after "Uitloggen" the back button shows no page of the session', async ({ 
     test.setTimeout(120_000);
     await enrol(page, testInfo);
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('link', { name: 'Gebruikers en rollen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Gebruikers en rollen' }));
     await expect(page.getByRole('heading', { level: 2, name: 'Gebruikers en rollen' })).toBeVisible();
 
     await page.getByRole('button', { name: /Sam Proef sam\.proef-/ }).click();
-    await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
+    await clickThrough(page.getByRole('menuitem', { name: 'Uitloggen', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
     await page.goBack();
@@ -105,7 +105,7 @@ test("a revoked role sends its holder's open tab to the sign-in page", async ({ 
         await tab.goto(link(role));
         await tab.getByRole('button', { name: 'Passkey aanmaken' }).click();
         await tab.getByRole('button', { name: 'Downloaden' }).click();
-        await tab.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await clickThrough(tab.getByRole('button', { name: 'Verder naar OpenCash' }));
         await expect(tab.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
         await key.verifies(false);
     };
@@ -119,7 +119,7 @@ test("a revoked role sends its holder's open tab to the sign-in page", async ({ 
     const row = page.getByRole('row', { name: /Bo Bestuur/ });
     await row.getByRole('button', { name: 'Acties voor Bo Bestuur' }).click();
     await page.getByRole('menuitem', { name: 'Rol intrekken' }).click();
-    await page.getByRole('button', { name: 'Rol intrekken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Rol intrekken' }));
     await expect(row.getByText('Declaratie-indiener').filter({ visible: true })).toBeVisible();
 
     // Her tab learns it on the next focus, without a click.

@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
-import { screenshot } from './session';
+import { clickThrough, screenshot } from './session';
 
 // The public site's own host.
 test.use({ baseURL: process.env.SITE_URL });
@@ -101,7 +101,7 @@ test('the menu marks the current page and the footer names the stichting', async
         'mailto:info@example.test',
     );
 
-    await menu.getByRole('link', { name: 'Contact' }).click();
+    await clickThrough(menu.getByRole('link', { name: 'Contact' }));
     await expect(page).toHaveURL('/contact');
     await expect(page.getByRole('main').getByRole('link', { name: 'info@example.test' })).toBeVisible();
     await expect(page.locator('main form')).toHaveCount(0);

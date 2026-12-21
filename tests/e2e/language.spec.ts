@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { answered, clickThrough } from './session';
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
@@ -25,7 +26,9 @@ test('the landing page is Dutch by default and switches to English with the keyb
     await expectNoAxeViolations(page);
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeFocused();
+    const answer0 = answered(page);
     await page.keyboard.press('Enter');
+    await answer0;
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByText('Free bookkeeping for associations with committees.')).toBeVisible();
@@ -53,7 +56,7 @@ test('a refused language shows the server message in the page language', async (
     await page.route('**/language', (route) => route.continue({ postData: JSON.stringify({ locale: 'de' }) }));
     await page.goto(site('/'));
     await page.locator('header').getByRole('button', { name: 'Taal kiezen, Nederlands' }).click();
-    await page.getByRole('menuitemradio', { name: 'English' }).click();
+    await clickThrough(page.getByRole('menuitemradio', { name: 'English' }));
     await expect(page.locator('header').getByRole('alert')).toHaveText('Kies Nederlands of English.');
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     await expectNoAxeViolations(page);
@@ -63,7 +66,7 @@ test('Mijn account › Weergave chooses the language from the same list', async 
     await page.goto('/_fixtures/account/weergave');
     const group = page.getByRole('radiogroup', { name: 'Taal' });
     await expect(group.getByRole('radio', { name: 'Nederlands' })).toBeChecked();
-    await group.getByRole('radio', { name: 'English' }).click();
+    await clickThrough(group.getByRole('radio', { name: 'English' }));
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(
         page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: 'English' }),

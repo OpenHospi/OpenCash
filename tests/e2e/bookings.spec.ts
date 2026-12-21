@@ -11,12 +11,12 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
-    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Boekingen' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
     await expect(page.getByText('Nog geen boekingen')).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await clickThrough(page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first());
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'nieuwe-boeking');
@@ -32,7 +32,7 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
         .first()
         .fill('34,95');
     await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
@@ -63,7 +63,7 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
         .nth(1)
         .fill('600');
     await expect(page.getByText('In balans')).toBeVisible();
-    await book.click();
+    await clickThrough(book);
 
     await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toBeVisible();
     await expect(page.getByText('2 boekingen')).toBeVisible();
@@ -71,27 +71,35 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
 
     // Search runs on the server over the decrypted descriptions of the boekjaar.
     const search = page.getByRole('searchbox', { name: /Zoeken in/ });
+    const searched = answered(page);
     await search.fill('TAART');
+    await searched;
     await expect(page).toHaveURL(/zoek=TAART/);
     await expect(page.getByText('1 boeking', { exact: true })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
+    const searchedAgain = answered(page);
     await search.fill('lustrum');
+    await searchedAgain;
     await expect(page.getByText('Geen resultaten')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boekingen-zoeken');
-    await page.getByRole('button', { name: 'Wis filters' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Wis filters' }));
     await page.getByRole('button', { name: 'Soort', exact: true }).click();
+    const memoriaal = answered(page);
     await page.getByRole('option', { name: /Memoriaal/ }).click();
     await expect(page).toHaveURL(/soort%5B%5D=memoriaal/);
     await page.keyboard.press('Escape');
+    await memoriaal;
     // The kind follows the money: a memoriaal that pays from the bank lists as Geld uit.
     await expect(page.getByText('Geen resultaten')).toBeVisible();
     await page.getByRole('button', { name: /^Soort/ }).click();
+    const geldUit = answered(page);
     await page.getByRole('option', { name: /Geld uit/ }).click();
     await expect(page).toHaveURL(/soort%5B%5D=uit/);
     await page.keyboard.press('Escape');
+    await geldUit;
     await expect(page.getByText('2 boekingen')).toBeVisible();
     await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
@@ -116,7 +124,7 @@ test('a concept keeps a half-filled booking for its author until Boeken posts it
         .getByRole('textbox', { name: /Bedrag/ })
         .first()
         .fill('12,50');
-    await page.getByRole('button', { name: 'Bewaren als concept' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Bewaren als concept' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Concepten' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Concepten, 1 open' })).toBeVisible();
@@ -124,10 +132,10 @@ test('a concept keeps a half-filled booking for its author until Boeken posts it
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'concepten');
 
-    await page.getByRole('link', { name: 'Geld uit' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Geld uit' }));
     await expect(page.getByRole('combobox', { name: /Categorie/ }).first()).toHaveValue(/4010/);
     await page.getByLabel('Omschrijving').fill('Koffie');
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Koffie/ })).toBeVisible();
@@ -154,7 +162,7 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await page.getByLabel('Omschrijving').fill('Drukwerk almanak');
     await page.getByRole('button', { name: 'Boeken' }).click();
 
-    await clickThrough(page, page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first());
+    await clickThrough(page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first());
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001' })).toBeVisible();
     await expect(page.getByRole('main').getByText('Sam Proef')).toBeVisible();
     await page.getByRole('button', { name: 'Document toevoegen' }).click();
@@ -169,14 +177,14 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await screenshot(page, testInfo, 'boeking-met-document-naam');
 
     // A line's account opens the account's page in the entry's boekjaar, with the entry among its lines.
-    await clickThrough(page, page.getByRole('link', { name: /^Rekening 4300 .* openen$/ }));
+    await clickThrough(page.getByRole('link', { name: /^Rekening 4300 .* openen$/ }));
     await expect(page.getByRole('heading', { level: 1, name: /^4300 / })).toBeVisible();
     const opened = answered(page, /^\/boekingen\/[^/]+$/);
     await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).click();
     await opened;
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001' })).toBeVisible();
 
-    await clickThrough(page, page.getByRole('link', { name: 'Corrigeren' }));
+    await clickThrough(page.getByRole('link', { name: 'Corrigeren' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001 corrigeren' })).toBeVisible();
     await page.getByRole('textbox', { name: /Debet/ }).first().fill('254');
     await page
@@ -186,7 +194,7 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await page.getByLabel('Reden').fill('Verkeerd bedrag.');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'corrigeren');
-    await clickThrough(page, page.getByRole('button', { name: 'Corrigeren en boeken' }));
+    await clickThrough(page.getByRole('button', { name: 'Corrigeren en boeken' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0003' })).toBeVisible();
     await expect(page.getByText('Verkeerd bedrag.')).toBeVisible();
@@ -195,7 +203,7 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boeking');
 
-    await clickThrough(page, page.getByRole('link', { name: '2026-0001' }));
+    await clickThrough(page.getByRole('link', { name: '2026-0001' }));
     await expect(page.getByRole('link', { name: '2026-0002' })).toBeVisible();
     await expect(page.getByRole('link', { name: '2026-0003' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Corrigeren' })).toHaveCount(0);
@@ -209,7 +217,7 @@ test('a booking dated in a closed boekjaar says so under Datum', async ({ page }
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('link', { name: 'Boekjaren' }).click();
     await page.getByRole('button', { name: 'Volgend boekjaar openen' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Volgend boekjaar openen' }).click();
+    await clickThrough(page.getByRole('dialog').getByRole('button', { name: 'Volgend boekjaar openen' }));
     await expect(page.getByRole('table', { name: 'Boekjaren' }).locator('tbody tr')).toHaveCount(2);
     await page
         .getByRole('button', { name: /afsluiten\?$/ })
@@ -218,7 +226,7 @@ test('a booking dated in a closed boekjaar says so under Datum', async ({ page }
     const closing = page.getByRole('alertdialog');
     await closing.getByRole('button', { name: 'Afsluiten' }).click();
     await closing.getByLabel('Reden').fill('Synthetisch: de kas wordt in januari geteld');
-    await closing.getByRole('button', { name: 'Afsluiten' }).click();
+    await clickThrough(closing.getByRole('button', { name: 'Afsluiten' }));
     await expect(closing).toHaveCount(0);
     await expect(page.getByText('Afgesloten')).toBeVisible();
 
@@ -234,7 +242,7 @@ test('a booking dated in a closed boekjaar says so under Datum', async ({ page }
         .first()
         .fill('12,50');
     await page.getByLabel('Omschrijving').fill('Taart');
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
 
     const message = 'Deze datum valt niet in een open boekjaar.';
     const date = page.getByRole('button', { name: 'Datum', exact: true });
@@ -256,12 +264,12 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     // Today lies in the test vereniging's first boekjaar, so the status holds for today's booking.
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Status vastleggen' }));
     // Exact: "Niet btw-plichtig" also holds the words.
     await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
     await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Boekingen' }));
     // Text on the Btw page may name "nieuwe boekingen" as well, so the click waits for the list and
     // matches the button's name exactly.
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
@@ -290,7 +298,7 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await page.getByLabel('Reden voor het afwijkende btw-bedrag').fill('Factuur rondt per regel af');
     await page.getByRole('button', { name: 'Boeken' }).click();
 
-    await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
+    await clickThrough(page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first());
     await expect(page.getByRole('rowheader', { name: /1610/ })).toBeVisible();
     await expect(page.getByRole('cell', { name: '€ 21,05' })).toBeVisible();
     await expect(page.getByRole('cell', { name: '€ 99,95' })).toBeVisible();
@@ -298,11 +306,11 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await expectNoAxeViolations(page);
 
     // The btw overview of the tijdvak counts the voorbelasting in 5b and opens its lines.
-    await page.getByRole('link', { name: 'Btw', exact: true }).click();
+    await clickThrough(page.getByRole('link', { name: 'Btw', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Btw' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'rapporten-btw');
-    await page.getByRole('link', { name: /€ 22 exact € 21,05 ?, Regels van rubriek 5b openen/ }).click();
+    await clickThrough(page.getByRole('link', { name: /€ 22 exact € 21,05 ?, Regels van rubriek 5b openen/ }));
     await expect(page.getByRole('heading', { level: 2, name: 'Regels van rubriek 5b' })).toBeVisible();
     // Each line names its booking by description, with the entry number under it.
     const drillLines = page.getByRole('table', { name: 'Regels van rubriek 5b' });
@@ -311,7 +319,7 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await expectNoAxeViolations(page);
     // Another tijdvak opens without the lines of this one.
     await page.getByRole('combobox', { name: 'Tijdvak' }).click();
-    await page.getByRole('option', { selected: false }).first().click();
+    await clickThrough(page.getByRole('option', { selected: false }).first());
     await expect(page).toHaveURL(/\/rapporten\/btw\?tijdvak=\d{4}-\d{2}-\d{2}$/);
     await expect(page.getByRole('heading', { level: 2, name: 'Regels van rubriek 5b' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Regels van rubriek/ })).toHaveCount(0);
@@ -319,13 +327,13 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     // A correction keeps the rubriek of each line, which the form shows and does not let change.
     await page.getByRole('link', { name: 'Boekingen' }).click();
     await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
-    await page.getByRole('link', { name: 'Corrigeren' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Corrigeren' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001 corrigeren' })).toBeVisible();
     await expect(page.getByText('Btw-rubriek 5b: Voorbelasting')).toHaveCount(2);
     await page.getByLabel('Reden').fill('Factuur opnieuw ingevoerd.');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'corrigeren-btw');
-    await page.getByRole('button', { name: 'Corrigeren en boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Corrigeren en boeken' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0003' })).toBeVisible();
 });
 
@@ -334,7 +342,7 @@ test('a receipt the server cannot read posts nothing and the form keeps what was
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await clickThrough(page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first());
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     const category = page.getByRole('combobox', { name: /Categorie/ }).first();
     await category.fill('4010');
@@ -347,7 +355,7 @@ test('a receipt the server cannot read posts nothing and the form keeps what was
         mimeType: 'image/png',
         buffer: Buffer.from('\x89PNG\r\n\x1a\nbroken', 'latin1'),
     });
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
 
     await expect(page.getByText('Dit bestand is niet te lezen.')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
@@ -357,7 +365,7 @@ test('a receipt the server cannot read posts nothing and the form keeps what was
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boeking-bestand-geweigerd');
 
-    await page.getByRole('link', { name: 'Boekingen' }).first().click();
+    await clickThrough(page.getByRole('link', { name: 'Boekingen' }).first());
     await expect(page.getByText('Nog geen boekingen')).toBeVisible();
 });
 
@@ -366,7 +374,7 @@ test('every booking tab takes a receipt', async ({ page }, testInfo) => {
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await clickThrough(page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first());
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     for (const tab of ['Geld uit', 'Geld in', 'Overboeking', 'Memoriaal']) {
         await page.getByRole('tab', { name: tab }).click();
@@ -410,7 +418,7 @@ test('the penningmeester takes a description out of a posted entry and the booki
     await page.getByRole('option', { name: 'De wet vraagt het' }).click();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'gegevens-verwijderen');
-    await dialog.getByRole('button', { name: 'Gegevens verwijderen' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Gegevens verwijderen' }));
 
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('[verwijderd]').first()).toBeVisible();

@@ -5,14 +5,14 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester enters the beginbalans once and reads it back', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('link', { name: 'Beginbalans', exact: true }).click();
+    await clickThrough(page.getByRole('link', { name: 'Beginbalans', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: /^Beginbalans / })).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -29,7 +29,7 @@ test('the penningmeester enters the beginbalans once and reads it back', async (
     await expect(page.getByText('In balans')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans');
-    await book.click();
+    await clickThrough(book);
 
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Boeken' })).toHaveCount(0);
@@ -41,7 +41,7 @@ test('the penningmeester enters the beginbalans once and reads it back', async (
     await page
         .getByLabel('Nieuw bestand')
         .setInputFiles({ name: 'balans-vorig-jaar.pdf', mimeType: 'application/pdf', buffer: invoice('Balans 2025') });
-    await page.getByRole('dialog').getByRole('button', { name: 'Document toevoegen' }).click();
+    await clickThrough(page.getByRole('dialog').getByRole('button', { name: 'Document toevoegen' }));
     await expect(page.getByRole('img', { name: 'Voorbeeld van balans-vorig-jaar.pdf' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-geboekt');
@@ -159,7 +159,7 @@ test('the penningmeester reads in the last year closed elsewhere and maps its ac
         .getByLabel('XAF van het laatst afgesloten boekjaar')
         .setInputFiles({ name: 'auditfile.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafClosed()) });
     await expectNoAxeViolations(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
+    await clickThrough(page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }));
 
     await expect(page.getByRole('heading', { name: 'XAF 2025-2026 koppelen' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'OpenCash-rekening (4210 Kosten Acie)' })).toHaveValue(/^4090 /);
@@ -168,7 +168,7 @@ test('the penningmeester reads in the last year closed elsewhere and maps its ac
     await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-xaf');
-    await page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }));
 
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Auditfile 2025-2026' })).toBeVisible();
@@ -192,7 +192,7 @@ test('the penningmeester switches to OpenCash in the middle of the boekjaar', as
         .setInputFiles({ name: 'afgesloten.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafClosed()) });
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-xaf-overstap-inlezen');
-    await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
+    await clickThrough(page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }));
 
     await expect(page.getByRole('heading', { name: 'XAF 2025-2026 + 2026-2027 koppelen' })).toBeVisible();
     await expect(page.getByText(/OpenCash boekt vanaf 1 dec 2026/)).toBeVisible();
@@ -202,7 +202,7 @@ test('the penningmeester switches to OpenCash in the middle of the boekjaar', as
     await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-xaf-overstap');
-    await page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }));
 
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Auditfile 2025-2026' })).toBeVisible();
@@ -211,7 +211,7 @@ test('the penningmeester switches to OpenCash in the middle of the boekjaar', as
 
     // The history shows in the grootboek beside the bookings in OpenCash, without a link.
     await page.getByRole('link', { name: 'Grootboek', exact: true }).click();
-    await page.getByRole('link', { name: 'Rekening 1100 Bank openen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Rekening 1100 Bank openen' }));
     await expect(page.getByText('XAF 1', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /XAF 1/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
@@ -230,7 +230,7 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     while (!(await firstDay.isVisible())) await page.locator('.rdp-button_previous').click();
     await firstDay.getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Status vastleggen' }));
     await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
     await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
 
@@ -240,7 +240,7 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
         .getByLabel('XAF van dit boekjaar tot de overstap')
         .setInputFiles({ name: 'lopend.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafCurrent()) });
     await page.getByLabel('Eerste dag in OpenCash').fill('2026-12-01');
-    await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
+    await clickThrough(page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }));
 
     await expect(page.getByRole('heading', { level: 3, name: 'Btw-aangiften in het vorige pakket' })).toBeVisible();
     await expect(page.getByLabel(/^Ingediend op \(/)).toHaveValue('');
@@ -249,7 +249,7 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-xaf-aangiften');
-    await page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }));
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
 
     // The quarter before the switch shows its mark beside its figures.

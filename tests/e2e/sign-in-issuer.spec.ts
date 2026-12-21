@@ -4,7 +4,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { answered, authenticator, invite, screenshot } from './session';
+import { answered, authenticator, clickThrough, invite, screenshot } from './session';
 
 test('the penningmeester chooses how members sign in and sees only the steps of that choice', async ({
     page,
@@ -120,7 +120,7 @@ test('a user without a passkey who signs in through the issuer signs in there ag
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await page.getByRole('button', { name: 'Downloaden' }).click();
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     await asIssuerUser(page, false);
@@ -195,7 +195,7 @@ test('the penningmeester switches the IBAN prefill and a member finds the IBAN i
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await page.getByRole('button', { name: 'Downloaden' }).click();
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     // The journeys have no issuer to connect, so the page is served as with a Congressus issuer.
@@ -243,7 +243,7 @@ test('the issuer settings name the refresh token step and warn when the issuer g
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await page.getByRole('button', { name: 'Downloaden' }).click();
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     await page.goto('/settings/sign-in');
@@ -317,7 +317,7 @@ test('a one-factor role holder without a passkey is told to add one and can go b
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await page.getByRole('button', { name: 'Downloaden' }).click();
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     // The journeys have no issuer to sign in at, so the page is served as a role page sends it.
@@ -328,7 +328,7 @@ test('a one-factor role holder without a passkey is told to add one and can go b
     ).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'passkey-voor-rol');
-    await page.getByRole('link', { name: 'Terug naar je declaraties' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Terug naar je declaraties' }));
     await expect(page).toHaveURL(/\/declaraties$/);
 });
 
@@ -339,7 +339,7 @@ test('a passkey user sees the issuer link under the passkeys, open and then link
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await page.getByRole('button', { name: 'Downloaden' }).click();
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     // The journeys have no issuer to sign in at, so the page is served as a vereniging with one sends it.
@@ -367,7 +367,7 @@ test('a holder without a passkey who signs in through the issuer hands the accou
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await page.getByRole('button', { name: 'Downloaden' }).click();
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     await asIssuerUser(page, false);

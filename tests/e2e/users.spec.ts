@@ -6,6 +6,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import {
     authenticator,
+    clickThrough,
     invite,
     mailLogEnd,
     queuedInvitation,
@@ -31,7 +32,7 @@ async function inviteNoorAs(page: Page, vereniging: string, role: string) {
     await page.getByRole('option', { name: role }).click();
     await expect(page.getByRole('listbox')).toBeHidden();
     await expect(roles).toContainText(role);
-    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Uitnodigen' }));
     await expect(
         page
             .getByRole('row', { name: /Noor Lid/ })
@@ -54,7 +55,7 @@ test('the penningmeester sees users and roles and is offered no revoke of their 
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('link', { name: 'Gebruikers en rollen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Gebruikers en rollen' }));
 
     await expect(page.getByRole('heading', { level: 2, name: 'Gebruikers en rollen' })).toBeVisible();
     const row = page.getByRole('row', { name: /Sam Proef/ });
@@ -95,11 +96,11 @@ test('the penningmeester invites the kascommissie with the date of the ALV and s
     await expect(dialog.getByText('Benoemd door de ALV op')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'iemand-uitnodigen');
-    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Uitnodigen' }));
     await expect(dialog.getByText('Vul de datum van de ALV in, alleen bij de kascommissie.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Benoemd door de ALV op' }).click();
     await page.locator('[data-today]').getByRole('button').click();
-    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Uitnodigen' }));
     await expect(dialog).toBeHidden();
 
     const row = page.getByRole('row', { name: /Kim Kascommissie/ });
@@ -135,7 +136,7 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     await noor.goto(noorsLink);
     await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await noor.getByRole('button', { name: 'Downloaden' }).click();
-    await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(noor.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
 
     // Invited into the bestuur, she signs in with the passkey she has, and holds the role.
@@ -173,7 +174,7 @@ test('an invitation answered with a passkey the server no longer knows is signal
     await noor.goto(noorsLink);
     await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await noor.getByRole('button', { name: 'Downloaden' }).click();
-    await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(noor.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
 
     // Noor's device now holds only a passkey of her account that OpenCash never stored; the
@@ -216,7 +217,7 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
         await noor.goto(invitation);
         await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
         await noor.getByRole('button', { name: 'Downloaden' }).click();
-        await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await clickThrough(noor.getByRole('button', { name: 'Verder naar OpenCash' }));
         await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
         return { noor, key };
     };
@@ -233,7 +234,7 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'passkeys-resetten');
     const again = mailLogEnd();
-    await page.getByRole('button', { name: 'Passkeys resetten' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Passkeys resetten' }));
     await expect(page.getByRole('alertdialog')).toBeHidden();
     await expect(row.getByText('Uitgenodigd').filter({ visible: true })).toBeVisible();
     await expect(row.getByText('Bestuur').filter({ visible: true })).toBeVisible();
@@ -279,7 +280,7 @@ test("a bestuurslid proposes to reset the penningmeester's passkeys and withdraw
     await noor.goto(invitation);
     await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await noor.getByRole('button', { name: 'Downloaden' }).click();
-    await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(noor.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
 
     // Noor proposes the reset; a second bestuurslid would confirm it.
@@ -287,7 +288,7 @@ test("a bestuurslid proposes to reset the penningmeester's passkeys and withdraw
     const row = noor.getByRole('row', { name: /Sam Proef/ });
     await row.getByRole('button', { name: 'Acties voor Sam Proef' }).click();
     await noor.getByRole('menuitem', { name: 'Reset van passkeys voorstellen' }).click();
-    await noor.getByRole('alertdialog').getByRole('button', { name: 'Reset van passkeys voorstellen' }).click();
+    await clickThrough(noor.getByRole('alertdialog').getByRole('button', { name: 'Reset van passkeys voorstellen' }));
     await expect(noor.getByRole('alertdialog')).toBeHidden();
     await expect(row.getByText('Reset voorgesteld').filter({ visible: true })).toBeVisible();
     await expectNoAxeViolations(noor);
@@ -295,7 +296,7 @@ test("a bestuurslid proposes to reset the penningmeester's passkeys and withdraw
 
     // She withdraws it before anyone confirms.
     await row.getByRole('button', { name: 'Acties voor Sam Proef' }).click();
-    await noor.getByRole('menuitem', { name: 'Voorstel voor reset intrekken' }).click();
+    await clickThrough(noor.getByRole('menuitem', { name: 'Voorstel voor reset intrekken' }));
     await expect(row.getByText('Reset voorgesteld')).toHaveCount(0);
     await expectNoAxeViolations(noor);
 });
@@ -307,7 +308,7 @@ test('the penningmeester requires a hardware security key for every role', async
     await page.goto('/settings/sign-in');
     const requirement = page.getByRole('switch', { name: 'Verplicht voor elke rol' });
     await expect(requirement).not.toBeChecked();
-    await requirement.click();
+    await clickThrough(requirement);
     await expect(requirement).toBeChecked();
     await page.reload();
     await expect(requirement).toBeChecked();
@@ -347,7 +348,7 @@ test('a new bestuurslid takes over a role account in a bestuurswissel', async ({
         await person.goto(invitation);
         await person.getByRole('button', { name: 'Passkey aanmaken' }).click();
         await person.getByRole('button', { name: 'Downloaden' }).click();
-        await person.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await clickThrough(person.getByRole('button', { name: 'Verder naar OpenCash' }));
         await expect(person.getByRole('heading', { level: 1 })).toBeVisible();
         return person;
     };
@@ -364,7 +365,7 @@ test('a new bestuurslid takes over a role account in a bestuurswissel', async ({
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'account-overdragen');
     const again = mailLogEnd();
-    await handover.getByRole('button', { name: 'Overdragen aan een nieuwe persoon' }).click();
+    await clickThrough(handover.getByRole('button', { name: 'Overdragen aan een nieuwe persoon' }));
     await expect(handover).toBeHidden();
     const jesse = page.getByRole('row', { name: /Jesse Nieuw/ });
     await expect(jesse.getByText('Uitgenodigd').filter({ visible: true })).toBeVisible();

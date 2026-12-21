@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
-import { screenshot } from './session';
+import { clickThrough, screenshot } from './session';
 
 // The public site's own host.
 test.use({ baseURL: process.env.SITE_URL });
@@ -13,7 +13,7 @@ test.use({ baseURL: process.env.SITE_URL });
 test('a guest reads the prices, follows a footnote and opens an answer', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.getByRole('banner').getByRole('link', { name: 'Prijzen' }).click();
+    await clickThrough(page.getByRole('banner').getByRole('link', { name: 'Prijzen' }));
     await expect(page).toHaveURL('/prijzen');
     await expect(page).toHaveTitle(/^Prijzen - /);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Prijzen');

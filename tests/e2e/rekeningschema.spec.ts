@@ -4,14 +4,16 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester reads the chart of accounts on its RGS codes', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link', { name: 'Rekeningschema' }).click();
+    await clickThrough(
+        page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link', { name: 'Rekeningschema' }),
+    );
     await expect(page.getByRole('heading', { level: 2, name: 'Rekeningschema' })).toBeVisible();
     const lustrum = page.getByRole('row', { name: /0510 Bestemmingsreserve lustrum/ });
     await expect(lustrum).toContainText('BEivBerBer');
@@ -42,7 +44,7 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
     // 1120 Depositorekening is off by default; the switch turns it on.
     const deposito = page.getByRole('switch', { name: /^1120 .* aan$/ });
     await expect(deposito).not.toBeChecked();
-    await deposito.click();
+    await clickThrough(deposito);
     await expect(deposito).toBeChecked();
 
     await page.getByRole('button', { name: 'Rekening toevoegen' }).click();
@@ -52,12 +54,12 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
     await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
     await dialog.getByLabel('Nummer').fill('1990');
     await dialog.getByLabel('Naam', { exact: true }).fill('Kosten kascommissie');
-    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
     // A first digit off the side of the code warns, and the penningmeester may keep it.
     await expect(dialog.getByText('Het eerste cijfer past niet bij de RGS-code')).toBeVisible();
     await expectNoAxeViolations(page);
     await dialog.getByRole('checkbox', { name: 'Toch dit nummer gebruiken' }).click();
-    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('row', { name: /1990 Kosten kascommissie/ })).toContainText('WBedAlkOal');
 
@@ -66,7 +68,7 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
     const edit = page.getByRole('dialog', { name: '1990 Kosten kascommissie wijzigen' });
     await edit.getByLabel('Nummer').fill('4990');
     await edit.getByLabel('Naam in het Engels').fill('Audit committee costs');
-    await edit.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(edit.getByRole('button', { name: 'Opslaan' }));
     await expect(edit).toBeHidden();
     await expect(page.getByRole('row', { name: /4990 Kosten kascommissie/ })).toBeVisible();
 
@@ -74,7 +76,7 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
     await page.getByRole('button', { name: 'Acties voor Rekeningschema' }).click();
     await page.getByRole('menuitem', { name: 'Langer maken' }).click();
     const length = page.getByRole('dialog', { name: 'Rekeningnummers langer maken' });
-    await length.getByRole('button', { name: 'Langer maken' }).click();
+    await clickThrough(length.getByRole('button', { name: 'Langer maken' }));
     await expect(length).toBeHidden();
     await expect(page.getByRole('row', { name: /49900 Kosten kascommissie/ })).toBeVisible();
     await expectNoAxeViolations(page);

@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, mailLogEnd, queuedRecoveryCode, screenshot } from './session';
+import { authenticator, clickThrough, invite, mailLogEnd, queuedRecoveryCode, screenshot } from './session';
 
 test('a recovery code and the e-mailed code give a lost account a new passkey', async ({
     page: first,
@@ -31,28 +31,28 @@ test('a recovery code and the e-mailed code give a lost account a new passkey', 
     const page = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
     await authenticator(page, { transport: 'internal' });
     await page.goto('/sign-in/passkey');
-    await page.getByRole('link', { name: 'Passkey kwijt?' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Passkey kwijt?' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Account herstellen' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'account-herstellen');
     const since = mailLogEnd();
     await page.getByLabel('E-mailadres').fill(email);
     await page.getByLabel('Herstelcode').fill(code);
-    await page.getByRole('button', { name: 'Verder' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Vul de code uit je e-mail in' })).toBeVisible();
     const emailed = await queuedRecoveryCode(since);
     await page.getByLabel('Code uit de e-mail').fill(emailed === '000000' ? '111111' : '000000');
-    await page.getByRole('button', { name: 'Verder' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder' }));
     await expect(page.getByText('Deze code klopt niet.')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'herstel-code-uit-e-mail');
     await page.getByLabel('Code uit de e-mail').fill(emailed);
-    await page.getByRole('button', { name: 'Verder' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Maak een nieuwe passkey aan' })).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Passkey aanmaken' }));
     await expect(page).toHaveURL(/\/account\/passkeys$/);
     await expect(page.getByRole('link', { name: 'Andere sessies beëindigen' })).toBeVisible();
     await expectNoAxeViolations(page);
@@ -64,9 +64,9 @@ test('the sign-in screen and the method choice link to account recovery', async 
     await expectNoAxeViolations(page);
 
     await page.getByLabel('E-mailadres').fill(`niemand.${testInfo.project.name}@example.test`);
-    await page.getByRole('button', { name: 'Verder' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder' }));
     await expect(page).toHaveURL(/\/sign-in\/methods$/);
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Passkey kwijt?' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Passkey kwijt?' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Account herstellen' })).toBeVisible();
 });

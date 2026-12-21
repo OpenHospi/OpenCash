@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('Herhalen saves a booking that waits in Te verwerken until it is booked', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -26,7 +26,7 @@ test('Herhalen saves a booking that waits in Te verwerken until it is booked', a
     await expect(dialog.getByRole('combobox', { name: 'Hoe vaak' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boeking-herhalen');
-    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Terugkerend' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Huur opslag Geld uit' })).toBeVisible();
@@ -36,32 +36,26 @@ test('Herhalen saves a booking that waits in Te verwerken until it is booked', a
     await screenshot(page, testInfo, 'terugkerend');
 
     // Its first date is today, so it waits in Te verwerken; nothing is booked yet.
-    await page
-        .getByRole('link', { name: /Te verwerken/ })
-        .first()
-        .click();
+    await clickThrough(page.getByRole('link', { name: /Te verwerken/ }).first());
     await expect(page.getByRole('heading', { name: 'Terugkerende boekingen' })).toBeVisible();
     await expect(page.getByText('Huur opslag', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken-terugkerend');
 
-    await page.getByRole('link', { name: 'Boeken: Huur opslag' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Boeken: Huur opslag' }));
     await expect(page.getByLabel('Omschrijving')).toHaveValue('Huur opslag');
     await expect(page.getByRole('button', { name: 'Herhalen' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
     await expect(page.getByRole('cell', { name: /Huur opslag/ })).toBeVisible();
-    await page
-        .getByRole('link', { name: /Te verwerken/ })
-        .first()
-        .click();
+    await clickThrough(page.getByRole('link', { name: /Te verwerken/ }).first());
     await expect(page.getByRole('heading', { name: 'Terugkerende boekingen' })).toHaveCount(0);
 
     // Kopiëren opens the form filled in with the entry's lines, as a memoriaal of today.
     await page.getByRole('link', { name: 'Boekingen' }).first().click();
     await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
-    await page.getByRole('link', { name: 'Kopiëren' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Kopiëren' }));
     await expect(page.getByRole('tab', { name: 'Memoriaal', selected: true })).toBeVisible();
     await expect(page.getByLabel('Omschrijving')).toHaveValue('Huur opslag');
     await expect(page.getByText('In balans')).toBeVisible();
@@ -75,7 +69,7 @@ test('the recurring bookings page in English', async ({ page }, testInfo) => {
     await page.goto('/boekingen/terugkerend');
     await page.locator('[data-sidebar=footer]').getByRole('button').first().click();
     await page.getByRole('menuitem', { name: 'Taal' }).click();
-    await page.getByRole('menuitemradio', { name: 'English' }).click();
+    await clickThrough(page.getByRole('menuitemradio', { name: 'English' }));
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('heading', { level: 1, name: 'Recurring' })).toBeVisible();
     await expect(page.getByText('No recurring bookings')).toBeVisible();

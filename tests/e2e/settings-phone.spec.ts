@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, screenshot, seedCast } from './session';
+import { authenticator, clickThrough, screenshot, seedCast } from './session';
 
 const pages = [
     { path: '/settings/users', heading: 'Gebruikers en rollen', shot: 'instellingen-gebruikers' },
@@ -67,7 +67,7 @@ test('every settings page fits a phone, with each row action in reach', async ({
     await page.goto(invitations[0].link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await page.getByRole('button', { name: 'Downloaden' }).click();
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     for (const { path, heading, shot } of pages) {
@@ -100,7 +100,7 @@ test('every settings page fits a phone, with each row action in reach', async ({
     await page.getByRole('button', { name: /^Acties voor / }).click();
     await page.getByRole('menuitem', { name: 'Naam wijzigen' }).click();
     await page.getByRole('textbox', { name: 'Naam' }).fill('Wachtwoordmanager op de laptop van het bestuur');
-    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Opslaan' }));
     await expect(page.getByText('Wachtwoordmanager op de laptop van het bestuur')).toBeVisible();
     for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 844 });
@@ -113,7 +113,7 @@ test('every settings page fits a phone, with each row action in reach', async ({
 
     // On a phone the sections are a select.
     await page.getByRole('combobox', { name: 'Onderdelen' }).click();
-    await page.getByRole('option', { name: 'Btw en vpb' }).click();
+    await clickThrough(page.getByRole('option', { name: 'Btw en vpb' }));
     await expect(page.getByRole('heading', { level: 2, name: 'Btw en vpb' })).toBeVisible();
     await expect(page.getByText('Vanaf het begin')).toBeVisible();
     await expect(page.getByText('Niet btw-plichtig', { exact: true })).toBeVisible();

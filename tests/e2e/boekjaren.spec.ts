@@ -4,14 +4,14 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester opens the next boekjaar, closes and reopens one', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('link', { name: 'Boekjaren' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Boekjaren' }));
     const rows = page.getByRole('table', { name: 'Boekjaren' }).locator('tbody tr');
     await expect(rows).toHaveCount(1);
     await expectNoAxeViolations(page);
@@ -22,7 +22,7 @@ test('the penningmeester opens the next boekjaar, closes and reopens one', async
     await expect(dialog.getByRole('button', { name: 'Laatste dag' })).toBeVisible();
     await expectNoAxeViolations(page);
     await dialog.getByRole('checkbox', { name: 'Overgangsjaar na een statutenwijziging' }).click();
-    await dialog.getByRole('button', { name: 'Volgend boekjaar openen' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Volgend boekjaar openen' }));
     await expect(rows).toHaveCount(2);
 
     // The year-end points are not ticked, so closing asks a reason first.
@@ -32,11 +32,11 @@ test('the penningmeester opens the next boekjaar, closes and reopens one', async
             .last()
             .click();
         const closing = page.getByRole('alertdialog');
-        await closing.getByRole('button', { name: 'Afsluiten' }).click();
+        await clickThrough(closing.getByRole('button', { name: 'Afsluiten' }));
         await expect(closing.getByText('5 punten staan nog open. Geef een reden om toch af te sluiten.')).toBeVisible();
         await expectNoAxeViolations(page);
         await closing.getByLabel('Reden').fill('Synthetisch: de kas wordt in januari geteld');
-        await closing.getByRole('button', { name: 'Afsluiten' }).click();
+        await clickThrough(closing.getByRole('button', { name: 'Afsluiten' }));
         await expect(closing).toHaveCount(0);
     };
     await close();
@@ -47,7 +47,7 @@ test('the penningmeester opens the next boekjaar, closes and reopens one', async
     await page.getByRole('button', { name: /heropenen$/ }).click();
     await page.getByRole('dialog').getByLabel('Reden').fill('Een late bon van de penningmeester');
     await expectNoAxeViolations(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Heropenen' }).click();
+    await clickThrough(page.getByRole('dialog').getByRole('button', { name: 'Heropenen' }));
     await expect(page.getByText('Afgesloten')).toHaveCount(0);
 
     await close();
@@ -56,7 +56,7 @@ test('the penningmeester opens the next boekjaar, closes and reopens one', async
     const adopt = page.getByRole('dialog');
     await adopt.getByRole('button', { name: 'Datum ALV' }).click();
     await page.locator('[data-today]').getByRole('button').click();
-    await adopt.getByRole('button', { name: 'Vaststellen' }).click();
+    await clickThrough(adopt.getByRole('button', { name: 'Vaststellen' }));
     await expect(adopt.getByText('Kies de datum van de ALV, na het einde van het boekjaar.')).toBeVisible();
     await expectNoAxeViolations(page);
 });
@@ -69,7 +69,7 @@ test('one boekjaar holds on every page, a switch keeps the filter and the notice
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('link', { name: 'Boekjaren' }).click();
     await page.getByRole('button', { name: 'Volgend boekjaar openen' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Volgend boekjaar openen' }).click();
+    await clickThrough(page.getByRole('dialog').getByRole('button', { name: 'Volgend boekjaar openen' }));
     await expect(page.getByRole('table', { name: 'Boekjaren' }).locator('tbody tr')).toHaveCount(2);
 
     await page.goto('/rapporten/saldibalans?rekeningen=debiteuren');
@@ -79,7 +79,7 @@ test('one boekjaar holds on every page, a switch keeps the filter and the notice
     const next = page.getByRole('menuitemradio', { checked: false });
     const label = ((await next.textContent()) ?? '').trim();
     await expectNoAxeViolations(page);
-    await next.click();
+    await clickThrough(next);
 
     await expect(menu).toHaveText(label);
     await expect(page).toHaveURL(/rekeningen=debiteuren/);
@@ -89,12 +89,12 @@ test('one boekjaar holds on every page, a switch keeps the filter and the notice
     await screenshot(page, testInfo, 'boekjaar-gekozen');
 
     // The choice holds for the session on a page the link did not name it on.
-    await page.getByRole('link', { name: 'Boekingen', exact: true }).click();
+    await clickThrough(page.getByRole('link', { name: 'Boekingen', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
     await expect(menu).toHaveText(label);
     await expect(notice).toBeVisible();
 
-    await page.getByRole('button', { name: 'Naar het huidige boekjaar' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Naar het huidige boekjaar' }));
     await expect(menu).toHaveText(current);
     await expect(notice).toHaveCount(0);
 });

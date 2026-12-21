@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
-import { screenshot } from './session';
+import { clickThrough, screenshot } from './session';
 import { app } from './hosts';
 import { expectPrimary, withSignupsClosed } from './signups';
 
@@ -55,7 +55,7 @@ for (const width of [375, 768]) {
         await expect(button).toBeFocused();
 
         await button.click();
-        await menu.getByRole('link', { name: 'Functies' }).click();
+        await clickThrough(menu.getByRole('link', { name: 'Functies' }));
         await expect(page).toHaveURL('/functies');
         await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden();
     });

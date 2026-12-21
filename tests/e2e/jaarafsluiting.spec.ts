@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester ticks the year-end checklist and sets the term of the jaarstukken', async ({
     page,
@@ -12,14 +12,14 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
-    await page.getByRole('link', { name: 'Jaarafsluiting' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Jaarafsluiting' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Jaarafsluiting 2026-2027' })).toBeVisible();
     await expect(page.getByText('Jaarstukken uiterlijk 29 feb 2028 op de ALV')).toBeVisible();
     await expect(page.getByText('0 in Te verwerken')).toBeVisible();
     await expectNoAxeViolations(page);
 
     const kas = page.getByRole('checkbox', { name: 'Kas geteld' });
-    await kas.click();
+    await clickThrough(kas);
     await expect(kas).toBeChecked();
     await page.reload();
     await expect(page.getByRole('checkbox', { name: 'Kas geteld' })).toBeChecked();
@@ -27,7 +27,7 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     await page.getByRole('button', { name: 'Termijn' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('spinbutton', { name: 'Maanden na het boekjaar volgens de statuten' }).fill('4');
-    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('Jaarstukken uiterlijk 31 dec 2027 op de ALV')).toBeVisible();
 
@@ -36,7 +36,7 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     const policies = page.getByRole('dialog');
     await policies.getByRole('textbox', { name: 'Grondslagen' }).fill('Synthetisch: alles tegen verkrijgingsprijs.');
     await expectNoAxeViolations(page);
-    await policies.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(policies.getByRole('button', { name: 'Opslaan' }));
     await expect(policies).toHaveCount(0);
     await expect(page.getByText('Synthetisch: alles tegen verkrijgingsprijs.')).toBeVisible();
 
@@ -59,7 +59,7 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     await close
         .getByRole('textbox', { name: '4 punten staan nog open. Waarom toch afsluiten?' })
         .fill('Synthetisch: de kascommissie telt de kas in januari');
-    await close.getByRole('button', { name: 'Boekjaar afsluiten' }).click();
+    await clickThrough(close.getByRole('button', { name: 'Boekjaar afsluiten' }));
     await expect(close).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Boekjaar afsluiten' })).toHaveCount(0);
 });

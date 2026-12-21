@@ -5,7 +5,7 @@ import { expect, type Locator, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
-import { screenshot } from './session';
+import { clickThrough, screenshot } from './session';
 
 // Each test opens its own fixture page, so Playwright may spread them over workers and shards.
 test.describe.configure({ mode: 'parallel' });
@@ -182,7 +182,7 @@ test('only the penningmeester gets the review actions of a waiting declaratie', 
 
 test('a declaratie opens its page from its row', async ({ page }) => {
     await page.goto('/_fixtures/declaraties');
-    await page.getByRole('link', { name: 'Declaratie Treinkaartje sponsorgesprek openen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Declaratie Treinkaartje sponsorgesprek openen' }));
     await expect(page).toHaveURL(/\/_fixtures\/declaraties\/17$/);
 });
 
@@ -224,7 +224,7 @@ test('a kostenplaats in the report opens to its subkostenplaatsen', async ({ pag
     await expect(page.getByRole('row', { name: /330 Lustrumcommissie Inactief/ })).toContainText('€ 0,00');
     await page.getByRole('button', { name: 'Subkostenplaatsen van Activiteitencommissie' }).click();
     await expect(page.getByRole('link', { name: 'Zonder subkostenplaats' })).toBeVisible();
-    await gala.click();
+    await clickThrough(gala);
     await expect(page).toHaveURL(/kostenplaatsen\/3\?subkostenplaats(\[\]|%5B%5D)=3$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('310 Activiteitencommissie');
     await expect(page.getByRole('button', { name: /^Subkostenplaats/ })).toContainText('310.01 Gala');
@@ -514,7 +514,7 @@ test('the btw report reads like the aangifte and opens the lines behind a figure
     await expect(page.getByRole('row', { name: /^1c / })).toContainText('0');
     await expect(page.getByText('OpenCash toont alleen de cijfers en dient niets in.')).toBeVisible();
     // The aangifte takes the voorbelasting in whole euros, rounded up in the vereniging's favour.
-    await page.getByRole('link', { name: /^€ 125 exact € 124,50 ?, Regels van rubriek 5b openen$/ }).click();
+    await clickThrough(page.getByRole('link', { name: /^€ 125 exact € 124,50 ?, Regels van rubriek 5b openen$/ }));
     await expect(page.getByRole('heading', { name: 'Regels van rubriek 5b' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Regels van rubriek 5b' }).getByRole('row')).toHaveCount(4);
     await page.goto('/_fixtures/rapporten/btw?tijdvak=2026-10-01');
@@ -577,10 +577,10 @@ test('the fixed asset register meets the balance and the server computes a dispo
     const dialog = page.getByRole('dialog', { name: /^Tap-installatie afvoeren/ });
     await dialog.getByRole('button', { name: 'Datum', exact: true }).click();
     await page.locator('[data-day$="-15"] button').click();
-    await dialog.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Verschil berekenen' }));
     await expect(dialog.getByRole('status')).toHaveText('Boekverlies € 1.080,00');
     await dialog.getByLabel('Opbrengst').fill('1500');
-    await dialog.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Verschil berekenen' }));
     await expect(dialog.getByRole('status')).toHaveText('Boekwinst € 420,00');
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
@@ -939,17 +939,17 @@ test('a bank account card shows only its lines, and a second click every line', 
     await expect(lines.getByRole('row')).toHaveCount(8);
     await expect(lines.getByText('Bank', { exact: true }).first()).toBeVisible();
     const almanak = page.getByRole('link', { name: /Bank Almanakcommissie/ });
-    await almanak.click();
+    await clickThrough(almanak);
     await expect(page).toHaveURL(/\?rekening=2$/);
     await expect(almanak).toHaveAttribute('aria-current', 'true');
     await expect(page.getByText('Niets te verwerken.')).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: /Bank NL05/ }).click();
+    await clickThrough(page.getByRole('link', { name: /Bank NL05/ }));
     await expect(page).toHaveURL(/\?rekening=1$/);
     await expect(lines.getByRole('row')).toHaveCount(8);
     await expect(lines.getByText('Bank', { exact: true })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Alle rekeningen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Alle rekeningen' }));
     await expect(page).toHaveURL(/\/_fixtures\/te-verwerken$/);
     await expect(page.getByRole('link', { name: /Bank Almanakcommissie/ })).not.toHaveAttribute('aria-current');
 });

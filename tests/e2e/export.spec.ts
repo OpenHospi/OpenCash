@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, screenshot } from './session';
+import { authenticator, clickThrough, invite, screenshot } from './session';
 
 test('the penningmeester downloads the full export of the boekjaar', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
@@ -16,7 +16,7 @@ test('the penningmeester downloads the full export of the boekjaar', async ({ pa
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('link', { name: 'Export en opzeggen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Export en opzeggen' }));
 
     await expect(page.getByRole('heading', { level: 2, name: 'Export en opzeggen' })).toBeVisible();
     await expectNoAxeViolations(page);
