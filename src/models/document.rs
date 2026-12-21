@@ -12,6 +12,7 @@ use laravel::errors::Status;
 use laravel::http::UploadedFile;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 use laravel::storage;
 use laravel::task;
 use laravel::time::Timestamp;
@@ -20,6 +21,7 @@ use laravel::validation::invalid;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+use crate::config::documents::DocumentLimits;
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
 use crate::scan::{self, ScanError};
@@ -442,6 +444,7 @@ impl Document {
         entry: Option<JournalEntryId>,
     ) -> laravel::Result<Vec<Self>> {
         may_upload(actor, entry).await?;
+        Self::count_uploads(actor, files.len()).await?;
         let mut reads = Vec::with_capacity(files.len());
         for file in files {
             reads.push(Self::read(file).await?);
@@ -462,7 +465,23 @@ impl Document {
     /// Returns the errors of [`Document::upload`] but those of reading.
     pub async fn upload_read(actor: &User, read: &ReadUpload, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
         may_upload(actor, entry).await?;
+        Self::count_uploads(actor, 1).await?;
         Self::keep(actor.vereniging_id, actor.id, Some(actor.id), None, read, entry).await
+    }
+
+    /// Counts `files` uploads of `actor` against the hourly limit every upload shares.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `429` once the limit is reached, and the cache's error.
+    pub async fn count_uploads(actor: &User, files: usize) -> laravel::Result<()> {
+        let config = laravel::config();
+        let limit = Limit::per_hour(config.section::<DocumentLimits>().per_user);
+        let key = format!("documents|user:{}", actor.id);
+        for _ in 0..files {
+            rate_limit::attempt(&key, limit).await??;
+        }
+        Ok(())
     }
 
     /// Keeps a read upload in `vereniging` as uploaded by `uploaded_by`, linked to `entry` when

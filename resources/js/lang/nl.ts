@@ -1327,10 +1327,9 @@ const nl = {
     },
     oauthConsent: {
         title: 'Koppeling toestaan',
-        asks: (client: string, vereniging: string) => `${client} vraagt toegang tot ${vereniging}`,
-        from: 'Client van',
+        asks: (client: string, vereniging: string) => `Noemt zich ${client} en vraagt toegang tot ${vereniging}`,
         returnsTo: 'Stuurt je terug naar',
-        may: 'Wat de client mag',
+        may: 'Wat deze app mag',
         scopes: {
             declaraties: 'Je eigen declaraties indienen en bekijken',
             'boekhouding:lezen': 'De boekhouding lezen, zoals jij dat mag',
@@ -1338,16 +1337,19 @@ const nl = {
         },
         hint: 'Een gekoppelde app handelt als jou, binnen je eigen rechten. Je trekt hem in onder Mijn account, Gekoppelde apps.',
         lifetime: 'De koppeling vervalt na 14 dagen zonder gebruik, en altijd na 90 dagen.',
-        localOnly: 'Deze client draait alleen op een apparaat. Sta hem alleen toe als je hem zelf net hebt gestart.',
+        localOnly: 'Deze app draait alleen op een apparaat. Sta hem alleen toe als je hem zelf net hebt gestart.',
         approve: 'Toestaan',
+        approveWithPasskey: 'Toestaan met passkey',
+        signInAgain: 'Eerst opnieuw inloggen',
+        cancelled: 'Afgebroken. Er is niets toegestaan.',
         deny: 'Weigeren',
         notConnected: 'Niet gekoppeld',
         problems: {
             off: (vereniging: string) =>
                 `De MCP-koppeling staat uit voor ${vereniging}. Alleen de penningmeester zet haar aan.`,
-            client: 'Deze client is onbekend of zijn gegevens kloppen niet.',
-            unreachable: 'De gegevens van deze client zijn nu niet te bereiken. Probeer het later opnieuw.',
-            redirect: 'Deze client vraagt een terugkeeradres dat niet bij hem hoort.',
+            client: 'Deze app is onbekend of zijn gegevens kloppen niet.',
+            unreachable: 'De gegevens van deze app zijn nu niet te bereiken. Probeer het later opnieuw.',
+            redirect: 'Deze app vraagt een terugkeeradres dat niet bij hem hoort.',
         },
     },
     takeover: {
