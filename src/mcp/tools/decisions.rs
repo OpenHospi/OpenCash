@@ -458,9 +458,11 @@ impl McpServer {
     }
 
     /// Approves a member's declaratie and books it as owed to the member, on the account,
-    /// kostenplaats and subkostenplaats given. Nobody approves their own declaratie. An approval
-    /// that brings a kostenplaats to its warning threshold or over its begroting is refused until
-    /// it is called again with `approval.overridden`.
+    /// kostenplaats and subkostenplaats given. The kostenplaats is required, the subkostenplaats
+    /// when the kostenplaats has active ones, and `btw` (`hoog`, `laag` or `geen`) while the
+    /// vereniging is btw-plichtig on the date of the expense. Nobody approves their own
+    /// declaratie. An approval that brings a kostenplaats to its warning threshold or over its
+    /// begroting is refused until it is called again with `approval.overridden`.
     #[tool(
         title = "Declaratie goedkeuren",
         annotations(

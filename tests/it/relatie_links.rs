@@ -70,7 +70,7 @@ async fn a_declaratie_and_its_payout_name_the_members_relatie(app: Application) 
             a,
             &cast.pen,
             &format!("{DECLARATIES}/{}/goedkeuring", declaratie.id),
-            json!({ "account": cost, "kind": "aankoop" }),
+            json!({ "account": cost, "kind": "aankoop", "kostenplaats": super::declaraties::algemeen(a).await? }),
         )
         .await
         .assert_redirect();

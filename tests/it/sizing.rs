@@ -348,7 +348,7 @@ async fn declaraties(app: &Application, a: VerenigingId, pen: &User, photos: &[V
             a,
             pen,
             &format!("{DECLARATIES}/{}/goedkeuring", declaratie.id),
-            json!({ "account": cost, "kind": "aankoop" }),
+            json!({ "account": cost, "kind": "aankoop", "kostenplaats": super::declaraties::algemeen(a).await? }),
         )
         .await
         .assert_redirect();

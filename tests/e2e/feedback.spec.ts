@@ -6,6 +6,9 @@ import { devices, expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
 
+// Each test opens its own fixture page, so Playwright may spread them over workers and shards.
+test.describe.configure({ mode: 'parallel' });
+
 // Every fixture screen in the app's frame; the signup, the MCP consent, the takeover, the e-mail
 // confirmation link and the admin dashboard stand outside it and have no user menu.
 const appScreens = screens.filter(
