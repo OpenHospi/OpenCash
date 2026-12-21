@@ -9,7 +9,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{BoekjaarPolicy, BtwAangifte, BtwStatus, FiscalSwitches, RolePolicy, User, Vereniging, today};
+use crate::models::{BoekjaarPolicy, BtwStatus, FiscalSwitches, RolePolicy, User, Vereniging};
 
 #[laravel::input]
 #[validate(authorize(BoekjaarPolicy::manage))]
@@ -19,9 +19,8 @@ pub struct Switches {
     boekverkoop: bool,
 }
 
-/// Shows the btw status, newest first, the btw tijdvakken with their aangegeven mark, the btw-id and
-/// the omzetbelastingnummer of a vereniging that is or was an ondernemer for the btw, and the
-/// switches.
+/// Shows the btw status, newest first, the btw-id and the omzetbelastingnummer of a vereniging that
+/// is or was an ondernemer for the btw, and the switches.
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
     let statuses = BtwStatus::query()
@@ -33,25 +32,11 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         .map(|row| json!({ "ingangsdatum": row.ingangsdatum, "status": row.status }))
         .collect::<Vec<_>>();
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
-    let tijdvakken = BtwAangifte::tijdvakken(user.vereniging_id, today()?)
-        .await?
-        .into_iter()
-        .map(|tijdvak| {
-            json!({
-                "from": tijdvak.starts_on,
-                "to": tijdvak.ends_on,
-                "aangifte": tijdvak.aangifte.map(|id| {
-                    json!({ "id": id, "on": tijdvak.aangegeven_on, "elsewhere": tijdvak.elsewhere })
-                }),
-            })
-        })
-        .collect::<Vec<_>>();
 
     Ok(inertia::render(
         "Settings/Btw",
         props! {
             statuses,
-            tijdvakken,
             switches => json!({
                 "vpbPlichtig": vereniging.vpb_plichtig,
                 "voorraad": vereniging.voorraad,

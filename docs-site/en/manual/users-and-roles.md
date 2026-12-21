@@ -67,4 +67,4 @@ When someone has lost their passkeys and recovery codes, the treasurer chooses *
 
 ## Hardware security key for every role
 
-When the treasurer switches on **Hardware security key for every role**, every role signs in with a hardware security key or another passkey without a backup. Whoever has none yet adds one before going on. The board gets an e-mail.
+When the treasurer switches on **Required for every role** under **Settings**, **Sign-in**, **Hardware security key**, every role signs in with a hardware security key or another passkey without a backup. Whoever has none yet adds one before going on. The board gets an e-mail.

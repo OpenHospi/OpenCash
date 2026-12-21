@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The settings section Vereniging: the name and the general e-mail address the bestuur changes, and
-//! the KvK number, which the bestuur asks for once and the OpenCash team approves.
+//! The settings section Algemeen: the name and the general e-mail address the bestuur changes, the
+//! KvK number, which the bestuur asks for once and the OpenCash team approves, and the logo.
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Inertia, Page, props};
@@ -10,7 +10,10 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::kvk_number_lookups::{LOOKED_UP, LookedUp};
-use crate::models::{KvkNumberRequest, KvkNumberRequestPolicy, RolePolicy, User, Vereniging, VerenigingPolicy};
+use crate::models::{
+    KvkNumberRequest, KvkNumberRequestPolicy, LogoPolicy, RolePolicy, User, Vereniging, VerenigingLogo,
+    VerenigingPolicy,
+};
 
 #[laravel::input]
 #[validate(authorize(VerenigingPolicy::update))]
@@ -22,7 +25,8 @@ pub struct Details {
     notices: String,
 }
 
-/// Shows the vereniging's details to every role that sees its settings, editable by the bestuur.
+/// Shows the vereniging's details and its newest logo with the team's decision on it to every role
+/// that sees its settings; the bestuur edits the details and uploads a logo.
 pub async fn index(session: Session, Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
@@ -51,6 +55,14 @@ pub async fn index(session: Session, Authenticated(user): Authenticated<User>) -
             .map(|request| json!({ "number": request.kvk_number, "reason": request.reason })),
     };
 
+    let logo = VerenigingLogo::newest(user.vereniging_id).await?.map(|logo| {
+        json!({
+            "url": format!("/settings/logo/{}", logo.id),
+            "decision": logo.decision,
+            "reason": logo.reason,
+        })
+    });
+
     Ok(inertia::render(
         "Settings/Vereniging",
         props! {
@@ -62,6 +74,8 @@ pub async fn index(session: Session, Authenticated(user): Authenticated<User>) -
             kvkLookedUp => looked_up,
             kvkAsked => asked,
             kvkRejected => rejected,
+            logo,
+            canUpload => user.can(LogoPolicy::upload, ()).await?,
         },
     ))
 }

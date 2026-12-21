@@ -401,10 +401,13 @@ async fn sale(pen: &User, on: Date, btw: bool) -> laravel::Result<JournalEntry> 
     .await
 }
 
+/// Where the penningmeester marks a tijdvak, beside its figures in the btw report.
+const AANGIFTEN: &str = "/rapporten/btw/aangiften";
+
 /// Marks the tijdvak from `tijdvak` as aangegeven on 10 December 2026, through the form.
 async fn mark(app: &Application, vereniging: VerenigingId, user: &User, tijdvak: &str) -> TestResponse {
     as_user(
-        app.post(format!("{BTW}/aangiften"))
+        app.post(AANGIFTEN)
             .form([("tijdvak", tijdvak), ("aangegeven_on", "2026-12-10")]),
         vereniging,
         user,
@@ -422,23 +425,16 @@ async fn an_aangegeven_tijdvak_refuses_new_lines_with_a_btw_code(app: Applicatio
         .await?;
 
     mark(&app, a, &pen, "2026-09-01").await.assert_redirect();
-    let page = as_user(app.get(BTW), a, &pen).await;
-    let tijdvak = page
-        .assert_inertia()
-        .prop("tijdvakken")
-        .and_then(|tijdvakken| {
-            tijdvakken
-                .as_array()?
-                .iter()
-                .find(|tijdvak| tijdvak["from"] == "2026-09-01")
-                .cloned()
-        })
-        .unwrap_or_default();
+    let page = as_user(app.get("/rapporten/btw?tijdvak=2026-09-01"), a, &pen).await;
+    let report = page.assert_inertia();
     assert_eq!(
-        (&tijdvak["to"], &tijdvak["aangifte"]["on"]),
-        (&json!("2026-11-30"), &json!("2026-12-10"))
+        report.prop("tijdvak").cloned(),
+        Some(json!({ "from": "2026-09-01", "to": "2026-11-30" }))
     );
-    let id = tijdvak["aangifte"]["id"].as_i64().unwrap_or_default();
+    let mark_shown = report.prop("aangifte").cloned().unwrap_or_default();
+    assert_eq!(mark_shown["mark"]["on"], json!("2026-12-10"));
+    assert_eq!(report.prop("canMark").cloned(), Some(json!(true)));
+    let id = mark_shown["mark"]["id"].as_i64().unwrap_or_default();
 
     a.scope(async || {
         assert_eq!(audited(AuditAction::BtwTijdvakAangegeven).await?, 1);
@@ -450,7 +446,7 @@ async fn an_aangegeven_tijdvak_refuses_new_lines_with_a_btw_code(app: Applicatio
     .await?;
 
     // Without the mark the tijdvak takes btw lines again.
-    as_user(app.delete(format!("{BTW}/aangiften/{id}")), a, &pen)
+    as_user(app.delete(format!("{AANGIFTEN}/{id}")), a, &pen)
         .await
         .assert_redirect();
     a.scope(async || {
@@ -535,16 +531,14 @@ async fn only_the_penningmeester_marks_a_tijdvak_of_the_own_vereniging(app: Appl
         .scope(async || Ok(BtwAangifte::query().first_or_fail().await?.id))
         .await?;
     for holder in &holders {
-        as_user(app.delete(format!("{BTW}/aangiften/{id}")), a, holder)
+        as_user(app.delete(format!("{AANGIFTEN}/{id}")), a, holder)
             .await
             .assert_forbidden();
     }
     // B's penningmeester never reaches A's mark.
-    as_user(app.delete(format!("{BTW}/aangiften/{id}")), b, &pen_b)
+    as_user(app.delete(format!("{AANGIFTEN}/{id}")), b, &pen_b)
         .await
         .assert_not_found();
-    let page = as_user(app.get(BTW), b, &pen_b).await;
-    assert_eq!(page.assert_inertia().prop("tijdvakken").cloned(), Some(json!([])));
     a.scope(async || {
         assert!(BtwAangifte::query().exists().await?);
         Ok(())
@@ -552,7 +546,8 @@ async fn only_the_penningmeester_marks_a_tijdvak_of_the_own_vereniging(app: Appl
     .await
 }
 
-const BTW_ID: &str = "/settings/btw/btw-id";
+/// The form of both numbers; these tests leave the omzetbelastingnummer empty.
+const NUMBERS: &str = "/settings/btw/nummers";
 
 /// The btw-id column of `vereniging` as stored, ciphertext or none.
 async fn stored_btw_id(vereniging: VerenigingId) -> laravel::Result<Option<Vec<u8>>> {
@@ -577,9 +572,14 @@ async fn the_penningmeester_enters_and_removes_the_btw_id_which_is_stored_encryp
         .equals("ondernemer", false);
     a.scope(async || BtwStatus::set(&pen, date(2027, 1, 1), BtwPlicht::BtwPlichtig).await)
         .await?;
-    as_user(app.put(BTW_ID).form([("btw_id", "NL123456789B01")]), a, &pen)
-        .await
-        .assert_redirect_to(BTW);
+    as_user(
+        app.put(NUMBERS)
+            .form([("btw_id", "NL123456789B01"), ("omzetbelastingnummer", "")]),
+        a,
+        &pen,
+    )
+    .await
+    .assert_redirect_to(BTW);
 
     let sealed = stored_btw_id(a).await?.expect("the btw-id is stored");
     assert!(
@@ -597,9 +597,13 @@ async fn the_penningmeester_enters_and_removes_the_btw_id_which_is_stored_encryp
     })
     .await?;
 
-    as_user(app.put(BTW_ID).form([("btw_id", "")]), a, &pen)
-        .await
-        .assert_redirect_to(BTW);
+    as_user(
+        app.put(NUMBERS).form([("btw_id", ""), ("omzetbelastingnummer", "")]),
+        a,
+        &pen,
+    )
+    .await
+    .assert_redirect_to(BTW);
     assert_eq!(stored_btw_id(a).await?, None);
     a.scope(async || {
         assert_eq!(audited(AuditAction::BtwIdChanged).await?, 2);
@@ -655,9 +659,13 @@ async fn a_btw_id_of_another_form_is_refused(app: Application) -> laravel::Resul
         "NL 123456789 B01",
         "NL123456789B01 extra",
     ] {
-        as_user(app.put(BTW_ID).form([("btw_id", wrong)]), a, &pen)
-            .await
-            .assert_invalid_messages(&[("btw_id", "btwId")]);
+        as_user(
+            app.put(NUMBERS).form([("btw_id", wrong), ("omzetbelastingnummer", "")]),
+            a,
+            &pen,
+        )
+        .await
+        .assert_invalid_messages(&[("btw_id", "btwId")]);
     }
     assert_eq!(stored_btw_id(a).await?, None);
 
@@ -699,20 +707,30 @@ async fn only_the_penningmeester_sets_the_btw_id_of_their_own_vereniging(app: Ap
         .await?;
 
     for holder in &holders {
-        as_user(app.put(BTW_ID).form([("btw_id", "NL123456789B01")]), a, holder)
-            .await
-            .assert_forbidden();
+        as_user(
+            app.put(NUMBERS)
+                .form([("btw_id", "NL123456789B01"), ("omzetbelastingnummer", "")]),
+            a,
+            holder,
+        )
+        .await
+        .assert_forbidden();
     }
-    app.put(BTW_ID)
-        .form([("btw_id", "NL123456789B01")])
+    app.put(NUMBERS)
+        .form([("btw_id", "NL123456789B01"), ("omzetbelastingnummer", "")])
         .await
         .assert_redirect_to("/sign-in");
     assert_eq!(stored_btw_id(a).await?, None);
 
     // Another vereniging's penningmeester sets only that vereniging's btw-id.
-    as_user(app.put(BTW_ID).form([("btw_id", "NL987654321B02")]), b, &pen_b)
-        .await
-        .assert_redirect_to(BTW);
+    as_user(
+        app.put(NUMBERS)
+            .form([("btw_id", "NL987654321B02"), ("omzetbelastingnummer", "")]),
+        b,
+        &pen_b,
+    )
+    .await
+    .assert_redirect_to(BTW);
     assert_eq!(stored_btw_id(a).await?, None);
     let b_btw_id = b
         .scope(async || Vereniging::find_or_fail(b).await?.decrypt_btw_id().await)

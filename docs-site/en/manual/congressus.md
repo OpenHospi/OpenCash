@@ -13,7 +13,7 @@ The treasurer sets up both, once the OpenCash team has approved the association.
 ## Save the API key
 
 1. In Congressus Manager, make a user of its own for OpenCash, in a user group of its own. Under **Instellingen** > **Gebruikersgroepen**, tab **Rechten**, give that group **Alleen bekijken** for Leden and the sales invoices, and **Volledige toegang** for Webhooks. Make an API key for it (see [Toegang tot de Congressus API](https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api)).
-2. In OpenCash, open **Settings**, **Integrations**, choose **Connect** at Congressus and paste the **API key**.
+2. In OpenCash, open **Settings**, **Integrations**, choose the Congressus card, choose **Connect** and paste the **API key**.
 
 ![Congressus under Integrations](/screenshots/en/congressus.webp)
 

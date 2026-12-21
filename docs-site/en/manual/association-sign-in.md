@@ -40,7 +40,7 @@ Following the [Congressus knowledge base](https://support.congressus.nl/nl/artic
 
 ### Prefill the IBAN from Congressus
 
-Switch on **Prefill the IBAN from Congressus** to put a member's IBAN and name in the expense claim form. First add the scope `bank` under **Maximum access scope** in your Congressus app.
+Under **Prefill the IBAN from Congressus**, switch on **Fill in the IBAN on expense claims** to put a member's IBAN and name in the expense claim form. First add the scope `bank` under **Maximum access scope** in your Congressus app.
 
 ## With Microsoft 365, Google Workspace or another issuer
 

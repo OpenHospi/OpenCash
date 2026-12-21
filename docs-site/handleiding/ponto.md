@@ -7,7 +7,7 @@ Met Ponto leest OpenCash de bankregels zelf in, zonder dat je afschriften upload
 
 ## Koppelen
 
-1. Open **Instellingen**, **Koppelingen** en kies bij Ponto **Koppelen**.
+1. Open **Instellingen**, **Koppelingen**, kies de kaart van Ponto en kies **Koppelen**.
 2. Log in bij Ponto, kies je bank en de rekeningen, en geef toestemming.
 3. Je komt terug in OpenCash. Die leest de rekeningen meteen in.
 

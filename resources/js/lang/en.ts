@@ -1720,6 +1720,7 @@ const en: Messages = {
         empty: 'Nothing found.',
     },
     begroting: {
+        warningSettings: 'Warnings',
         caption: (year: string) => `Budget ${year}`,
         budget: 'Budgeted',
         booked: 'Booked',
@@ -1945,6 +1946,7 @@ const en: Messages = {
             `More than ${days} days after the expense, or in a closed financial year. Give the reason; the treasurer decides.`,
         lateReason: 'Reason for submitting late',
         deadline: 'Deadline for submitting',
+        deadlineDays: 'Days after the expense',
         deadlineHint: 'Days after the date of the expense. A later claim asks for a reason and gets a warning.',
         days: 'days',
         own: 'A second person approves your own expense claim.',
@@ -2037,8 +2039,9 @@ const en: Messages = {
     settings: {
         vereniging: {
             title: 'Settings',
+            groups: { vereniging: 'Association', boekhouding: 'Bookkeeping', toegang: 'Access and integrations' },
             sections: {
-                vereniging: 'Association',
+                vereniging: 'General',
                 gebruikers: 'Users and roles',
                 kostenplaatsen: 'Cost centres',
                 begroting: 'Budget',
@@ -2050,7 +2053,6 @@ const en: Messages = {
                 inloggen: 'Sign-in',
                 koppelingen: 'Integrations',
                 export: 'Export and leaving',
-                logo: 'Logo',
             },
         },
         myAccount: {
@@ -2067,6 +2069,7 @@ const en: Messages = {
         sectionsLabel: 'Sections',
     },
     logo: {
+        title: 'Logo',
         current: 'Current logo',
         none: 'No logo yet.',
         decisions: {
@@ -2077,9 +2080,9 @@ const en: Messages = {
         reason: 'Reason',
         public: 'The OpenCash team approves a logo before it shows on the sign-in page. Your own members see it at once.',
         pick: 'Choose a PNG, JPEG or WebP of at most 2 MB',
-        upload: 'Upload logo',
     },
     vereniging: {
+        details: 'Details',
         name: 'Name',
         kvk: 'KvK number',
         noKvk: 'No KvK number',
@@ -2101,6 +2104,7 @@ const en: Messages = {
         saved: 'Saved.',
     },
     leden: {
+        since: (on: string) => `since ${on}`,
         inviteList: 'Invite a list',
         inviteListButton: 'List or CSV',
         inviteListSubmit: 'Send invitations',
@@ -2109,9 +2113,6 @@ const en: Messages = {
             'One person per line, with or without a name, or a CSV file. Each gets an invitation without a role; anyone who already has a role or a passkey is skipped.',
         csvFile: 'Or choose a CSV file',
         listSent: (count: number) => (count === 1 ? '1 invitation sent.' : `${count} invitations sent.`),
-        hardwareKey: 'Hardware security key for every role',
-        hardwareKeyWhy:
-            'Every role then signs in with a hardware security key or another passkey without a backup. The board gets an e-mail.',
         invite: 'Invite',
         inviteTitle: 'Invite someone',
         caption: 'Users and roles',
@@ -2163,6 +2164,11 @@ const en: Messages = {
         tooFew: 'Give at least two people access, for example the treasurer and the chair.',
     },
     rekeningschema: {
+        search: 'Search by number, name or RGS code',
+        searchLabel: 'Search accounts',
+        show: 'Show',
+        shows: { alle: 'All', aan: 'On', uit: 'Off' },
+        noneFound: 'No account found',
         vrijgesteld: 'Exempt',
         vrijgesteldOmzet: 'Turnover exempt from VAT',
         add: 'Add account',
@@ -2223,6 +2229,9 @@ const en: Messages = {
         rgs: (version: string) => `RGS ${version}`,
     },
     btw: {
+        since: (on: string) => `Since ${on}`,
+        numbers: 'Btw numbers',
+        changeShort: 'Change',
         period: 'Return period',
         status: 'Btw status',
         statuses: { btw_plichtig: 'Liable for btw', kor: 'KOR', niet_btw_plichtig: 'Not liable for btw' },
@@ -2232,28 +2241,25 @@ const en: Messages = {
         fromStart: 'From the start',
         none: 'Not liable for btw',
         change: 'Record status',
-        switches: 'Accounts',
+        switches: 'Extra accounts',
         vpbPlichtig: 'Liable for vpb',
         vpbWhy: 'Only when the association runs a business (Wet Vpb 1969 art. 2 lid 8).',
         voorraad: 'Stock',
         boekverkoop: 'Book sales',
-        aangiften: 'Returns',
         aangiftenWhy:
             'A return period marked as filed takes no new entries with VAT. A correction goes into the next return or a supplementary return.',
-        tijdvak: 'Return period',
         aangegevenOn: 'Filed on',
         notAangegeven: 'Not filed',
         elsewhere: (on: string) => `Filed elsewhere on ${on}`,
         elsewhereUnknown: 'Filed elsewhere, date unknown',
         mark: 'Filed',
-        markShort: 'Mark',
+        markShort: 'Mark as filed',
+        aangegevenOnDate: (on: string) => `Filed on ${on}`,
         markFor: (tijdvak: string) => `Mark ${tijdvak} as filed`,
         unmark: 'Remove the mark',
         unmarkFor: (tijdvak: string) => `Remove the mark from ${tijdvak}`,
         btwId: 'Btw-id',
-        btwIdSave: 'Save btw-id',
         omzetbelastingnummer: 'Omzetbelastingnummer',
-        omzetbelastingnummerSave: 'Save omzetbelastingnummer',
         vies: {
             invalid: 'VIES does not know this btw-id. It is saved all the same; check the number.',
             unreachable: 'VIES cannot be reached. The btw-id is saved.',
@@ -2274,6 +2280,12 @@ const en: Messages = {
         viaPonto: 'Through Ponto',
     },
     inloggen: {
+        hardwareKey: 'Hardware security key',
+        hardwareKeyWhy:
+            'Every role then signs in with a hardware security key or another passkey without a backup. The board gets an e-mail.',
+        issuerSection: 'Sign-in provider',
+        hardwareKeyRequired: 'Required for every role',
+        prefillIbanOn: 'Fill in the IBAN on expense claims',
         model: 'How do members sign in?',
         models: {
             passkey: { title: 'Passkeys only', note: 'You invite everyone yourself.' },
@@ -2381,13 +2393,6 @@ const en: Messages = {
             congressus: 'Congressus',
             recommand: 'Recommand (Peppol)',
             mcp: 'MCP connection',
-        },
-        kinds: {
-            betalingen: 'Payments',
-            bank: 'Bank',
-            leden: 'Members',
-            facturen: 'Invoices',
-            assistenten: 'AI assistants',
         },
         lines: {
             mollie: 'Payments and settlements of your Mollie account.',

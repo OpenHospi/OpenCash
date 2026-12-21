@@ -2,11 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router } from '@inertiajs/react';
+import { CircleCheckIcon, CircleDashedIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { DatePicker } from '@/components/DatePicker';
+import { FormDialog } from '@/components/form-dialog';
+import { Hint } from '@/components/hint';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
 
 import { ExportMenu } from '@/components/export-menu';
-import { Hint } from '@/components/hint';
 import { Page } from '@/components/page';
-import { buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -20,7 +26,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { useFormat, useMessages } from '@/lang';
+import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
 type Rubriek = keyof Messages['rapporten']['rubrieken'];
@@ -43,6 +49,13 @@ interface BtwRow {
     href: string | null;
 }
 
+/** The mark that a tijdvak is aangegeven; `on` is null for one filed elsewhere on an unknown date. */
+interface Mark {
+    id: number;
+    on: string | null;
+    elsewhere: boolean;
+}
+
 interface Props {
     tijdvak: Tijdvak;
     tijdvakken: Tijdvak[];
@@ -50,6 +63,11 @@ interface Props {
     total: number;
     aangifteTotal: number;
     btwId: string | null;
+    /** The tijdvak's aangegeven mark; null for a tijdvak the vereniging was not btw-plichtig in. */
+    aangifte: { from: string; mark: Mark | null } | null;
+    /** Only the penningmeester marks a tijdvak. */
+    canMark: boolean;
+    errors: Partial<Record<'tijdvak' | 'aangegeven_on', string>>;
     drill: {
         rubriek: Rubriek;
         back: string;
@@ -66,7 +84,18 @@ interface Props {
 }
 
 /** The omzet and the btw of one tijdvak per rubriek of the aangifte, laid out like the form; a figure opens its lines. */
-export default function Btw({ tijdvak, tijdvakken, sections, total, aangifteTotal, btwId, drill }: Props) {
+export default function Btw({
+    tijdvak,
+    tijdvakken,
+    sections,
+    total,
+    aangifteTotal,
+    btwId,
+    aangifte,
+    canMark,
+    errors,
+    drill,
+}: Props) {
     const t = useMessages();
     const r = t.rapporten;
     const { money, whole, date } = useFormat();
@@ -74,10 +103,10 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, aangifteTota
     const shown = label(tijdvak);
     // A field the form does not have stays blank. The exact amount shows under the aangifte's whole
     // euros where the rounding changed it.
-    const amount = (aangifte: number, exact: number) => (
+    const amount = (rounded: number, exact: number) => (
         <>
-            {whole(aangifte)}
-            {aangifte !== exact && (
+            {whole(rounded)}
+            {rounded !== exact && (
                 <span className="block text-xs text-muted-foreground">
                     <span className="sr-only">{r.exact} </span>
                     {money(exact)}
@@ -85,14 +114,14 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, aangifteTota
             )}
         </>
     );
-    const figure = (row: BtwRow, aangifte: number | null, exact: number | null) =>
-        aangifte === null || exact === null ? null : exact !== 0 && row.href ? (
+    const figure = (row: BtwRow, rounded: number | null, exact: number | null) =>
+        rounded === null || exact === null ? null : exact !== 0 && row.href ? (
             <Link href={row.href} className="underline-offset-4 hover:underline">
-                {amount(aangifte, exact)}
+                {amount(rounded, exact)}
                 <span className="sr-only">, {r.openRubriek(row.rubriek)}</span>
             </Link>
         ) : (
-            amount(aangifte, exact)
+            amount(rounded, exact)
         );
     const items = tijdvakken.map((period) => ({ value: period.from, label: label(period) }));
 
@@ -101,7 +130,14 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, aangifteTota
             title={t.navigation.btw}
             crumbs={[{ label: t.navigation.rapporten }]}
             line={btwId ? `${t.btw.btwIdShown(btwId)} · ${r.reportOnly}` : r.reportOnly}
-            action={<ExportMenu href={`/rapporten/btw?tijdvak=${tijdvak.from}`} />}
+            action={
+                <>
+                    {aangifte && canMark && (
+                        <Marking from={aangifte.from} label={shown} mark={aangifte.mark} errors={errors} />
+                    )}
+                    <ExportMenu href={`/rapporten/btw?tijdvak=${tijdvak.from}`} />
+                </>
+            }
             filters={
                 <Field orientation="horizontal" className="w-auto">
                     <FieldLabel htmlFor="tijdvak" className="flex-none">
@@ -128,6 +164,8 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, aangifteTota
                 </Field>
             }
         >
+            {aangifte && <MarkStatus mark={aangifte.mark} />}
+            {errors.tijdvak && <p className="text-sm text-destructive">{validationMessage(t, errors.tijdvak)}</p>}
             <div className="flex flex-col gap-6">
                 <Card>
                     <CardContent>
@@ -267,5 +305,87 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, aangifteTota
                 )}
             </div>
         </Page>
+    );
+}
+
+const AANGIFTEN = '/rapporten/btw/aangiften';
+
+/** Whether the tijdvak is aangegeven, and when. */
+function MarkStatus({ mark }: { mark: Mark | null }) {
+    const t = useMessages();
+    const { date } = useFormat();
+    const text =
+        mark === null
+            ? t.btw.notAangegeven
+            : mark.on === null
+              ? t.btw.elsewhereUnknown
+              : mark.elsewhere
+                ? t.btw.elsewhere(date(mark.on))
+                : t.btw.aangegevenOnDate(date(mark.on));
+
+    return (
+        <div className="flex items-center gap-1">
+            <Badge variant={mark ? 'secondary' : 'outline'}>
+                {mark ? <CircleCheckIcon /> : <CircleDashedIcon />}
+                {text}
+            </Badge>
+            <Hint text={t.btw.aangiftenWhy} />
+        </div>
+    );
+}
+
+/** Marks the tijdvak as aangegeven on a date the penningmeester picks, or takes the mark away. */
+function Marking({
+    from,
+    label,
+    mark,
+    errors,
+}: {
+    /** The first day of the aangifte tijdvak. */
+    from: string;
+    label: string;
+    mark: Mark | null;
+    errors: Props['errors'];
+}) {
+    const t = useMessages();
+    const fields = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(false);
+
+    if (mark) {
+        return (
+            <Button
+                variant="outline"
+                aria-label={t.btw.unmarkFor(label)}
+                onClick={() => router.delete(`${AANGIFTEN}/${mark.id}`, { preserveScroll: true })}
+            >
+                {t.btw.unmark}
+            </Button>
+        );
+    }
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={setOpen}
+            trigger={<Button>{t.btw.markShort}</Button>}
+            title={t.btw.markFor(label)}
+            submit={t.btw.mark}
+            onSubmit={() => {
+                const on = fields.current?.querySelector<HTMLInputElement>('input[name="aangegeven_on"]')?.value;
+                router.post(
+                    AANGIFTEN,
+                    { tijdvak: from, aangegeven_on: on ?? '' },
+                    { preserveScroll: true, onSuccess: () => setOpen(false) },
+                );
+            }}
+        >
+            <div ref={fields}>
+                <DatePicker
+                    name="aangegeven_on"
+                    label={t.btw.aangegevenOn}
+                    error={errors.aangegeven_on && validationMessage(t, errors.aangegeven_on)}
+                />
+            </div>
+        </FormDialog>
     );
 }

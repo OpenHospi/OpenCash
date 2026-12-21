@@ -54,7 +54,7 @@ pub(crate) async fn sign_in(app: &Application, user: &User) -> laravel::Result<(
 /// Switches the hardware key requirement as `user`, a change only the penningmeester may make.
 async fn change(app: &Application, vereniging: VerenigingId, user: &User) -> TestResponse {
     as_user(
-        app.put("/settings/users/hardware-key").json(json!({ "on": true })),
+        app.put("/settings/sign-in/hardware-key").json(json!({ "on": true })),
         vereniging,
         user,
     )
