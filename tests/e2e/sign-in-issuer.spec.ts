@@ -162,7 +162,7 @@ test('a refused second factor after the issuer shows the refusal and waits for a
     await page.goto('/sign-in/passkey');
 
     await expect(page.getByText('Deze passkey werd niet geaccepteerd. Probeer het opnieuw.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Inloggen met passkey' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'tweede-factor-geweigerd');
 });

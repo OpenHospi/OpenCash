@@ -2734,11 +2734,17 @@ const en: Messages = {
     passkey: {
         title: 'Sign in with your passkey',
         vereniging: (name: string) => `Sign in to ${name}.`,
-        retry: 'Try again',
         other: 'Another e-mail address',
         unsupported: 'This browser cannot use passkeys. Open this page in a recent browser.',
         cancelled: 'Signing in was cancelled.',
         lost: 'Lost your passkey?',
+        failures: {
+            exists: 'This device already holds this passkey. Sign in with it or choose another device.',
+            device: 'This device cannot make this passkey. Choose another device.',
+            insecure: 'Your browser does not allow a passkey at this address.',
+            timedOut: 'Your passkey did not answer. Try again.',
+            invalid: 'The passkey data is not valid. Reload the page.',
+        },
     },
     recover: {
         title: 'Recover your account',

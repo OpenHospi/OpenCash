@@ -56,7 +56,7 @@ import { Switch } from '@/components/ui/switch';
 import { useMessages, validationMessage } from '@/lang';
 import { useForm } from '@/lib/form';
 import { useVerenigingSections } from '@/lib/settings-sections';
-import { getPasskey, type RequestOptions } from '@/passkey';
+import { failureMessage, getPasskey, type PasskeyAnswer, type RequestOptions, usePasskeyCeremony } from '@/passkey';
 
 type Provider = 'congressus' | 'microsoft' | 'google' | 'generic';
 type Model = 'passkey' | Provider;
@@ -334,22 +334,24 @@ function Overview({
 // The test signs the penningmeester in through the issuer: again, when their account is linked;
 // otherwise after a fresh passkey sign-in, which links it (ASVS 5.0 7.5.1).
 function useTest(linked: boolean, test: RequestOptions | null) {
-    const [busy, setBusy] = useState(false);
-    const [cancelled, setCancelled] = useState(false);
+    const { busy, failure, run } = usePasskeyCeremony();
+    const [posting, setPosting] = useState(false);
+    const send = (data: { confirmation?: PasskeyAnswer }, done: () => void) =>
+        router.post(`${SETTINGS}/test`, data, { onFinish: done });
 
-    async function run() {
-        setBusy(true);
-        setCancelled(false);
-        try {
-            const data = linked || test === null ? {} : { confirmation: await getPasskey(test) };
-            router.post(`${SETTINGS}/test`, data, { onFinish: () => setBusy(false) });
-        } catch {
-            setCancelled(true);
-            setBusy(false);
+    function start() {
+        if (linked || test === null) {
+            setPosting(true);
+            send({}, () => setPosting(false));
+            return;
         }
+        void run(
+            (signal) => getPasskey(test, { signal }),
+            (confirmation, done) => send({ confirmation }, done),
+        );
     }
 
-    return { run, busy, cancelled, available: linked || test !== null };
+    return { run: start, busy: busy || posting, failure, available: linked || test !== null };
 }
 
 function Actions({
@@ -377,11 +379,15 @@ function Actions({
                     <AlertDescription>{l.linked}</AlertDescription>
                 </Alert>
             )}
-            {(flash !== undefined || tester.cancelled) && (
+            {(flash !== undefined || tester.failure) && (
                 <Alert variant="destructive">
                     <TriangleAlertIcon />
                     <AlertDescription>
-                        {flash === 'other_account' ? t.signIn.issuer.other_account : t.signIn.issuer.refused}
+                        {flash === 'other_account'
+                            ? t.signIn.issuer.other_account
+                            : flash !== undefined || !tester.failure
+                              ? t.signIn.issuer.refused
+                              : failureMessage(t, tester.failure, t.passkey.cancelled)}
                     </AlertDescription>
                 </Alert>
             )}
@@ -390,7 +396,7 @@ function Actions({
                     <Button
                         variant={issuer.confirmed ? 'outline' : 'default'}
                         disabled={tester.busy}
-                        onClick={() => void tester.run()}
+                        onClick={tester.run}
                     >
                         {l.test}
                     </Button>

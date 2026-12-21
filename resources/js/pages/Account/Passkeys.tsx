@@ -26,7 +26,15 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 import { useMessages, validationMessage } from '@/lang';
-import { type CreationOptions, createPasskey, getPasskey, type PasskeyAnswer, usePasskeysSupported } from '@/passkey';
+import {
+    type CreationOptions,
+    createPasskey,
+    failureMessage,
+    getPasskey,
+    type PasskeyAnswer,
+    usePasskeyCeremony,
+    usePasskeysSupported,
+} from '@/passkey';
 import { useForm } from '@/lib/form';
 
 interface Props {
@@ -68,16 +76,15 @@ export default function Passkeys({
     const page = usePage<{ errors: Record<string, string> }>();
     const { errors } = page.props;
     const changed = page.flash.changed === true;
-    const [cancelled, setCancelled] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const { busy, failure, run } = usePasskeyCeremony();
     const href = '/account/passkeys';
     const browser = usePasskeysSupported();
     const supported = browser === true && (confirm !== null || issuer !== null);
     const message =
         browser === false || (browser === true && !supported)
             ? t.passkey.unsupported
-            : cancelled
-              ? m.cancelled
+            : failure
+              ? failureMessage(t, failure, m.cancelled)
               : page.flash.issuer === 'other_account'
                 ? t.signIn.issuer.other_account
                 : page.flash.issuer !== undefined
@@ -89,47 +96,43 @@ export default function Passkeys({
                       : null;
 
     /** Runs the ceremonies, then sends their answers; a cancelled prompt changes nothing. */
-    async function change(ceremonies: () => Promise<PasskeyAnswer>, send: (payload: PasskeyAnswer) => void) {
-        setBusy(true);
-        setCancelled(false);
-        try {
-            send(await ceremonies());
-        } catch {
-            setCancelled(true);
-            setBusy(false);
-        }
-    }
+    const change = (
+        ceremonies: (signal: AbortSignal) => Promise<PasskeyAnswer>,
+        send: (payload: PasskeyAnswer, done: () => void) => void,
+    ) => void run(ceremonies, send);
 
     /** Signs in afresh first; a user without a passkey signed in again at the issuer instead. */
-    const confirmed = (ceremony: (confirmation: PasskeyAnswer | null) => Promise<PasskeyAnswer>) => async () =>
-        ceremony(confirm === null ? null : await getPasskey(confirm));
+    const confirmed =
+        (ceremony: (confirmation: PasskeyAnswer | null, signal: AbortSignal) => Promise<PasskeyAnswer>) =>
+        async (signal: AbortSignal) =>
+            ceremony(confirm === null ? null : await getPasskey(confirm, { signal }), signal);
 
     const addPasskey = (name: string) =>
         change(
-            confirmed(async (confirmation) => ({
+            confirmed(async (confirmation, signal) => ({
                 ...(confirmation && { confirmation }),
-                credential: await createPasskey(add),
+                credential: await createPasskey(add, signal),
                 name,
             })),
-            (payload) => router.post(href, payload, { preserveScroll: true, onFinish: () => setBusy(false) }),
+            (payload, done) => router.post(href, payload, { preserveScroll: true, onFinish: done }),
         );
 
     const linkIssuer = () =>
         change(
             confirmed(async (confirmation) => ({ confirmation })),
-            (data) => router.post('/account/issuer', data, { onFinish: () => setBusy(false) }),
+            (data, done) => router.post('/account/issuer', data, { onFinish: done }),
         );
 
     const handOver = (name: string) =>
         change(
             confirmed(async (confirmation) => ({ ...(confirmation && { confirmation }), name })),
-            (data) => router.post('/account/handover', data, { onFinish: () => setBusy(false) }),
+            (data, done) => router.post('/account/handover', data, { onFinish: done }),
         );
 
     const removePasskey = (id: number) =>
         change(
             confirmed(async (confirmation) => ({ confirmation })),
-            (data) => router.delete(`${href}/${id}`, { data, preserveScroll: true, onFinish: () => setBusy(false) }),
+            (data, done) => router.delete(`${href}/${id}`, { data, preserveScroll: true, onFinish: done }),
         );
 
     return (
