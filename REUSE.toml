@@ -31,6 +31,8 @@ path = [
   "docs-site/tsconfig.json",
   "docs-site/public/CNAME",
   "docs-site/public/screenshots/*/*.webp",
+  "docs-site/public/videos/*/*.webm",
+  "docs-site/public/videos/*/*.vtt",
   "resources/images/site/*.webp",
   "tsconfig.json",
   ".node-version",

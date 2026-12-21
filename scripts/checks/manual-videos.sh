@@ -32,7 +32,7 @@ check() {
     lang="$(basename "$(dirname "$video")")"
     name="$(basename "$video" .webm)"
     track="${video%.webm}.vtt"
-    if ! head -1 "$track" 2>/dev/null | grep -q '^WEBVTT'; then
+    if [[ ! -f "$track" || "$(head -1 "$track")" != WEBVTT* ]]; then
       echo "manual-videos: /videos/$lang/$name.webm has no WebVTT track $name.vtt" >&2
       failed=1
     fi
