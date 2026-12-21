@@ -175,7 +175,7 @@ test('a boekjaar without entries still shows what is open, and the documents lin
     await page.getByRole('dialog').getByRole('button', { name: 'Uploaden' }).click();
     await uploaded;
 
-    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
+    await clickThrough(page.getByRole('link', { name: 'Overzicht', exact: true }));
     await expect(page.getByText('Nog geen boekingen')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Te doen' })).toBeVisible();
     const documents = page.getByRole('link', { name: '1 document te koppelen' });
