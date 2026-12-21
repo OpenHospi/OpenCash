@@ -33,7 +33,7 @@ bunq and Qonto are not supported: they publish no description of their export fo
 
 ## Download and upload a statement
 
-<video controls preload="metadata" width="1440" height="900" aria-label="Video: upload a statement and book its bank lines">
+<video controls preload="metadata" width="720" height="450" aria-label="Video: upload a statement and book its bank lines">
   <source src="/videos/en/afschrift-verwerken.webm" type="video/webm">
   <track kind="captions" src="/videos/en/afschrift-verwerken.vtt" srclang="en" label="English" default>
 </video>

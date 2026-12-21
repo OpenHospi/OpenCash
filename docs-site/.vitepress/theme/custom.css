@@ -100,7 +100,7 @@
     margin: 0 auto;
 }
 
-/* An instruction video takes the width of the text, at the 1440 by 900 it was recorded in. */
+/* An instruction video takes the width of the text, which shows its 720 by 450 pixels near their own size. */
 .vp-doc video {
     width: 100%;
     height: auto;

@@ -21,7 +21,7 @@ When you submit after your association's deadline, or for an expense in a closed
 
 ## Review
 
-<video controls preload="metadata" width="1440" height="900" aria-label="Video: approve, book and pay out an expense claim">
+<video controls preload="metadata" width="720" height="450" aria-label="Video: approve, book and pay out an expense claim">
   <source src="/videos/en/declaratie-beoordelen.webm" type="video/webm">
   <track kind="captions" src="/videos/en/declaratie-beoordelen.vtt" srclang="en" label="English" default>
 </video>
