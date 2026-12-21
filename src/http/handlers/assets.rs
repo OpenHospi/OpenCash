@@ -11,7 +11,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::models::Locale;
 use crate::models::{
@@ -79,13 +79,31 @@ pub async fn index(
             },
         }));
     }
+    let waiting = Asset::pending(vereniging).await?;
+    let mut reconciled = Vec::with_capacity(groups.len());
+    for group in &groups {
+        let (difference, explained) = group.difference(&waiting)?;
+        reconciled.push(json!({
+            "group": group.group,
+            "accounts": group.accounts,
+            "register": group.register,
+            "ledger": group.ledger,
+            "matches": group.matches(),
+            "difference": difference,
+            "explained": explained,
+        }));
+    }
     let mut pending = Vec::new();
-    for line in Asset::pending(vereniging).await? {
+    for line in waiting {
         let entry = JournalEntry::query()
             .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.eq(line.entry))
             .first_or_fail()
             .await?;
+        let (plichtig, btw) = Asset::btw_of_line(vereniging, line.line).await?;
         pending.push(json!({
+            "line": line.line,
+            "plichtig": plichtig,
+            "btw": btw,
             "entry": line.entry,
             "number": entry_number(&entry)?,
             "date": line.booked_on,
@@ -148,13 +166,7 @@ pub async fn index(
                 "afschrijvingstermijn": settings.afschrijvingstermijn,
             }),
             assets,
-            groups => groups.iter().map(|group| json!({
-                "group": group.group,
-                "accounts": group.accounts,
-                "register": group.register,
-                "ledger": group.ledger,
-                "matches": group.matches(),
-            })).collect::<Vec<Value>>(),
+            groups => reconciled,
             pending,
             depreciation => json!({
                 "boekjaar": proposal.boekjaar.id,
@@ -167,6 +179,7 @@ pub async fn index(
             }),
             accounts,
             disposal,
+            kostenplaatsen => if can_book { super::journal_entries::kostenplaatsen(vereniging).await? } else { Vec::new() },
         },
     ))
 }
@@ -216,11 +229,10 @@ pub async fn store(
         _ => None,
     };
     let cost = opening.map_or(i64::MAX, |opening| opening.cost);
-    let (btw, btw_deducted) = (input.btw.unwrap_or(0), input.btw_deducted.unwrap_or(0));
     if input.residual > cost || opening.is_some_and(|o| o.depreciated_before > o.cost - input.residual) {
         invalid!(residual => "assetResidual");
     }
-    if btw_deducted > btw {
+    if input.btw_deducted > input.btw {
         invalid!(btw_deducted => "assetBtwDeducted");
     }
     let made = Asset::make(
@@ -232,8 +244,8 @@ pub async fn store(
             kostenplaats: input.kostenplaats,
             life_years: input.life,
             residual: input.residual,
-            btw,
-            btw_deducted,
+            btw: input.btw,
+            btw_deducted: input.btw_deducted,
             opening,
         },
     )
@@ -243,6 +255,10 @@ pub async fn store(
         Err(error) => match error.downcast_ref::<AssetError>() {
             Some(AssetError::NotAnAssetLine) => invalid!(line => "assetLine"),
             Some(AssetError::OpeningExceeded) => invalid!(cost => "assetOpening"),
+            Some(AssetError::BtwRequired) => match input.btw {
+                Some(_) => invalid!(btw_deducted => "required"),
+                None => invalid!(btw => "required"),
+            },
             _ => Err(error),
         },
     }

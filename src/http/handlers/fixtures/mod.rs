@@ -12,11 +12,12 @@ pub mod instellingen;
 pub mod kostenplaatsen;
 pub mod publiek;
 pub mod rapporten;
+pub mod relaties;
 pub mod werk;
 
 use crate::http::handlers::home::{self, Menu};
 use crate::kvk::extract::Outcome;
-use crate::models::relatie;
+use crate::models::{Asset, relatie};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use opencash_money::Cents;
@@ -99,6 +100,7 @@ fn shell(variant: &Variant) -> Value {
             "declaraties" => return Some(declaraties.clone()),
             "beoordelen" => "/_fixtures/declaraties/beoordelen",
             "betalingenAanPersonen" => "/_fixtures/betalingen-aan-personen",
+            "relaties" => "/_fixtures/relaties",
             "grootboek" => "/_fixtures/rapporten/grootboek",
             "saldibalans" => "/_fixtures/rapporten/saldibalans",
             "balans" => "/_fixtures/rapporten/balans",
@@ -218,6 +220,8 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
                 "name": row.name,
                 "kind": row.kind(),
                 "openItems": relatie::holds_open_items(&row.rgs),
+                "asset": Asset::on_asset_account(&row.rgs),
+                "small": Asset::on_small_purchases(&row.rgs),
             })
         })
         .collect();

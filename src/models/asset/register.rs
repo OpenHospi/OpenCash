@@ -46,6 +46,21 @@ impl Reconciled {
     pub fn matches(&self) -> bool {
         self.register == self.ledger
     }
+
+    /// Returns the balans minus the register, and whether the lines on the group's accounts that
+    /// no asset was made of yet are that whole difference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an overflow for sums beyond the range of cents.
+    pub fn difference(&self, pending: &[Pending]) -> Result<(Cents, bool), opencash_money::Overflow> {
+        let difference = self.ledger.checked_sub(self.register)?;
+        let waiting = pending
+            .iter()
+            .filter(|line| self.accounts.contains(&line.account))
+            .try_fold(Cents::ZERO, |sum, line| sum.checked_add(line.cents))?;
+        Ok((difference, difference != Cents::ZERO && difference == waiting))
+    }
 }
 
 /// A debit line on an asset account that no asset was made of yet.

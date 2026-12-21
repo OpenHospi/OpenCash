@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
+import type { AssetSettings } from '@/components/asset-line';
 import { BankLogo } from '@/components/bank-logo';
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
 import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
@@ -85,6 +86,7 @@ interface Props {
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
     relaties: Numbered[];
+    assetSettings: AssetSettings;
     /** The Congressus sale invoices that wait for a booking, a write-off or Overslaan. */
     invoices: InvoiceProposal[];
     receivables: Receivables | null;

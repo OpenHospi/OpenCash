@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { usePage } from '@inertiajs/react';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
@@ -12,7 +12,7 @@ import { formatCents, parseCents, typedAmount } from '@/money';
 interface Props {
     /** The field it submits in cents; without it the amount only shows. */
     name?: string;
-    label: string;
+    label: ReactNode;
     /** The server's message for this field, already in the page's language. */
     error?: string;
     /** The amount the field starts with, in cents. */
@@ -26,6 +26,8 @@ interface Props {
     required?: boolean;
     /** Takes a minus sign, for a saldo on the other side than usual. */
     signed?: boolean;
+    /** An example shown while the field is empty; never a value. */
+    placeholder?: string;
 }
 
 /**
@@ -45,6 +47,7 @@ export function AmountInput({
     labelledBy,
     required = true,
     signed = false,
+    placeholder,
 }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
@@ -68,6 +71,7 @@ export function AmountInput({
                     inputMode="decimal"
                     autoComplete="off"
                     required={required}
+                    placeholder={placeholder}
                     value={text}
                     onChange={(event) => {
                         const typed = event.target.value;

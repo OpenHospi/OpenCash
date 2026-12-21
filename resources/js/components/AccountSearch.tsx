@@ -29,6 +29,10 @@ export interface Account {
     kind?: AccountKind;
     /** Whether a line on the account names a relatie: the debiteuren and crediteuren. */
     openItems?: boolean;
+    /** Whether the account holds the cost of fixed assets (RGS BMva or BIva ..Vvp). */
+    asset?: boolean;
+    /** Whether the account holds small purchases booked as costs at once (RGS WBedEemKai). */
+    small?: boolean;
 }
 
 interface Props {

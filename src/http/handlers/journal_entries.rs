@@ -208,6 +208,7 @@ pub async fn show(
         .filter(Asset::journal_line_id.is_in(lines.iter().map(|line| line.id).collect::<Vec<_>>()))
         .get()
         .await?;
+    let description = entry.decrypt_description().await?;
     let mut total = Cents::ZERO;
     let mut shown = Vec::with_capacity(lines.len());
     for line in &lines {
@@ -216,6 +217,20 @@ pub async fn show(
             total = total.checked_add(line.amount)?;
         }
         let (name, name_en) = account.names().await?;
+        let asset = if standing && line.amount > Cents::ZERO && Asset::on_asset_account(&account.rgs_code) {
+            let (plichtig, btw) = Asset::btw_of_line(vereniging, line.id).await?;
+            Some(json!({
+                "id": assets.iter().find(|asset| asset.journal_line_id == line.id).map(|asset| asset.id),
+                "date": entry.booked_on,
+                "cost": line.amount,
+                "kostenplaats": line.kostenplaats_id.map(|id| id.to_string()),
+                "name": description,
+                "plichtig": plichtig,
+                "btw": btw,
+            }))
+        } else {
+            None
+        };
         shown.push(json!({
             "id": line.id,
             "account": account.id,
@@ -225,12 +240,7 @@ pub async fn show(
             "subkostenplaats": line.subkostenplaats_id.and_then(|id| subs.get(&id)),
             "debit": line.amount.max(Cents::ZERO),
             "credit": line.amount.min(Cents::ZERO).negated(),
-            "asset": (standing && line.amount > Cents::ZERO && Asset::on_asset_account(&account.rgs_code)).then(|| json!({
-                "id": assets.iter().find(|asset| asset.journal_line_id == line.id).map(|asset| asset.id),
-                "date": entry.booked_on,
-                "cost": line.amount,
-                "kostenplaats": line.kostenplaats_id.map(|id| id.to_string()),
-            })),
+            "asset": asset,
         }));
     }
     let boekjaren: HashMap<BoekjaarId, Boekjaar> = Boekjaar::query()
@@ -312,7 +322,7 @@ pub async fn show(
                 "number": boekjaren.get(&entry.boekjaar_id).or_abort(500)?.entry_number(entry.number),
                 "boekjaar": entry.boekjaar_id,
                 "date": entry.booked_on,
-                "description": entry.decrypt_description().await?,
+                "description": description,
                 "postedBy": poster.person().await?.name,
                 "automatic": entry.automatic,
                 "via": match entry.mcp_grant_id {
@@ -428,6 +438,8 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             "kind": account.kind,
             "kostenplaats": account.kostenplaats_id.and_then(|id| names.get(&id)),
             "openItems": relatie::holds_open_items(&account.rgs_code),
+            "asset": Asset::on_asset_account(&account.rgs_code),
+            "small": Asset::on_small_purchases(&account.rgs_code),
         }));
     }
     Ok(inertia::render(
@@ -448,6 +460,7 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             document => start.document,
             recurring => start.recurring,
             copy => start.copy,
+            assetSettings => Asset::settings(vereniging).await?,
         },
     ))
 }
