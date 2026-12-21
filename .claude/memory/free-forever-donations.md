@@ -27,8 +27,10 @@ the host is chosen.
 
 The collective is https://opencollective.com/opencashnl. On 2026-12-20 it
 applied to the Open Collective Europe Foundation (EUR) as fiscal host; the
-application is under review. The site's Doneren stays "Binnenkort" until a
-host accepts it, and then links to that page.
+application is under review. Until a host accepts it, the site says OpenCash
+is paid for by donations and sponsoring, names no Open Collective, and sends
+whoever wants to donate to the contact page (owner, 2026-12-21, #1440); then
+the donation line links to the collective.
 
 **Why:** owner decisions, 2026-12-14 and 2026-12-20.
 
