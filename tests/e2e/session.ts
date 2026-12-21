@@ -238,11 +238,18 @@ export async function signInAsPenningmeester(page: Page, testInfo: TestInfo, ema
 }
 
 /**
- * Resolves once the server answered a request for `path`. Start it before the click that visits the
- * page: under load the answer can come later than an assertion polls for the page it renders.
+ * Resolves once the server answered a GET of `path`: a visit, or the redirect after a form post.
+ * Start it before the click: under load the answer can come later than an assertion polls for the
+ * page it renders.
  */
-export function answered(page: Page, path: string) {
-    return page.waitForResponse((response) => new URL(response.url()).pathname === path);
+export function answered(page: Page, path: string | RegExp) {
+    return page.waitForResponse((response) => {
+        const pathname = new URL(response.url()).pathname;
+        return (
+            response.request().method() === 'GET' &&
+            (typeof path === 'string' ? pathname === path : path.test(pathname))
+        );
+    });
 }
 
 /**

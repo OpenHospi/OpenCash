@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester uploads an invoice, books it, sees it beside the entry and marks it current', async ({
     page,
@@ -22,7 +22,9 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
     await page
         .getByLabel('Bestanden')
         .setInputFiles({ name: 'factuur-zaalhuur.pdf', mimeType: 'application/pdf', buffer: invoice() });
+    const uploaded = answered(page, '/documenten');
     await page.getByRole('dialog').getByRole('button', { name: 'Uploaden' }).click();
+    await uploaded;
     // The list shows no picture of the document; its name opens the pages OpenCash draws.
     await expect(page.getByRole('button', { name: 'factuur-zaalhuur.pdf', exact: true })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toHaveCount(0);

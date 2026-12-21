@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, screenshot, seedCast } from './session';
+import { answered, authenticator, screenshot, seedCast } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -144,7 +144,9 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expect(approve.getByText('100 Algemeen gaat met deze boeking over budget.')).toBeVisible();
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaratie-budget');
+    const approved = answered(pen, /^\/declaraties\/\d+$/);
     await approve.getByRole('button', { name: 'Goedkeuren en boeken' }).click();
+    await approved;
 
     await expect(pen.getByText('Goedgekeurd').first()).toBeVisible();
     await expect(pen.getByRole('cell', { name: /4010/ })).toBeVisible();

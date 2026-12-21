@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
-import { authenticator, invite, recordUnknownSignals, screenshot, unknownTwin } from './session';
+import { answered, authenticator, invite, recordUnknownSignals, screenshot, unknownTwin } from './session';
 
 /**
  * Records the mediation of every passkey request the page makes, and `<mediation> refused` when one
@@ -308,7 +308,9 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await passkeys.nth(1).getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Naam wijzigen' }).click();
     await page.getByRole('dialog').getByLabel('Naam').fill('Mijn telefoon');
+    const renamed = answered(page, '/account/passkeys');
     await page.getByRole('dialog').getByRole('button', { name: 'Opslaan' }).click();
+    await renamed;
     await expect(passkeys.nth(1)).toContainText('Mijn telefoon');
 
     await passkeys.first().getByRole('button').click();

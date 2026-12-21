@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester books Geld uit and a memoriaal and sees them in Boekingen', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -152,7 +152,9 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     // A line's account opens the account's page in the entry's boekjaar, with the entry among its lines.
     await page.getByRole('link', { name: /^Rekening 4300 .* openen$/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: /^4300 / })).toBeVisible();
+    const opened = answered(page, /^\/boekingen\/[^/]+$/);
     await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).click();
+    await opened;
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Corrigeren' }).click();

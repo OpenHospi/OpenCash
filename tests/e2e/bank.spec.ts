@@ -5,7 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, screenshot, signInAsPenningmeester } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -224,7 +224,9 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await book.getByLabel('Reden voor het afwijkende btw-bedrag').fill('Zo op de factuur');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken-btw');
+    const booked = answered(page, '/te-verwerken');
     await book.getByRole('button', { name: 'Boeken' }).click();
+    await booked;
     await expect(page.getByText('Synthetische Drukkerij')).toHaveCount(0);
 
     // Money in on a cost account is a credit note: its btw lowers the voorbelasting.
