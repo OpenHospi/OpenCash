@@ -83,11 +83,13 @@ denied=$'1 error occurred:\n\t* permission denied\n\n'
 } >"$AUDIT_LOG"
 expect "the app and the backup" 0
 
-both "$app" update transit/keys/sign-in-lookup >>"$AUDIT_LOG"
-both "$deletion" update auth/token/renew-self >>"$AUDIT_LOG"
-both "$admin" update transit/decrypt/signup-contacts >>"$AUDIT_LOG"
-both "$admin" update auth/token/renew-self >>"$AUDIT_LOG"
-both "$app" read transit/keys/vereniging-7 >>"$AUDIT_LOG"
+{
+  both "$app" update transit/keys/sign-in-lookup
+  both "$deletion" update auth/token/renew-self
+  both "$admin" update transit/decrypt/signup-contacts
+  both "$admin" update auth/token/renew-self
+  both "$app" read transit/keys/vereniging-7
+} >>"$AUDIT_LOG"
 expect "the sign-in-lookup key, the deletion and the admin token, a key's metadata" 0
 
 both "$admin" update transit/decrypt/vereniging-7 "$denied" >>"$AUDIT_LOG"
