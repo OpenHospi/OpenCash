@@ -7,18 +7,24 @@ A fixed asset is something the association uses for years, such as a beer tap, a
 
 ## Set up
 
-Under **Fixed asset settings** the treasurer sets the **Capitalisation threshold**: a purchase below that amount you book as a cost. There you also set the **Default useful life in years**.
+Under **Fixed asset settings** the treasurer sets the **Capitalisation threshold**: a purchase below that amount you book as a cost. There you also set the **Default useful life in years**. OpenCash fills in no threshold for you; while there is none, the top of the page says **No capitalisation threshold set** with the button **Set it**.
 
-## Make an asset
+## Make an asset with the booking
 
-First book the purchase, with Money out or through To process, on an asset account such as Inventaris. The line then shows under **Not an asset yet**.
+When you book a purchase with Money out or through To process on an asset account such as Inventaris, OpenCash makes the asset with the booking. Under the line, fill in the **Asset name** and the **Years**. The asset is a movable item with a residual value of 0, on the cost centre of the line, with the VAT of the booking. When the asset cannot be made, the booking is not booked either. See [Booking](./booking.md).
+
+## Make an asset of an earlier booking
+
+A line on an asset account without an asset, such as one from a journal entry, shows under **Not an asset yet**.
 
 ![The Fixed assets page](/screenshots/en/vaste-activa.webp)
 
-1. Choose **Make asset** at the line.
-2. Enter the name and choose the **Kind**, the **Cost centre**, the **Useful life in years** and the **Residual value**.
-3. When the association is liable for btw, enter the **VAT on the purchase** and **Of which deducted**. That is needed for the VAT adjustment.
+1. Choose **Make asset** at the line. The name comes from the description of the booking.
+2. Choose the **Kind**, the **Cost centre**, the **Useful life in years** and the **Residual value**. When the line had a cost centre, it is filled in.
+3. When the association is liable for btw, enter the **VAT on the purchase** and **Of which deducted**. That is needed for the VAT adjustment. When the booking has its own VAT line, that amount is filled in.
 4. Choose **Make asset**.
+
+When the amount is below the capitalisation threshold, the line shows **Below the threshold** with the button **Move to costs**. It opens the correction of the booking, where you put the line on an expense account.
 
 You make an asset from the opening balance the same way, from the line of the opening balance. An asset you made by mistake you remove with **Remove asset**, as long as nothing was booked for it.
 

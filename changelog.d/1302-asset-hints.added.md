@@ -1,0 +1,2 @@
+- Vaste activa lists every line without an asset with Activum maken, or Naar kosten under the activeringsgrens, and the booking forms hint when an amount sits on the other side of the grens.
+- Signup asks the activeringsgrens, without a default.

@@ -5,15 +5,18 @@
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
-use serde_json::json;
+use laravel::prelude::*;
+use serde_json::{Value, json};
 
-use super::declaraties::DECLARATIES;
+use super::declaraties::{self, DECLARATIES};
 use crate::http::handlers::te_verwerken;
-use crate::models::{Declaratie, LedgerPolicy, User};
+use crate::models::{Declaratie, LedgerPolicy, Locale, User};
 
-/// Lists the waiting declaraties, the oldest first, with each one's receipt and IBAN.
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+/// Lists the waiting declaraties, the oldest first, with each one's receipt and IBAN, and for the
+/// penningmeester what the review of each one chooses from.
+pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
     let waiting = Declaratie::waiting(&user).await?;
+    let can_book = user.can(LedgerPolicy::configure, ()).await?;
     let mut queue = Vec::with_capacity(waiting.len());
     for declaratie in waiting {
         let submitter = User::query()
@@ -33,13 +36,22 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             "late": declaratie.late_reason.is_some(),
             "own": declaratie.submitted_by == user.id,
             "receipt": receipt.map(|_| format!("{DECLARATIES}/{}/bon/1", declaratie.id)),
+            "assessment": if can_book && declaratie.submitted_by != user.id {
+                declaraties::assessment(&declaratie).await?
+            } else {
+                Value::Null
+            },
         }));
     }
 
     Ok(inertia::render(
         "Declaraties/Beoordelen",
         props! {
-            canBook => user.can(LedgerPolicy::configure, ()).await?,
+            choices => if can_book {
+                declaraties::choices(user.vereniging_id, matches!(Locale::of(&request), Locale::En)).await?
+            } else {
+                Value::Null
+            },
             queue,
         },
     ))

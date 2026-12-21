@@ -12,9 +12,10 @@ use opencash_money::{Amount, Balance, Cents, Side, Signed};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId, Document, DocumentId,
-    Kostenplaats, KostenplaatsId, LedgerPolicy, NewEntry, NewLine, PostingError, RecurringBookingId, Relatie,
-    RelatieId, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, relatie,
+    Account, AccountId, AccountKind, Asset, AssetKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId,
+    Document, DocumentId, Kostenplaats, KostenplaatsId, LedgerPolicy, NewAsset, NewEntry, NewLine, PostingError,
+    RecurringBookingId, Relatie, RelatieId, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId,
+    relatie,
 };
 use crate::rules::{BtwForm, BtwTarief, BtwTariefKind};
 
@@ -43,6 +44,9 @@ pub enum Categories {
     /// Costs and income both, so a bank line also books a credit note received or a refund paid.
     Either,
 }
+
+/// The assets an entry makes, each of the line at its index.
+type Made = Vec<(usize, NewAsset)>;
 
 /// A filled-in booking form, before it becomes an entry.
 #[laravel::input]
@@ -112,6 +116,21 @@ pub struct BookingLine {
     pub rgs_mutatie: Option<String>,
     /// Who owes or is owed the amount, on an account with open items per relatie.
     pub relatie: Option<RelatieId>,
+    /// The fixed asset a Geld uit line on an asset account makes, posted with the entry.
+    pub asset: Option<LineAsset>,
+}
+
+/// The fixed asset a booking line makes: its kostenplaats and btw come from the line, it is a
+/// roerende zaak without restwaarde.
+#[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[derive(Serialize)]
+pub struct LineAsset {
+    #[validate(required.message("required"), max_length(200).message("required"))]
+    pub name: String,
+    #[validate(min_value(1).message("assetLife"), max_value(50).message("assetLife"))]
+    pub life: i16,
 }
 
 /// A booking form as its author saves it for later: any field may still be empty.
@@ -192,6 +211,7 @@ impl Draft {
                     rubriek: line.rubriek,
                     rgs_mutatie: line.rgs_mutatie,
                     relatie: line.relatie,
+                    asset: None,
                 })
             })
             .collect::<laravel::Result<Vec<_>>>()?;
@@ -503,7 +523,12 @@ impl Booking {
             invalid!(date => "boekjaarClosed");
         }
         let choices = Choices::of(vereniging, self.date).await?;
-        let (lines, differs) = match self.kind {
+        if self.kind != BookingKind::Uit
+            && let Some(index) = self.lines.iter().position(|line| line.asset.is_some())
+        {
+            invalid!(format!("lines.{index}.asset") => "assetLine");
+        }
+        let (lines, differs, assets) = match self.kind {
             BookingKind::Uit | BookingKind::In => {
                 let total = match counter {
                     Some(account) if choices.accounts.contains_key(&account) => account,
@@ -512,8 +537,8 @@ impl Booking {
                 };
                 self.money_lines(&choices, categories, total)?
             }
-            BookingKind::Overboeking => (self.transfer_lines(&choices)?, false),
-            BookingKind::Memoriaal => (self.memoriaal_lines(&choices)?, false),
+            BookingKind::Overboeking => (self.transfer_lines(&choices)?, false, Vec::new()),
+            BookingKind::Memoriaal => (self.memoriaal_lines(&choices)?, false, Vec::new()),
         };
         check_mutaties(vereniging, self.date, &lines).await?;
         let reason = self.reason.filter(|reason| !reason.trim().is_empty());
@@ -527,6 +552,8 @@ impl Booking {
             Err(other) => return Err(other.into()),
         };
 
+        let entry = entry.making(assets);
+
         Ok(match reason {
             Some(reason) if differs => entry.because(reason),
             _ => entry,
@@ -534,13 +561,16 @@ impl Booking {
     }
 
     /// Books each category on its side and the total against `money`, the kas or bank account. Also
-    /// says whether a typed btw amount differs from its tariff by more than a cent.
+    /// says whether a typed btw amount differs from its tariff by more than a cent, and gives the
+    /// assets money out on an asset account makes, by the index of their line.
+    // NOTE: BW 2:366 and 2:384 lid 1: a purchase on an asset account is a vaste activa at its cost;
+    // its voorbelasting goes to rubriek 5b as a cost's does (Wet OB 1968 art. 15).
     fn money_lines(
         &self,
         choices: &Choices,
         categories: Categories,
         money: AccountId,
-    ) -> laravel::Result<(Vec<NewLine>, bool)> {
+    ) -> laravel::Result<(Vec<NewLine>, bool, Made)> {
         let (side, own) = if self.kind == BookingKind::Uit {
             (Side::Debit, AccountKind::Lasten)
         } else {
@@ -552,46 +582,84 @@ impl Booking {
         let mut lines = Vec::with_capacity(self.lines.len() + 1);
         let mut balance = Balance::ZERO;
         let mut differs = false;
+        let mut assets = Vec::new();
         for (index, line) in self.lines.iter().enumerate() {
+            let on_asset = side == Side::Debit
+                && choices
+                    .accounts
+                    .get(&line.account)
+                    .is_some_and(|account| Asset::on_asset_account(&account.rgs_code));
             let kind = match choices.accounts.get(&line.account).map(|account| account.kind) {
+                _ if on_asset => AccountKind::Lasten,
                 Some(kind) if kind == own => kind,
                 Some(kind @ (AccountKind::Lasten | AccountKind::Baten)) if categories == Categories::Either => kind,
                 _ => invalid!(format!("lines.{index}.account") => "category"),
             };
+            if line.asset.is_some() && !on_asset {
+                invalid!(format!("lines.{index}.asset") => "assetLine");
+            }
             let Some(amount) = line.cents.and_then(|cents| Amount::new(cents).ok()) else {
                 invalid!(format!("lines.{index}.cents") => "required");
             };
-            let Some(tarief) = line.btw else {
-                if line.btw_cents.is_some() {
-                    invalid!(format!("lines.{index}.btw") => "btw");
+            let btw = match line.btw {
+                Some(tarief) => {
+                    let (rubriek, btw_account) = choices.btw(index, kind, tarief, self.date)?;
+                    let computed = BtwTarief::on(tarief, self.date)
+                        .or_abort(500)?
+                        .btw_in(amount)
+                        .map_err(PostingError::from)?;
+                    // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the voorbelasting is "de belasting welke ...
+                    // in rekening is gebracht op een ... factuur", so the amount the invoice states is booked.
+                    let btw = match line.btw_cents.map(Amount::new) {
+                        Some(Ok(typed)) if typed.get() < amount.get() => typed,
+                        Some(_) => invalid!(format!("lines.{index}.btw_cents") => "btwAmount"),
+                        None => computed,
+                    };
+                    differs |= btw.get().abs_diff(computed.get()) > 1;
+                    Some((rubriek, btw_account, btw))
                 }
-                let booking = Signed::new(side, amount);
-                balance = balance.checked_post(booking).map_err(PostingError::from)?;
-                lines.push(choices.line(index, line, booking)?);
-                continue;
+                None if line.btw_cents.is_some() => invalid!(format!("lines.{index}.btw") => "btw"),
+                None => None,
             };
-            let (rubriek, btw_account) = choices.btw(index, kind, tarief, self.date)?;
-            let computed = BtwTarief::on(tarief, self.date)
-                .or_abort(500)?
-                .btw_in(amount)
-                .map_err(PostingError::from)?;
-            // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the voorbelasting is "de belasting welke ...
-            // in rekening is gebracht op een ... factuur", so the amount the invoice states is booked.
-            let btw = match line.btw_cents.map(Amount::new) {
-                Some(Ok(typed)) if typed.get() < amount.get() => typed,
-                Some(_) => invalid!(format!("lines.{index}.btw_cents") => "btwAmount"),
-                None => computed,
+            let net = match btw {
+                Some((_, _, btw)) => {
+                    Amount::try_from(amount.cents().checked_sub(btw.cents()).map_err(PostingError::from)?)
+                        .ok()
+                        .or_abort(500)?
+                }
+                None => amount,
             };
-            differs |= btw.get().abs_diff(computed.get()) > 1;
-            let net = Amount::try_from(amount.cents().checked_sub(btw.cents()).map_err(PostingError::from)?)
-                .ok()
-                .or_abort(500)?;
             let booking = Signed::new(side, net);
             balance = balance.checked_post(booking).map_err(PostingError::from)?;
-            let mut category = choices.line(index, line, booking)?;
-            category.btw_code = Some(rubriek.to_owned());
+            let mut category = if on_asset {
+                choices.asset_line(index, line, booking)?
+            } else {
+                choices.line(index, line, booking)?
+            };
+            category.btw_code = btw.map(|(rubriek, _, _)| rubriek.to_owned());
+            if let Some(made) = &line.asset {
+                let Some(kostenplaats) = line.kostenplaats else {
+                    invalid!(format!("lines.{index}.kostenplaats") => "required");
+                };
+                let voorbelasting = btw.map_or(0, |(_, _, btw)| btw.get());
+                assets.push((
+                    lines.len(),
+                    NewAsset {
+                        name: made.name.clone(),
+                        kind: AssetKind::RoerendeZaak,
+                        kostenplaats,
+                        life_years: made.life,
+                        residual: 0,
+                        btw: Some(voorbelasting),
+                        btw_deducted: Some(voorbelasting),
+                        opening: None,
+                    },
+                ));
+            }
             lines.push(category);
-            if btw.get() > 0 {
+            if let Some((rubriek, btw_account, btw)) = btw
+                && btw.get() > 0
+            {
                 let booking = Signed::new(side, btw);
                 balance = balance.checked_post(booking).map_err(PostingError::from)?;
                 lines.push(NewLine {
@@ -618,7 +686,7 @@ impl Booking {
             relatie: None,
         });
 
-        Ok((lines, differs))
+        Ok((lines, differs, assets))
     }
 
     /// Books the amount out of one kas or bank account and into another.
@@ -808,6 +876,33 @@ impl Choices {
             Some(account) if account.money => Ok(account.id),
             _ => invalid!(field.to_owned() => "moneyAccount"),
         }
+    }
+
+    /// Checks a line of money out on an asset account: its kostenplaats, an active one, is the
+    /// asset's and stays off the balans line; it names no subkostenplaats and no relatie.
+    fn asset_line(&self, index: usize, line: &BookingLine, booking: Signed) -> laravel::Result<NewLine> {
+        if line
+            .kostenplaats
+            .is_some_and(|kostenplaats| !self.kostenplaatsen.contains(&kostenplaats))
+        {
+            invalid!(format!("lines.{index}.kostenplaats") => "kostenplaats");
+        }
+        if line.subkostenplaats.is_some() {
+            invalid!(format!("lines.{index}.subkostenplaats") => "subkostenplaats");
+        }
+        if line.relatie.is_some() {
+            invalid!(format!("lines.{index}.relatie") => "relatie");
+        }
+
+        Ok(NewLine {
+            account: line.account,
+            booking,
+            kostenplaats: None,
+            subkostenplaats: None,
+            btw_code: None,
+            rgs_mutatie: None,
+            relatie: None,
+        })
     }
 
     /// Checks the kostenplaats and subkostenplaats of a line: only on a result account, only

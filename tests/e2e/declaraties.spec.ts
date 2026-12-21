@@ -1,12 +1,10 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { deflateSync } from 'node:zlib';
-
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { answered, clickThrough, authenticator, screenshot, seedCast } from './session';
+import { answered, authenticator, clickThrough, screenshot, seedCast } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -19,38 +17,19 @@ function iban(number: number, code = 'TEST') {
     return `NL${String(98 - remainder).padStart(2, '0')}${bban}`;
 }
 
-/** A small synthetic photo of a receipt: a grey PNG. */
-function receipt() {
-    const crc = (bytes: Buffer) => {
-        let c = ~0;
-        for (const byte of bytes) {
-            c ^= byte;
-            for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
-        }
-        return ~c >>> 0;
-    };
-    const chunk = (type: string, data: Buffer) => {
-        const body = Buffer.concat([Buffer.from(type), data]);
-        const length = Buffer.alloc(4);
-        length.writeUInt32BE(data.length);
-        const sum = Buffer.alloc(4);
-        sum.writeUInt32BE(crc(body));
-        return Buffer.concat([length, body, sum]);
-    };
-    const [width, height] = [120, 180];
-    const header = Buffer.alloc(13);
-    header.writeUInt32BE(width, 0);
-    header.writeUInt32BE(height, 4);
-    header.writeUInt8(8, 8);
-    header.writeUInt8(0, 9);
-    const rows = Buffer.alloc((width + 1) * height, 200);
-    for (let y = 0; y < height; y++) rows[y * (width + 1)] = 0;
-    return Buffer.concat([
-        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-        chunk('IHDR', header),
-        chunk('IDAT', deflateSync(rows)),
-        chunk('IEND', Buffer.alloc(0)),
-    ]);
+/** The synthetic receipt `name` of the fixture pages as a PNG, drawn by the browser. */
+async function fixtureReceipt(page: Page, name: string) {
+    const encoded = await page.evaluate(async (source) => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth * 2;
+        canvas.height = image.naturalHeight * 2;
+        canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/png').split(',')[1] ?? '';
+    }, `/_fixtures/bon/${name}`);
+    return Buffer.from(encoded, 'base64');
 }
 
 /** Signs in through an invitation link in a new browser context of the project's colour scheme. */
@@ -86,7 +65,9 @@ test('a member hands in a declaratie and the penningmeester approves and books i
 
     await lid.getByRole('button', { name: 'Nieuwe declaratie' }).click();
     const dialog = lid.getByRole('dialog');
-    await dialog.getByLabel('Bon').setInputFiles({ name: 'bon.png', mimeType: 'image/png', buffer: receipt() });
+    await dialog
+        .getByLabel('Bon')
+        .setInputFiles({ name: 'bon.png', mimeType: 'image/png', buffer: await fixtureReceipt(lid, 'supermarkt') });
     await dialog.getByLabel('Datum van de uitgave').fill('2026-10-05');
     await dialog.getByRole('textbox', { name: /Bedrag/ }).fill('34,95');
     await dialog.getByLabel('Omschrijving').fill('Boodschappen borrel');
@@ -96,9 +77,7 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expect(dialog.getByText('Te laat ingediend')).toBeVisible();
     await dialog.getByLabel('Reden van te laat indienen').fill('Bon pas later gevonden');
     await expectNoAxeViolations(lid);
-    const submitted = answered(lid, /^\/declaraties\/\d+$/);
-    await dialog.getByRole('button', { name: 'Indienen' }).click();
-    await submitted;
+    await clickThrough(lid, dialog.getByRole('button', { name: 'Indienen' }));
 
     await expect(lid.getByRole('heading', { level: 1, name: /^Declaratie \d+$/ })).toBeVisible();
     await expect(lid.getByText('Ingediend').first()).toBeVisible();
@@ -106,6 +85,21 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expect(lid.getByText(iban(7))).toHaveCount(0);
     await expectNoAxeViolations(lid);
     await screenshot(lid, testInfo, 'declaratie-ingediend');
+
+    // A second one, which the penningmeester rejects.
+    await lid.goto('/declaraties');
+    await lid.getByRole('button', { name: 'Nieuwe declaratie' }).click();
+    const second = lid.getByRole('dialog');
+    await second
+        .getByLabel('Bon')
+        .setInputFiles({ name: 'taxi.png', mimeType: 'image/png', buffer: await fixtureReceipt(lid, 'papierhandel') });
+    await second.getByLabel('Datum van de uitgave').fill('2026-10-05');
+    await second.getByRole('textbox', { name: /Bedrag/ }).fill('45');
+    await second.getByLabel('Omschrijving').fill('Taxi na feest');
+    await second.getByRole('checkbox', { name: /opnieuw gebruiken/ }).click();
+    await second.getByLabel('Reden van te laat indienen').fill('Bon pas later gevonden');
+    await clickThrough(lid, second.getByRole('button', { name: 'Indienen' }));
+    await expect(lid.getByRole('heading', { level: 1, name: /^Declaratie \d+$/ })).toBeVisible();
     await lid.context().close();
 
     const pen = await signedIn(browser, testInfo, link('penningmeester'));
@@ -130,30 +124,76 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await screenshot(pen, testInfo, 'settings-declaraties');
 
     await pen.goto('/declaraties/beoordelen');
+    const queue = pen.getByRole('region', { name: 'Wachtrij' });
+    const chosen = (description: string) => queue.getByRole('button', { name: new RegExp(description) });
+    await expect(chosen('Boodschappen borrel')).toHaveAttribute('aria-pressed', 'true');
 
-    await clickThrough(pen, pen.getByRole('link', { name: 'Goedkeuren en boeken' }));
+    // The declaratie's own page offers the same review.
+    await clickThrough(pen, pen.getByRole('link', { name: 'Boodschappen borrel', exact: true }));
     await expect(pen.getByRole('heading', { level: 1, name: /^Declaratie \d+$/ })).toBeVisible();
+    await expect(pen.getByRole('button', { name: 'Goedkeuren', exact: true })).toBeVisible();
+    await expect(pen.getByRole('button', { name: 'Afwijzen', exact: true })).toBeVisible();
     await expect(pen.getByText(iban(7).slice(0, 4)).first()).toBeVisible();
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaratie-beoordelen');
+    await pen.goBack();
 
-    await pen.getByRole('button', { name: 'Goedkeuren' }).click();
-    const approve = pen.getByRole('dialog');
-    await approve.getByRole('combobox', { name: /Categorie/ }).fill('4010');
+    // On a phone the list comes first and a declaratie opens as its own screen.
+    await pen.setViewportSize({ width: 390, height: 844 });
+    await expect(pen.getByRole('button', { name: 'Goedkeuren', exact: true })).toBeHidden();
+    await chosen('Taxi na feest').click();
+    await expect(queue).toBeHidden();
+    await expect(pen.getByRole('button', { name: 'Afwijzen', exact: true })).toBeVisible();
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaraties-beoordelen-telefoon');
+    await pen.getByRole('button', { name: 'Terug naar wachtrij' }).click();
+    await expect(queue).toBeVisible();
+    await pen.setViewportSize({ width: 1440, height: 900 });
+
+    // The keyboard: down to the next declaratie, A to reject it, Escape back, and the reason.
+    await pen.locator('body').click({ position: { x: 5, y: 5 } });
+    await pen.keyboard.press('ArrowDown');
+    await expect(chosen('Taxi na feest')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pen.locator('[aria-live="polite"]', { hasText: 'Taxi na feest van' })).toBeAttached();
+    await pen.keyboard.press('a');
+    const reason = pen.getByRole('textbox', { name: 'Reden' });
+    await expect(reason).toBeFocused();
+    // Typing in the field fires no shortcut.
+    await reason.fill('Geen taxi vergoed');
+    await reason.press('g');
+    await expect(pen.getByRole('form', { name: 'Goedkeuren en boeken' })).toHaveCount(0);
+    await reason.fill('Geen taxi vergoed');
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaraties-afwijzen');
+    const rejected = answered(pen);
+    await reason.press('ControlOrMeta+Enter');
+    await rejected;
+
+    // The rejected one leaves the queue and the next is chosen.
+    await expect(chosen('Taxi na feest')).toHaveCount(0);
+    await expect(chosen('Boodschappen borrel')).toHaveAttribute('aria-pressed', 'true');
+    await pen.keyboard.press('g');
+    const approve = pen.getByRole('form', { name: 'Goedkeuren en boeken' });
+    await expect(approve).toBeVisible();
+    await pen.keyboard.press('Escape');
+    await expect(approve).toHaveCount(0);
+    await pen.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    await approve.getByRole('radio', { name: 'Eigen kosten (reiskosten)' }).click();
+    await approve.getByRole('combobox', { name: /Rekening/ }).fill('4010');
     await pen.getByRole('option', { name: /4010/ }).click();
     await approve.getByRole('combobox', { name: 'Kostenplaats' }).click();
     await pen.getByRole('option', { name: /Algemeen/ }).click();
     await expect(approve.getByText('100 Algemeen gaat met deze boeking over budget.')).toBeVisible();
+    await expect(pen.getByRole('img', { name: 'Bon: Boodschappen borrel' })).toBeVisible();
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaratie-budget');
-    const approved = answered(pen, /^\/declaraties\/\d+$/);
-    await approve.getByRole('button', { name: 'Goedkeuren en boeken' }).click();
+    // Enter books once the focus is out of the fields.
+    await pen.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null));
+    const approved = answered(pen);
+    await pen.keyboard.press('Enter');
     await approved;
-
-    await expect(pen.getByText('Goedgekeurd').first()).toBeVisible();
-    await expect(pen.getByRole('cell', { name: /4010/ })).toBeVisible();
+    await expect(pen.getByText('Niets te beoordelen')).toBeVisible();
     await expectNoAxeViolations(pen);
-    await screenshot(pen, testInfo, 'declaratie-goedgekeurd');
 
     await clickThrough(pen, pen.getByRole('link', { name: 'Alle declaraties' }));
     await expect(pen.getByRole('heading', { level: 1, name: 'Alle declaraties' })).toBeVisible();
@@ -162,8 +202,16 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await screenshot(pen, testInfo, 'declaraties-alle');
     await pen.getByRole('combobox', { name: 'Status' }).click();
     await clickThrough(pen, pen.getByRole('option', { name: 'Afgewezen' }));
-    await expect(pen.getByText('Geen declaraties in dit boekjaar.')).toBeVisible();
+    await expect(pen.getByRole('link', { name: 'Declaratie Boodschappen borrel openen' })).toHaveCount(0);
     await expectNoAxeViolations(pen);
+    await pen.getByRole('combobox', { name: 'Status' }).click();
+    await clickThrough(pen, pen.getByRole('option', { name: 'Goedgekeurd' }));
+    await clickThrough(pen, pen.getByRole('link', { name: 'Declaratie Boodschappen borrel openen' }));
+    await expect(pen.getByText('Goedgekeurd').first()).toBeVisible();
+    await expect(pen.getByRole('cell', { name: /4010/ })).toBeVisible();
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaratie-goedgekeurd');
+    await pen.goBack();
 
     // Paying it with a SEPA payment file, from an ABN AMRO account of the vereniging.
     await pen.goto('/settings/bankrekeningen');

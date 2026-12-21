@@ -7,7 +7,7 @@ import { CopyIcon, FileTextIcon, InfoIcon, PackagePlusIcon, Undo2Icon } from 'lu
 import { AccountLink } from '@/components/account-link';
 import { AddDocument } from '@/components/add-document';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
-import { MakeAssetDialog } from '@/components/make-asset-dialog';
+import { type AssetLine, MakeAssetDialog } from '@/components/make-asset-dialog';
 import { RedactDialog, type Redacted } from '@/components/redact-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
@@ -62,7 +62,11 @@ interface Entry {
         debit: number;
         credit: number;
         /** On an asset account: the asset made of the line, or what a new one takes from it. */
-        asset: { id: number | null; date: string; cost: number; kostenplaats: string | null } | null;
+        asset:
+            | (Omit<AssetLine, 'line'> & {
+                  id: number | null;
+              })
+            | null;
     }[];
     /** The total of either side, in cents. */
     total: number;
