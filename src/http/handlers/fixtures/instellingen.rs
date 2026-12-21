@@ -561,9 +561,15 @@ fn mollie(variant: &Variant) -> Page {
 }
 
 /// The real catalogue of Koppelingen: Mollie connected, the bank consent through Ponto to renew and
-/// no Congressus key; with `?state=leeg` nothing is connected.
+/// no Congressus key; with `?state=leeg` nothing is connected and with `?state=gekoppeld`, the site's
+/// screenshot, Ponto is connected too.
 fn koppelingen(variant: &Variant) -> Page {
     let empty = variant.state == "leeg";
+    let ponto = if variant.state == "gekoppeld" {
+        "connected"
+    } else {
+        "attention"
+    };
     let card = |slug: &str, kind: &str, connect: &str, status: &str| {
         let mut card = integration(slug, connect, if empty { "notConnected" } else { status });
         card["kind"] = json!(kind);
@@ -577,7 +583,7 @@ fn koppelingen(variant: &Variant) -> Page {
             shell => shell(variant),
             integrations => json!([
                 card("mollie", "betalingen", "redirect", "connected"),
-                card("ponto", "bank", "redirect", "attention"),
+                card("ponto", "bank", "redirect", ponto),
                 card("congressus", "leden", "apiKey", "notConnected"),
                 card("recommand", "facturen", "redirect", "connected"),
                 card("mcp", "assistenten", "switch", "connected"),
