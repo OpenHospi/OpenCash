@@ -174,13 +174,18 @@ const nl = {
                 },
                 koppelingen: {
                     title: 'Koppelingen',
-                    body: 'Congressus, Mollie, Ponto en Recommand, elk met een eigen kaart onder Koppelingen.',
+                    body: 'Congressus, Mollie, Ponto, Recommand en MCP, elk met een eigen kaart onder Koppelingen.',
                     points: [
                         'Congressus: inloggen, leden en facturen',
                         'Mollie: betalingen komen in Te verwerken, of worden automatisch geboekt als je dat aanzet',
                         'Ponto: je bankrekeningen vier keer per dag ingelezen; Ponto sluit en betaalt je vereniging zelf af',
                         'Recommand: e-facturen via Peppol rechtstreeks in Te verwerken; Recommand sluit en betaalt je vereniging zelf af',
                     ],
+                    mcp: {
+                        text: 'MCP: koppel Claude of een andere MCP-client, binnen je eigen rechten; staat uit tot de penningmeester hem aanzet.',
+                        manual: 'Handleiding',
+                        manualUrl: 'https://docs.opencash.nl/handleiding/mcp-koppeling',
+                    },
                     image: 'De pagina Koppelingen met een kaart per koppeling',
                 },
             },
