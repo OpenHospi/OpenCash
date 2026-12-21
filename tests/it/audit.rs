@@ -234,6 +234,28 @@ async fn the_check_reports_the_first_broken_link(app: Application) -> laravel::R
     Ok(())
 }
 
+#[laravel::test]
+async fn a_removed_tail_goes_unnoticed_by_the_chain_alone(app: Application) -> laravel::Result<()> {
+    let (id, pen) = vereniging(&app, "Tail").await?;
+    id.scope(async || {
+        for name in ["one", "two", "three"] {
+            give_role(&pen, member(name).await?.id, Grant::Bestuur).await?;
+        }
+
+        Ok(())
+    })
+    .await?;
+
+    tamper(id, "DELETE FROM audit_records WHERE seq > 6").await?;
+
+    app.command_args(["audit:verify", &id.to_string()])
+        .await
+        .assert_successful()
+        .assert_error_output_contains("holds 6 intact records");
+
+    Ok(())
+}
+
 /// The other tests run in one open transaction; this one commits writers on four connections.
 #[laravel::test]
 async fn concurrent_writers_of_a_vereniging_make_one_chain(app: Application) -> laravel::Result<()> {
