@@ -35,8 +35,8 @@ test('a guest reads the landing page and goes to the sign-in', async ({ page }, 
     await expectPrimary(signUp, true);
     await expectPrimary(main.getByRole('link', { name: 'Inloggen' }), false);
     await expectPrimary(page.getByRole('banner').getByRole('link', { name: 'Inloggen' }), false);
-    // Only donating is still to come; the issuer sign-in and the btw overview are built.
-    await expect(page.getByRole('main').getByText('Binnenkort', { exact: true })).toHaveCount(1);
+    await expect(page.getByRole('main').getByText('Binnenkort', { exact: true })).toHaveCount(0);
+    await expect(main.getByRole('link', { name: 'Neem contact met ons op.' })).toHaveAttribute('href', '/contact');
     await expect(page.getByRole('link', { name: 'Bekijk de code op GitHub' })).toHaveAttribute(
         'href',
         'https://github.com/OpenHospi/OpenCash',
@@ -66,8 +66,7 @@ test('while the signup is closed, signing in is the primary button and signing u
     const main = page.getByRole('main');
     await expect(main.getByText('Vereniging aanmelden')).toBeVisible();
     await expect(page.getByRole('link', { name: /aanmelden/i })).toHaveCount(0);
-    // Signing up and donating are still to come.
-    await expect(main.getByText('Binnenkort', { exact: true })).toHaveCount(2);
+    await expect(main.getByText('Binnenkort', { exact: true })).toHaveCount(1);
     await expectPrimary(main.getByRole('link', { name: 'Inloggen' }), true);
     await expectPrimary(page.getByRole('banner').getByRole('link', { name: 'Inloggen' }), true);
     await expectNoAxeViolations(page);

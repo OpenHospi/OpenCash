@@ -3,7 +3,7 @@
 
 import { ArrowRightIcon, CodeXmlIcon, HeartIcon, LandmarkIcon, ScaleIcon } from 'lucide-react';
 
-import { IconTile, PageTitle, SiteLayout, Soon, repository, type Publisher } from '@/components/site';
+import { Donate, IconTile, PageTitle, SiteLayout, repository, type Publisher } from '@/components/site';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useMessages } from '@/lang';
 
@@ -19,12 +19,7 @@ export default function About({ publisher, signupsOpen }: { publisher: Publisher
             id: 'free',
             icon: HeartIcon,
             text: page.free,
-            extra: (
-                <p className="flex flex-wrap items-center gap-2 font-semibold">
-                    {page.donate}
-                    <Soon />
-                </p>
-            ),
+            extra: <Donate />,
         },
         {
             id: 'open-source',

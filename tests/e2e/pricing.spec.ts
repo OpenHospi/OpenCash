@@ -31,6 +31,7 @@ test('a guest reads the prices, follows a footnote and opens an answer', async (
         'https://www.mollie.com/nl/pricing',
     );
     await expect(page.getByText('Laatst gecontroleerd op 20 dec 2026.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Neem contact met ons op.' })).toHaveAttribute('href', '/contact');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'prijzen');
 
@@ -59,6 +60,7 @@ test('the prices read in English after the switch', async ({ page }, testInfo) =
     await chooseLanguage(page, 'English');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pricing');
     await expect(page.getByText('Last checked on Dec 20, 2026.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Get in touch with us.' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'prijzen-en');
 });
