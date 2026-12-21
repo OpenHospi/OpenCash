@@ -109,6 +109,39 @@ async fn the_team_reads_the_storage_per_vereniging_and_boekjaar(app: Application
             ]
         );
         assert!(!response.text().contains("factuur-a.pdf"));
+
+        let named = app
+            .get("/admin/opslag?zoek=b&sort=documenten&dir=asc")
+            .with_cookies_from(&support)
+            .await;
+        let named = named.assert_ok().assert_inertia();
+        let rows = named.prop("rows").and_then(Value::as_array).cloned().expect("rows");
+        assert!(rows.iter().all(|row| row["verenigingId"] == json!(b.id)), "{rows:?}");
+        assert_eq!(
+            named.prop("median"),
+            Some(&json!(sizes[1])),
+            "the median counts every row"
+        );
+        assert_eq!(named.prop("table.page.total"), Some(&json!(rows.len())));
+
+        // The list of verenigingen carries metadata only, searched and filtered on the server.
+        let listed = app
+            .get("/admin?zoek=b&status[]=active")
+            .with_cookies_from(&support)
+            .await;
+        let listed = listed.assert_ok().assert_inertia();
+        let verenigingen = listed.prop("rows").and_then(Value::as_array).cloned().expect("rows");
+        assert_eq!(verenigingen.len(), 1);
+        assert_eq!(verenigingen[0]["id"], json!(b.id));
+        let mut keys: Vec<&str> = verenigingen[0]
+            .as_object()
+            .expect("an object")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["documents", "id", "journal_entries", "name", "status", "users"]);
+        assert_eq!(listed.prop("table.facets.status.counts.active"), Some(&json!(1)));
         assert_eq!(audited(AdminAction::SignedIn).await?.len(), 1);
 
         // Without a dashboard sign-in, the overview is not reached.

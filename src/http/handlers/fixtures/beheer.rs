@@ -8,7 +8,13 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use laravel::time::civil::Date;
+
 use super::Variant;
+use crate::http::handlers::admin::storage::{StorageQuery, listed as stored};
+use crate::http::handlers::admin::verenigingen::{ListQuery, Listed, listed};
+use crate::http::table::TableQuery;
+use crate::models::{AdminDocumentStorage, VerenigingId, VerenigingStatus};
 
 fn admin(variant: &Variant) -> Value {
     let role = if variant.role == "support" {
@@ -19,21 +25,50 @@ fn admin(variant: &Variant) -> Value {
     json!({ "email": "beheer@example.test", "role": role })
 }
 
-/// Shows every vereniging past its signup (`?state=empty` for none).
-pub async fn index(Query(variant): Query<Variant>) -> Page {
-    let verenigingen = if variant.state == "empty" {
-        json!([])
+/// Shows every vereniging past its signup as the real list does: 64 synthetic ones
+/// (`?state=empty` for none).
+pub async fn index(
+    Query(variant): Query<Variant>,
+    Query(table): Query<TableQuery>,
+    Query(query): Query<ListQuery>,
+) -> laravel::Result<Page> {
+    const KINDS: [&str; 8] = [
+        "Studievereniging",
+        "Studentenvereniging",
+        "Dispuut",
+        "Roeivereniging",
+        "Debatvereniging",
+        "Toneelvereniging",
+        "Muziekvereniging",
+        "Sportvereniging",
+    ];
+    let rows = if variant.state == "empty" {
+        Vec::new()
     } else {
-        json!([
-            { "id": 1, "name": "Studentenvereniging Voorbeeld", "status": "active", "users": 14, "journal_entries": 1204, "documents": 388, "leaving": true, "submitted_at": null, "kvk_number": null, "kvk_check": null, "kvk_extract": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": false, "objection_received_on": null, "duplicate_of": null, "duplicate_name": null, "duplicate_on": null },
-            { "id": 2, "name": "Vereniging Voorbeeld", "status": "suspended", "users": 3, "journal_entries": 41, "documents": 9, "leaving": false, "submitted_at": null, "kvk_number": null, "kvk_check": null, "kvk_extract": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": false, "objection_received_on": null, "duplicate_of": null, "duplicate_name": null, "duplicate_on": null },
-        ])
+        (1..=64_i64)
+            .map(|n| Listed {
+                id: VerenigingId::from(n),
+                name: format!(
+                    "{} Voorbeeld {n}",
+                    KINDS[usize::try_from(n).unwrap_or_default() % KINDS.len()]
+                ),
+                status: match n % 11 {
+                    0 => VerenigingStatus::Suspended,
+                    7 => VerenigingStatus::Rejected,
+                    _ => VerenigingStatus::Active,
+                },
+                users: 2 + n % 23,
+                journal_entries: n * 37 % 1500,
+                documents: n * 13 % 400,
+            })
+            .collect()
     };
+    let (rows, state) = listed(rows, &table, query)?;
 
-    inertia::render(
+    Ok(inertia::render(
         "Admin/Verenigingen",
-        props! { base => "/admin", admin => admin(&variant), pendingCount => 2, logoCount => 1, verenigingen => verenigingen },
-    )
+        props! { base => "/admin", admin => admin(&variant), pendingCount => 2, logoCount => 1, rows, table => state },
+    ))
 }
 
 /// Shows the review queue (`?state=empty` for an empty queue).
@@ -126,35 +161,66 @@ pub async fn logos(Query(variant): Query<Variant>) -> Page {
 
 /// Shows the storage per vereniging and boekjaar (`?state=empty` for none): one row far above the
 /// median and one outside every boekjaar.
-pub async fn opslag(Query(variant): Query<Variant>) -> Page {
+pub async fn opslag(
+    Query(variant): Query<Variant>,
+    Query(table): Query<TableQuery>,
+    Query(query): Query<StorageQuery>,
+) -> laravel::Result<Page> {
+    let date = |text: &str| text.parse::<Date>().ok();
+    let row = |id: i64, name: &str, boekjaar: Option<(i64, &str, &str)>, documents: i64, stored_bytes: i64| {
+        AdminDocumentStorage {
+            vereniging_id: VerenigingId::from(id),
+            name: name.to_owned(),
+            boekjaar_id: boekjaar.map(|year| year.0),
+            starts_on: boekjaar.and_then(|year| date(year.1)),
+            ends_on: boekjaar.and_then(|year| date(year.2)),
+            documents,
+            stored_bytes,
+        }
+    };
     let rows = if variant.state == "empty" {
-        json!([])
+        Vec::new()
     } else {
-        json!([
-            { "verenigingId": 1, "name": "Studentenvereniging Voorbeeld", "boekjaarId": 11, "startsOn": "2026-09-01", "endsOn": "2027-08-31", "documents": 4210, "storedBytes": 2_480_000_000_i64, "outlier": true },
-            { "verenigingId": 1, "name": "Studentenvereniging Voorbeeld", "boekjaarId": 10, "startsOn": "2025-09-01", "endsOn": "2026-08-31", "documents": 1004, "storedBytes": 381_200_000, "outlier": false },
-            { "verenigingId": 2, "name": "Vereniging Voorbeeld", "boekjaarId": 20, "startsOn": "2026-01-01", "endsOn": "2026-12-31", "documents": 388, "storedBytes": 142_600_000, "outlier": false },
-            { "verenigingId": 2, "name": "Vereniging Voorbeeld", "boekjaarId": null, "startsOn": null, "endsOn": null, "documents": 3, "storedBytes": 910_000, "outlier": false },
-        ])
+        vec![
+            row(
+                1,
+                "Studentenvereniging Voorbeeld",
+                Some((11, "2026-09-01", "2027-08-31")),
+                4210,
+                2_480_000_000,
+            ),
+            row(
+                1,
+                "Studentenvereniging Voorbeeld",
+                Some((10, "2025-09-01", "2026-08-31")),
+                1004,
+                381_200_000,
+            ),
+            row(
+                2,
+                "Vereniging Voorbeeld",
+                Some((20, "2026-01-01", "2026-12-31")),
+                388,
+                142_600_000,
+            ),
+            row(2, "Vereniging Voorbeeld", None, 3, 910_000),
+        ]
     };
-    let median = if variant.state == "empty" {
-        Value::Null
-    } else {
-        json!(142_600_000)
-    };
+    let (rows, state, median) = stored(rows, &table, query)?;
 
-    inertia::render(
+    Ok(inertia::render(
         "Admin/Opslag",
         props! {
-            base => "/_fixtures/beheer",
+            base => "/admin",
             admin => admin(&variant),
             pendingCount => 2,
             logoCount => 1,
             median => median,
-            outlierTimes => 5,
-            rows => rows,
+            outlierTimes => AdminDocumentStorage::OUTLIER_TIMES_MEDIAN,
+            rows,
+            table => state,
         },
-    )
+    ))
 }
 
 /// Serves a synthetic logo: a grey disc, encoded as an upload is.

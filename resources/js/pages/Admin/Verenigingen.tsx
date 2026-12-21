@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { Building2Icon, CheckIcon } from 'lucide-react';
 
 import { AdminNotice } from '@/components/admin-notice';
 import type { AdminPerson } from '@/components/admin-sidebar';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { type FacetFilter, narrowed, type TableState } from '@/components/data-table/state';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
@@ -45,19 +47,63 @@ export interface AdminVereniging {
     duplicate_on: keyof Messages['admin']['duplicateOn'] | null;
 }
 
+/** What the list shows of a vereniging. */
+type Listed = Pick<AdminVereniging, 'id' | 'name' | 'status' | 'users' | 'journal_entries' | 'documents'>;
+
 interface Props {
     base: string;
     admin: AdminPerson;
     pendingCount: number;
     logoCount: number;
-    verenigingen: AdminVereniging[];
+    rows: Listed[];
+    table: TableState;
 }
 
-/** Every vereniging past its signup, with its metadata only. */
-export default function Verenigingen({ base, admin, pendingCount, logoCount, verenigingen }: Props) {
+/** Every vereniging past its signup as a data table, with its metadata only (#1300). */
+export default function Verenigingen({ base, admin, pendingCount, logoCount, rows, table }: Props) {
     const t = useMessages();
     const a = t.admin;
-    const sent = usePage().flash.noticeSent === true;
+    const { url, flash } = usePage();
+    const sent = flash.noticeSent === true;
+    const filters: FacetFilter[] = [
+        {
+            name: 'status',
+            title: a.status,
+            options: (['active', 'suspended', 'rejected'] as const).map((value) => ({
+                value,
+                label: a.statuses[value],
+            })),
+        },
+    ];
+    const count = (title: string, id: string, key: 'users' | 'journal_entries' | 'documents', shown: string) =>
+        ({
+            id,
+            accessorKey: key,
+            header: ({ column }) => <DataTableColumnHeader column={column} title={title} className="justify-end" />,
+            cell: ({ row }) => row.original[key],
+            meta: { className: `hidden text-right tabular-nums ${shown}:table-cell` },
+        }) satisfies DataTableColumn<Listed>;
+    const columns: DataTableColumn<Listed>[] = [
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.name} />,
+            cell: ({ row }) => row.original.name,
+        },
+        {
+            id: 'status',
+            header: a.status,
+            enableSorting: false,
+            cell: ({ row }) => (
+                <Badge variant={row.original.status === 'suspended' ? 'destructive' : 'outline'}>
+                    {a.statuses[row.original.status]}
+                </Badge>
+            ),
+        },
+        count(a.users, 'gebruikers', 'users', 'sm'),
+        count(a.entries, 'boekingen', 'journal_entries', 'md'),
+        count(a.documents, 'documenten', 'documents', 'md'),
+    ];
 
     return (
         <AdminLayout
@@ -75,7 +121,7 @@ export default function Verenigingen({ base, admin, pendingCount, logoCount, ver
                     <AlertDescription>{a.noticeSent}</AlertDescription>
                 </Alert>
             )}
-            {verenigingen.length === 0 ? (
+            {table.page.total === 0 && !narrowed(table, filters) ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
@@ -85,54 +131,18 @@ export default function Verenigingen({ base, admin, pendingCount, logoCount, ver
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{a.verenigingenCaption}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col">{t.common.name}</TableHead>
-                                <TableHead scope="col">{a.status}</TableHead>
-                                <TableHead scope="col" className="hidden text-right sm:table-cell">
-                                    {a.users}
-                                </TableHead>
-                                <TableHead scope="col" className="hidden text-right md:table-cell">
-                                    {a.entries}
-                                </TableHead>
-                                <TableHead scope="col" className="hidden text-right md:table-cell">
-                                    {a.documents}
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {verenigingen.map((vereniging) => (
-                                <TableRow key={vereniging.id}>
-                                    <TableHead scope="row" className="font-normal whitespace-normal">
-                                        <Link
-                                            href={`${base}/verenigingen/${vereniging.id}`}
-                                            className="font-medium underline-offset-4 hover:underline"
-                                        >
-                                            {vereniging.name}
-                                        </Link>
-                                    </TableHead>
-                                    <TableCell>
-                                        <Badge variant={vereniging.status === 'suspended' ? 'destructive' : 'outline'}>
-                                            {a.statuses[vereniging.status]}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="hidden text-right tabular-nums sm:table-cell">
-                                        {vereniging.users}
-                                    </TableCell>
-                                    <TableCell className="hidden text-right tabular-nums md:table-cell">
-                                        {vereniging.journal_entries}
-                                    </TableCell>
-                                    <TableCell className="hidden text-right tabular-nums md:table-cell">
-                                        {vereniging.documents}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                <DataTable
+                    href={url.split('?')[0]}
+                    state={table}
+                    data={rows}
+                    columns={columns}
+                    defaultSort={{ sort: 'naam', dir: 'asc' }}
+                    filters={filters}
+                    search={{ placeholder: a.searchName, label: a.searchName }}
+                    caption={a.verenigingenCaption}
+                    count={a.verenigingenCount}
+                    rowHref={(row) => `${base}/verenigingen/${row.id}`}
+                />
             )}
         </AdminLayout>
     );

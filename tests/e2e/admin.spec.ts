@@ -60,6 +60,22 @@ test('the bestuur writes a notice to every vereniging from the list', async ({ p
     await expectNoAxeViolations(page);
 });
 
+test('the team searches the verenigingen, filters them by status and pages through them', async ({ page }) => {
+    await page.goto('/_fixtures/beheer');
+    await expect(page.getByText('64 verenigingen')).toBeVisible();
+    await expect(page.getByRole('row').nth(1)).toContainText('Debatvereniging Voorbeeld 4');
+    await expect(page.getByRole('row').nth(2)).toContainText('Debatvereniging Voorbeeld 12');
+    await page.getByRole('button', { name: /^Status/ }).click();
+    await page.getByRole('option', { name: /Geschorst/ }).click();
+    await expect(page).toHaveURL(/status%5B%5D=suspended/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('5 verenigingen')).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Zoek op naam' }).fill('Roei');
+    await expect(page).toHaveURL(/zoek=Roei/);
+    await expect(page.getByRole('row')).toHaveCount(2);
+    await expectNoAxeViolations(page);
+});
+
 test('support reads the metadata and gets no decisions of the bestuur', async ({ page }) => {
     await page.goto('/_fixtures/beheer/vereniging?role=support');
     await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();
@@ -306,9 +322,11 @@ test('the team sorts the storage per vereniging and boekjaar and sees the mark f
     await expect(rows.nth(1)).toContainText('Meer dan 5× de mediaan');
     await expect(rows.nth(1)).toContainText('2.480 MB');
     await expect(page.getByRole('cell', { name: 'Buiten een boekjaar' })).toBeVisible();
-    const size = page.getByRole('columnheader', { name: 'Sorteren op Grootte' });
+    const size = page.getByRole('columnheader', { name: 'Sorteren op grootte' });
     await expect(size).toHaveAttribute('aria-sort', 'descending');
-    await page.getByRole('button', { name: 'Sorteren op Grootte' }).click();
+    await page.getByRole('button', { name: 'Sorteren op grootte' }).click();
+    await page.getByRole('menuitem', { name: 'Oplopend' }).click();
+    await expect(page).toHaveURL(/\?dir=asc$/);
     await expect(size).toHaveAttribute('aria-sort', 'ascending');
     await expect(rows.nth(1)).toContainText('0,9 MB');
     await expectNoAxeViolations(page);
