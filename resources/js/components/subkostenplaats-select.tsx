@@ -19,6 +19,8 @@ interface Props {
     onNew?: () => void;
     /** Hears the chosen subkostenplaats, or an empty string when it is cleared. */
     onValue?: (value: string) => void;
+    /** The message of a refused value, shown under the field. */
+    error?: string;
 }
 
 /**

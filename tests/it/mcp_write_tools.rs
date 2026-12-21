@@ -9,8 +9,9 @@ use std::collections::HashMap;
 
 use app::mcp::Scopes;
 use app::models::{
-    AuditAction, AuditRecord, BankLine, Begroting, Boekjaar, Concept, Declaratie, DeclaratieStatus, Document,
-    JournalEntry, JournalEntryId, Kostenplaats, McpGrant, Relatie, RelatieId, Subkostenplaats, User, VerenigingId,
+    AuditAction, AuditRecord, BankLine, Begroting, Boekjaar, BtwPlicht, BtwStatus, Concept, Declaratie,
+    DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, McpGrant, Relatie, RelatieId,
+    Subkostenplaats, User, Vereniging, VerenigingId,
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -18,6 +19,7 @@ use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::civil::date;
 use opencash_money::Amount;
 use serde_json::{Value, json};
 
@@ -81,7 +83,7 @@ async fn writes(a: VerenigingId, entry: &Value) -> laravel::Result<Vec<(&'static
         ("decide_duplicate", json!({ "line": 1, "decision": "kept" })),
         (
             "approve_declaratie",
-            json!({ "declaratie": 1, "approval": { "account": account(a, "4010").await?, "kind": "aankoop" } }),
+            json!({ "declaratie": 1, "approval": { "account": account(a, "4010").await?, "kind": "aankoop", "kostenplaats": super::declaraties::algemeen(a).await? } }),
         ),
         (
             "reject_declaratie",
@@ -437,10 +439,33 @@ async fn the_penningmeester_decides_declaraties_but_never_their_own(app: Applica
     let a = cast.id;
     let cost = account(a, "4010").await?;
     let (token, _) = connect(a, &cast.pen, scopes(ALL)).await?;
-    let approval = json!({ "account": cost, "kind": "aankoop" });
+    let (bar, gala) = a
+        .scope(async || {
+            BtwStatus::set(&cast.pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            Vereniging::set_subkostenplaatsen(&cast.pen, true).await?;
+            let bar = Kostenplaats::seed(a, 230, "Bar").await?.id;
+            let gala = Subkostenplaats::add(&cast.pen, bar, "Gala").await?.id;
+            Ok((bar, gala))
+        })
+        .await?;
+    let approval = json!({ "account": cost, "kind": "aankoop", "kostenplaats": bar, "subkostenplaats": gala,
+                           "btw": "geen" });
 
     submit(&app, a, &cast.lid, 3_495, 7).await.assert_redirect();
     let approved = last(a).await?.id;
+    // NOTE: owner, 2026-12-20 (#1287): nothing stands in for a kostenplaats, subkostenplaats or btw
+    // the penningmeester did not choose.
+    for (field, key) in [
+        ("kostenplaats", "zonder-kp"),
+        ("subkostenplaats", "zonder-sub"),
+        ("btw", "zonder-btw"),
+    ] {
+        let mut unchosen = approval.clone();
+        unchosen.as_object_mut().expect("an object").remove(field);
+        let arguments = json!({ "declaratie": approved, "approval": unchosen });
+        let invalid = error(&write(&app, &token, "approve_declaratie", key, &arguments).await);
+        assert!(invalid.contains(field), "{field}: {invalid}");
+    }
     let decided = content(
         &write(
             &app,

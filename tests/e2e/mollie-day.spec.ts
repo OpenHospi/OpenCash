@@ -10,8 +10,12 @@ import { screenshot } from './session';
 async function openDay(page: Page, day: RegExp) {
     await page.getByRole('button', { name: day }).click();
     const book = page.getByRole('button', { name: /Mollie .* boeken/ });
-    // A click on the button while the panel still slides open, clipped, sometimes opens no dialog.
-    await expect(book).toBeInViewport({ ratio: 1 });
+    // A click on the button while the panel still slides open, clipped, sometimes opens no dialog;
+    // the day sits below the bank lines, so the button is scrolled into view until it shows whole.
+    await expect(async () => {
+        await book.scrollIntoViewIfNeeded();
+        await expect(book).toBeInViewport({ ratio: 1, timeout: 500 });
+    }).toPass();
     await book.click();
 }
 
@@ -98,8 +102,7 @@ test('the aspirant-penningmeester reads Mollie invoices and handles nothing', as
 
 test('a bank line paying a Mollie invoice is proposed without btw and btw asks why', async ({ page }, testInfo) => {
     await page.goto('/_fixtures/te-verwerken/mollie');
-    await page.getByRole('button', { name: /Mollie B\.V\./ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: 'Boeken: Mollie B.V.' }).click();
     const book = page.getByRole('dialog');
     const warning = book.getByText('De btw van Mollie-factuur 2026.10001 is al afgetrokken op de factuurdatum.');
     await expect(warning).toHaveCount(0);
