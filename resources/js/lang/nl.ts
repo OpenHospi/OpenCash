@@ -137,7 +137,7 @@ const nl = {
                 },
                 rapporten: {
                     title: 'Rapporten',
-                    body: 'Grootboek, saldibalans, balans, staat van baten en lasten, kostenplaatsen, openstaande posten en reserves per boekjaar, en het btw-overzicht per tijdvak.',
+                    body: 'Grootboek, saldibalans, balans, staat van baten en lasten, kostenplaatsen, openstaande posten en reserves per boekjaar, het ALV-overzicht, en het btw-overzicht per tijdvak.',
                     points: [
                         'Begroting naast realisatie, met Over budget',
                         'Het ALV-overzicht als één PDF om te tekenen',

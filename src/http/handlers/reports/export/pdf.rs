@@ -331,9 +331,23 @@ impl Layout {
     }
 }
 
-/// Decodes a WebP image to the pixels a PDF holds, its transparency kept.
+/// Decodes a stored logo, a WebP of `LOGO_PIXELS` square, to the pixels a PDF holds, its
+/// transparency kept; any other image is refused.
+// NOTE: ASVS 5.0 15.2.2: the decoder may take no more than one logo's pixels.
 pub(super) fn raw_image(webp: &[u8]) -> laravel::Result<RawImage> {
-    let image = image::load_from_memory_with_format(webp, image::ImageFormat::WebP)?.to_rgba8();
+    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(webp), image::ImageFormat::WebP);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(LOGO_PIXELS);
+    limits.max_image_height = Some(LOGO_PIXELS);
+    limits.max_alloc = Some(u64::from(LOGO_PIXELS) * u64::from(LOGO_PIXELS) * 4 * 2);
+    reader.limits(limits);
+    let image = reader.decode()?.to_rgba8();
+    if image.dimensions() != (LOGO_PIXELS, LOGO_PIXELS) {
+        return Err(laravel::Error::from(image::ImageError::Limits(
+            image::error::LimitError::from_kind(image::error::LimitErrorKind::DimensionError),
+        )));
+    }
+
     Ok(RawImage {
         width: usize::try_from(image.width())?,
         height: usize::try_from(image.height())?,

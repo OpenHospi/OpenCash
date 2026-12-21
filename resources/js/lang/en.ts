@@ -134,7 +134,7 @@ const en: Messages = {
                 },
                 rapporten: {
                     title: 'Reports',
-                    body: 'General ledger, trial balance, balance sheet, income and expenditure, cost centres, open items and reserves per financial year, and the btw overview per return period.',
+                    body: 'General ledger, trial balance, balance sheet, income and expenditure, cost centres, open items and reserves per financial year, the general meeting overview, and the btw overview per return period.',
                     points: [
                         'Budget against actual, with Over budget',
                         'The general meeting overview as one PDF to sign',

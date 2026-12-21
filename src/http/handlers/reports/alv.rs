@@ -203,7 +203,9 @@ async fn voorblad(
     Ok(Note {
         title: strings.text("alvOverzicht")?,
         text: lines.join("\n"),
-        logo: VerenigingLogo::newest(vereniging).await?.map(|logo| logo.image),
+        logo: VerenigingLogo::newest_not_rejected(vereniging)
+            .await?
+            .map(|logo| logo.image),
     })
 }
 

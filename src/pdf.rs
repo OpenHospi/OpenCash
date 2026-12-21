@@ -84,25 +84,32 @@ impl Type {
 
     /// Returns the width of `text` in `face` at `size` points.
     pub fn measure(&self, face: Face, text: &str, size: f32) -> f32 {
+        text.chars().map(|c| self.advance(face, c, size)).sum()
+    }
+
+    /// Returns the width of `c` in `face` at `size` points.
+    fn advance(&self, face: Face, c: char, size: f32) -> f32 {
         let font = &self.fonts[face as usize];
-        let units: u32 = text
-            .chars()
-            .map(|c| {
-                let glyph = font.codepoint_to_glyph.get(&u32::from(c)).copied().unwrap_or(0);
-                u32::from(font.glyph_widths.get(&glyph).copied().unwrap_or(0))
-            })
-            .sum();
-        units as f32 / f32::from(font.units_per_em) * size
+        let glyph = font.codepoint_to_glyph.get(&u32::from(c)).copied().unwrap_or(0);
+        f32::from(font.glyph_widths.get(&glyph).copied().unwrap_or(0)) / f32::from(font.units_per_em) * size
     }
 
     /// Returns `text` as one line, cut with an ellipsis where it is wider than `width`.
+    // NOTE: ASVS 5.0 15.2.2: one pass over the text, so a long cell costs time in its length.
     pub fn line(&self, face: Face, text: &str, size: f32, width: f32) -> Text {
+        let room = width - self.advance(face, '…', size);
+        let mut used = 0.0;
+        let mut fits = 0;
         let mut shown = text.to_owned();
-        if self.measure(face, &shown, size) > width {
-            while !shown.is_empty() && self.measure(face, &format!("{shown}…"), size) > width {
-                shown.pop();
+        for (index, c) in text.char_indices() {
+            used += self.advance(face, c, size);
+            if used <= room {
+                fits = index + c.len_utf8();
             }
-            shown.push('…');
+            if used > width {
+                shown = format!("{}…", &text[..fits]);
+                break;
+            }
         }
         Text {
             lines: vec![vec![Word {
@@ -316,3 +323,6 @@ pub fn stroke(points: &[(f32, f32)], color: [u8; 3], thickness: f32, cap: LineCa
         },
     ]
 }
+
+#[cfg(test)]
+mod tests;
