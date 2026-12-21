@@ -3,12 +3,16 @@
 
 //! The consent page where a user lets an MCP client act for them.
 
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::oauth_authorizations;
 
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
-    route.get("/oauth/authorize", oauth_authorizations::show);
+    // NOTE: ASVS 5.0 2.4.1: each page fetches the client's metadata document when it is not cached.
+    route
+        .get("/oauth/authorize", oauth_authorizations::show)
+        .middleware(Throttle::per_minute(20).bucket("oauth-authorize"));
     route.post("/oauth/authorize", oauth_authorizations::store);
 }

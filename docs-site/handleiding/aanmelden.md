@@ -8,7 +8,7 @@ Een bestuurslid meldt de vereniging aan op [app.opencash.nl/aanmelden](https://a
 ## Je vereniging aanmelden
 
 1. **Vind je vereniging:** vul het **KvK-nummer** in en kies **Zoeken**. Staat je vereniging niet bij de KvK ingeschreven, kies dan **Verder zonder KvK-nummer**.
-2. **Over jullie vereniging:** controleer de naam en vul de soort vereniging, de plaats, het **Begin van het boekjaar** (kijk in de statuten) en **Btw-plichtig** in. Het **Algemeen e-mailadres van de vereniging** is een adres van de vereniging zelf, zoals bestuur@ of info@, niet van één persoon. Het krijgt de belangrijke meldingen, ook na een bestuurswissel. Bij **Vanaf welk bedrag activeren jullie?** vul je de activeringsgrens in, of je laat het leeg en stelt hem later in bij Vaste activa.
+2. **Over jullie vereniging:** controleer de naam en vul de soort vereniging, de plaats, het **Begin van het boekjaar** (kijk in de statuten) en **Btw-plichtig** in. Meld je aan zonder KvK-nummer, vul dan ook een **Korte omschrijving** en een **Openbare link** in, zoals de website van je vereniging. Het **Algemeen e-mailadres van de vereniging** is een adres van de vereniging zelf, zoals bestuur@ of info@, niet van één persoon. Het krijgt de belangrijke meldingen, ook na een bestuurswissel. Bij **Vanaf welk bedrag activeren jullie?** vul je de activeringsgrens in, of je laat het leeg en stelt hem later in bij Vaste activa.
 3. **Jouw account:** vul je naam, e-mailadres en rol in het bestuur in. Verklaar dat je de vereniging mag vertegenwoordigen en accepteer de verwerkersovereenkomst en de gebruiksvoorwaarden.
 4. **Code invullen:** vul de code van 6 cijfers uit de e-mail in.
 5. **Passkey:** maak je passkey aan. Je bent nu de eerste penningmeester.

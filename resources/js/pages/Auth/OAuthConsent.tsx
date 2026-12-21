@@ -11,8 +11,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { useMessages } from '@/lang';
+import { useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { getPasskey, type PasskeyAnswer, passkeysSupported, type RequestOptions } from '@/passkey';
 
 type Scope = keyof Messages['oauthConsent']['scopes'];
 type Problem = keyof Messages['oauthConsent']['problems'];
@@ -26,6 +27,10 @@ type Props =
           redirectHost: string;
           localOnly: boolean;
           scopes: Scope[];
+          /** The challenge to sign in afresh with a passkey before allowing; null within 10 minutes of signing in. */
+          confirm: RequestOptions | null;
+          /** Whether the user, without a passkey, signs in again at the vereniging's issuer first. */
+          signInAgain: boolean;
       };
 
 /**
@@ -61,24 +66,61 @@ function Refused({ problem, vereniging }: { problem: Problem; vereniging: string
     );
 }
 
-/** The client, its hosts, the scopes in words and the lifetime, with Toestaan and Weigeren. */
-function Consent({ vereniging, client, redirectHost, localOnly, scopes }: Extract<Props, { problem: null }>) {
+/**
+ * The client's host first, since its name is only what it calls itself, then where it sends the
+ * answer, the scopes in words and the lifetime, with Toestaan and Weigeren. A session signed in
+ * more than 10 minutes ago signs in afresh first (ASVS 5.0 7.5.3).
+ */
+function Consent({
+    vereniging,
+    client,
+    redirectHost,
+    localOnly,
+    scopes,
+    confirm,
+    signInAgain,
+}: Extract<Props, { problem: null }>) {
     const t = useMessages();
     const o = t.oauthConsent;
-    const { url } = usePage();
+    const page = usePage<{ errors: Record<string, string> }>();
+    const { errors } = page.props;
     const [processing, setProcessing] = useState(false);
-    const answer = (approve: boolean) =>
-        router.post(url, { approve }, { onStart: () => setProcessing(true), onFinish: () => setProcessing(false) });
+    const [cancelled, setCancelled] = useState(false);
+    const alert = cancelled ? o.cancelled : errors.credential ? validationMessage(t, errors.credential) : null;
+
+    const answer = (approve: boolean, confirmation?: PasskeyAnswer) =>
+        router.post(page.url, confirmation === undefined ? { approve } : { approve, confirmation }, {
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
+        });
+
+    async function approve() {
+        setCancelled(false);
+        if (confirm === null) {
+            answer(true);
+            return;
+        }
+        setProcessing(true);
+        try {
+            answer(true, await getPasskey(confirm));
+        } catch {
+            setCancelled(true);
+            setProcessing(false);
+        }
+    }
 
     return (
         <>
             <CardHeader>
-                <h1 className="text-xl font-semibold break-words">{o.asks(client.name, vereniging)}</h1>
+                <h1 className="flex flex-col gap-1">
+                    <span className="text-2xl font-semibold break-all">{client.host}</span>
+                    <span className="text-base font-normal break-words text-muted-foreground">
+                        {o.asks(client.name, vereniging)}
+                    </span>
+                </h1>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 text-sm">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-                    <dt className="text-muted-foreground">{o.from}</dt>
-                    <dd className="font-medium break-all">{client.host}</dd>
                     <dt className="text-muted-foreground">{o.returnsTo}</dt>
                     <dd className="font-medium break-all">{redirectHost}</dd>
                 </dl>
@@ -102,15 +144,34 @@ function Consent({ vereniging, client, redirectHost, localOnly, scopes }: Extrac
                     </ul>
                 </section>
                 <p className="text-muted-foreground">{o.lifetime}</p>
+                <div role="alert" aria-live="assertive" className="empty:hidden">
+                    {alert && (
+                        <Alert variant={errors.credential ? 'destructive' : 'default'}>
+                            <AlertDescription>{alert}</AlertDescription>
+                        </Alert>
+                    )}
+                </div>
             </CardContent>
-            <CardFooter className="justify-end gap-2">
+            <CardFooter className="flex-wrap justify-end gap-2">
                 <Button variant="outline" disabled={processing} onClick={() => answer(false)}>
                     {o.deny}
                 </Button>
-                <Button disabled={processing} onClick={() => answer(true)}>
-                    {processing && <Spinner data-icon="inline-start" />}
-                    {o.approve}
-                </Button>
+                {signInAgain ? (
+                    <Button
+                        disabled={processing}
+                        onClick={() => router.post('/account/passkeys/issuer', { back: 'toestemming' })}
+                    >
+                        {o.signInAgain}
+                    </Button>
+                ) : (
+                    <Button
+                        disabled={processing || (confirm !== null && !passkeysSupported())}
+                        onClick={() => void approve()}
+                    >
+                        {processing && <Spinner data-icon="inline-start" />}
+                        {confirm === null ? o.approve : o.approveWithPasskey}
+                    </Button>
+                )}
             </CardFooter>
         </>
     );

@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::http::handlers::issuer_reauthentications::{self, Back};
 use crate::http::handlers::{
-    account_passkeys, account_sessions, home, profiles, second_factor, sign_in, sign_in_settings, sign_in_verenigingen,
+    account_passkeys, account_sessions, home, oauth_authorizations, profiles, second_factor, sign_in, sign_in_settings,
+    sign_in_verenigingen,
 };
 use crate::http::middleware::SignedIn;
 use crate::models::{
@@ -397,6 +398,7 @@ async fn confirm(
     Ok(match back {
         Some(Back::Profiel) => redirect!(profiles::index),
         Some(Back::Sessies) => redirect!(account_sessions::index),
+        Some(Back::Toestemming) => oauth_authorizations::back_to_consent(session),
         None => redirect!(account_passkeys::index),
     })
 }

@@ -104,11 +104,13 @@ pub async fn overnemen() -> laravel::Result<Page> {
 }
 
 /// Picks the consent page of an MCP client (`?client=lokaal` for one with loopback redirects
-/// only, `?probleem=off` and the other problems for a page that offers nothing).
+/// only, `?probleem=off` and the other problems for a page that offers nothing, `?stap=passkey` or
+/// `?stap=issuer` for the fresh sign-in of a session signed in long ago).
 #[laravel::query]
 pub struct ConsentQuery {
     client: Option<String>,
     probleem: Option<String>,
+    stap: Option<String>,
 }
 
 /// Shows the consent page where a user lets an MCP client act for them (docs/ARCHITECTURE.md 4.15).
@@ -133,6 +135,10 @@ pub async fn koppelen(Query(query): Query<ConsentQuery>) -> laravel::Result<Page
             redirectHost => if local { "127.0.0.1" } else { "client.example.org" },
             localOnly => local,
             scopes => ["declaraties", "boekhouding:lezen", "boekhouding:schrijven"],
+            confirm => (query.stap.as_deref() == Some("passkey")).then(|| json!({
+                "publicKey": { "challenge": "c3ludGhldGlj", "rpId": "localhost", "allowCredentials": [], "userVerification": "required" },
+            })),
+            signInAgain => query.stap.as_deref() == Some("issuer"),
         },
     ))
 }
