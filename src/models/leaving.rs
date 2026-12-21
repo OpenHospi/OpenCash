@@ -40,9 +40,6 @@ pub enum LeaveError {
     #[error("the end date has passed, so it no longer moves")]
     #[status(422)]
     Passed,
-    #[error("the vereniging left OpenCash and reads only")]
-    #[status(403)]
-    ReadOnly,
 }
 
 /// Who may set and withdraw the end date: the penningmeester and the bestuur.

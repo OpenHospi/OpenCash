@@ -20,7 +20,9 @@ use crate::encryption;
 use crate::mail::McpSwitchNotice;
 use crate::mcp::client::{McpClient, host_of, index};
 use crate::mcp::{ACCESS_LIFETIME, CODE_LIFETIME, GRANT_LIFETIME, REFRESH_IDLE, Scopes};
-use crate::models::{AuditAction, AuditRecord, IntegrationPolicy, RoleKind, User, UserId, Vereniging, VerenigingId};
+use crate::models::{
+    AuditAction, AuditRecord, IntegrationPolicy, RoleKind, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
+};
 
 super::id! {
     /// Identifies a grant.
@@ -245,7 +247,7 @@ impl McpGrant {
                 if request.resource.is_some_and(|resource| resource != grant.resource) {
                     return Ok(Err(OAuthError::InvalidTarget));
                 }
-                if !switched_on(vereniging).await? {
+                if !issues_tokens(vereniging).await? {
                     return Ok(Err(OAuthError::InvalidGrant));
                 }
                 update!(grant {
@@ -309,7 +311,7 @@ impl McpGrant {
                 if token.revoked_at.is_some()
                     || grant.revoked_at.is_some()
                     || token.expires_at <= now
-                    || !switched_on(vereniging).await?
+                    || !issues_tokens(vereniging).await?
                 {
                     return Ok(Err(OAuthError::InvalidGrant));
                 }
@@ -629,6 +631,14 @@ impl McpGrantPolicy {
 /// Returns the database's error.
 pub async fn switched_on(vereniging: VerenigingId) -> laravel::Result<bool> {
     Ok(Vereniging::find_or_fail(vereniging).await?.mcp_enabled)
+}
+
+/// Tells whether the vereniging gives out tokens: its MCP-koppeling is on and the stichting has not
+/// suspended it. A token given earlier still reads until it expires, as the app still shows pages.
+// NOTE: verwerkersovereenkomst art. 15 lid 8: a suspended vereniging reads only.
+async fn issues_tokens(vereniging: VerenigingId) -> laravel::Result<bool> {
+    let vereniging = Vereniging::find_or_fail(vereniging).await?;
+    Ok(vereniging.mcp_enabled && vereniging.status != VerenigingStatus::Suspended)
 }
 
 /// Finds the vereniging of a token by its hash, which no session names.
