@@ -58,11 +58,13 @@ struct Asked {
 }
 
 /// A re-authentication the issuer proved, kept in the session until a change uses it; `at` is the
-/// token's `auth_time`.
+/// token's `auth_time`, and `mcp` tells that an MCP consent asked it.
 #[derive(Serialize, Deserialize)]
 struct Reauthenticated {
     user: UserId,
     at: Timestamp,
+    #[serde(default)]
+    mcp: bool,
 }
 
 /// Sends the browser to the vereniging's issuer, or returns `None` when it has none that a sign-in
@@ -196,6 +198,28 @@ pub(crate) fn reauthenticated(session: &Session, user: UserId, within: SignedDur
 /// Tells whether the session holds a re-authentication of `user` that a change may still use.
 pub(crate) fn holds_reauthentication(session: &Session, user: UserId, within: SignedDuration) -> bool {
     Reauthenticated::holds(session.get(REAUTHENTICATED), user, within)
+}
+
+/// Tells whether the session holds a re-authentication of `user` that an MCP consent asked within
+/// [`FRESH`], which only an MCP consent uses.
+pub(crate) fn holds_mcp_reauthentication(session: &Session, user: UserId) -> bool {
+    Reauthenticated::holds(
+        session
+            .get::<Reauthenticated>(REAUTHENTICATED)
+            .filter(|proof| proof.mcp),
+        user,
+        FRESH,
+    )
+}
+
+/// Tells whether the session holds a re-authentication of `user` that an MCP consent asked within
+/// [`FRESH`], and uses it up.
+pub(crate) fn mcp_reauthenticated(session: &Session, user: UserId) -> bool {
+    let held = holds_mcp_reauthentication(session, user);
+    if held {
+        session.forget(REAUTHENTICATED);
+    }
+    held
 }
 
 impl Reauthenticated {
@@ -362,7 +386,7 @@ async fn confirm(
                             .auth_time
                             .and_then(|second| Timestamp::from_second(second).ok())
                             .ok_or(OidcError::Invalid("auth_time"))?;
-                        session.put(REAUTHENTICATED, Reauthenticated { user: user.id, at });
+                        session.put(REAUTHENTICATED, Reauthenticated { user: user.id, at, mcp });
                     } else {
                         return Err(OidcError::Invalid("sub").into());
                     }

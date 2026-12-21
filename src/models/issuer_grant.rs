@@ -69,6 +69,20 @@ impl IssuerGrant {
         Ok(())
     }
 
+    /// Whether the issuer confirmed `user` of `vereniging` through a kept refresh token within one
+    /// session time before `now`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn confirms(vereniging: VerenigingId, user: UserId, now: Timestamp) -> laravel::Result<bool> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::user_id.eq(user))
+            .filter(Self::checked_at.gt(now - SESSION_LIFETIME))
+            .exists()
+            .await
+    }
+
     /// Asks the issuer about every grant whose last check is older than [`CHECK_EVERY`], in every
     /// vereniging, and ends the sessions of a user the issuer no longer admits. A grant that fails
     /// is logged by its id and the others are still checked.

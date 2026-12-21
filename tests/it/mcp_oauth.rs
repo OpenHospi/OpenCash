@@ -9,14 +9,19 @@ use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use app::config::services::OpenBao;
+use app::encryption;
 use app::http::middleware::SignedIn;
 use app::mcp::{Scopes, resource};
-use app::models::{AuditAction, AuditRecord, McpGrant, McpToken, ONE_FACTOR, TokenKind, User, VerenigingId};
+use app::models::{
+    AuditAction, AuditRecord, GOOGLE, Issuer, IssuerGrant, IssuerKind, McpGrant, McpToken, ONE_FACTOR, TokenKind, User,
+    VerenigingId,
+};
 use aws_lc_rs::digest::{SHA256, digest};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::db;
 use laravel::http::client::{self, HttpFake};
+use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::SignedDuration;
@@ -1115,6 +1120,91 @@ async fn an_issuer_user_signed_in_long_ago_allows_after_signing_in_again_there(
     approved.assert_status(409);
     assert!(param(&location(&approved), "code").is_some());
     assert_eq!(grants(a).await?.len(), 1);
+
+    Ok(())
+}
+
+/// Makes the vereniging's issuer Google, with `member` signing in there as `sub`, and forgets the
+/// refresh token the member's sign-in kept, as Google gives none to an ordinary sign-in.
+async fn google_without_refresh_tokens(id: VerenigingId, member: &str, sub: &str) -> laravel::Result<()> {
+    id.scope(async || {
+        let mut issuer = Issuer::of(id).await?.expect("the issuer");
+        update!(issuer {
+            kind: IssuerKind::Generic,
+            issuer: GOOGLE.to_owned(),
+        })
+        .await?;
+        let index = encryption::blind_index(id, "users.issuer_subject", format!("{GOOGLE}\n{sub}").as_bytes()).await?;
+        update!(User::query().filter(User::email_index.eq(encryption::blind_index(id, "users.email", member.as_bytes()).await?)) {
+            issuer_subject_index: Some(index),
+        })
+        .await?;
+        IssuerGrant::query().delete().await.map(drop)
+    })
+    .await
+}
+
+// NOTE: ASVS 5.0 7.4.2 (ARCHITECTURE 4.15): only the sign-in again an MCP consent asks gets a refresh
+// token from Google, so a Google user without one signs in again however recent the sign-in, and the
+// issuer's check then keeps the grant past the session time.
+#[laravel::test(app = crate::my_account::sessions_in_the_database)]
+async fn a_google_user_without_a_refresh_token_signs_in_again_however_recent(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery()).with(
+        "client.example.test/*",
+        document(CLIENT, "Synthetische client", &[REDIRECT]),
+    );
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    switch_on(a).await?;
+    let here = join(&app, &idp, a, "1234", "lid@example.test").await;
+    google_without_refresh_tokens(a, "lid@example.test", "1234").await?;
+
+    let consent = authorize(&request());
+    let page = app.get(&consent).with_cookies_from(&here).await;
+    page.assert_ok().assert_inertia().equals("signInAgain", true);
+    let approve = async |from: &TestResponse| {
+        app.post(&consent)
+            .with_cookies_from(from)
+            .header("x-inertia", "true")
+            .json(json!({ "approve": true }))
+            .await
+    };
+    approve(&page).await.assert_invalid(&["credential"]);
+
+    // A sign-in again for another change asked Google for no refresh token, so it does not count.
+    let again = async |back: &str| {
+        let start = app
+            .post("/account/passkeys/issuer")
+            .with_cookies_from(&page)
+            .json(json!({ "back": back }))
+            .await;
+        let asked = authorization(&start);
+        let mut signed = claims("1234", &asked["nonce"]);
+        signed["iss"] = json!(GOOGLE);
+        idp.answer(idp.sign(&signed), info("1234", "lid@example.test"));
+        let back = callback(&app, &start, &format!("code=c9&state={}", asked["state"])).await;
+        (asked, back)
+    };
+    let (_, profiel) = again("profiel").await;
+    profiel.assert_redirect_to("/account/profiel");
+    let page = app.get(&consent).with_cookies_from(&profiel).await;
+    page.assert_inertia().equals("signInAgain", true);
+    approve(&page).await.assert_invalid(&["credential"]);
+
+    let (asked, back) = again("toestemming").await;
+    assert_eq!(asked["access_type"], "offline");
+    back.assert_redirect_to(consent.as_str());
+    let page = app.get(&consent).with_cookies_from(&back).await;
+    page.assert_inertia().equals("signInAgain", false);
+    let approved = approve(&page).await;
+    approved.assert_status(409);
+    let code = param(&location(&approved), "code").expect("a code");
+    let (_, refresh_token) = tokens_of(redeem(&app, &code).await.assert_ok());
+
+    app.travel((9 * 3600).seconds());
+    IssuerGrant::check_due().await?;
+    refresh(&app, &refresh_token).await.assert_ok();
 
     Ok(())
 }

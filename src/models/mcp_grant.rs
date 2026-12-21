@@ -398,8 +398,7 @@ impl McpGrant {
     // NOTE: ASVS 5.0 7.4.2 (docs/ARCHITECTURE.md 4.15): without a refresh token OpenCash never learns
     // that the issuer disabled the user, so the grant ends with the sign-in it came from.
     async fn vouched_for(&self, now: Timestamp) -> laravel::Result<bool> {
-        let since = now - SESSION_LIFETIME;
-        if self.created_at > since {
+        if self.created_at > now - SESSION_LIFETIME {
             return Ok(true);
         }
         let (vereniging, user) = (self.vereniging_id, self.user_id);
@@ -410,11 +409,7 @@ impl McpGrant {
         if found.issuer_subject_index.is_none() || Passkey::query().filter(Passkey::user_id.eq(user)).exists().await? {
             return Ok(true);
         }
-        IssuerGrant::query()
-            .filter(IssuerGrant::vereniging_id.eq(vereniging) & IssuerGrant::user_id.eq(user))
-            .filter(IssuerGrant::checked_at.gt(since))
-            .exists()
-            .await
+        IssuerGrant::confirms(vereniging, user, now).await
     }
 
     /// Ends the grant and every token issued under it.
