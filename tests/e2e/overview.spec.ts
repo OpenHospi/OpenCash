@@ -121,8 +121,7 @@ test('what is still open shows on the overview and in the handover dialog, each 
     await signInAsPenningmeester(page, testInfo);
 
     const draft = async (amount: string, keep: 'Boeken' | 'Bewaren als concept') => {
-        await page.getByRole('link', { name: 'Boekingen' }).click();
-        await page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first().click();
+        await page.goto('/boekingen/nieuw');
         await page
             .getByRole('combobox', { name: /Categorie/ })
             .first()
@@ -146,6 +145,7 @@ test('what is still open shows on the overview and in the handover dialog, each 
     const concept = page.getByRole('link', { name: '1 concept' });
     await expect(concept).toHaveAttribute('href', '/boekingen/concepten');
     await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'overzicht-open-werk');
 
     await page.goto('/account/passkeys');
     await page.getByRole('button', { name: 'Overdragen' }).click();

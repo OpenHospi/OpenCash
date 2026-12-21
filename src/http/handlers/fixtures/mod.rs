@@ -75,7 +75,6 @@ fn open_work(role: &str, concepten: bool) -> Value {
         open.push(json!({ "href": "/_fixtures/te-verwerken", "kind": "bank", "name": "1100 Bank", "statement": "2026-09-30", "difference": null, "gap": false }));
         open.push(json!({ "href": "/_fixtures/te-verwerken", "kind": "bank", "name": "1110 Spaarrekening", "statement": "2026-06-30", "difference": 1250, "gap": false }));
     }
-    open.push(json!({ "href": "/_fixtures/jaarafsluiting", "kind": "boekjaar", "label": "2025", "due": "2026-06-30" }));
     json!(open)
 }
 
