@@ -12,7 +12,7 @@ Een nieuwe vereniging begint met een rekeningschema voor studie- en studentenver
 - **Aan of uit:** zet een rekening aan als je haar nodig hebt. Uit kan alleen als de rekening in geen open boekjaar een saldo heeft. Een uitgezette rekening blijft in de oude boekingen staan.
 - **Rekening toevoegen:** kies de **RGS-code** en vul het **Nummer** en de **Naam** in. De **Naam in het Engels** is optioneel; leeg neemt de Nederlandse over.
 - **Wijzigen:** hernoem een rekening of geef haar een ander nummer of een andere RGS-code, in het menu **...** van de rij. Bij een batenrekening zet je daar ook **Omzet vrijgesteld van btw** aan; de rij toont dan **Vrijgesteld**.
-- **Zoeken en tonen:** zoek op nummer, naam of RGS-code, en kies **Alle**, **Aan** of **Uit**.
+- **Zoeken, tonen en sorteren:** zoek op nummer, naam of RGS-code, en kies **Alle**, **Aan** of **Uit**. Klik op een kolomkop om te sorteren; op **Nummer** staan de rekeningen per rubriek.
 - **Lengte van de rekeningnummers:** kies in het menu **...** naast **Rekening toevoegen** de optie **Langer maken** om elk nummer een cijfer langer te maken: 4210 wordt 42100. Korter maken kan daarna niet meer.
 
 Een rekening met boekingen verwijdert OpenCash nooit. Wil je twee rekeningen samenvoegen, boek het saldo dan met een memoriaal over en zet de oude rekening uit.

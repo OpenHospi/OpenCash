@@ -1,0 +1,1 @@
+- The short lists sort by a click on a column header: your own declaraties, the kas counts, Vaste activa, the tabs of Betalingen aan personen, Gebruikers en rollen, Kostenplaatsen, the Rekeningschema, Terugkerend, Concepten and Openstaande posten. The Rekeningschema keeps its rubrieken while it is sorted by number.
