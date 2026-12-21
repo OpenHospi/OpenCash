@@ -1,0 +1,1 @@
+- A bestuurslid can now withdraw the notice during the 30 read-only days after the end date, with "Opzegging intrekken" under Instellingen, Export en opzeggen; the vereniging is active again at once. A rejected, suspended or liquidated vereniging cannot.

@@ -25,6 +25,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
     let today = today()?;
     let read_only_until = vereniging.read_only_until(today)?;
+    let can_leave = user.can(LeavePolicy::leave, ()).await?;
 
     Ok(inertia::render(
         "Settings/Export",
@@ -34,7 +35,8 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "leavesOn": vereniging.leaves_on,
                 "readOnlyUntil": read_only_until,
             }),
-            canLeave => user.can(LeavePolicy::leave, ()).await?,
+            canWithdraw => can_leave && vereniging.withdraws_on(today),
+            canLeave => can_leave,
         },
     ))
 }

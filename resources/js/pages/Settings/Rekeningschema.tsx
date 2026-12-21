@@ -167,7 +167,7 @@ function RgsNotice({ move, canEdit }: { move: RgsMove; canEdit: boolean }) {
     const error = (field: string) => errors[field] && validationMessage(t, errors[field]);
 
     return (
-        <Alert>
+        <Alert variant={canEdit ? 'attention' : 'default'}>
             <InfoIcon />
             <AlertTitle>{move.confirmed ? r.confirmed(move.version) : r.title(move.version)}</AlertTitle>
             <AlertDescription className="flex flex-col gap-4">

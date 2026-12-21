@@ -43,12 +43,8 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?
     {
         name: 'declaraties-afwijzen',
         path: '/_fixtures/declaraties/beoordelen?state=afwijzen',
-        // The reason field takes focus after the page draws, and its ring fades in.
-        act: async (page) => {
-            const reason = page.locator('textarea');
-            await expect(reason).toBeFocused();
-            await reason.evaluate((field) => Promise.all(field.getAnimations().map((animation) => animation.finished)));
-        },
+        // The reason field takes focus after the page draws.
+        act: (page) => expect(page.locator('textarea')).toBeFocused(),
     },
     { name: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
     { name: 'relaties', path: '/_fixtures/relaties?openstaand[]=te-ontvangen' },
@@ -82,6 +78,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?
     { name: 'mcp-koppeling', path: '/_fixtures/instellingen/mcp' },
     { name: 'koppeling-toestaan', path: '/_fixtures/koppelen' },
     { name: 'export', path: '/_fixtures/instellingen/export' },
+    { name: 'opzegging-intrekken', path: '/_fixtures/instellingen/export?state=alleen-lezen' },
     { name: 'profiel', path: '/_fixtures/account/profiel' },
     { name: 'passkeys', path: '/_fixtures/account/passkeys', sizes: ['desktop', 'phone'] },
     { name: 'sessies', path: '/_fixtures/account/sessies' },
@@ -135,12 +132,26 @@ async function webp(page: Page, png: Buffer) {
     return Buffer.from(encoded, 'base64');
 }
 
+/**
+ * Turns every CSS transition off. A shot taken after a transition, such as the focus ring that fades
+ * in, now and then keeps a paint from its last frames, a level off at the anti-aliased edges, and the
+ * WebP encoder turns that into a different file.
+ */
+function withoutTransitions() {
+    addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '*, *::before, *::after { transition: none !important; }';
+        document.head.append(style);
+    });
+}
+
 test.skip(!process.env.OPENCASH_MANUAL_SCREENSHOTS, 'makes the manual screenshots only when asked');
 
 for (const language of languages) {
     test(`the manual screenshots in ${language.name}`, async ({ page, context }, testInfo) => {
         test.skip(testInfo.project.name !== 'light', 'the manual shows the light theme');
         test.setTimeout(600_000);
+        await context.addInitScript(withoutTransitions);
         const encoder = await context.newPage();
         mkdirSync(path.join(folder, language.code), { recursive: true });
         const save = async (name: string, size = desktop) => {

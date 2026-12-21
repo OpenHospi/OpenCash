@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use laravel::auth::{Authorizable, policy};
-use laravel::db::{self, col};
+use laravel::db::{self, DatabaseError, col};
 use laravel::errors::Status;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use super::{
     AuditAction, AuditRecord, MailKind, MollieConnection, Person, PontoConnection, RecommandConnection, User, UserId,
-    Vereniging, VerenigingId, today,
+    Vereniging, VerenigingId, VerenigingStatus, today,
 };
 use crate::encryption::{self, KeyError};
 use crate::mail::{DeletionConfirmedMail, LeavingNotice};
@@ -40,6 +40,15 @@ pub enum LeaveError {
     #[error("the end date has passed, so it no longer moves")]
     #[status(422)]
     Passed,
+}
+
+/// Tells whether the database refused `error` with the constraint `name`.
+fn refused_by(error: &laravel::Error, name: &str) -> bool {
+    error
+        .downcast_ref::<DatabaseError>()
+        .and_then(DatabaseError::as_server_error)
+        .and_then(|server| server.constraint.as_deref())
+        .is_some_and(|constraint| constraint == name)
 }
 
 /// Who may set and withdraw the end date: the penningmeester and the bestuur.
@@ -122,19 +131,41 @@ impl Vereniging {
         .map(drop)
     }
 
-    /// Withdraws the end date, until it passes.
+    /// Withdraws the vereniging's own notice, until the last of its read-only days, and makes it
+    /// active again at once.
     ///
     /// # Errors
     ///
-    /// Returns a `403` for a user who is no bestuurslid, a `404` when there is nothing to withdraw,
-    /// [`LeaveError::Passed`] once the end date passed, and the database's error.
+    /// Returns a `403` for a user who is no bestuurslid and for a vereniging that was rejected,
+    /// suspended or liquidated, a `404` when there is nothing to withdraw, [`LeaveError::Passed`]
+    /// once the read-only days passed or the key is deleted, and the database's error.
+    // NOTE: owner decision on #1390 (2026-12-21). The lock waits for an exit deletion that started,
+    // and the date is read after it, so a withdrawal and the deletion never both succeed; the trigger
+    // `notice_stands` refuses it once the key went whatever the clock says.
     pub async fn withdraw_leaving(actor: &User) -> laravel::Result<()> {
-        let current = Self::check_leaving(actor).await?;
+        actor.authorize(LeavePolicy::leave, ()).await?;
+        let current = Self::query()
+            .filter(Self::id.eq(actor.vereniging_id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
         if current.leaves_on.is_none() {
             return Err(laravel::abort(404));
         }
+        if !current.left_by_notice() {
+            return Err(laravel::abort(403));
+        }
+        if !current.withdraws_on(today()?) {
+            return Err(LeaveError::Passed.into());
+        }
         let vereniging = Self::query().filter(Self::id.eq(actor.vereniging_id));
-        update!(vereniging { leaves_on: None }).await?;
+        if let Err(error) = update!(vereniging { leaves_on: None }).await {
+            return Err(if refused_by(&error, "exit_notice_stands") {
+                LeaveError::Passed.into()
+            } else {
+                error
+            });
+        }
 
         AuditRecord::write(
             Some(actor.id),
@@ -143,6 +174,19 @@ impl Vereniging {
             None,
         )
         .await
+    }
+
+    /// Tells whether the end date is the vereniging's own notice, so a bestuurslid may withdraw it:
+    /// not a rejection, a suspension or the end of a vereffening.
+    fn left_by_notice(&self) -> bool {
+        matches!(self.status, VerenigingStatus::Pending | VerenigingStatus::Active)
+            && self.liquidation_ended_on.is_none()
+    }
+
+    /// Tells whether a bestuurslid may withdraw the notice on `today`: until the last of the
+    /// read-only days after it.
+    pub fn withdraws_on(&self, today: Date) -> bool {
+        self.left_by_notice() && self.deletable_from().is_some_and(|from| today < from)
     }
 
     /// Checks that `actor` is in the bestuur and that the end date has not passed, and returns the

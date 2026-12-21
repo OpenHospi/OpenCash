@@ -45,6 +45,11 @@ brand, the translations and these rules. `app.css` imports the vendored
 `resources/css/vendor/shadcn/tailwind.css`, never the `shadcn` package,
 which is not a dependency. Own code is the last resort.
 
+An alert's action goes in `AlertAction`, beside the text on a wide screen
+and below it on a phone. An alert that asks the reader to act uses the
+`attention` variant (the primary tint), plain information `default`, an
+error `destructive`; the text carries the meaning, never the colour alone.
+
 ## TypeScript
 
 - `strict` stays on. No `any`, no non-null `!`, no cast that lies; `import

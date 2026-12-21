@@ -59,6 +59,8 @@ De passkeys, herstelcodes, sessies en de koppeling met de inlog van je verenigin
 
 Het account van een penningmeester draag je over met twee mensen: één bestuurslid kiest **Overdracht voorstellen**, een tweede bevestigt. Als bestuurslid draag je je eigen account over onder **Mijn account**, **Passkeys**, bij **Account overdragen**.
 
+Bij het overdragen van het account van een penningmeester toont het venster onder **Zo staat het ervoor** wat nog openstaat, zoals op het [Overzicht](./overzicht.md). Niets hoeft eerst af en niets houdt de overdracht tegen. De concepten blijven bij het account en gaan mee naar de nieuwe persoon.
+
 Houden minder dan twee mensen de rol van penningmeester of bestuur, dan waarschuwt de pagina: **Geef minstens twee mensen toegang**.
 
 ## Passkeys van iemand resetten

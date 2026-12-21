@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person, Role, RoleKind,
-    RolePolicy, SignInDomain, StartPolicy, User, UserId, Vereniging,
+    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, Locale, OpenItem, OpenWork,
+    PasskeyReset, Person, Role, RoleKind, RolePolicy, SignInDomain, StartPolicy, User, UserId, Vereniging, today,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -63,7 +63,7 @@ fn key(kind: Option<RoleKind>) -> &'static str {
 }
 
 /// Lists the users of the vereniging with their roles.
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
     let mut roles: HashMap<UserId, Role> = Role::current()
         .filter(Role::vereniging_id.eq(user.vereniging_id))
@@ -168,6 +168,16 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     // NOTE: owner, 2026-12-20 (#1261): a list of addresses whenever no domain switch lets everyone in.
     let list = invites.contains(&"declaratieIndiener") && !SignInDomain::admits(user.vereniging_id).await?;
 
+    let propose = user.can(RolePolicy::appoint, ()).await?;
+    // The bestuurslid who hands the penningmeester's account over sees what is open, without the
+    // own concepten.
+    let mut open_work = if propose {
+        OpenItem::of(&user, today()?, Locale::of(&request)).await?
+    } else {
+        Vec::new()
+    };
+    open_work.retain(|item| !matches!(item.work, OpenWork::Concepten { .. }));
+
     Ok(inertia::render(
         "Settings/Users",
         props! {
@@ -176,12 +186,13 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             me => user.id,
             can => serde_json::json!({
                 "change": can_change,
-                "propose": user.can(RolePolicy::appoint, ()).await?,
+                "propose": propose,
                 "book": user.can(LedgerPolicy::book, ()).await?,
             }),
             tooFew => Role::too_few(user.vereniging_id).await?,
             startSkipped => skipped_start_items(&user).await?,
             list,
+            openWork => open_work,
         },
     ))
 }

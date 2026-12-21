@@ -45,7 +45,7 @@ export function PontoConsentBanner({ consent }: { consent: PontoConsent | null }
     return (
         <>
             {(consent.lapsed || consent.endsAt !== null) && (
-                <Alert variant={consent.lapsed ? 'destructive' : 'default'}>
+                <Alert variant={consent.lapsed ? 'destructive' : 'attention'}>
                     <TriangleAlertIcon />
                     <AlertTitle>{consent.lapsed ? c.lapsedTitle : c.endingTitle}</AlertTitle>
                     <AlertDescription>
