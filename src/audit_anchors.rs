@@ -8,7 +8,8 @@
 //! An anchor is a key of OpenBao's KV engine at `audit-anchors/<chain>/<seq>-<hash>`; one list
 //! request returns every anchor of a chain. Anchors stay after a vereniging leaves: they hold a
 //! number and a hash of ids, and the token that may delete keys gets no right on them, so root on
-//! the app server cannot wipe them either.
+//! the app server cannot wipe them either. An anchored vereniging that no longer exists must have
+//! left through the exit or rejection deletion, whose record the admin chain keeps.
 
 use std::fmt;
 use std::time::Duration;
@@ -63,6 +64,8 @@ pub enum AnchorError {
     Refused(u16),
     #[error("OpenBao listed an audit anchor that is no seq and hash: {0}")]
     Malformed(String),
+    #[error("the audit chain {0} is anchored, but its vereniging is gone without an exit deletion")]
+    Vanished(Chain),
 }
 
 /// What a check of a chain found.
@@ -149,12 +152,13 @@ pub async fn anchor(chain: Chain) -> laravel::Result<Check> {
     Ok(check)
 }
 
-/// Checks and anchors the admin chain and the chain of every vereniging, hourly.
+/// Checks and anchors the admin chain and the chain of every vereniging, hourly, and finds every
+/// anchored vereniging that is gone without an exit deletion.
 ///
 /// # Errors
 ///
-/// Returns the first error after the other chains ran: a broken chain or an OpenBao that refuses
-/// or cannot be reached fails the run, which mails the team.
+/// Returns the first error after the other chains ran: a broken or vanished chain, or an OpenBao
+/// that refuses or cannot be reached, fails the run, which mails the team.
 pub async fn anchor_all() -> laravel::Result<()> {
     let verenigingen = db::query!("SELECT audited_verenigingen()")
         .select_as::<VerenigingId>()
@@ -166,17 +170,61 @@ pub async fn anchor_all() -> laravel::Result<()> {
             first.get_or_insert(error);
         }
     }
+    match vanished().await {
+        Ok(vanished) => {
+            for chain in vanished.into_iter().map(Chain::Vereniging) {
+                tracing::warn!(chain = %chain, "the audit chain is anchored, but its vereniging is gone");
+                first.get_or_insert(AnchorError::Vanished(chain).into());
+            }
+        }
+        Err(error) => {
+            tracing::warn!(error = %error, "the anchored chains were not listed");
+            first.get_or_insert(error);
+        }
+    }
 
     first.map_or(Ok(()), Err)
 }
 
+/// Returns every vereniging with anchors in OpenBao that no longer exists and has no record of its
+/// key's deletion in the admin chain: its rows went outside the exit and rejection flow.
+///
+/// # Errors
+///
+/// Returns an [`AnchorError`] when OpenBao does not list the chains, and the database's error.
+pub async fn vanished() -> laravel::Result<Vec<VerenigingId>> {
+    let anchored: Vec<i64> = list("")
+        .await?
+        .iter()
+        .filter_map(|key| key.strip_prefix("vereniging-")?.strip_suffix('/')?.parse().ok())
+        .collect();
+    let anchored = json!(anchored);
+
+    db::query!("SELECT vanished_verenigingen({anchored})")
+        .select_as::<VerenigingId>()
+        .await
+}
+
 /// Lists the anchors of a chain as seq and hash.
+async fn anchors(chain: Chain) -> Result<Vec<(i64, String)>, AnchorError> {
+    list(&format!("{chain}/"))
+        .await?
+        .into_iter()
+        .map(|key| {
+            key.split_once('-')
+                .and_then(|(seq, hash)| Some((seq.parse().ok()?, hash.to_owned())))
+                .ok_or(AnchorError::Malformed(key))
+        })
+        .collect()
+}
+
+/// Lists the keys under a prefix of the anchors: the chains at the top, the anchors in a chain.
 // NOTE: OpenBao 2.7 KV version 1 API, LIST /:mount/:path: a prefix without keys answers 404 with an
 // empty `errors`; a missing mount or a refused token answers with an error message, never as none.
-async fn anchors(chain: Chain) -> Result<Vec<(i64, String)>, AnchorError> {
+async fn list(prefix: &str) -> Result<Vec<String>, AnchorError> {
     let config = laravel::config();
     let bao = config.section::<OpenBao>();
-    let request = client::get(format!("{}/v1/{MOUNT}/{chain}/?list=true", bao.address)).token(&bao.token);
+    let request = client::get(format!("{}/v1/{MOUNT}/{prefix}?list=true", bao.address)).token(&bao.token);
     let response = outbound::read(request, MAX_BYTES, ANSWER_TIME).await?;
     if response.status == StatusCode::NOT_FOUND && response.text().replace(' ', "").contains("\"errors\":[]") {
         return Ok(Vec::new());
@@ -188,14 +236,5 @@ async fn anchors(chain: Chain) -> Result<Vec<(i64, String)>, AnchorError> {
         .json::<Listed>()
         .map_err(|_| AnchorError::Malformed(response.text().into_owned()))?;
 
-    listed
-        .data
-        .keys
-        .into_iter()
-        .map(|key| {
-            key.split_once('-')
-                .and_then(|(seq, hash)| Some((seq.parse().ok()?, hash.to_owned())))
-                .ok_or(AnchorError::Malformed(key))
-        })
-        .collect()
+    Ok(listed.data.keys)
 }
