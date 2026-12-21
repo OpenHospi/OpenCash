@@ -26,3 +26,7 @@ Onder **Sessies** zie je waar je bent ingelogd: per sessie het apparaat en de br
 ![De sessies onder Mijn account](/screenshots/nl/sessies.webp)
 
 Kies **Andere sessies beëindigen** als je een sessie niet herkent of een apparaat kwijt bent, en log eerst opnieuw in met je passkey. Heb je geen passkey en log je in via je vereniging, kies dan eerst **Verder** en log daar opnieuw in. Je blijft hier ingelogd; elk ander apparaat moet opnieuw inloggen. Wil je ook hier uitloggen, kies dan **Overal uitloggen** in het menu onder je naam.
+
+## Gekoppelde apps
+
+Onder **Gekoppelde apps** zie je de AI-assistenten die je met de [MCP-koppeling](./mcp-koppeling.md) koppelde, en trek je er een in.
