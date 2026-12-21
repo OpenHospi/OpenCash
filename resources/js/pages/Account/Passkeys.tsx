@@ -10,7 +10,7 @@ import { FormDialog } from '@/components/form-dialog';
 import { OpenWorkBlock, type OpenWorkItem } from '@/components/open-work';
 import { type Passkey, PasskeyList } from '@/components/passkey-list';
 import { type RowDialog } from '@/components/row-actions';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -150,14 +150,14 @@ export default function Passkeys({
         >
             <div aria-live="polite">
                 {roleNeedsPasskey && (
-                    <Alert>
+                    <Alert variant="attention">
                         <KeyRoundIcon />
-                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                            {m.roleNeedsPasskey}
-                            <Link href="/declaraties" className="underline underline-offset-4">
+                        <AlertDescription>{m.roleNeedsPasskey}</AlertDescription>
+                        <AlertAction>
+                            <Button variant="outline" size="sm" render={<Link href="/declaraties" />}>
                                 {m.backToDeclaraties}
-                            </Link>
-                        </AlertDescription>
+                            </Button>
+                        </AlertAction>
                     </Alert>
                 )}
                 {hardwareKeyDue && (
@@ -177,13 +177,13 @@ export default function Passkeys({
                     </Alert>
                 )}
                 {changed && (
-                    <Alert>
-                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                            {m.endOthersLine}
+                    <Alert variant="attention">
+                        <AlertDescription>{m.endOthersLine}</AlertDescription>
+                        <AlertAction>
                             <Button variant="outline" size="sm" render={<Link href="/account/sessies" />}>
                                 {m.endOthers}
                             </Button>
-                        </AlertDescription>
+                        </AlertAction>
                     </Alert>
                 )}
             </div>

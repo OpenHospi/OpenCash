@@ -5,7 +5,7 @@ import { router, usePage } from '@inertiajs/react';
 import { CalendarIcon, ChevronDownIcon } from 'lucide-react';
 
 import type { Shell } from '@/components/app-sidebar';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -101,16 +101,16 @@ export function BoekjaarNotice({ choice }: { choice: BoekjaarChoice }) {
     const current = choice.current;
 
     return (
-        <Alert>
+        <Alert variant="attention">
             <CalendarIcon />
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                    {shown.closed ? t.boekjaarMenu.viewingClosed(shown.label) : t.boekjaarMenu.viewing(shown.label)}
-                </span>
+            <AlertDescription>
+                {shown.closed ? t.boekjaarMenu.viewingClosed(shown.label) : t.boekjaarMenu.viewing(shown.label)}
+            </AlertDescription>
+            <AlertAction>
                 <Button size="sm" variant="outline" onClick={() => choose(current)}>
                     {t.boekjaarMenu.toCurrent}
                 </Button>
-            </AlertDescription>
+            </AlertAction>
         </Alert>
     );
 }

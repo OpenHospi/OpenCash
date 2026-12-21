@@ -83,7 +83,7 @@ export function MollieRefused({ movements, canBook }: { movements: MollieRefused
     const format = useFormat();
 
     return (
-        <Alert>
+        <Alert variant={canBook ? 'attention' : 'default'}>
             <TriangleAlertIcon />
             <AlertTitle>{v.mollieRefused}</AlertTitle>
             <AlertDescription>

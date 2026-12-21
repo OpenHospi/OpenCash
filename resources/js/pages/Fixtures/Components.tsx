@@ -10,7 +10,7 @@ import { AccountSearch, type Account } from '@/components/AccountSearch';
 import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
 import { Page } from '@/components/page';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
@@ -43,6 +43,14 @@ export default function Components({ accounts }: { accounts: Account[] }) {
                     <CircleCheckIcon />
                     <AlertTitle>Gelukt</AlertTitle>
                     <AlertDescription>Journaalpost geboekt.</AlertDescription>
+                </Alert>
+                <Alert variant="attention">
+                    <InfoIcon />
+                    <AlertTitle>Actie nodig</AlertTitle>
+                    <AlertDescription>De koppeling met de bank verloopt over 7 dagen.</AlertDescription>
+                    <AlertAction>
+                        <Button size="sm">Vernieuwen</Button>
+                    </AlertAction>
                 </Alert>
                 <Alert variant="destructive" className="border-l-4 border-l-brand-accent">
                     <CircleAlertIcon />
