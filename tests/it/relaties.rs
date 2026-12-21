@@ -254,8 +254,8 @@ async fn open_items_add_up_per_relatie_and_a_settlement_nets_them_out(app: Appli
         .assert_inertia()
         .component("Relaties/Show")
         .equals("relatie.name", "Sponsor Fietsenmaker")
-        .equals("lines.0.description", "Sponsorcontract")
-        .equals("lines.0.cents", 50_000);
+        .equals("rows.0.description", "Sponsorcontract")
+        .equals("rows.0.cents", 50_000);
     app.get("/boekingen/nieuw")
         .acting_as(&pen)
         .with_session(session(a))
@@ -1041,16 +1041,16 @@ async fn the_relatie_shows_its_lines_per_boekjaar_with_saldo_documents_and_total
         .assert_inertia()
         .component("Relaties/Show")
         .equals("open.receivable", 50_000)
-        .has_count("lines", 2)
-        .equals("lines.0.description", "Sponsorcontract")
-        .equals("lines.0.number", "2026-0001")
-        .equals("lines.0.saldo", 50_000)
+        .has_count("rows", 2)
+        .equals("rows.0.description", "Sponsorcontract")
+        .equals("rows.0.number", "2026-0001")
+        .equals("rows.0.saldo", 50_000)
         .equals(
-            "lines.0.documents",
+            "rows.0.documents",
             json!([{ "id": document.id, "name": "contract.png" }]),
         )
-        .equals("lines.1.saldo", 30_000)
-        .equals("lines.1.documents", json!([]))
+        .equals("rows.1.saldo", 30_000)
+        .equals("rows.1.documents", json!([]))
         .equals("totals", json!({ "debit": 50_000, "credit": 20_000, "net": 30_000 }))
         .equals(
             "years",
@@ -1059,20 +1059,32 @@ async fn the_relatie_shows_its_lines_per_boekjaar_with_saldo_documents_and_total
                 { "id": first, "label": "2026-2027" },
             ]),
         );
-    show(format!("?boekjaar={}", next.id))
+    show(format!("?boekjaar[]={}", next.id))
         .await
         .assert_inertia()
-        .has_count("lines", 1)
-        .equals("lines.0.description", "Tweede termijn")
-        .equals("lines.0.saldo", 30_000)
+        .has_count("rows", 1)
+        .equals("rows.0.description", "Tweede termijn")
+        .equals("rows.0.saldo", 30_000)
         .equals("totals", json!({ "debit": 0, "credit": 20_000, "net": -20_000 }))
-        .equals("query.boekjaar", next.id);
+        .equals("table.facets.boekjaar.picked", json!([next.id]))
+        .equals(&format!("table.facets.boekjaar.counts.{first}"), 1)
+        .equals(&format!("table.facets.rekening.counts.{debiteuren}"), 1);
     show("?zoek=CONTRACT".to_owned())
         .await
         .assert_inertia()
-        .has_count("lines", 1)
-        .equals("lines.0.description", "Sponsorcontract");
-    show(format!("?boekjaar={other}")).await.assert_not_found();
+        .has_count("rows", 1)
+        .equals("rows.0.description", "Sponsorcontract");
+    show("?dir=desc".to_owned())
+        .await
+        .assert_inertia()
+        .equals("rows.0.description", "Tweede termijn")
+        .equals("rows.0.saldo", 30_000);
+    // A boekjaar of another vereniging is no option, so it keeps no line.
+    show(format!("?boekjaar[]={other}"))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("rows", 0);
 
     Ok(())
 }

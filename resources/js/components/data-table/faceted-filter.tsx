@@ -31,9 +31,9 @@ interface Props {
 /** A dashed button that opens the options of one facet with their counts, and shows what is picked. */
 export function DataTableFacetedFilter({ filter, facet, onPick }: Props) {
     const t = useMessages().table;
-    const picked = new Set(facet.picked);
+    const picked = new Set(facet.picked.map(String));
     const toggle = (value: string) => {
-        const next = picked.has(value) ? facet.picked.filter((pick) => pick !== value) : [...facet.picked, value];
+        const next = picked.has(value) ? [...picked].filter((pick) => pick !== value) : [...picked, value];
         // A facet the server narrows by default shows everything when the last value goes.
         onPick(next.length === 0 && filter.defaults ? filter.options.map((option) => option.value) : next);
     };
@@ -71,7 +71,7 @@ export function DataTableFacetedFilter({ filter, facet, onPick }: Props) {
                     </>
                 )}
             </PopoverTrigger>
-            <PopoverContent className="w-56 p-0" align="start">
+            <PopoverContent className="w-72 p-0" align="start">
                 <Command>
                     <CommandInput placeholder={filter.title} aria-label={t.filterIn(filter.title)} />
                     <CommandList>

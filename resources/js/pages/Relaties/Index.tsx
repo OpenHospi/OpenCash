@@ -136,7 +136,7 @@ export default function Index({ rows, overig, table, canConfigure }: Props) {
                     state={table}
                     data={rows}
                     columns={columns}
-                    defaultSort="naam"
+                    defaultSort={{ sort: 'naam', dir: 'asc' }}
                     filters={filters}
                     search={{ placeholder: r.search, label: r.searchLabel }}
                     caption={t.navigation.relaties}

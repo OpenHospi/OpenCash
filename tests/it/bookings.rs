@@ -542,11 +542,11 @@ async fn the_list_shows_the_entries_of_the_own_vereniging_to_every_ledger_role(
             .assert_ok()
             .assert_inertia()
             .component("Boekingen/Index")
-            .has_count("entries", 1)
-            .equals("entries.0.number", "2026-0001")
-            .equals("entries.0.description", "Borrel")
-            .equals("entries.0.kostenplaats", "100 Algemeen")
-            .equals("entries.0.cents", 3495)
+            .has_count("rows", 1)
+            .equals("rows.0.number", "2026-0001")
+            .equals("rows.0.description", "Borrel")
+            .equals("rows.0.kostenplaats", "100 Algemeen")
+            .equals("rows.0.cents", 3495)
             .equals("canBook", user.id == pen.id);
     }
     app.get("/boekingen")
@@ -560,7 +560,7 @@ async fn the_list_shows_the_entries_of_the_own_vereniging_to_every_ledger_role(
         .await
         .assert_ok()
         .assert_inertia()
-        .has_count("entries", 0);
+        .has_count("rows", 0);
 
     Ok(())
 }
@@ -589,7 +589,7 @@ fn descriptions(response: &laravel::testing::TestResponse) -> Vec<String> {
     response
         .assert_ok()
         .assert_inertia()
-        .prop("entries")
+        .prop("rows")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
@@ -633,8 +633,8 @@ async fn search_finds_descriptions_and_numbers_within_the_selected_boekjaar(app:
         assert_eq!(descriptions(&found), ["Bitterballen BORREL", "Borrel november"]);
         found
             .assert_inertia()
-            .equals("search", "borrel")
-            .equals("page.total", 2);
+            .equals("table.query.zoek", "borrel")
+            .equals("table.page.total", 2);
     }
     assert_eq!(
         descriptions(&search(&pen, a, format!("boekjaar={first}&zoek=2026-0003")).await),
@@ -670,20 +670,153 @@ async fn search_results_come_a_page_at_a_time(app: Application) -> laravel::Resu
     })
     .await?;
     let page = |number: u32| {
-        app.get(format!("/boekingen?zoek=borrel&page={number}"))
+        app.get(format!("/boekingen?zoek=borrel&per_page=25&page={number}"))
             .acting_as(&pen)
             .with_session(session(a))
     };
 
     let first = page(1).await;
     assert_eq!(descriptions(&first).len(), 25);
-    first.assert_inertia().equals("page.total", 26).equals("page.last", 2);
+    first
+        .assert_inertia()
+        .equals("table.page.total", 26)
+        .equals("table.page.last", 2);
     let second = page(2).await;
     assert_eq!(descriptions(&second).len(), 1);
     second
         .assert_inertia()
-        .equals("page.current", 2)
-        .equals("entries.0.number", "2026-0001");
+        .equals("table.page.current", 2)
+        .equals("rows.0.number", "2026-0001");
+
+    Ok(())
+}
+
+/// Posts `cents` between `debit` and `credit` with `description`, its result line on kostenplaats
+/// `on` when given.
+async fn moved(
+    pen: &User,
+    description: &str,
+    (debit, credit): (&str, &str),
+    cents: i64,
+    on: Option<KostenplaatsId>,
+) -> laravel::Result<JournalEntry> {
+    let amount = Amount::new(cents).expect("a positive amount");
+    let line = async |number: &str, side: Side| -> laravel::Result<NewLine> {
+        Ok(NewLine {
+            account: id_of(number).await?,
+            booking: Signed::new(side, amount),
+            kostenplaats: on.filter(|_| number.starts_with(['4', '8'])),
+            subkostenplaats: None,
+            btw_code: None,
+            rgs_mutatie: None,
+            relatie: None,
+        })
+    };
+    let lines = vec![line(debit, Side::Debit).await?, line(credit, Side::Credit).await?];
+    JournalEntry::post(
+        pen,
+        "bookings-test",
+        NewEntry::new(date(2026, 10, 1), description.to_owned(), lines)?,
+    )
+    .await
+}
+
+// NOTE: RGS 3.9: 1000 is the kas (BLimKasKas) and 1100 the bank (BLimBanRba) of the default chart.
+#[laravel::test]
+async fn the_boekingen_filter_on_kostenplaats_kind_and_correction_and_count_each_facet(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bar, algemeen) = a
+        .scope(async || {
+            let bar = Kostenplaats::add(&pen, 220, "Bar").await?.id;
+            let algemeen = Kostenplaats::query()
+                .filter(Kostenplaats::number.eq(100))
+                .first_or_fail()
+                .await?
+                .id;
+            let bier = moved(&pen, "Bier", ("4010", "1000"), 2_000, Some(bar)).await?;
+            moved(&pen, "Opbrengst bar", ("1000", "8000"), 5_000, Some(bar)).await?;
+            moved(&pen, "Kas naar bank", ("1100", "1000"), 10_000, None).await?;
+            moved(&pen, "Vooruitbetaald", ("1200", "4010"), 1_500, Some(algemeen)).await?;
+            JournalEntry::reverse(
+                &pen,
+                "bookings-test",
+                bier.id,
+                date(2026, 10, 2),
+                "Bier terug".to_owned(),
+            )
+            .await?;
+            Ok((bar, algemeen))
+        })
+        .await?;
+    let list = |query: String| {
+        app.get(format!("/boekingen?{query}"))
+            .acting_as(&pen)
+            .with_session(session(a))
+    };
+
+    let all = list(String::new()).await;
+    assert_eq!(
+        descriptions(&all),
+        ["Bier terug", "Vooruitbetaald", "Kas naar bank", "Opbrengst bar", "Bier"]
+    );
+    all.assert_inertia()
+        .equals("table.facets.soort.counts.uit", 1)
+        .equals("table.facets.soort.counts.in", 2)
+        .equals("table.facets.soort.counts.overboeking", 1)
+        .equals("table.facets.soort.counts.memoriaal", 1)
+        .equals("table.facets.correctie.counts.ja", 1)
+        .equals("table.facets.correctie.counts.nee", 4)
+        .equals(&format!("table.facets.kostenplaats.counts.{bar}"), 3)
+        .equals(&format!("table.facets.kostenplaats.counts.{algemeen}"), 1);
+    assert_eq!(
+        descriptions(&list("soort[]=in&soort[]=overboeking".to_owned()).await),
+        ["Bier terug", "Kas naar bank", "Opbrengst bar"]
+    );
+    let bar_only = list(format!("kostenplaats[]={bar}&correctie[]=nee")).await;
+    assert_eq!(descriptions(&bar_only), ["Opbrengst bar", "Bier"]);
+    bar_only
+        .assert_inertia()
+        .equals("table.facets.correctie.counts.ja", 1)
+        .equals("table.facets.soort.counts.uit", 1)
+        .equals("table.facets.soort.counts.in", 1)
+        .equals(&format!("table.facets.kostenplaats.counts.{algemeen}"), 1);
+    assert_eq!(
+        descriptions(&list("correctie[]=ja&zoek=bier".to_owned()).await),
+        ["Bier terug"]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_boekingen_sort_on_each_column_both_ways(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || {
+        let bar = Kostenplaats::add(&pen, 220, "Bar").await?.id;
+        moved(&pen, "Cola", ("4010", "1000"), 300, Some(bar)).await?;
+        moved(&pen, "appels", ("4010", "1000"), 900, None).await?;
+        moved(&pen, "Bier", ("4010", "1000"), 600, None).await.map(drop)
+    })
+    .await?;
+    let sorted = async |query: &str| {
+        descriptions(
+            &app.get(format!("/boekingen?{query}"))
+                .acting_as(&pen)
+                .with_session(session(a))
+                .await,
+        )
+    };
+
+    assert_eq!(sorted("").await, ["Bier", "appels", "Cola"]);
+    assert_eq!(sorted("dir=asc").await, ["Cola", "appels", "Bier"]);
+    assert_eq!(sorted("sort=omschrijving&dir=asc").await, ["appels", "Bier", "Cola"]);
+    assert_eq!(sorted("sort=omschrijving").await, ["Cola", "Bier", "appels"]);
+    assert_eq!(sorted("sort=bedrag").await, ["appels", "Bier", "Cola"]);
+    assert_eq!(sorted("sort=bedrag&dir=asc").await, ["Cola", "Bier", "appels"]);
+    assert_eq!(sorted("sort=kostenplaats").await[0], "Cola");
+    assert_eq!(sorted("sort=onzin&dir=opzij").await, ["Bier", "appels", "Cola"]);
 
     Ok(())
 }

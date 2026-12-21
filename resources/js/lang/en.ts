@@ -1659,7 +1659,8 @@ const en: Messages = {
         errorGenericText: 'Sending failed. Try again.',
     },
     boekingen: {
-        noMatch: (search: string) => `No entries with “${search}” in this financial year.`,
+        kind: 'Kind',
+        corrections: { ja: 'Correction', nee: 'No correction' },
         new: 'New entry',
         search: 'Search by description or number',
         number: 'Number',
@@ -2759,11 +2760,10 @@ const en: Messages = {
         statuses: { actief: 'Active', inactief: 'Inactive' },
         count: (count: number) => (count === 1 ? '1 relation' : `${count} relations`),
         boekjaar: 'Financial year',
-        allYears: 'All years',
         searchLines: 'Search the description',
         saldo: 'Balance',
         total: 'Total',
-        noLines: 'No bookings found',
+        lineCount: (count: number) => (count === 1 ? '1 line' : `${count} lines`),
         document: (name: string) => `Open document ${name}`,
     },
     recurring: {

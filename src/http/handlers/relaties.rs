@@ -13,11 +13,11 @@ use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::http::table::{self, Facet, TableQuery};
+use crate::http::table::{self, Dir, Facet, TableQuery};
 use crate::models::relatie::open_items;
 use crate::models::{
-    Account, BankLine, BoekjaarId, Boekjaren, Document, DocumentId, LedgerPolicy, Locale, Open, Relatie, RelatieForm,
-    RelatieId, RelatieKind, User, UserId, today, typed_iban,
+    Account, AccountId, BankLine, BoekjaarId, Boekjaren, Bookable, Document, DocumentId, LedgerPolicy, Locale, Open,
+    Relatie, RelatieForm, RelatieId, RelatieKind, User, UserId, today, typed_iban,
 };
 
 // NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message is a key of
@@ -147,10 +147,10 @@ pub async fn index(
         None => Vec::new(),
     };
     let wanted = search.map(str::to_lowercase);
-    let sort = facets.sort;
-    let mut soort = Facet::new(facets.soort);
-    let mut open = Facet::new(facets.openstaand);
-    let mut status = Facet::or(facets.status, &[Status::Actief]);
+    let sorted = list.sorted(facets.sort, Dir::Asc);
+    let mut soort = Facet::of(facets.soort);
+    let mut open = Facet::of(facets.openstaand);
+    let mut status = Facet::of(facets.status).or(&[Status::Actief]);
     let mut owed_by = open_items(vereniging, today()?).await?;
     let relaties = Relatie::query()
         .filter(Relatie::vereniging_id.eq(vereniging))
@@ -197,11 +197,11 @@ pub async fn index(
     }
     // Rows with the same amount or kind keep the order of their names.
     rows.sort_by_cached_key(|row| row.name.to_lowercase());
-    match sort {
-        Sort::Naam => list.sort_by(&mut rows, |row| row.name.to_lowercase()),
-        Sort::Soort => list.sort_by(&mut rows, |row| row.relatie.kind as u8),
-        Sort::TeOntvangen => list.sort_by(&mut rows, |row| row.owed.receivable),
-        Sort::TeBetalen => list.sort_by(&mut rows, |row| row.owed.payable),
+    match sorted.column {
+        Sort::Naam => sorted.sort_by(&mut rows, |row| row.name.to_lowercase()),
+        Sort::Soort => sorted.sort_by(&mut rows, |row| row.relatie.kind as u8),
+        Sort::TeOntvangen => sorted.sort_by(&mut rows, |row| row.owed.receivable),
+        Sort::TeBetalen => sorted.sort_by(&mut rows, |row| row.owed.payable),
     }
     let rows: Vec<_> = rows
         .into_iter()
@@ -222,7 +222,7 @@ pub async fn index(
         ("openstaand".to_owned(), open.json()),
         ("status".to_owned(), status.json()),
     ]);
-    let (rows, state) = list.page(rows, sort, counts)?;
+    let (rows, state) = list.page(rows, &sorted, counts)?;
     let last = u64::try_from(total)? <= list.page.saturating_mul(list.per_page);
     let overig = owed_by.remove(&None).filter(|owed| {
         last && search.is_none()
@@ -243,20 +243,32 @@ pub async fn index(
     ))
 }
 
-/// Picks the boekjaar whose lines the relatie page shows, all without one, and a text in their
-/// descriptions.
+/// The facets of a relatie's lines: the boekjaren and the accounts they are on; the lines sort on
+/// their date only, since each carries the saldo after it.
 #[laravel::query]
 pub struct ShowQuery {
-    pub boekjaar: Option<BoekjaarId>,
-    #[validate(max_length(200))]
-    pub zoek: Option<String>,
+    #[default]
+    pub sort: LineSort,
+    #[default]
+    pub boekjaar: Vec<BoekjaarId>,
+    #[default]
+    pub rekening: Vec<AccountId>,
 }
 
-/// Shows a relatie with its open items today and its lines, of one boekjaar or all, each with the
-/// saldo of the relatie after it and the documents of its entry.
+/// The column a relatie's lines sort on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum LineSort {
+    #[default]
+    Datum,
+}
+
+/// Shows a relatie with its open items today and its lines as a data table, each with the saldo
+/// of the relatie after it and the documents of its entry, and the totals of the lines it keeps.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<RelatieId>,
+    Query(table): Query<TableQuery>,
     Query(asked): Query<ShowQuery>,
     request: Request,
 ) -> laravel::Result<Page> {
@@ -267,11 +279,7 @@ pub async fn show(
         .first_or_fail()
         .await?;
     let boekjaren = Boekjaren::all(vereniging).await?;
-    if let Some(asked) = asked.boekjaar {
-        boekjaren.iter().find(|boekjaar| boekjaar.id == asked).or_abort(404)?;
-    }
-    let search = asked.zoek.as_deref().map(str::trim).filter(|search| !search.is_empty());
-    let wanted = search.map(str::to_lowercase);
+    let wanted = table.search().map(str::to_lowercase);
     let open: Open = open_items(vereniging, today()?)
         .await?
         .remove(&Some(id))
@@ -294,18 +302,32 @@ pub async fn show(
     let years: Vec<_> = boekjaren
         .iter()
         .filter(|boekjaar| history.iter().any(|line| line.boekjaar == boekjaar.id))
-        .map(|boekjaar| json!({ "id": boekjaar.id, "label": boekjaar.label() }))
         .collect();
+    let used: Vec<_> = accounts
+        .iter()
+        .filter(|account| history.iter().any(|line| line.account == account.id))
+        .collect();
+    let mut boekjaar = Facet::new(asked.boekjaar, years.iter().map(|year| year.id).collect());
+    let mut rekening = Facet::new(asked.rekening, used.iter().map(|account| account.id).collect());
     let (mut saldo, mut debit, mut credit) = (Cents::ZERO, Cents::ZERO, Cents::ZERO);
     let mut lines = Vec::new();
     for line in history {
         let cents = Cents::new(line.cents)?;
         saldo = saldo.checked_add(cents)?;
-        if asked.boekjaar.is_some_and(|boekjaar| boekjaar != line.boekjaar)
-            || wanted
-                .as_ref()
-                .is_some_and(|wanted| !line.description.to_lowercase().contains(wanted))
+        if wanted
+            .as_ref()
+            .is_some_and(|wanted| !line.description.to_lowercase().contains(wanted))
         {
+            continue;
+        }
+        let keeps = [boekjaar.keeps(&[line.boekjaar]), rekening.keeps(&[line.account])];
+        if table::others(&keeps, 0) {
+            boekjaar.count(&[line.boekjaar]);
+        }
+        if table::others(&keeps, 1) {
+            rekening.count(&[line.account]);
+        }
+        if !keeps.iter().all(|keeps| *keeps) {
             continue;
         }
         if line.cents > 0 {
@@ -324,10 +346,7 @@ pub async fn show(
             "number": number,
             "date": line.booked_on.to_string(),
             "description": line.description,
-            "account": account.map(|account| {
-                let name = if english { &account.name_en } else { &account.name };
-                format!("{} {name}", account.number)
-            }),
+            "account": account.map(|account| account_label(account, english)),
             "cents": line.cents,
             "saldo": saldo.get(),
             "documents": line.documents.iter().map(|&id| {
@@ -336,6 +355,16 @@ pub async fn show(
             }).collect::<Vec<_>>(),
         }));
     }
+    let sorted = table.sorted(asked.sort, Dir::Asc);
+    // The history comes the oldest first.
+    if sorted.dir == Dir::Desc {
+        lines.reverse();
+    }
+    let facets = serde_json::Map::from_iter([
+        ("boekjaar".to_owned(), boekjaar.json()),
+        ("rekening".to_owned(), rekening.json()),
+    ]);
+    let (rows, state) = table.page(lines, &sorted, facets)?;
 
     Ok(inertia::render(
         "Relaties/Show",
@@ -350,13 +379,23 @@ pub async fn show(
                 "member": relatie.congressus_member.is_some() || relatie.user_id.is_some(),
             }),
             open,
-            lines,
+            rows,
+            table => state,
             totals => json!({ "debit": debit.get(), "credit": credit.get(), "net": debit.checked_sub(credit)?.get() }),
-            years,
-            query => json!({ "boekjaar": asked.boekjaar, "zoek": search }),
+            years => years.iter().map(|year| json!({ "id": year.id, "label": year.label() })).collect::<Vec<_>>(),
+            accounts => used
+                .iter()
+                .map(|account| json!({ "id": account.id, "label": account_label(account, english) }))
+                .collect::<Vec<_>>(),
             canConfigure => user.can(LedgerPolicy::configure, ()).await?,
         },
     ))
+}
+
+/// An account as a line shows it: "1300 Debiteuren".
+fn account_label(account: &Bookable, english: bool) -> String {
+    let name = if english { &account.name_en } else { &account.name };
+    format!("{} {name}", account.number)
 }
 
 /// Adds a supplier, sponsor or other relatie.

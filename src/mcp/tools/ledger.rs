@@ -20,6 +20,9 @@ use serde::{Deserialize, Serialize};
 use super::{BoekjaarArguments, NoArguments, caller};
 use crate::http::handlers::journal_entries::{self, Listed};
 use crate::mcp::server::McpServer;
+
+/// The boekingen a page of the list holds.
+const PER_PAGE: u64 = 25;
 use crate::models::relatie::open_items;
 use crate::models::{
     Account, AccountId, AccountKind, Begroting, BoekjaarId, Boekjaren, Document, DocumentId, JournalEntry,
@@ -268,12 +271,25 @@ impl McpServer {
                     .map(str::trim)
                     .filter(|search| !search.is_empty());
                 let page = arguments.page.map_or(1, |page| u64::from(page.get()));
-                let listed = journal_entries::listed(boekjaren.shown(), search, page).await?;
+                let labels = Kostenplaats::labels(user.vereniging_id).await?;
+                let wanted = search.map(str::to_lowercase);
+                let entries: Vec<_> = journal_entries::entries(boekjaren.shown(), &labels)
+                    .await?
+                    .into_iter()
+                    .filter(|row| wanted.as_deref().is_none_or(|wanted| row.holds(wanted)))
+                    .map(|row| row.listed)
+                    .collect();
+                let total = u64::try_from(entries.len())?;
+                let skip = usize::try_from(page.saturating_sub(1).saturating_mul(PER_PAGE))?;
                 Ok(Json(JournalEntriesOutput {
-                    page: listed.current_page(),
-                    last_page: listed.last_page(),
-                    total: listed.total(),
-                    entries: listed.into_items(),
+                    page,
+                    last_page: total.div_ceil(PER_PAGE).max(1),
+                    total,
+                    entries: entries
+                        .into_iter()
+                        .skip(skip)
+                        .take(usize::try_from(PER_PAGE)?)
+                        .collect(),
                 }))
             })
             .await

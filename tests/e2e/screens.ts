@@ -22,6 +22,8 @@ export const screens: Screen[] = [
     { slug: 'boekingen', path: '/_fixtures/boekingen' },
     { slug: 'boekingen-leeg', path: '/_fixtures/boekingen?state=empty' },
     { slug: 'boekingen-zoeken', path: '/_fixtures/boekingen?zoek=drukwerk' },
+    { slug: 'boekingen-bar-zonder-correcties', path: '/_fixtures/boekingen?kostenplaats[]=220&correctie[]=nee' },
+    { slug: 'boekingen-op-bedrag', path: '/_fixtures/boekingen?sort=bedrag&page=2' },
     { slug: 'concepten', path: '/_fixtures/boekingen/concepten' },
     { slug: 'terugkerend', path: '/_fixtures/boekingen/terugkerend' },
     { slug: 'boeking', path: '/_fixtures/boekingen/2026-0021' },
@@ -97,7 +99,8 @@ export const screens: Screen[] = [
     { slug: 'relaties-leden-te-ontvangen', path: '/_fixtures/relaties?soort[]=lid&openstaand[]=te-ontvangen' },
     { slug: 'relaties-op-te-ontvangen', path: '/_fixtures/relaties?sort=te-ontvangen&dir=desc' },
     { slug: 'relatie', path: '/_fixtures/relaties/1' },
-    { slug: 'relatie-boekjaar', path: '/_fixtures/relaties/1?boekjaar=3' },
+    { slug: 'relatie-boekjaar', path: '/_fixtures/relaties/1?boekjaar[]=3' },
+    { slug: 'relatie-rekening-aflopend', path: '/_fixtures/relaties/1?rekening[]=1610&dir=desc' },
     ...['grootboek', 'saldibalans', 'balans', 'resultaat', 'kostenplaatsen', 'btw'].map((report) => ({
         slug: `rapport-${report}`,
         path: `/_fixtures/rapporten/${report}`,

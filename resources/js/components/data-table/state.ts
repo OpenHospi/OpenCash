@@ -11,7 +11,8 @@ export interface TablePage {
 
 /** The values picked of one facet and how many rows of the search have each value. */
 export interface FacetState {
-    picked: string[];
+    /** Ids arrive as numbers; the table compares them as text. */
+    picked: (string | number)[];
     counts: Record<string, number>;
 }
 
@@ -43,18 +44,21 @@ export interface TableChange {
 
 export const PER_PAGE = 50;
 
+/** The values picked of a facet, as text. */
+export const pickedOf = (state: TableState, name: string): string[] => (state.facets[name]?.picked ?? []).map(String);
+
 const same = (one: string[], other: string[]) =>
     one.length === other.length && one.every((value) => other.includes(value));
 
 /**
  * The URL of the table at `href` after a change, without the defaults; a new search, sort, page
- * size or facet starts at page 1.
+ * size or facet starts at page 1. A query `href` carries, such as the boekjaar, stays.
  */
 export function tableHref(
     href: string,
     state: TableState,
     filters: FacetFilter[],
-    defaultSort: string,
+    sorting: { sort: string; dir: 'asc' | 'desc' },
     change: TableChange,
 ): string {
     const zoek = change.zoek === undefined ? state.query.zoek : change.zoek;
@@ -62,26 +66,27 @@ export function tableHref(
     const dir = change.dir ?? state.query.dir;
     const perPage = change.perPage ?? state.page.perPage;
     const page = change.page ?? 1;
-    const params = new URLSearchParams();
+    const [path, own] = href.split('?');
+    const params = new URLSearchParams(own);
     if (zoek) params.set('zoek', zoek);
     for (const filter of filters) {
-        const picked = change.facets?.[filter.name] ?? state.facets[filter.name]?.picked ?? [];
+        const picked = change.facets?.[filter.name] ?? pickedOf(state, filter.name);
         if (!same(picked, filter.defaults ?? [])) {
             for (const value of picked) params.append(`${filter.name}[]`, value);
         }
     }
-    if (sort !== defaultSort) params.set('sort', sort);
-    if (dir !== 'asc') params.set('dir', dir);
+    if (sort !== sorting.sort) params.set('sort', sort);
+    if (dir !== sorting.dir) params.set('dir', dir);
     if (perPage !== PER_PAGE) params.set('per_page', String(perPage));
     if (page > 1) params.set('page', String(page));
     const text = params.toString();
-    return text ? `${href}?${text}` : href;
+    return text ? `${path}?${text}` : path;
 }
 
 /** Whether the search or a facet narrows the table beyond its defaults. */
 export function narrowed(state: TableState, filters: FacetFilter[]): boolean {
     return (
         state.query.zoek !== null ||
-        filters.some((filter) => !same(state.facets[filter.name]?.picked ?? [], filter.defaults ?? []))
+        filters.some((filter) => !same(pickedOf(state, filter.name), filter.defaults ?? []))
     );
 }

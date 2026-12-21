@@ -1668,7 +1668,8 @@ const nl = {
         errorGenericText: 'Versturen is mislukt. Probeer het opnieuw.',
     },
     boekingen: {
-        noMatch: (search: string) => `Geen boekingen met “${search}” in dit boekjaar.`,
+        kind: 'Soort',
+        corrections: { ja: 'Correctie', nee: 'Geen correctie' },
         new: 'Nieuwe boeking',
         search: 'Zoek op omschrijving of nummer',
         number: 'Nummer',
@@ -2750,11 +2751,10 @@ const nl = {
         statuses: { actief: 'Actief', inactief: 'Inactief' },
         count: (count: number) => (count === 1 ? '1 relatie' : `${count} relaties`),
         boekjaar: 'Boekjaar',
-        allYears: 'Alle jaren',
         searchLines: 'Zoeken in de omschrijving',
         saldo: 'Saldo',
         total: 'Totaal',
-        noLines: 'Geen boekingen gevonden',
+        lineCount: (count: number) => (count === 1 ? '1 regel' : `${count} regels`),
         document: (name: string) => `Document ${name} openen`,
     },
     recurring: {

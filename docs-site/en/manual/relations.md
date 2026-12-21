@@ -23,7 +23,7 @@ Search at the top by name or member number, or by a full IBAN or e-mail address.
 
 A booking line on a receivables or payables account names who it is under **Relation**. An expense claim, a Congressus invoice and the bank line that pays them name their relation by themselves.
 
-Click a relation to see everything booked on it. At the top are what it still has to pay (**Receivable**) and what it still gets (**Payable**). Below is every booking with a link to it, a paperclip for each document and the **Balance** after that line. Choose a financial year to see only that year, with the totals below, or search the descriptions.
+Click a relation to see everything booked on it. At the top are what it still has to pay (**Receivable**) and what it still gets (**Payable**). Below is every booking with a link to it, a paperclip for each document and the **Balance** after that line. Search the descriptions, or choose values of **Financial year** and **Account** with the filters; the totals below add up the lines you then see. Sort on **Date** to put the newest at the top.
 
 ![A relation with the bookings of one financial year](/screenshots/en/relatie.webp)
 

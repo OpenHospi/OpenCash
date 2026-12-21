@@ -52,15 +52,15 @@ export type DataTableInstance<TData extends RowData> = ReactTable<
 >;
 
 interface Props<TData extends RowData> {
-    /** The list's own URL, without a query. */
+    /** The list's own URL, with the query every change keeps, such as the boekjaar. */
     href: string;
     /** The `table` prop of the handler. */
     state: TableState;
     /** The `rows` prop of the handler: the rows of this page. */
     data: TData[];
     columns: DataTableColumn<TData>[];
-    /** The column the server sorts on when the query names none. */
-    defaultSort: string;
+    /** The column and the direction the server sorts on when the query names none. */
+    defaultSort: { sort: string; dir: 'asc' | 'desc' };
     filters: FacetFilter[];
     search: { placeholder: string; label: string };
     caption: string;
@@ -68,6 +68,8 @@ interface Props<TData extends RowData> {
     count: (total: number) => string;
     /** The page a row opens; the whole row is the link. */
     rowHref?: (row: TData) => string;
+    /** The name of a row's link, when its first cell does not say what it opens. */
+    rowLabel?: (row: TData) => string;
     /** Rows after the rows of the page, such as a total. */
     after?: ReactNode;
 }
@@ -92,6 +94,7 @@ export function DataTable<TData extends RowData>({
     caption,
     count,
     rowHref,
+    rowLabel,
     after,
 }: Props<TData>) {
     const t = useMessages().table;
@@ -179,6 +182,7 @@ export function DataTable<TData extends RowData>({
                                             {target && place === 0 ? (
                                                 <Link
                                                     href={target}
+                                                    aria-label={rowLabel?.(row.original)}
                                                     className="font-medium underline-offset-4 outline-none after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                                                 >
                                                     <table.FlexRender cell={cell} />

@@ -8,33 +8,58 @@ use std::collections::HashMap;
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db;
 use laravel::inertia::{self, Page, props};
-use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use rmcp::schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::encryption;
 use crate::http::handlers::documents;
+use crate::http::table::{self, Dir, Facet, TableQuery};
 use crate::models::Locale;
-use crate::models::report;
 use crate::models::{
-    Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,
-    Categories, Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, McpGrant, Purchase, RecurringBooking, RecurringBookingId, Redaction, Relatie,
-    Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, relatie, today,
+    Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BookingKind, BtwStatus, BudgetWarning,
+    BudgetWarnings, Categories, Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine,
+    Kostenplaats, KostenplaatsId, LedgerPolicy, McpGrant, Purchase, RecurringBooking, RecurringBookingId, Redaction,
+    Relatie, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 use opencash_money::Cents;
 
-const PER_PAGE: u64 = 25;
-
-/// Picks the boekjaar the list shows, without one the boekjaar that holds today, and what to
-/// search for in it.
+/// Picks the boekjaar the list shows, without one the boekjaar that holds today, its sort and its
+/// facets: the kostenplaatsen its lines name, the kind of booking and whether it is a correction.
 #[laravel::query]
 pub struct ListQuery {
     boekjaar: Option<BoekjaarId>,
-    zoek: Option<String>,
+    #[default]
+    sort: Sort,
+    #[default]
+    kostenplaats: Vec<KostenplaatsId>,
+    #[default]
+    soort: Vec<BookingKind>,
+    #[default]
+    correctie: Vec<Correctie>,
+}
+
+/// The columns the boekingen sort on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum Sort {
+    #[default]
+    Nummer,
+    Datum,
+    Omschrijving,
+    Kostenplaats,
+    Bedrag,
+}
+
+/// Whether an entry reverses or corrects another one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum Correctie {
+    Ja,
+    Nee,
 }
 
 /// Names the concept the form goes on with, or the document still to link it books.
@@ -82,13 +107,69 @@ pub struct Listed {
     pub correction: bool,
 }
 
-/// Lists the entries of a boekjaar, the newest first, a page at a time.
-pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<ListQuery>) -> laravel::Result<Page> {
+/// Lists the entries of a boekjaar as a data table: searched on description and number, narrowed
+/// by kostenplaats, kind and correction, sorted on a column, the newest first by default.
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(table): Query<TableQuery>,
+    Query(list): Query<ListQuery>,
+) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
-    let boekjaren = Boekjaren::of(user.vereniging_id, list.boekjaar).await?;
+    let vereniging = user.vereniging_id;
+    let boekjaren = Boekjaren::of(vereniging, list.boekjaar).await?;
     let current = boekjaren.shown();
-    let search = list.zoek.as_deref().map(str::trim).filter(|search| !search.is_empty());
-    let page = listed(current, search, pagination::current_page()).await?;
+    let labels = Kostenplaats::labels(vereniging).await?;
+    let wanted = table.search().map(str::to_lowercase);
+    let mut kostenplaats = {
+        let mut options: Vec<KostenplaatsId> = labels.keys().copied().collect();
+        options.sort_by_key(|id| &labels[id]);
+        Facet::new(list.kostenplaats, options)
+    };
+    let mut soort = Facet::of(list.soort);
+    let mut correctie = Facet::of(list.correctie);
+    let mut rows = Vec::new();
+    for row in entries(current, &labels).await? {
+        if wanted.as_deref().is_some_and(|wanted| !row.holds(wanted)) {
+            continue;
+        }
+        let correction = [if row.listed.correction {
+            Correctie::Ja
+        } else {
+            Correctie::Nee
+        }];
+        let keeps = [
+            kostenplaats.keeps(&row.kostenplaatsen),
+            soort.keeps(&[row.kind]),
+            correctie.keeps(&correction),
+        ];
+        if table::others(&keeps, 0) {
+            kostenplaats.count(&row.kostenplaatsen);
+        }
+        if table::others(&keeps, 1) {
+            soort.count(&[row.kind]);
+        }
+        if table::others(&keeps, 2) {
+            correctie.count(&correction);
+        }
+        if keeps.iter().all(|keeps| *keeps) {
+            rows.push(row.listed);
+        }
+    }
+    let sorted = table.sorted(list.sort, Dir::Desc);
+    match sorted.column {
+        // The rows come the highest number first.
+        Sort::Nummer if sorted.dir == Dir::Asc => rows.reverse(),
+        Sort::Nummer => {}
+        Sort::Datum => sorted.sort_by(&mut rows, |row| row.date),
+        Sort::Omschrijving => sorted.sort_by(&mut rows, |row| row.description.to_lowercase()),
+        Sort::Kostenplaats => sorted.sort_by(&mut rows, |row| row.kostenplaats.clone()),
+        Sort::Bedrag => sorted.sort_by(&mut rows, |row| row.cents),
+    }
+    let mut facets = serde_json::Map::new();
+    facets.insert("kostenplaats".into(), kostenplaats.json());
+    facets.insert("soort".into(), soort.json());
+    facets.insert("correctie".into(), correctie.json());
+    let (rows, state) = table.page(rows, &sorted, facets)?;
 
     Ok(inertia::render(
         "Boekingen/Index",
@@ -96,16 +177,45 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             canBook => user.can(LedgerPolicy::book, ()).await?,
             // The beginbalans belongs to the first boekjaar only; later ones carry the saldi over.
             beginbalans => current.follows.is_none(),
-            entries => page.items(),
-            search,
-            page => json!({ "current": page.current_page(), "last": page.last_page(), "total": page.total() }),
+            kostenplaatsen => labels,
+            rows,
+            table => state,
         },
     ))
 }
 
-/// Returns page `page` of the entries of `boekjaar`, the newest first, of those whose description or
-/// number holds `search` when one is given, ignoring case. The descriptions are encrypted, so a
-/// search decrypts every one of the boekjaar.
+/// An entry of the list with what its facets read.
+pub struct Row {
+    pub listed: Listed,
+    /// Every kostenplaats its lines name.
+    kostenplaatsen: Vec<KostenplaatsId>,
+    kind: BookingKind,
+}
+
+impl Row {
+    /// Whether the description or the number holds `wanted`, which is lowercase.
+    pub fn holds(&self, wanted: &str) -> bool {
+        self.listed.description.to_lowercase().contains(wanted) || self.listed.number.contains(wanted)
+    }
+}
+
+#[derive(db::FromRow)]
+struct EntryRow {
+    id: JournalEntryId,
+    number: i64,
+    booked_on: Date,
+    description: Vec<u8>,
+    correction: bool,
+    opening: bool,
+    first_kostenplaats: Option<KostenplaatsId>,
+    #[db(json)]
+    kostenplaatsen: Vec<KostenplaatsId>,
+    cents: Cents,
+    money_in: i64,
+    money_out: i64,
+}
+
+/// Reads every entry of `boekjaar`, the highest number first, with its description decrypted.
 ///
 /// # Errors
 ///
@@ -113,66 +223,61 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
 /// description does not decrypt.
 // NOTE: owner decision of 2026-12-16 on #124: search decrypts and filters the descriptions within
 // the selected boekjaar; a blind index serves exact matches only (docs/ARCHITECTURE.md 4.1).
-pub async fn listed(boekjaar: &Boekjaar, search: Option<&str>, page: u64) -> laravel::Result<Paginator<Listed>> {
-    let vereniging = boekjaar.vereniging_id;
-    let entries = JournalEntry::query()
-        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::boekjaar_id.eq(boekjaar.id))
-        .order_by(JournalEntry::number.desc());
-    let skip = page.saturating_sub(1).saturating_mul(PER_PAGE);
-    let (total, shown) = match search {
-        None => {
-            let total = entries.count().await?;
-            let mut shown = Vec::new();
-            for entry in entries.limit(PER_PAGE).offset(skip).get().await? {
-                let description = entry.decrypt_description().await?;
-                shown.push((entry, description));
-            }
-            (total, shown)
-        }
-        Some(search) => {
-            let wanted = search.to_lowercase();
-            let mut matches = Vec::new();
-            for entry in entries.get().await? {
-                let description = entry.decrypt_description().await?;
-                if description.to_lowercase().contains(&wanted) || boekjaar.entry_number(entry.number).contains(&wanted)
-                {
-                    matches.push((entry, description));
-                }
-            }
-            let total = u64::try_from(matches.len())?;
-            let shown = matches
-                .into_iter()
-                .skip(usize::try_from(skip)?)
-                .take(usize::try_from(PER_PAGE)?)
-                .collect();
-            (total, shown)
-        }
-    };
-    let ids: Vec<JournalEntryId> = shown
-        .iter()
-        .map(|(entry, _): &(JournalEntry, String)| entry.id)
-        .collect();
-    let summaries: HashMap<_, _> = report::entry_summaries(vereniging, &ids)
-        .await?
-        .into_iter()
-        .map(|summary| (summary.journal_entry_id, summary))
-        .collect();
-    let names = Kostenplaats::labels(vereniging).await?;
-    let mut listed = Vec::with_capacity(shown.len());
-    for (entry, description) in shown {
-        let summary = summaries.get(&entry.id).or_abort(500)?;
-        listed.push(Listed {
-            id: entry.id,
-            number: boekjaar.entry_number(entry.number),
-            date: entry.booked_on,
-            description,
-            kostenplaats: summary.kostenplaats_id.and_then(|id| names.get(&id)).cloned(),
-            cents: summary.cents,
-            correction: entry.reverses.is_some() || entry.corrects.is_some(),
+// RGS 3.9: BLimKas and BLimBan are the kas and bank accounts; money that reaches one and leaves
+// another is an Overboeking, as the booking form makes it.
+pub async fn entries(boekjaar: &Boekjaar, labels: &HashMap<KostenplaatsId, String>) -> laravel::Result<Vec<Row>> {
+    let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
+    let found = db::query!(
+        "SELECT e.id, e.number, e.booked_on, e.description, e.opening,
+                (e.reverses IS NOT NULL OR e.corrects IS NOT NULL) AS correction,
+                (array_agg(l.kostenplaats_id ORDER BY l.id) FILTER (WHERE l.kostenplaats_id IS NOT NULL))[1]
+                    AS first_kostenplaats,
+                coalesce(jsonb_agg(DISTINCT l.kostenplaats_id) FILTER (WHERE l.kostenplaats_id IS NOT NULL), '[]')
+                    AS kostenplaatsen,
+                coalesce(sum(l.amount) FILTER (WHERE l.amount > 0), 0)::bigint AS cents,
+                count(*) FILTER (WHERE l.amount > 0 AND (coalesce(s.rgs_code, a.rgs_code) LIKE 'BLimKas%'
+                                                         OR coalesce(s.rgs_code, a.rgs_code) LIKE 'BLimBan%'))
+                    AS money_in,
+                count(*) FILTER (WHERE l.amount < 0 AND (coalesce(s.rgs_code, a.rgs_code) LIKE 'BLimKas%'
+                                                         OR coalesce(s.rgs_code, a.rgs_code) LIKE 'BLimBan%'))
+                    AS money_out
+           FROM journal_entries e
+           JOIN journal_lines l ON l.vereniging_id = e.vereniging_id AND l.journal_entry_id = e.id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = e.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+                                        AND s.account_id = l.account_id
+          WHERE e.vereniging_id = {vereniging} AND e.boekjaar_id = {id}
+          GROUP BY e.id
+          ORDER BY e.number DESC"
+    )
+    .select_as::<EntryRow>()
+    .await?;
+    let mut rows = Vec::with_capacity(found.len());
+    for entry in found {
+        let record = encryption::record("journal_entries", entry.id, "description");
+        let kind = match (entry.money_in > 0, entry.money_out > 0) {
+            _ if entry.opening => BookingKind::Memoriaal,
+            (true, true) => BookingKind::Overboeking,
+            (false, true) => BookingKind::Uit,
+            (true, false) => BookingKind::In,
+            (false, false) => BookingKind::Memoriaal,
+        };
+        rows.push(Row {
+            listed: Listed {
+                id: entry.id,
+                number: boekjaar.entry_number(entry.number),
+                date: entry.booked_on,
+                description: encryption::decrypt_text(vereniging, &record, &entry.description).await?,
+                kostenplaats: entry.first_kostenplaats.and_then(|id| labels.get(&id)).cloned(),
+                cents: entry.cents,
+                correction: entry.correction,
+            },
+            kostenplaatsen: entry.kostenplaatsen,
+            kind,
         });
     }
 
-    Ok(Paginator::new(listed, total, PER_PAGE, page))
+    Ok(rows)
 }
 
 /// Shows a posted entry: who posted it and when, its lines, and its reversal and correction.

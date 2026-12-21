@@ -8,63 +8,250 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::{
-    Variant, account_id, accounts, kostenplaats_ids, kostenplaatsen, numbered, shell, subkostenplaats_ids, total,
-    writes,
+    KOSTENPLAATSEN, Variant, account_id, accounts, kostenplaats_ids, kostenplaatsen, numbered, shell,
+    subkostenplaats_ids, total, writes,
 };
+use crate::http::handlers::journal_entries::{Correctie, Sort};
+use crate::http::table::{self, Dir, Facet, TableQuery};
+use crate::models::BookingKind;
 
-/// Searches the descriptions and numbers of the boekjaar (`?zoek=`).
+/// The sort and the facets of the list, as the real list reads them.
 #[laravel::query]
 pub struct ListQuery {
     #[default]
-    zoek: String,
+    sort: Sort,
+    #[default]
+    kostenplaats: Vec<i64>,
+    #[default]
+    soort: Vec<BookingKind>,
+    #[default]
+    correctie: Vec<Correctie>,
 }
 
-/// Lists the journal entries of a boekjaar, a page at a time; `?state=empty` for a new vereniging,
-/// `?role=kascommissie` for a reader who changes nothing.
-pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let empty = variant.state == "empty";
-    let all = json!([
-        { "id": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "kostenplaats": numbered("Algemeen"), "cents": 120000, "correction": false },
-        { "id": 25, "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": numbered("Almanakcommissie"), "cents": 25400, "correction": false },
-        { "id": 24, "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak", "kostenplaats": numbered("Algemeen"), "cents": 24500, "correction": true },
-        { "id": 23, "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": numbered("Algemeen"), "cents": 312500, "correction": false },
-        { "id": 22, "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": numbered("Algemeen"), "cents": 18000, "correction": false },
-        { "id": 21, "number": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak", "kostenplaats": numbered("Algemeen"), "cents": 24500, "correction": true },
-        { "id": 20, "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": numbered("Reiscommissie"), "cents": 145000, "correction": false },
-        { "id": 19, "number": "2026-0019", "date": "2026-09-27", "description": "Sponsoring Voorbeeld B.V.", "kostenplaats": numbered("Algemeen"), "cents": 50000, "correction": false },
-        { "id": 18, "number": "2026-0018", "date": "2026-09-25", "description": "Boodschappen borrel", "kostenplaats": numbered("Activiteitencommissie"), "cents": 8735, "correction": false },
-        { "id": 17, "number": "2026-0017", "date": "2026-09-22", "description": "Kasopname", "kostenplaats": null, "cents": 2000, "correction": false },
-        { "id": 16, "number": "2026-0016", "date": "2026-09-20", "description": "Bankkosten september", "kostenplaats": numbered("Algemeen"), "cents": 1295, "correction": false },
-    ]);
-    let search = list.zoek.to_lowercase();
-    let entries: Vec<Value> = if empty {
-        Vec::new()
-    } else {
-        all.as_array()
-            .into_iter()
-            .flatten()
-            .filter(|entry| {
-                search.is_empty()
-                    || ["description", "number"].iter().any(|field| {
-                        entry[*field]
-                            .as_str()
-                            .is_some_and(|text| text.to_lowercase().contains(&search))
-                    })
+/// The entries of the boekjaar 2026, the highest number first: the newest by hand, the rest made
+/// up from a year of borrels, contributie and bank costs.
+fn entries() -> Vec<Value> {
+    let entry =
+        |number: i64, date: String, description: &str, place: &str, cents: i64, kind: &str, correction: bool| {
+            let id = KOSTENPLAATSEN
+                .iter()
+                .find(|row| row.1 == place)
+                .and_then(|row| row.0.parse::<i64>().ok());
+            json!({
+                "id": number, "number": format!("2026-{number:04}"), "date": date, "description": description,
+                "kostenplaats": id.map(|_| numbered(place)), "kostenplaatsen": id.into_iter().collect::<Vec<_>>(),
+                "cents": cents, "correction": correction, "kind": kind,
             })
-            .cloned()
-            .collect()
-    };
-    let last = if empty || !search.is_empty() { 1 } else { 3 };
-    let total = if empty || !search.is_empty() { entries.len() } else { 25 };
+        };
+    let mut all = vec![
+        entry(
+            120,
+            "2026-10-05".into(),
+            "Geluidsinstallatie",
+            "Algemeen",
+            120_000,
+            "uit",
+            false,
+        ),
+        entry(
+            119,
+            "2026-10-03".into(),
+            "Drukwerk almanak",
+            "Almanakcommissie",
+            25_400,
+            "uit",
+            false,
+        ),
+        entry(
+            118,
+            "2026-10-03".into(),
+            "Tegenboeking drukwerk almanak",
+            "Algemeen",
+            24_500,
+            "in",
+            true,
+        ),
+        entry(
+            117,
+            "2026-10-02".into(),
+            "Contributie oktober",
+            "Algemeen",
+            312_500,
+            "in",
+            false,
+        ),
+        entry(
+            116,
+            "2026-10-01".into(),
+            "Huur zaal ALV",
+            "Algemeen",
+            18_000,
+            "uit",
+            false,
+        ),
+        entry(
+            115,
+            "2026-09-30".into(),
+            "Drukwerk almanak",
+            "Algemeen",
+            24_500,
+            "uit",
+            true,
+        ),
+        entry(
+            114,
+            "2026-09-28".into(),
+            "Bus studiereis Gent",
+            "Reiscommissie",
+            145_000,
+            "uit",
+            false,
+        ),
+        entry(
+            113,
+            "2026-09-27".into(),
+            "Sponsoring Voorbeeld B.V.",
+            "Algemeen",
+            50_000,
+            "in",
+            false,
+        ),
+        entry(
+            112,
+            "2026-09-25".into(),
+            "Boodschappen borrel",
+            "Activiteitencommissie",
+            8_735,
+            "uit",
+            false,
+        ),
+        entry(111, "2026-09-22".into(), "Kasopname", "", 2_000, "overboeking", false),
+        entry(
+            110,
+            "2026-09-20".into(),
+            "Bankkosten september",
+            "Algemeen",
+            1_295,
+            "uit",
+            false,
+        ),
+        entry(
+            109,
+            "2026-09-18".into(),
+            "Afschrijving geluidsinstallatie",
+            "Algemeen",
+            2_000,
+            "memoriaal",
+            false,
+        ),
+    ];
+    let made = [
+        ("Inkoop bar", "Bar", 18_450, "uit"),
+        ("Opbrengst borrel", "Borrel", 42_300, "in"),
+        ("Contributie", "Algemeen", 287_500, "in"),
+        ("Bankkosten", "Algemeen", 1_295, "uit"),
+        ("Declaratie lunch bestuur", "Bestuur", 6_480, "uit"),
+        ("Huur sociëteit", "Huisvesting", 95_000, "uit"),
+        ("Overboeking naar spaarrekening", "", 100_000, "overboeking"),
+    ];
+    for number in (1..=108).rev() {
+        let (description, place, cents, kind) = made[usize::try_from(number).unwrap_or(0) % made.len()];
+        // Two days apart from early January, the higher number the later date.
+        let days = (number - 1) * 2;
+        let (month, day) = (1 + days / 28, 1 + days % 28);
+        all.push(entry(
+            number,
+            format!("2026-{month:02}-{day:02}"),
+            description,
+            place,
+            cents + number * 10,
+            kind,
+            false,
+        ));
+    }
+    all
+}
+
+/// Lists the journal entries of a boekjaar, searched, filtered, counted, sorted and paged as the
+/// real list does; `?state=empty` for a new vereniging, `?role=kascommissie` for a reader who
+/// changes nothing.
+pub async fn index(
+    Query(variant): Query<Variant>,
+    Query(table): Query<TableQuery>,
+    Query(list): Query<ListQuery>,
+) -> laravel::Result<Page> {
+    let empty = variant.state == "empty";
+    let wanted = table.search().map(str::to_lowercase);
+    let options = KOSTENPLAATSEN
+        .iter()
+        .filter_map(|row| row.0.parse::<i64>().ok())
+        .collect();
+    let mut kostenplaats = Facet::new(list.kostenplaats, options);
+    let mut soort = Facet::of(list.soort);
+    let mut correctie = Facet::of(list.correctie);
+    let mut rows = Vec::new();
+    for entry in if empty { Vec::new() } else { entries() } {
+        let text = |key: &str| entry[key].as_str().unwrap_or_default().to_lowercase();
+        if wanted
+            .as_deref()
+            .is_some_and(|wanted| !text("description").contains(wanted) && !text("number").contains(wanted))
+        {
+            continue;
+        }
+        let places: Vec<i64> = serde_json::from_value(entry["kostenplaatsen"].clone())?;
+        let kind: BookingKind = serde_json::from_value(entry["kind"].clone())?;
+        let correction = [if entry["correction"] == true {
+            Correctie::Ja
+        } else {
+            Correctie::Nee
+        }];
+        let keeps = [
+            kostenplaats.keeps(&places),
+            soort.keeps(&[kind]),
+            correctie.keeps(&correction),
+        ];
+        if table::others(&keeps, 0) {
+            kostenplaats.count(&places);
+        }
+        if table::others(&keeps, 1) {
+            soort.count(&[kind]);
+        }
+        if table::others(&keeps, 2) {
+            correctie.count(&correction);
+        }
+        if keeps.iter().all(|keeps| *keeps) {
+            rows.push(entry);
+        }
+    }
+    let sorted = table.sorted(list.sort, Dir::Desc);
+    let text = |entry: &Value, key: &str| entry[key].as_str().unwrap_or_default().to_lowercase();
+    match sorted.column {
+        Sort::Nummer => sorted.sort_by(&mut rows, |entry| entry["id"].as_i64()),
+        Sort::Datum => sorted.sort_by(&mut rows, |entry| text(entry, "date")),
+        Sort::Omschrijving => sorted.sort_by(&mut rows, |entry| text(entry, "description")),
+        Sort::Kostenplaats => sorted.sort_by(&mut rows, |entry| entry["kostenplaats"].as_str().map(str::to_owned)),
+        Sort::Bedrag => sorted.sort_by(&mut rows, |entry| entry["cents"].as_i64()),
+    }
+    let facets = serde_json::Map::from_iter([
+        ("kostenplaats".to_owned(), kostenplaats.json()),
+        ("soort".to_owned(), soort.json()),
+        ("correctie".to_owned(), correctie.json()),
+    ]);
+    let (rows, state) = table.page(rows, &sorted, facets)?;
+    let labels: serde_json::Map<String, Value> = KOSTENPLAATSEN
+        .iter()
+        .map(|&(number, name)| (number.to_owned(), json!(numbered(name))))
+        .collect();
+
     Ok(inertia::render(
         "Boekingen/Index",
         props! {
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
             beginbalans => empty,
-            entries,
-            search => (!list.zoek.is_empty()).then_some(list.zoek),
-            page => json!({ "current": 1, "last": last, "total": total }),
+            kostenplaatsen => labels,
+            rows,
+            table => state,
         },
     ))
 }
