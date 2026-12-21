@@ -14,6 +14,7 @@ use app::models::{
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -738,4 +739,56 @@ async fn the_penningmeester_uploads_and_links_documents(app: Application) -> lar
         Ok(())
     })
     .await
+}
+
+fn tight_upload_limit() -> Application {
+    app::testing::configure()
+        .with_envs([("DOCUMENT_UPLOAD_LIMIT_PER_USER", "3")])
+        .create()
+}
+
+// NOTE: ASVS 5.0 2.4.1: one hourly limit per user covers uploads on the web and over MCP.
+#[laravel::test(app = tight_upload_limit)]
+async fn uploads_on_the_web_and_over_mcp_share_one_hourly_limit(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let (token, _) = connect(a, &cast.pen, scopes(ALL)).await?;
+
+    app.post("/documenten")
+        .acting_as(&cast.pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(photo(), "een.png"))
+        .attach("files[]", Attachment::from_data(photo(), "twee.png"))
+        .await
+        .assert_redirect();
+    content(
+        &write(
+            &app,
+            &token,
+            "upload_document",
+            "drie",
+            &json!({ "file": sent("drie.png", &photo()) }),
+        )
+        .await,
+    );
+    error(
+        &write(
+            &app,
+            &token,
+            "upload_document",
+            "vier",
+            &json!({ "file": sent("vier.png", &photo()) }),
+        )
+        .await,
+    );
+    app.post("/documenten")
+        .acting_as(&cast.pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(photo(), "vijf.png"))
+        .await
+        .assert_status(429);
+    assert_eq!(a.scope(async || Document::query().count().await).await?, 3);
+
+    Ok(())
 }

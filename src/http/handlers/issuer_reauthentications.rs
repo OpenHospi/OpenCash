@@ -21,6 +21,8 @@ pub enum Back {
     Profiel,
     /// Ending the other sessions.
     Sessies,
+    /// Letting an MCP client act for the user.
+    Toestemming,
 }
 
 /// What the re-authentication is for: a first passkey, the handover of the account, or the change
@@ -33,7 +35,8 @@ pub struct Purpose {
 }
 
 /// Sends a user who signs in through the vereniging's issuer there to sign in again, so they may add
-/// a first passkey, hand the account over, give a new e-mail address or end the other sessions; a user without an issuer identity gets a `404`.
+/// a first passkey, hand the account over, give a new e-mail address, end the other sessions or let
+/// an MCP client act for them; a user without an issuer identity gets a `404`.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     session: Session,

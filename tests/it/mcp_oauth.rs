@@ -9,19 +9,22 @@ use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use app::config::services::OpenBao;
+use app::http::middleware::SignedIn;
 use app::mcp::{Scopes, resource};
-use app::models::{AuditAction, AuditRecord, McpGrant, McpToken, TokenKind, User, VerenigingId};
+use app::models::{AuditAction, AuditRecord, McpGrant, McpToken, ONE_FACTOR, TokenKind, User, VerenigingId};
 use aws_lc_rs::digest::{SHA256, digest};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::db;
 use laravel::http::client::{self, HttpFake};
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use laravel::time::SignedDuration;
 use serde_json::{Value, json};
 use url::Url;
 
 use crate::roles::{Cast, as_user};
+use crate::sign_in::{UP, UV, enrolled, invited};
 
 const CLIENT: &str = "https://client.example.test/oauth/metadata.json";
 const REDIRECT: &str = "https://client.example.test/callback";
@@ -790,6 +793,199 @@ async fn a_grant_belongs_to_the_vereniging_of_the_session_alone(app: Application
     })
     .await?;
     refresh(&app, &refresh_a).await.assert_ok();
+
+    Ok(())
+}
+
+/// Sends `request` as `user`, signed in to `vereniging` `minutes` ago, with `extra` in the session.
+async fn signed_in_ago(
+    request: TestRequest,
+    vereniging: VerenigingId,
+    user: &User,
+    minutes: i64,
+    extra: Value,
+) -> TestResponse {
+    let now = laravel::now().timestamp();
+    let signed_in = SignedIn {
+        vereniging,
+        at: now - SignedDuration::from_mins(minutes),
+        seen: now,
+    };
+    let mut session = json!({ "signed_in": signed_in });
+    if let (Some(session), Some(extra)) = (session.as_object_mut(), extra.as_object()) {
+        session.extend(extra.clone());
+    }
+
+    request.acting_as(user).with_session(session).await
+}
+
+// NOTE: owner, 2026-12-15 (ARCHITECTURE 4.4): a one-factor sign-in reaches only the own declaraties.
+#[laravel::test]
+async fn a_one_factor_penningmeester_may_allow_only_declaraties(app: Application) -> laravel::Result<()> {
+    let _http = clients();
+    let cast = Cast::new(&app, "A").await?;
+    switch_on(cast.id).await?;
+    let mut all = request();
+    all.insert(
+        "scope",
+        "declaraties boekhouding:lezen boekhouding:schrijven".to_owned(),
+    );
+    let one_factor = json!({ ONE_FACTOR: cast.pen.id });
+
+    signed_in_ago(app.get(authorize(&all)), cast.id, &cast.pen, 0, one_factor.clone())
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("scopes", json!(["declaraties"]));
+    let response = signed_in_ago(
+        app.post(authorize(&all))
+            .header("x-inertia", "true")
+            .form([("approve", "1")]),
+        cast.id,
+        &cast.pen,
+        0,
+        one_factor,
+    )
+    .await;
+    response.assert_status(409);
+    assert!(param(&location(&response), "code").is_some());
+    let granted = grants(cast.id).await?;
+    assert_eq!(granted.len(), 1);
+    assert_eq!(granted[0].scopes, "declaraties");
+
+    Ok(())
+}
+
+// NOTE: decision on #444: a user who must add a hardware key first reaches nothing else.
+#[laravel::test]
+async fn a_user_who_owes_a_hardware_key_cannot_reach_the_consent_page(app: Application) -> laravel::Result<()> {
+    let http = clients();
+    let cast = Cast::new(&app, "A").await?;
+    switch_on(cast.id).await?;
+    let due = json!({ "hardware_key_due": true });
+
+    signed_in_ago(app.get(authorize(&request())), cast.id, &cast.pen, 0, due.clone())
+        .await
+        .assert_redirect_to("/account/passkeys");
+    signed_in_ago(
+        app.post(authorize(&request())).form([("approve", "1")]),
+        cast.id,
+        &cast.pen,
+        0,
+        due,
+    )
+    .await
+    .assert_redirect_to("/account/passkeys");
+    http.assert_not_sent(|request| request.url().contains("example.test"));
+    assert!(grants(cast.id).await?.is_empty());
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 7.5.3; docs/research/mcp-server.md 4.3: a session signed in more than 10 minutes
+// ago signs in afresh before a client is allowed.
+#[laravel::test]
+async fn a_session_signed_in_long_ago_gets_no_code_without_a_fresh_sign_in(app: Application) -> laravel::Result<()> {
+    let _http = clients();
+    let cast = Cast::new(&app, "A").await?;
+    switch_on(cast.id).await?;
+
+    as_user(app.get(authorize(&request())), cast.id, &cast.pen)
+        .await
+        .assert_inertia()
+        .equals("confirm", Value::Null)
+        .equals("signInAgain", false);
+    let stale = signed_in_ago(
+        app.post(authorize(&request()))
+            .header("x-inertia", "true")
+            .form([("approve", "1")]),
+        cast.id,
+        &cast.pen,
+        11,
+        json!({}),
+    )
+    .await;
+    stale.assert_invalid(&["credential"]);
+    assert!(grants(cast.id).await?.is_empty());
+    // Denying asks nothing.
+    let denied = signed_in_ago(
+        app.post(authorize(&request()))
+            .header("x-inertia", "true")
+            .form([("approve", "0")]),
+        cast.id,
+        &cast.pen,
+        11,
+        json!({}),
+    )
+    .await;
+    assert_eq!(param(&location(&denied), "error").as_deref(), Some("access_denied"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_passkey_user_signed_in_long_ago_allows_with_a_fresh_passkey(app: Application) -> laravel::Result<()> {
+    let _http = clients();
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
+    let (session, mut passkey) = enrolled(&app, &link).await;
+    switch_on(vereniging).await?;
+    app.travel(11.minutes());
+
+    let page = app.get(authorize(&request())).with_cookies_from(&session).await;
+    let confirm = page
+        .assert_ok()
+        .assert_inertia()
+        .equals("signInAgain", false)
+        .prop("confirm")
+        .cloned()
+        .expect("confirm");
+    assert!(confirm.is_object(), "a passkey challenge");
+    app.post(authorize(&request()))
+        .with_cookies_from(&page)
+        .json(json!({ "approve": true }))
+        .await
+        .assert_invalid(&["credential"]);
+    assert!(grants(vereniging).await?.is_empty());
+
+    let page = app.get(authorize(&request())).with_cookies_from(&session).await;
+    let confirm = page.assert_inertia().prop("confirm").cloned().expect("confirm");
+    passkey.counter += 1;
+    let approved = app
+        .post(authorize(&request()))
+        .with_cookies_from(&page)
+        .header("x-inertia", "true")
+        .json(json!({ "approve": true, "confirmation": passkey.get(&confirm, UP | UV) }))
+        .await;
+    approved.assert_status(409);
+    assert!(param(&location(&approved), "code").is_some());
+    assert_eq!(grants(vereniging).await?.len(), 1);
+
+    Ok(())
+}
+
+// NOTE: CIMD-03 10.7 and ASVS 5.0 1.3.6: a host name that resolves to loopback is never fetched.
+#[laravel::test]
+async fn a_client_whose_host_resolves_to_loopback_is_never_fetched(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    switch_on(cast.id).await?;
+    let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?.port();
+    let mut params = request();
+    params.insert("client_id", format!("https://localhost:{port}/client.json"));
+    params.insert("redirect_uri", format!("https://localhost:{port}/callback"));
+
+    as_user(app.get(authorize(&params)), cast.id, &cast.pen)
+        .await
+        .assert_status(503)
+        .assert_inertia()
+        .equals("problem", "unreachable");
+    assert!(
+        listener
+            .accept()
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::WouldBlock),
+        "no connection reached the loopback address"
+    );
 
     Ok(())
 }

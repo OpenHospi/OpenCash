@@ -1331,8 +1331,7 @@ const nl = {
     },
     oauthConsent: {
         title: 'Koppeling toestaan',
-        asks: (client: string, vereniging: string) => `${client} vraagt toegang tot ${vereniging}`,
-        from: 'Client van',
+        asks: (client: string, vereniging: string) => `Noemt zich ${client} en vraagt toegang tot ${vereniging}`,
         returnsTo: 'Stuurt je terug naar',
         may: 'Wat de client mag',
         scopes: {
@@ -1343,6 +1342,9 @@ const nl = {
         lifetime: 'De koppeling vervalt na 14 dagen zonder gebruik, en altijd na 90 dagen.',
         localOnly: 'Deze client draait alleen op een apparaat. Sta hem alleen toe als je hem zelf net hebt gestart.',
         approve: 'Toestaan',
+        approveWithPasskey: 'Toestaan met passkey',
+        signInAgain: 'Eerst opnieuw inloggen',
+        cancelled: 'Afgebroken. Er is niets toegestaan.',
         deny: 'Weigeren',
         notConnected: 'Niet gekoppeld',
         problems: {

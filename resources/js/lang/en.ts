@@ -1323,8 +1323,7 @@ const en: Messages = {
     },
     oauthConsent: {
         title: 'Allow a connection',
-        asks: (client: string, vereniging: string) => `${client} asks for access to ${vereniging}`,
-        from: 'Client from',
+        asks: (client: string, vereniging: string) => `Calls itself ${client} and asks for access to ${vereniging}`,
         returnsTo: 'Sends you back to',
         may: 'What the client may do',
         scopes: {
@@ -1335,6 +1334,9 @@ const en: Messages = {
         lifetime: 'The connection ends after 14 days without use, and always after 90 days.',
         localOnly: 'This client runs on a device only. Allow it only if you just started it yourself.',
         approve: 'Allow',
+        approveWithPasskey: 'Allow with passkey',
+        signInAgain: 'Sign in again first',
+        cancelled: 'Cancelled. Nothing was allowed.',
         deny: 'Deny',
         notConnected: 'Not connected',
         problems: {
