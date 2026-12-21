@@ -1,0 +1,1 @@
+- Signing in with Google now gives OpenCash a refresh token, so it learns within minutes when your Google Workspace disables someone. An MCP client of someone who signs in only through an issuer that gives no refresh token, and who has no passkey, loses its access when that sign-in ends after 8 hours.

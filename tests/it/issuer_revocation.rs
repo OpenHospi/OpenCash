@@ -13,10 +13,11 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::issuer_sign_in::{
-    CLIENT_ID, ISSUER, Idp, SECRET, accept_through_issuer, authorization, claims, connect, discovery, info, invite,
-    join, sign_in,
+    CLIENT_ID, ISSUER, Idp, SECRET, accept_through_issuer, authorization, callback, claims, connect, discovery, info,
+    invite, join, sign_in,
 };
 use crate::mcp_server::{CLIENT as MCP_CLIENT, connect as connect_mcp, rpc, scopes, tools};
+use crate::passkey_resets::with_passkey;
 use crate::roles::as_user;
 use crate::verenigingen::vereniging;
 
@@ -422,6 +423,126 @@ async fn only_the_newest_grant_stays_for_an_mcp_grant(app: Application) -> larav
 
     assert_eq!(grants(a).await?.len(), 1);
     assert!(!tools(&app, &access).await.is_empty());
+
+    Ok(())
+}
+
+/// Connects the fake issuer as a generic one that does not list `offline_access`, and signs a member
+/// in through it, the issuer giving no refresh token.
+async fn member_without_refresh_token(app: &Application, idp: &Idp) -> laravel::Result<(VerenigingId, User)> {
+    let (a, pen) = vereniging(app, "A").await?;
+    connect_generic(app, a, &pen).await;
+    let (_, link) = invite(app, a, "lid@example.test").await?;
+    let start = accept_through_issuer(app, &link).await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("1234", &request["nonce"])),
+        info("1234", "lid@example.test"),
+    );
+    idp.withhold_refresh_token();
+    callback(app, &start, &format!("code=c1&state={}", request["state"]))
+        .await
+        .assert_redirect_to("/home");
+    assert!(grants(a).await?.is_empty());
+
+    Ok((a, pen))
+}
+
+// NOTE: ASVS 5.0 7.4.2 (ARCHITECTURE 4.15, #1348): without a refresh token OpenCash never learns that
+// the issuer disabled the member, so the client's grant ends with the 8-hour sign-in it came from.
+#[laravel::test]
+async fn an_mcp_grant_without_a_refresh_token_ends_with_the_sign_in(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let mut plain = discovery();
+    plain["scopes_supported"] = json!(["openid", "profile", "email"]);
+    let _http = idp.fake(plain);
+    let (a, pen) = member_without_refresh_token(&app, &idp).await?;
+    let (_, _, refresh) = connected_member(a, &pen).await?;
+
+    app.travel((7 * 3600).seconds());
+    let rotated = refresh_mcp(&app, &refresh).await;
+    rotated.assert_ok();
+    let access = rotated.json()["access_token"]
+        .as_str()
+        .expect("an access token")
+        .to_owned();
+    let refresh = rotated.json()["refresh_token"]
+        .as_str()
+        .expect("a refresh token")
+        .to_owned();
+    assert!(!tools(&app, &access).await.is_empty());
+
+    app.travel((2 * 3600).seconds());
+    let refused = refresh_mcp(&app, &refresh).await;
+    refused.assert_status(400);
+    assert_eq!(refused.json()["error"], "invalid_grant");
+    rpc(&app, &access, "tools/list", json!({})).await.assert_status(401);
+    let ended = a
+        .scope(async || app::models::McpGrant::query().first().await)
+        .await?
+        .expect("the grant");
+    assert!(ended.revoked_at.is_some());
+
+    Ok(())
+}
+
+// NOTE: a member with a passkey signs in without the issuer, so the issuer does not bound the grant.
+#[laravel::test]
+async fn an_mcp_grant_of_a_member_with_a_passkey_outlasts_the_sign_in(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let mut plain = discovery();
+    plain["scopes_supported"] = json!(["openid", "profile", "email"]);
+    let _http = idp.fake(plain);
+    let (a, pen) = member_without_refresh_token(&app, &idp).await?;
+    let (member, _, refresh) = connected_member(a, &pen).await?;
+    with_passkey(a, &member).await?;
+
+    app.travel((9 * 3600).seconds());
+    let rotated = refresh_mcp(&app, &refresh).await;
+    rotated.assert_ok();
+    let access = rotated.json()["access_token"]
+        .as_str()
+        .expect("an access token")
+        .to_owned();
+    assert!(!tools(&app, &access).await.is_empty());
+
+    Ok(())
+}
+
+// NOTE: reliability.md, "Fail loud, never guess": one grant that cannot be checked stops no other
+// check; the run still reports the error.
+#[laravel::test]
+async fn a_grant_that_cannot_be_checked_stops_no_other(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, _, _) = signed_in_member(&app, &idp).await?;
+    join(&app, &idp, a, "5678", "twee@example.test")
+        .await
+        .assert_redirect_to("/home");
+    let mut kept = grants(a).await?;
+    kept.sort_by_key(|grant| grant.id);
+    let (broken, sound) = (kept[0].id, kept[1].id);
+    a.scope(async || {
+        update!(IssuerGrant::query().filter(IssuerGrant::id.eq(broken)) {
+            refresh_token: b"not a ciphertext of this key".to_vec(),
+        })
+        .await
+        .map(drop)
+    })
+    .await?;
+    age(a, 241).await?;
+
+    assert!(IssuerGrant::check_due().await.is_err());
+
+    let after = grants(a).await?;
+    let checked = |id: i64| {
+        after
+            .iter()
+            .find(|grant| grant.id == id)
+            .is_some_and(|grant| laravel::now().timestamp().duration_since(grant.checked_at).as_secs() < 60)
+    };
+    assert!(checked(sound));
+    assert!(!checked(broken));
 
     Ok(())
 }

@@ -211,7 +211,7 @@ impl Issuer {
         match self.kind {
             IssuerKind::Congressus => "congressus",
             IssuerKind::Generic if self.issuer.starts_with(MICROSOFT) => "microsoft",
-            IssuerKind::Generic if self.issuer == GOOGLE => "google",
+            IssuerKind::Generic if self.google() => "google",
             IssuerKind::Generic => "generic",
         }
     }
@@ -246,6 +246,12 @@ impl Issuer {
         encryption::decrypt_text(self.vereniging_id, &record, &self.client_secret).await
     }
 
+    /// Whether the issuer is Google, which gives a refresh token for `access_type=offline` and not
+    /// for the `offline_access` scope.
+    pub fn google(&self) -> bool {
+        self.kind == IssuerKind::Generic && self.issuer == GOOGLE
+    }
+
     /// Returns the scopes a sign-in asks.
     // NOTE: ASVS 5.0 10.2.3 and AVG art. 5 lid 1 onder c: `openid email profile`, plus Congressus's
     // `bank` only while the vereniging prefills the IBAN (Congressus kennisbank 2637210), and a generic
@@ -266,8 +272,9 @@ impl Issuer {
     ///
     /// Returns the database's error.
     pub async fn saw_refresh_token(&mut self, given: bool) -> laravel::Result<()> {
-        // A generic issuer without `offline_access` (Google) is never asked for one.
-        if self.refresh_tokens == Some(given) || (self.kind == IssuerKind::Generic && !self.offline_access) {
+        // A generic issuer without `offline_access`, Google aside, is never asked for one.
+        let asked = self.kind == IssuerKind::Congressus || self.offline_access || self.google();
+        if self.refresh_tokens == Some(given) || !asked {
             return Ok(());
         }
         update!(self {

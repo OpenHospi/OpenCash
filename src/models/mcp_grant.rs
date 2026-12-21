@@ -21,7 +21,8 @@ use crate::mail::McpSwitchNotice;
 use crate::mcp::client::{McpClient, host_of, index};
 use crate::mcp::{ACCESS_LIFETIME, CODE_LIFETIME, GRANT_LIFETIME, REFRESH_IDLE, Scopes};
 use crate::models::{
-    AuditAction, AuditRecord, IntegrationPolicy, RoleKind, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
+    AuditAction, AuditRecord, IntegrationPolicy, IssuerGrant, Passkey, RoleKind, SESSION_LIFETIME, User, UserId,
+    Vereniging, VerenigingId, VerenigingStatus,
 };
 
 super::id! {
@@ -315,6 +316,11 @@ impl McpGrant {
                 {
                     return Ok(Err(OAuthError::InvalidGrant));
                 }
+                if !grant.vouched_for(now).await? {
+                    grant.end(now).await?;
+                    AuditRecord::write(None, AuditAction::McpGrantRevoked, grant.id.into(), Some(source)).await?;
+                    return Ok(Err(OAuthError::InvalidGrant));
+                }
                 if request.resource.is_some_and(|resource| resource != grant.resource) {
                     return Ok(Err(OAuthError::InvalidTarget));
                 }
@@ -383,6 +389,31 @@ impl McpGrant {
 
                 Ok(Ok(()))
             })
+            .await
+    }
+
+    /// Whether the grant's user is still vouched for: always with a passkey or without an issuer, and
+    /// for a user who signs in only at the vereniging's issuer while the issuer confirmed them within
+    /// one session time, by the fresh sign-in the consent asked or by a kept refresh token.
+    // NOTE: ASVS 5.0 7.4.2 (docs/ARCHITECTURE.md 4.15): without a refresh token OpenCash never learns
+    // that the issuer disabled the user, so the grant ends with the sign-in it came from.
+    async fn vouched_for(&self, now: Timestamp) -> laravel::Result<bool> {
+        let since = now - SESSION_LIFETIME;
+        if self.created_at > since {
+            return Ok(true);
+        }
+        let (vereniging, user) = (self.vereniging_id, self.user_id);
+        let found = User::query()
+            .filter(User::vereniging_id.eq(vereniging) & User::id.eq(user))
+            .first_or_fail()
+            .await?;
+        if found.issuer_subject_index.is_none() || Passkey::query().filter(Passkey::user_id.eq(user)).exists().await? {
+            return Ok(true);
+        }
+        IssuerGrant::query()
+            .filter(IssuerGrant::vereniging_id.eq(vereniging) & IssuerGrant::user_id.eq(user))
+            .filter(IssuerGrant::checked_at.gt(since))
+            .exists()
             .await
     }
 

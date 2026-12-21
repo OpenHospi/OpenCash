@@ -128,8 +128,10 @@ pub fn start(session: &Session, workspace: &Workspace<'_>, redirect: &str) -> Re
         id: workspace.client_id,
         redirect_uri: redirect,
     };
-    let mut url = Url::parse(&oidc::authorization_url(AUTHORIZE, &client, SCOPES, &binding, false)?)
-        .map_err(|_| OidcError::UnsafeUrl)?;
+    let mut url = Url::parse(&oidc::authorization_url(
+        AUTHORIZE, &client, SCOPES, &binding, false, false,
+    )?)
+    .map_err(|_| OidcError::UnsafeUrl)?;
     // Google's account chooser offers only Workspace accounts; the callback checks `hd` anyway.
     url.query_pairs_mut()
         .append_pair("hd", workspace.hd)
