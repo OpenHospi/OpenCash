@@ -96,7 +96,9 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expect(dialog.getByText('Te laat ingediend')).toBeVisible();
     await dialog.getByLabel('Reden van te laat indienen').fill('Bon pas later gevonden');
     await expectNoAxeViolations(lid);
+    const submitted = answered(lid, /^\/declaraties\/\d+$/);
     await dialog.getByRole('button', { name: 'Indienen' }).click();
+    await submitted;
 
     await expect(lid.getByRole('heading', { level: 1, name: /^Declaratie \d+$/ })).toBeVisible();
     await expect(lid.getByText('Ingediend').first()).toBeVisible();

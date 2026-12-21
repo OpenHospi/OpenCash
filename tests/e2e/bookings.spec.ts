@@ -144,7 +144,9 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await page
         .getByLabel('Nieuw bestand')
         .setInputFiles({ name: 'factuur-drukkerij.pdf', mimeType: 'application/pdf', buffer: invoice('Drukwerk') });
+    const added = answered(page, /^\/boekingen\/[^/]+$/);
     await page.getByRole('dialog').getByRole('button', { name: 'Document toevoegen' }).click();
+    await added;
     await expect(page.getByText('factuur-drukkerij.pdf', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boeking-met-document-naam');
