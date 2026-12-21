@@ -32,6 +32,10 @@ Heeft je vereniging een eigen inlog, zoals Congressus of Google Workspace, en lo
 
 Log je alleen via je vereniging in en wil je een passkey toevoegen, dan stuurt OpenCash je eerst opnieuw naar de inlog van je vereniging.
 
+## Account overdragen
+
+Geef je je rol door aan iemand anders, kies dan onder **Account overdragen** de knop **Overdragen** en vul de **Naam van de nieuwe persoon** in. Je logt eerst opnieuw in; daarna log je zelf niet meer in. Zie [Bestuurswissel](./gebruikers-en-rollen.md#bestuurswissel-een-account-overdragen).
+
 ## Herstelcodes
 
 Je herstelcodes krijg je één keer, na je eerste passkey (zie [Aan de slag](./aan-de-slag.md#je-herstelcodes-bewaren)). Bewaar ze los van je apparaten. Ben je al je passkeys kwijt, herstel je account dan met een code (zie [Inloggen](./inloggen.md#passkey-kwijt)).
