@@ -39,6 +39,13 @@ const MAX_DECODED_SIDE: u32 = 12_000;
 /// The most memory the pixels of one decoded photo may take: a 48-megapixel phone photo with an
 /// alpha channel (8064 by 6048 pixels, 4 bytes each) fits, a larger canvas is refused.
 const MAX_DECODED_BYTES: u64 = 200 * 1024 * 1024;
+/// The most bytes one object stream or cross-reference stream of a kept PDF may decompress to while
+/// it loads to have a page blanked; page content and images stay compressed, so this bounds the load.
+// NOTE: OWASP ASVS 5.0 5.2.3: an upload is checked against a maximum uncompressed size before it
+// is expanded. An upload is at most 10 MB; a PDF writer puts some hundred objects in one object
+// stream, a few kilobytes, and a cross-reference stream takes under 20 bytes an object, so the
+// structure of any real document of that size fits many times over.
+const MAX_DECOMPRESSED: usize = 16 * 1024 * 1024;
 
 /// What OpenCash keeps of an upload.
 pub struct Kept {
@@ -65,6 +72,8 @@ pub enum Unreadable {
     HeicLayout,
     #[error("the PDF does not open")]
     Pdf,
+    #[error("a stream of the PDF unpacks to more than OpenCash reads")]
+    PdfTooLarge,
     #[error("the PDF is locked with a password")]
     Locked,
     #[error("the file takes longer to read than OpenCash allows")]
@@ -352,15 +361,20 @@ pub fn blank(page: &[u8]) -> Result<Vec<u8>, Unreadable> {
 ///
 /// # Errors
 ///
-/// Returns [`Unreadable::Pdf`] for a PDF that does not open or save, and [`Unreadable::NoPages`]
-/// when it has no page `number`.
+/// Returns [`Unreadable::Pdf`] for a PDF that does not open or save,
+/// [`Unreadable::PdfTooLarge`] for one with a stream that unpacks beyond [`MAX_DECOMPRESSED`], and
+/// [`Unreadable::NoPages`] when it has no page `number`.
 // NOTE: ISO 32000-1 7.7.3.3 (Table 30): a page draws only what its Contents and Resources name, so
 // an empty content stream and no resources leave a blank page of the same MediaBox. Its text can
 // also sit in field values (12.7.3.1, /V), the structure tree (14.7, 14.9.3 /Alt, 14.9.4
 // /ActualText), the outline (12.3.3), the embedded files and scripts of the name tree (7.7.4,
 // 7.11.4, 12.6.4.16) and the metadata (14.3), which go from the whole file.
 pub fn blank_pdf_page(pdf: &[u8], number: u32) -> Result<Vec<u8>, Unreadable> {
-    let mut document = lopdf::Document::load_mem(pdf).map_err(|_| Unreadable::Pdf)?;
+    let options = lopdf::LoadOptions::with_max_decompressed_size(MAX_DECOMPRESSED);
+    let mut document = lopdf::Document::load_mem_with_options(pdf, options).map_err(|error| match error {
+        lopdf::Error::Decompress(lopdf::DecompressError::MemoryLimitExceeded { .. }) => Unreadable::PdfTooLarge,
+        _ => Unreadable::Pdf,
+    })?;
     let page = *document.get_pages().get(&number).ok_or(Unreadable::NoPages)?;
     let content = document
         .try_add_object(lopdf::Stream::new(lopdf::Dictionary::new(), Vec::new()))

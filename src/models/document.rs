@@ -855,16 +855,19 @@ impl Document {
     /// # Errors
     ///
     /// Returns a `404` for a page the document does not have, [`DocumentError::Unreadable`] for a
-    /// photo or PDF that does not open, a [`KeyError`](encryption::KeyError) and the error of the file storage.
+    /// photo or PDF that does not open, [`DocumentError::Busy`] when no decode slot frees, a
+    /// [`KeyError`](encryption::KeyError) and the error of the file storage.
     pub(crate) async fn blank_page(&self, number: i16) -> laravel::Result<()> {
         // An e-invoice is data, not pages: blanking its picture would leave the XML as it was.
         self.invoice_key.is_none().then_some(()).or_abort(404)?;
         (1..=self.file_pages).contains(&number).then_some(()).or_abort(404)?;
-        let blanked = match self.original().await? {
-            (pdf, FileKind::Pdf) => preview::blank_pdf_page(&pdf, u32::try_from(number)?),
-            (photo, _) => preview::blank(&photo),
-        }
-        .map_err(DocumentError::from)?;
+        let (file, kind) = self.original().await?;
+        let number = u32::try_from(number)?;
+        let blanked = bounded(move |_| match kind {
+            FileKind::Pdf => preview::blank_pdf_page(&file, number),
+            _ => preview::blank(&file),
+        })
+        .await?;
         self.put(&blanked).await?;
         let stored_bytes = i64::try_from(storage::size(&self.path()).await?)?;
         let (vereniging, id) = (self.vereniging_id, self.id);
