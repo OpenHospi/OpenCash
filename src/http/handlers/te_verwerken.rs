@@ -10,7 +10,6 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use opencash_bank::Iban;
 use serde_json::{Value, json};
@@ -18,10 +17,10 @@ use serde_json::{Value, json};
 use crate::http::handlers::{journal_entries, recurring_bookings};
 use crate::models::Locale;
 use crate::models::{
-    Account, AccountId, Asset, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankStatement, BankValues,
+    Account, AccountId, Asset, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankValues,
     BtwStatus, Collectable, Declaratie, ForeignLine, InvoiceProposal, LedgerPolicy, LineDetails, MollieConnection,
-    MollieInvoice, MollieSettlement, MollieTransaction, Payouts, PontoAccount, PontoConnection, PontoConsent,
-    RecurringBooking, UPLOAD, User, VerenigingId, receivables, relatie, today,
+    MollieInvoice, MollieSettlement, MollieTransaction, Payouts, PontoConsent,
+    RecurringBooking, User, VerenigingId, receivables, relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -59,58 +58,11 @@ pub async fn index(
     let waiting = BankLine::waiting(vereniging).await?;
     let mut accounts = Vec::new();
     let mut names: HashMap<BankAccountId, String> = HashMap::new();
-    let ponto_read_at = PontoConnection::of(vereniging)
-        .await?
-        .and_then(|connection| connection.read_at);
     for bank in BankAccount::of(vereniging).await? {
         let account = ledger.get(&bank.account_id).or_abort(500)?;
         let (name, name_en) = account.names().await?;
         let label = format!("{} {}", account.number, if english { name_en } else { name });
-        // NOTE: decision of 2026-12-19 on #181: an account Ponto reads is set against Ponto's
-        // booked balance at its synchronization, and a difference warns; an uploaded one against
-        // the closing balance of its last statement.
-        let read = PontoAccount::query()
-            .filter(PontoAccount::vereniging_id.eq(vereniging) & PontoAccount::bank_account_id.eq(bank.id))
-            .first()
-            .await?;
-        // Only after OpenCash read every line up to Ponto's balance does a difference mean anything.
-        let read_through = |at: Timestamp| ponto_read_at.is_some_and(|read_at| read_at >= at);
-        let balance = match read
-            .as_ref()
-            .and_then(|read| read.current_balance_cents.zip(read.balance_at))
-            .filter(|&(_, at)| read_through(at))
-        {
-            Some((cents, at)) => Some((at.in_tz("Europe/Amsterdam")?.date(), cents, false, true)),
-            None => BankStatement::query()
-                .filter(
-                    BankStatement::vereniging_id.eq(vereniging)
-                        & BankStatement::bank_account_id.eq(bank.id)
-                        & BankStatement::source.eq(UPLOAD),
-                )
-                .order_by(BankStatement::closing_on.desc())
-                .order_by(BankStatement::id.desc())
-                .first()
-                .await?
-                .and_then(|statement| {
-                    statement
-                        .closing_cents
-                        .map(|cents| (statement.closing_on, cents, statement.gap, false))
-                }),
-        };
-        let figures = match balance {
-            Some((on, cents, gap, ponto)) => {
-                let booked = bank.ledger_on(on).await?;
-                json!({
-                    "statement": on,
-                    "bank": cents,
-                    "ledger": booked,
-                    "difference": cents.checked_sub(booked)?,
-                    "gap": gap,
-                    "ponto": ponto,
-                })
-            }
-            None => Value::Null,
-        };
+        let figures = bank.reconciliation().await?;
         let iban = bank.decrypt_iban().await?;
         accounts.push(json!({
             "id": bank.id,

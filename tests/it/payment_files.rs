@@ -22,7 +22,7 @@ const UITBETALEN: &str = "/declaraties/uitbetalen";
 const FILES: &str = "/declaraties/betaalbestanden";
 
 /// Hands in a declaratie of `cents` to the synthetic IBAN `number` as the member, and approves it.
-async fn approved(app: &Application, cast: &Cast, cents: i64, number: u64) -> laravel::Result<DeclaratieId> {
+pub(crate) async fn approved(app: &Application, cast: &Cast, cents: i64, number: u64) -> laravel::Result<DeclaratieId> {
     submit(app, cast.id, &cast.lid, cents, number).await.assert_redirect();
     let declaratie = last(cast.id).await?;
     let cost = account(cast.id, "4010").await?;
@@ -40,7 +40,7 @@ async fn approved(app: &Application, cast: &Cast, cents: i64, number: u64) -> la
 
 /// A synthetic Dutch IBAN at the bank with `code`. An account number below ten fails the
 /// elfproef, so no real account has it.
-fn at_bank(code: &str, number: u64) -> String {
+pub(crate) fn at_bank(code: &str, number: u64) -> String {
     let bban = format!("{code}{number:010}");
     let digits: String = format!("{bban}NL00")
         .chars()
@@ -56,7 +56,7 @@ fn at_bank(code: &str, number: u64) -> String {
 
 /// Registers the vereniging's bank account with the IBAN `account` on ledger account 1100 Bank and
 /// returns its id.
-async fn bank(app: &Application, a: VerenigingId, pen: &User, account: &str) -> laravel::Result<i64> {
+pub(crate) async fn bank(app: &Application, a: VerenigingId, pen: &User, account: &str) -> laravel::Result<i64> {
     bank_on(app, a, pen, "1100", account).await
 }
 

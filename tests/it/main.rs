@@ -96,6 +96,7 @@ mod mollie_reconciliation;
 mod mollie_settlement;
 mod mollie_start;
 mod mollie_webhooks;
+mod open_work;
 mod my_account;
 mod outbound;
 mod overview;

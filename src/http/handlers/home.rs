@@ -15,7 +15,7 @@ use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
-    KvkExtractPolicy, LedgerPolicy, PontoConsent, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy,
+    KvkExtractPolicy, LedgerPolicy, OpenItem, PontoConsent, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy,
     TakeoverPolicy, TakeoverRequest, User, Vereniging, VerenigingLogo, VerenigingStatus, today,
 };
 use opencash_money::Cents;
@@ -30,7 +30,7 @@ pub struct HomeQuery {
 }
 
 /// Shows the overview of the signed-in user for the chosen boekjaar. Whoever reads the books gets
-/// its figures, the commissies, the last entries and, when they book, their work waiting; the
+/// its figures, the commissies, the last entries and what is still open; the
 /// kascommissie gets the saldibalans beside the boekjaar before and the contributie; a member
 /// without a role gets none of the books, only the own open declaraties.
 #[laravel::auth::page(home)]
@@ -49,7 +49,7 @@ pub async fn show(
         if auditor {
             kascommissie = Some(audit(years.shown(), Locale::of(&request)).await?);
         } else {
-            ledger = Some(self::ledger(&user, years.shown()).await?);
+            ledger = Some(self::ledger(&user, years.shown(), Locale::of(&request)).await?);
         }
     } else {
         // A member without a role sees the own declaraties that are not paid or rejected yet.
@@ -207,34 +207,12 @@ async fn audit(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Value> {
     }))
 }
 
-/// The figures, the commissies, the last entries and the work waiting, all computed here.
-async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
+/// The figures, the commissies, the last entries and what is still open, all computed here.
+async fn ledger(user: &User, boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Value> {
     let vereniging = user.vereniging_id;
     let result = report::result(boekjaar).await?;
     let can_book = user.can(LedgerPolicy::book, ()).await?;
-    let mut todo = Vec::new();
-    if can_book {
-        if user.can(LedgerPolicy::configure, ()).await? {
-            let lines = BankLine::count_waiting(vereniging).await?;
-            if lines > 0 {
-                todo.push(json!({ "href": "/te-verwerken", "kind": "bankLines", "count": lines }));
-            }
-        }
-        if user.can(LedgerPolicy::configure, ()).await? {
-            let declaraties = Declaratie::count_waiting(vereniging).await?;
-            if declaraties > 0 {
-                todo.push(json!({ "href": "/declaraties/beoordelen", "kind": "declaraties", "count": declaraties }));
-            }
-        }
-        let documenten = Document::unlinked(vereniging).await?;
-        if documenten > 0 {
-            todo.push(json!({ "href": "/documenten", "kind": "documenten", "count": documenten }));
-        }
-        let concepten = Concept::count_of(user).await?;
-        if concepten > 0 {
-            todo.push(json!({ "href": "/boekingen/concepten", "kind": "concepten", "count": concepten }));
-        }
-    }
+    let todo = OpenItem::of(user, today()?, locale).await?;
 
     let saldi: HashMap<_, _> = report::kostenplaats_saldi(boekjaar)
         .await?

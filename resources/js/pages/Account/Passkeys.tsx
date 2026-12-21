@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import { AccountLayout } from '@/components/account-layout';
 import { FormDialog } from '@/components/form-dialog';
+import { OpenWorkBlock, type OpenWorkItem } from '@/components/open-work';
 import { type Passkey, PasskeyList } from '@/components/passkey-list';
 import { type RowDialog } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -45,6 +46,8 @@ interface Props {
     roleNeedsPasskey: boolean;
     /** The user holds a bestuur role and may hand the own account over to a new person. */
     handover: boolean;
+    /** What is still open in the books, shown when the user hands the account over. */
+    openWork: OpenWorkItem[];
 }
 
 /**
@@ -62,6 +65,7 @@ export default function Passkeys({
     hardwareKeyDue,
     roleNeedsPasskey,
     handover,
+    openWork,
 }: Props) {
     const t = useMessages();
     const m = t.myAccount;
@@ -224,7 +228,12 @@ export default function Passkeys({
                         <ItemDescription>{m.handoverWhy}</ItemDescription>
                     </ItemContent>
                     <ItemActions>
-                        <HandoverDialog disabled={busy || !supported} issuer={issuer} onHandOver={handOver} />
+                        <HandoverDialog
+                            disabled={busy || !supported}
+                            issuer={issuer}
+                            openWork={openWork}
+                            onHandOver={handOver}
+                        />
                     </ItemActions>
                 </Item>
             )}
@@ -374,10 +383,12 @@ function RemoveDialog({ open, onOpenChange, finalFocus, onRemove }: RowDialog & 
 function HandoverDialog({
     disabled,
     issuer,
+    openWork,
     onHandOver,
 }: {
     disabled: boolean;
     issuer: Props['issuer'];
+    openWork: OpenWorkItem[];
     onHandOver: (name: string) => void;
 }) {
     const t = useMessages();
@@ -420,6 +431,7 @@ function HandoverDialog({
                 onHandOver(name.trim());
             }}
         >
+            <OpenWorkBlock items={openWork} />
             <Field>
                 <FieldLabel htmlFor="handover-name">{t.leden.handoverName}</FieldLabel>
                 <Input

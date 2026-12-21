@@ -123,6 +123,7 @@ fn users(variant: &Variant) -> Page {
             startSkipped => false,
             list => invites.contains(&"declaratieIndiener"),
             tooFew => false,
+            openWork => super::open_work(&variant.role, false),
         },
     )
 }
@@ -391,6 +392,7 @@ fn passkeys(variant: &Variant) -> Page {
             confirm => json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } }),
             issuer => Value::Null,
             issuerLink => Value::Null,
+            openWork => super::open_work(&variant.role, true),
             add => json!({ "publicKey": {
                 "rp": { "id": "localhost", "name": "OpenCash" },
                 "user": { "id": "c3ludGhldGljLXVzZXI", "name": "penningmeester@example.org", "displayName": "Sam de Penningmeester" },

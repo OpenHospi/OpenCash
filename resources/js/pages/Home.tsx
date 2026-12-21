@@ -11,6 +11,7 @@ import { useBoekjaar } from '@/components/boekjaar-menu';
 import { BudgetWarningMark } from '@/components/budget-report';
 import { type KvkExtractAsk, KvkExtractCard } from '@/components/kvk-extract-card';
 import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
+import { OpenWork, type OpenWorkItem } from '@/components/open-work';
 import { Page } from '@/components/page';
 import { type TakeoverAsk, TakeoverNotice } from '@/components/takeover-notice';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -42,7 +43,7 @@ interface Ledger {
         /** With how many kostenplaatsen are near or over their budget; null without a begroting. */
         budget: { booked: number; total: number; percent: number; near: number; over: number } | null;
     };
-    todo: { href: string; kind: keyof Messages['home']['todoKinds']; count: number }[];
+    todo: OpenWorkItem[];
     commissies: {
         id: number;
         number: string;
@@ -367,35 +368,17 @@ function Books({ ledger }: { ledger: Ledger }) {
                 </section>
             )}
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                {todo.length > 0 && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>
-                                <h2>{t.home.todo}</h2>
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <ItemGroup className="gap-2">
-                                {todo.map((item) => (
-                                    <Item
-                                        key={item.kind}
-                                        variant="outline"
-                                        size="sm"
-                                        render={<Link href={item.href} />}
-                                    >
-                                        <ItemContent>
-                                            <ItemTitle>{t.home.todoKinds[item.kind](item.count)}</ItemTitle>
-                                        </ItemContent>
-                                        <ItemActions>
-                                            <ChevronRightIcon className="size-4" />
-                                        </ItemActions>
-                                    </Item>
-                                ))}
-                            </ItemGroup>
-                        </CardContent>
-                    </Card>
-                )}
-                <Card className={todo.length === 0 ? 'xl:col-span-2' : undefined}>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>
+                            <h2>{t.home.todo}</h2>
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <OpenWork items={todo} />
+                    </CardContent>
+                </Card>
+                <Card>
                     <CardHeader>
                         <CardTitle id="laatste-boekingen">
                             <h2>{t.home.lastEntries}</h2>

@@ -51,6 +51,7 @@ mod mollie_settlement;
 mod mollie_transaction;
 mod mollie_webhook;
 pub mod notice;
+mod open_work;
 mod passkey;
 mod payment_file;
 mod ponto_connection;
@@ -98,8 +99,8 @@ pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankChange, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement,
     BankStatements, BankValues, COUNTERPARTY_INDEX, Duplicate, ForeignDetails, ForeignLine, ForeignLineId,
-    ForeignProcessing, Imported, KEY_INDEX, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing, Proposal, Registration,
-    UPLOAD, typed_iban,
+    ForeignProcessing, Imported, KEY_INDEX, LineDetails, MAX_UPLOAD_BYTES, PONTO, Processing, Proposal, Reconciliation,
+    Registration, UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
 pub use betaling_aan_persoon::{
@@ -183,6 +184,7 @@ pub use recommand_connection::{
 pub use recommand_fetch::{ReceivedOutcome, RecommandDocument, RecommandFetch};
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
+pub use open_work::{OpenItem, OpenWork};
 pub use relatie::{Open, OpenLine, Relatie, RelatieForm, RelatieId, RelatieKind};
 pub use reserve::{
     Bestemming, BestemmingError, BestemmingLine, BestemmingProposal, DecidedBy, EquityRow, Movement, NamedReserve,
