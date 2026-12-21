@@ -369,6 +369,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "ponto_accounts",
     "ponto_connections",
     "mollie_connections",
+    "signup_contacts",
     "signups",
     "kvk_extracts",
     "takeover_requests",

@@ -39,12 +39,11 @@ export default function Passkey({
             <PasskeyCard
                 title={t.passkey.title}
                 description={vereniging ? t.passkey.vereniging(vereniging) : undefined}
-                button={t.passkey.retry}
+                button={t.signIn.withPasskey}
                 cancelled={t.passkey.cancelled}
                 action={action}
                 ceremony={(signal) => getPasskey(options, { signal })}
                 onError={(errors, answer) => forgetUnknownPasskey(errors, options, answer)}
-                automatic
                 refused={refused}
             />
             {issuer && <InvitationIssuerButton issuer={issuer} />}

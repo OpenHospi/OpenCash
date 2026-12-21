@@ -3,7 +3,7 @@
 
 # Register van verwerkingen: Stichting OpenHospi als verwerkingsverantwoordelijke
 
-> **Concept, nog niet vastgesteld.** Versie van 17 december 2026. Geen jurist heeft deze tekst nagekeken. Voor het bestuur van Stichting OpenHospi; de stichting geeft het register aan de Autoriteit Persoonsgegevens als die erom vraagt (AVG art. 30 lid 4).
+> **Concept, nog niet vastgesteld.** Versie van 21 december 2026. Geen jurist heeft deze tekst nagekeken. Voor het bestuur van Stichting OpenHospi; de stichting geeft het register aan de Autoriteit Persoonsgegevens als die erom vraagt (AVG art. 30 lid 4).
 
 Dit is het register van de verwerkingen waarvoor de stichting zelf verantwoordelijk is (AVG art. 30 lid 1). De boekhouding van een vereniging hoort hier niet bij, en ook niet de accounts van haar gebruikers, de uitnodigingen en de e-mail aan hen: daarvoor werkt de stichting als verwerker, en die verwerkingen staan in het [register als verwerker](register-verwerker.md).
 
@@ -33,8 +33,8 @@ Voor de verwerkingen 2.1 tot en met 2.6 is de grondslag het gerechtvaardigd bela
 - **Doel:** OpenCash alleen aan echte verenigingen geven, en voorkomen dat iemand OpenCash gebruikt voor spam of phishing, of een vereniging claimt die niet de zijne is.
 - **Betrokkenen:** wie een vereniging aanmeldt.
 - **Gegevens:** naam, e-mailadres en rol in het bestuur; naam, KvK-nummer en plaats van de vereniging en haar algemene e-mailadres; hoe iemand inlogt en bij welke uitgever; het domein van het e-mailadres; het IP-adres voor de limiet op aanmeldingen. Zonder KvK-inschrijving: een korte omschrijving en één openbare link. Vrijwillig: de uitslag van een getekend KvK-uittreksel, zonder het bestand en zonder namen of geboortedata van bestuurders.
-- **Ontvangers:** het controleteam van de stichting, zonder naam en e-mailadres; Hetzner en Google Workspace (hoofdstuk 3).
-- **Wissen:** afgewezen: de administratie met naam en e-mailadres 30 dagen na de definitieve beslissing, of later als er dan nog een bezwaar of een bewaarbevel loopt; de reden en de toelichting van de afwijzing na hoogstens 12 maanden. Goedgekeurd: zolang de vereniging OpenCash gebruikt; daarna verdwijnen de gegevens met haar administratie (verwerkersovereenkomst artikel 15 tot en met 17).
+- **Ontvangers:** het controleteam van de stichting, met naam en e-mailadres van wie aanmeldt en het algemene e-mailadres van de vereniging, om de aanmelding te beoordelen en contact op te nemen; Hetzner en Google Workspace (hoofdstuk 3).
+- **Wissen:** afgewezen: de administratie met naam en e-mailadres 30 dagen na de definitieve beslissing, of later als er dan nog een bezwaar of een bewaarbevel loopt; de reden en de toelichting van de afwijzing na hoogstens 12 maanden. Goedgekeurd: zolang de vereniging OpenCash gebruikt; daarna verdwijnen de gegevens met haar administratie (verwerkersovereenkomst artikel 15 tot en met 17). Verdwijnt het account van wie aanmeldde eerder, dan verdwijnen naam en e-mailadres voor het controleteam mee.
 
 ### 2.2 Accepteren van de verwerkersovereenkomst en de gebruiksvoorwaarden
 
@@ -117,7 +117,7 @@ De stichting doet geen doorgifte op grond van art. 49 lid 1, tweede alinea.
 
 ## 5. Beveiliging (lid 1 onder g)
 
-- **Versleuteling.** Naam en e-mailadres staan versleuteld met de sleutel van de vereniging (AES-256-GCM). De sleutels staan in een aparte sleuteldienst bij Hetzner.
+- **Versleuteling.** Naam en e-mailadres staan versleuteld met de sleutel van de vereniging (AES-256-GCM); die van wie aanmeldt staan voor het controleteam ook versleuteld met een aparte sleutel van de stichting. De sleutels staan in een aparte sleuteldienst bij Hetzner.
 - **Inloggen.** OpenCash heeft geen wachtwoorden: iemand logt in met een passkey of via het inlogsysteem van de vereniging. Van een passkey bewaart OpenCash alleen de publieke sleutel, van een herstelcode alleen een hash.
 - **Scheiding.** Het beheerscherm van OpenCash heeft een eigen rol en een eigen databasegebruiker en ziet alleen metadata. Het team heeft geen toegang tot de boekhouding van een vereniging, ook niet om te helpen.
 - **Verbindingen.** Het verkeer naar OpenCash is versleuteld met TLS 1.3, en ook de verbinding tussen de servers en de database is versleuteld.

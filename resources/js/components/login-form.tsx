@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: MIT
 
 import { router, usePage } from '@inertiajs/react';
-import { FingerprintIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId } from 'react';
 
 import { Hint } from '@/components/hint';
+import { PasskeyIcon } from '@/components/passkey-icon';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,9 +17,11 @@ import { type ListedVereniging, signInVia } from '@/components/vereniging-picker
 import { useMessages, validationMessage } from '@/lang';
 import {
     conditionalMediationAvailable,
+    failureMessage,
     forgetUnknownPasskey,
     getPasskey,
     type RequestOptions,
+    usePasskeyCeremony,
     usePasskeysSupported,
 } from '@/passkey';
 import { Form } from '@/lib/form';
@@ -40,42 +42,29 @@ export function LoginForm({ options, last }: { options: RequestOptions; last: Li
         typeof issuerRefused === 'string' ? (issuerMessages[issuerRefused] ?? t.signIn.issuer.refused) : null;
 
     const supported = usePasskeysSupported();
-    const conditional = useRef<AbortController | null>(null);
-    const [cancelled, setCancelled] = useState(false);
+    const { busy, failure, run } = usePasskeyCeremony();
+    const signIn = (answer: Awaited<ReturnType<typeof getPasskey>>, done?: () => void) =>
+        router.post('/sign-in/passkey', answer, {
+            onError: (errors) => forgetUnknownPasskey(errors, options, answer),
+            onFinish: done,
+        });
 
-    /** Signs in with a passkey from the browser's own prompt, once the autofill request has ended. */
-    async function signInWithPasskey() {
-        conditional.current?.abort();
-        setCancelled(false);
-        try {
-            const answer = await getPasskey(options);
-            router.post('/sign-in/passkey', answer, {
-                onError: (errors) => forgetUnknownPasskey(errors, options, answer),
-            });
-        } catch {
-            setCancelled(true);
-        }
-    }
-
+    // The autofill offers the passkey until the page goes, and again after a prompt of the button
+    // ended, which aborted it.
     useEffect(() => {
-        // A pending conditional request blocks the next page's prompt, so it ends with this page.
         const abort = new AbortController();
-        conditional.current = abort;
         void (async () => {
             if (!(await conditionalMediationAvailable())) {
                 return;
             }
             try {
-                const answer = await getPasskey(options, { signal: abort.signal, conditional: true });
-                router.post('/sign-in/passkey', answer, {
-                    onError: (errors) => forgetUnknownPasskey(errors, options, answer),
-                });
+                signIn(await getPasskey(options, { signal: abort.signal, conditional: true }));
             } catch {
                 // Aborted or dismissed: the address and Verder still work.
             }
         })();
         return () => abort.abort();
-    }, [options]);
+    }, [options, failure]);
 
     return (
         <Card>
@@ -111,10 +100,11 @@ export function LoginForm({ options, last }: { options: RequestOptions; last: Li
                                     type="button"
                                     variant="outline"
                                     className="flex-1"
-                                    disabled={supported !== true}
-                                    onClick={() => void signInWithPasskey()}
+                                    disabled={busy || supported !== true}
+                                    aria-busy={supported === undefined || busy}
+                                    onClick={() => run((signal) => getPasskey(options, { signal }), signIn)}
                                 >
-                                    <FingerprintIcon />
+                                    <PasskeyIcon supported={supported} />
                                     {t.signIn.withPasskey}
                                 </Button>
                                 {supported === false && <Hint text={t.passkey.unsupported} />}
@@ -126,9 +116,11 @@ export function LoginForm({ options, last }: { options: RequestOptions; last: Li
                                 </Button>
                             )}
                             <div aria-live="polite">
-                                {cancelled && (
+                                {failure && (
                                     <Alert variant="destructive">
-                                        <AlertDescription>{t.passkey.cancelled}</AlertDescription>
+                                        <AlertDescription>
+                                            {failureMessage(t, failure, t.passkey.cancelled)}
+                                        </AlertDescription>
                                     </Alert>
                                 )}
                                 {issuerMessage && (

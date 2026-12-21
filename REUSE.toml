@@ -117,6 +117,13 @@ precedence = "override"
 SPDX-FileCopyrightText = "shadcn"
 SPDX-License-Identifier = "MIT"
 
+# Plus Jakarta Sans and its licence, verbatim (scripts/vendor/plus-jakarta-sans.sh).
+[[annotations]]
+path = ["assets/brand/fonts/*.ttf", "assets/brand/fonts/OFL.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2020 The Plus Jakarta Sans Project Authors"
+SPDX-License-Identifier = "OFL-1.1"
+
 # Each bank's own logo, verbatim (scripts/vendor/bank-logos.sh); its trade
 # mark, shown only to identify the bank of an account.
 [[annotations]]

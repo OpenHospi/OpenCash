@@ -1,0 +1,1 @@
+- The mail that confirms a signup's acceptance attaches the verwerkersovereenkomst and the gebruiksvoorwaarden as PDF documents in OpenCash's house style (logo, Plus Jakarta Sans, version and page numbers on every page) instead of Markdown files.

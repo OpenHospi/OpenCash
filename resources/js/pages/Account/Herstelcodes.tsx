@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
 
 import { AccountLayout } from '@/components/account-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -19,7 +18,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useMessages, validationMessage } from '@/lang';
-import { getPasskey, type RequestOptions, usePasskeysSupported } from '@/passkey';
+import { failureMessage, getPasskey, type RequestOptions, usePasskeyCeremony, usePasskeysSupported } from '@/passkey';
 
 interface Props {
     left: number;
@@ -36,29 +35,22 @@ export default function Herstelcodes({ left, total, confirm }: Props) {
     const t = useMessages();
     const m = t.myAccount;
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
-    const [cancelled, setCancelled] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const { busy, failure, run } = usePasskeyCeremony();
     const supported = usePasskeysSupported();
     const message =
         supported === false
             ? t.passkey.unsupported
-            : cancelled
-              ? m.cancelled
+            : failure
+              ? failureMessage(t, failure, m.cancelled)
               : errors.credential
                 ? validationMessage(t, errors.credential)
                 : null;
 
-    async function renew(options: RequestOptions) {
-        setBusy(true);
-        setCancelled(false);
-        try {
-            const confirmation = await getPasskey(options);
-            router.post('/account/herstelcodes', { confirmation }, { onFinish: () => setBusy(false) });
-        } catch {
-            setCancelled(true);
-            setBusy(false);
-        }
-    }
+    const renew = (options: RequestOptions) =>
+        run(
+            (signal) => getPasskey(options, { signal }),
+            (confirmation, done) => router.post('/account/herstelcodes', { confirmation }, { onFinish: done }),
+        );
 
     return (
         <AccountLayout current="herstelcodes">
@@ -74,7 +66,13 @@ export default function Herstelcodes({ left, total, confirm }: Props) {
                     <p>{m.codesLeft(left, total)}</p>
                     <div role="alert" aria-live="assertive" className="w-full empty:hidden">
                         {message && (
-                            <Alert variant={errors.credential ? 'destructive' : 'default'}>
+                            <Alert
+                                variant={
+                                    errors.credential || (failure && failure !== 'cancelled')
+                                        ? 'destructive'
+                                        : 'default'
+                                }
+                            >
                                 <AlertDescription>{message}</AlertDescription>
                             </Alert>
                         )}

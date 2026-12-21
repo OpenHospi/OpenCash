@@ -49,6 +49,7 @@ opentelemetry-otlp = { version = "0.33.1", default-features = false, features = 
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
 pkcs8 = { version = "0.11.0", features = ["encryption", "pem"] }
 printpdf = { version = "0.13.2", default-features = false }
+pulldown-cmark = { version = "0.13.6", default-features = false }
 rmcp = { version = "3.16.0", default-features = false, features = ["server", "macros", "schemars", "transport-streamable-http-server"] }
 rust_xlsxwriter = { version = "0.106.0", default-features = false }
 # Failures to Sentry over rustls through the framework's error reporter (src/app.rs); traces go

@@ -18,7 +18,7 @@ export default function RecoveryPasskey({ vereniging, options }: { vereniging: s
                 button={t.enrol.button}
                 cancelled={t.enrol.cancelled}
                 action="/recovery/passkey"
-                ceremony={() => createPasskey(options)}
+                ceremony={(signal) => createPasskey(options, signal)}
             />
         </AuthFrame>
     );

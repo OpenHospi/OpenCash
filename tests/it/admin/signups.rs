@@ -1,16 +1,17 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The review queue of signups: the metadata of each signup, without the applicant's name
+//! The review queue of signups: the metadata of each signup and, on its page, who applied
 //! (docs/ARCHITECTURE.md 4.1 and 4.3).
 
 use super::*;
-use app::models::Signup;
+use app::encryption::KeyError;
+use app::models::{Signup, SignupContact, VerenigingId};
 
 use crate::signup::{found, kvk_answers, signed_up, signed_up_as};
 
 #[laravel::test]
-async fn the_review_reads_the_signup_without_the_applicant(app: Application) -> laravel::Result<()> {
+async fn the_review_reads_the_signup_and_who_applied(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "admin_signups", 4, &SIGN_IN, async |app| {
         let google = Google::new();
         let support = signed_in(app, &google, &SUPPORTER).await;
@@ -49,7 +50,7 @@ async fn the_review_reads_the_signup_without_the_applicant(app: Application) -> 
         assert_eq!(first["kind"], "studievereniging");
         assert_eq!(first["btw_plichtig"], false);
         for vereniging in &pending {
-            assert!(vereniging.get("applicant").is_none(), "the queue names no applicant");
+            assert!(vereniging.get("contact").is_none(), "the queue sends no sealed contact");
         }
 
         let show = app
@@ -58,7 +59,88 @@ async fn the_review_reads_the_signup_without_the_applicant(app: Application) -> 
             .await;
         let page = show.assert_inertia();
         page.equals("vereniging.kind", "studievereniging");
-        assert!(page.prop("applicant").is_none(), "the review names no applicant");
+        // NOTE: owner, 2026-12-21 (#1394): the review sees who applied and the general address.
+        page.equals("contact.name", "Pen");
+        page.equals("contact.email", "pen@example.test");
+        page.equals("contact.role_address", "bestuur@example.test");
+        assert!(page.prop("vereniging.contact").is_none(), "the page gets no ciphertext");
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: owner, 2026-12-21 (#1394) and tenant-isolation-and-encryption.md: the contact is sealed under
+// the platform key, the admin reads it only through its view, the app only adds it, and it goes with
+// the applicant's account and the vereniging.
+#[laravel::test]
+async fn the_contact_is_sealed_and_only_the_admin_view_reads_it(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_signup_contact", 4, &SIGN_IN, async |app| {
+        let google = Google::new();
+        let support = signed_in(app, &google, &SUPPORTER).await;
+        app.put("/admin/aanmeldingen/open")
+            .with_cookies_from(&support)
+            .json(json!({ "open": true }))
+            .await
+            .assert_redirect_to("/admin/aanmeldingen");
+        {
+            let _kvk = kvk_answers(found());
+            signed_up(app, "Synthetica", "pen@example.test", [203, 0, 113, 31])
+                .await
+                .assert_redirect_to("/recovery-codes");
+        }
+        let (id, sealed) = db::using_connection(ADMIN_CONNECTION, async {
+            let row = db::query!("SELECT id, contact FROM admin_verenigingen WHERE contact IS NOT NULL")
+                .select_one()
+                .await?
+                .expect("one sealed contact");
+            Ok::<_, laravel::Error>((row.try_get::<i64>("id")?, row.try_get::<String>("contact")?))
+        })
+        .await?;
+        assert!(sealed.starts_with("vault:v1:"), "sealed by Transit");
+        for clear in ["Pen", "pen@example.test", "bestuur@example.test"] {
+            assert!(!sealed.contains(clear), "no plaintext in the database");
+        }
+        let contact = SignupContact::open(VerenigingId::from(id), &sealed).await?;
+        assert_eq!(contact.email, "pen@example.test");
+        // A contact moved to another vereniging's row does not open there.
+        let moved = SignupContact::open(VerenigingId::from(id + 1), &sealed)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(moved.downcast_ref::<KeyError>(), Some(KeyError::Undecryptable)),
+            "{moved:?}"
+        );
+
+        // The admin user reads the table only through its view; the app's user only adds to it, so
+        // no vereniging reads a contact back, its own or another's.
+        let refused = db::using_connection(ADMIN_CONNECTION, async {
+            db::transaction(async |tx| tx.query("SELECT * FROM signup_contacts").unprepared().await.map(drop)).await
+        })
+        .await
+        .unwrap_err();
+        assert!(refused.to_string().contains("permission denied"), "{refused}");
+        for statement in [
+            "SET LOCAL ROLE opencash; SELECT * FROM signup_contacts",
+            "SET LOCAL ROLE opencash; UPDATE signup_contacts SET contact = 'x'",
+            "SET LOCAL ROLE opencash; DELETE FROM signup_contacts",
+        ] {
+            let refused = db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop))
+                .await
+                .unwrap_err();
+            assert!(
+                refused.to_string().contains("permission denied"),
+                "{statement}: {refused}"
+            );
+        }
+        // The applicant's account takes the contact with it.
+        let cascades = db::query!(
+            "SELECT confdeltype::text FROM pg_constraint
+              WHERE conrelid = 'signup_contacts'::regclass AND confrelid = 'users'::regclass"
+        )
+        .scalar::<String>()
+        .await?;
+        assert_eq!(cascades.as_deref(), Some("c"));
 
         Ok(())
     })
