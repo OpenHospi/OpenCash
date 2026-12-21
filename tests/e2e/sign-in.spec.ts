@@ -364,12 +364,16 @@ test('a user adds a second passkey and removes the first after signing in afresh
             return create(options);
         };
     });
+    // The fresh sign-in and the new passkey take a click each, as Safari asks.
     await page.getByRole('button', { name: 'Passkey toevoegen' }).click();
     const naming = page.getByRole('dialog');
+    await expect(naming).toContainText('Log eerst opnieuw in met een passkey die je al hebt.');
     await expect(naming.getByLabel('Naam')).not.toHaveValue('');
     await expectNoAxeViolations(page);
     await naming.getByLabel('Naam').fill('Telefoon');
     await clickThrough(naming.getByRole('button', { name: 'Verder' }));
+    await expect(naming.getByLabel('Naam')).toHaveValue('Telefoon');
+    await clickThrough(naming.getByRole('button', { name: 'Passkey aanmaken' }));
     await expect(passkeys).toHaveCount(2);
     await expect(passkeys.nth(1)).toContainText('Telefoon');
     await expectNoAxeViolations(page);

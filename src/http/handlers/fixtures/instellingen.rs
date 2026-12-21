@@ -408,6 +408,7 @@ fn passkeys(variant: &Variant) -> Page {
                 "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }],
                 "authenticatorSelection": { "userVerification": "required", "residentKey": "required" },
             } }),
+            confirmed => false,
             proposedName => "Mac",
             hardwareKeyDue => false,
             roleNeedsPasskey => false,
