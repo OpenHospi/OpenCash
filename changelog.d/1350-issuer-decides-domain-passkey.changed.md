@@ -1,1 +1,0 @@
-- A member who came in through a sign-in domain now loses access as soon as the association's sign-in provider disables them, also when signing in with a passkey. Without word from the provider for 8 hours, the passkey asks the member to sign in through the association first. Members added by invitation, a role or the Congressus member list are not affected.

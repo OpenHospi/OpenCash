@@ -10,6 +10,16 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
+### Changed
+
+- A member who came in through a sign-in domain now loses access as soon as the association's sign-in provider disables them, also when signing in with a passkey. Without word from the provider for 8 hours, the passkey asks the member to sign in through the association first. Members added by invitation, a role or the Congressus member list are not affected (#1350).
+
+### Fixed
+
+- The "Inloggen met passkey" button on the sign-in page works again; it stayed disabled after the page loaded. A browser that cannot use passkeys shows why next to the button (#1372).
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
@@ -541,7 +551,8 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/OpenHospi/OpenCash/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/OpenHospi/OpenCash/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/OpenHospi/OpenCash/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/OpenHospi/OpenCash/compare/v0.1.4...v0.1.5
