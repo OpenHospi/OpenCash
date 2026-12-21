@@ -379,6 +379,51 @@ async fn only_the_deletion_token_deletes_a_key(_app: Application) -> laravel::Re
     Ok(())
 }
 
+// NOTE: #1394: under the server's policy the app's token makes the `signup-contacts` key twice
+// without harm, seals a contact and opens it; the deletion token opens nothing.
+#[laravel::test]
+async fn the_app_token_seals_a_signup_contact(_app: Application) -> laravel::Result<()> {
+    server_policy("opencash-app").await?;
+    server_policy("opencash-key-delete").await?;
+    let app_token = periodic_token(&["opencash-app"]).await?;
+    let deletion_token = periodic_token(&["opencash-key-delete"]).await?;
+    let config = laravel::config();
+    let address = &config.section::<OpenBao>().address;
+    let post = async |token: &str, path: &str, body: Value| -> laravel::Result<(u16, Value)> {
+        let response = client::post(format!("{address}/v1/transit/{path}"))
+            .json(body)
+            .token(token)
+            .await?;
+        let status = response.status().as_u16();
+        Ok((status, response.json::<Value>().unwrap_or(Value::Null)))
+    };
+    for _ in 0..2 {
+        let (made, _) = post(&app_token, "keys/signup-contacts", json!({ "type": "aes256-gcm96" })).await?;
+        assert!((200..300).contains(&made), "{made}");
+    }
+    let plaintext = BASE64_STANDARD.encode(b"{}");
+    let (sealed, reply) = post(&app_token, "encrypt/signup-contacts", json!({ "plaintext": plaintext })).await?;
+    assert_eq!(sealed, 200);
+    let ciphertext = reply["data"]["ciphertext"].as_str().expect("a ciphertext").to_owned();
+    let (opened, reply) = post(
+        &app_token,
+        "decrypt/signup-contacts",
+        json!({ "ciphertext": ciphertext }),
+    )
+    .await?;
+    assert_eq!(opened, 200);
+    assert_eq!(reply["data"]["plaintext"], plaintext);
+    let (refused, _) = post(
+        &deletion_token,
+        "decrypt/signup-contacts",
+        json!({ "ciphertext": ciphertext }),
+    )
+    .await?;
+    assert_eq!(refused, 403);
+
+    Ok(())
+}
+
 // NOTE: OpenBao 2.7 Token auth API, POST /auth/token/renew-self; without the default policy a
 // token renews only where its own policy grants `update` on that path.
 #[laravel::test]

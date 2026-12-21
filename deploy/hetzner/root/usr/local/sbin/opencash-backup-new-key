@@ -7,8 +7,8 @@
 # the vereniging, and keys:rotate adds a version before it rewraps the data
 # key under it. It compares opencash-key-versions with the list opencash-backup
 # took before its snapshot, and waits for the first backup. The
-# sign-in-lookup key, made once at the first sign-in, waits for the nightly
-# run.
+# sign-in-lookup key, made once at the first sign-in, and the signup-contacts
+# key, made once at the first signup, wait for the nightly run.
 set -euo pipefail
 seen=/var/lib/opencash-backup/key-versions
 [[ -f $seen ]] || exit 0

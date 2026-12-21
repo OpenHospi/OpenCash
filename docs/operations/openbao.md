@@ -71,7 +71,7 @@ OpenBao 2.7.3.
   adds a version before it rewraps. Each backup first writes every
   vereniging with its key version (`opencash-key-versions`), and every five
   minutes `opencash-backup-new-key` starts a backup when one is new. The
-  `sign-in-lookup` key waits for the nightly run. This is the control the
+  `sign-in-lookup` and `signup-contacts` keys wait for the nightly run. This is the control the
   ASVS 13.3.3 deviation records.
 
 ### Server configuration
@@ -165,8 +165,9 @@ It prints no token and no key. Every run mails `ALERT_TO` through
 The app (`src/encryption.rs`) creates and rotates a vereniging's key, asks
 for a wrapped data key, unwraps it and rewraps it under the newest version.
 It cannot delete a key or set `deletion_allowed`. It also makes the
-`sign-in-lookup` key and its HMACs, and the restore test's canary document key
-with one data key, which it never unwraps again. Its token carries only this
+`sign-in-lookup` key and its HMACs, the `signup-contacts` key that seals and
+opens the applicant's contact for the review (#1394), and the restore test's
+canary document key with one data key, which it never unwraps again. Its token carries only this
 policy (`deploy/hetzner/openbao/root/etc/opencash/openbao/opencash-app.hcl`);
 the vereniging part reads:
 

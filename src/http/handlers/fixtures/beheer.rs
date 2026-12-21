@@ -119,6 +119,7 @@ pub async fn show(Query(variant): Query<Variant>) -> Page {
                 questions => json!([
                     { "record_id": 7, "vereniging_id": 4, "created_at": "2026-12-16T10:05:00Z", "question": "Kunnen jullie een link sturen naar de statuten van het dispuut?", "answer": "De statuten staan op https://dispuut.example.org/statuten.", "answered_at": "2026-12-16T14:20:00Z" },
                 ]),
+                contact => json!({ "name": "Sam Voorbeeld", "email": "voorzitter@example.org", "role_address": "bestuur@example.org" }),
             },
         );
     }
@@ -132,6 +133,7 @@ pub async fn show(Query(variant): Query<Variant>) -> Page {
             vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "status": match variant.state.as_str() { "suspended" => "suspended", "rejected" | "bezwaar" => "rejected", _ => "active" }, "users": 14, "journal_entries": 1204, "documents": 388, "leaving": variant.state != "staying", "submitted_at": null, "kvk_number": null, "kvk_check": null, "kvk_extract": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": variant.state == "held", "objection_received_on": (variant.state == "bezwaar").then_some("2026-12-17"), "duplicate_of": null, "duplicate_name": null, "duplicate_on": null }),
             takeover => (variant.state == "overname").then(|| json!({ "id": 1, "vereniging_id": 1, "board_role": "voorzitter", "extract_signed_at": "2026-12-01T10:00:00Z", "requested_at": "2026-12-02T09:12:00Z", "objections_end": "2026-12-16T09:12:00Z", "objected_at": null, "approved_at": null, "refused_at": null, "invited_at": null })),
             questions => json!([]),
+            contact => Value::Null,
         },
     )
 }

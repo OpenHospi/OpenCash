@@ -3,7 +3,8 @@
 
 use laravel::db::Transaction;
 
-// The metadata the admin user reads about every vereniging, its signup, its KvK extract, its hold,
+// The metadata the admin user reads about every vereniging, its signup with the applicant's sealed
+// contact, its KvK extract, its hold,
 // its bezwaar and the storage its documents take, defined once after every table it reads. The view runs as its owner, whose
 // policies on these tables show every row only while the admin user's own connection reads through
 // the view: that user has no privilege on the tables, so the view's columns and counts are all it
@@ -19,6 +20,7 @@ CREATE POLICY admin_metadata ON documents FOR SELECT TO opencash_owner USING (se
 CREATE POLICY admin_metadata ON boekjaren FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 CREATE POLICY admin_metadata ON signups FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 CREATE POLICY admin_metadata ON kvk_extracts FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
+CREATE POLICY admin_metadata ON signup_contacts FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 
 -- A vereniging is on its way out once it set its end date, its vereffening ended, or it was
 -- rejected; the newest hold record says whether a preservation order runs, and the newest bezwaar
@@ -41,8 +43,10 @@ CREATE VIEW admin_verenigingen WITH (security_barrier) AS
         k.outcome AS kvk_extract,
         (SELECT o.received_on FROM admin_audit_records o
           WHERE o.vereniging_id = v.id AND o.action IN ('objection_received', 'objection_upheld', 'objection_dismissed')
-          ORDER BY o.seq DESC LIMIT 1) AS objection_received_on
+          ORDER BY o.seq DESC LIMIT 1) AS objection_received_on,
+        c.contact
     FROM verenigingen v LEFT JOIN signups s ON s.vereniging_id = v.id
+        LEFT JOIN signup_contacts c ON c.vereniging_id = v.id
         LEFT JOIN verenigingen d ON d.id = s.duplicate_of
         LEFT JOIN kvk_extracts k ON k.vereniging_id = v.id;
 
