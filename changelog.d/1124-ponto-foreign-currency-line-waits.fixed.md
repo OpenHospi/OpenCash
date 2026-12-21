@@ -1,1 +1,0 @@
-- A line read through Ponto in another currency than the euro no longer stops the read of its account. It waits in Te verwerken with its own amount and currency, and the penningmeester books it at the euro amount they enter.

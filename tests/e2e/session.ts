@@ -219,17 +219,30 @@ export async function screenshot(page: Page, testInfo: TestInfo, name: string) {
     await page.setViewportSize(desktop);
 }
 
-/** Signs in a new vereniging's penningmeester through the invitation: a passkey, then the codes. */
-export async function signInAsPenningmeester(page: Page, testInfo: TestInfo) {
-    const { link } = invite(testInfo);
+/**
+ * Signs in a new vereniging's penningmeester, at `email` when given, through the invitation: a
+ * passkey, then the codes.
+ */
+export async function signInAsPenningmeester(page: Page, testInfo: TestInfo, email = '') {
+    const { link } = invite(testInfo, { email });
     await authenticator(page, { transport: 'internal' });
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
+    const home = answered(page, '/home');
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await home;
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+}
+
+/**
+ * Resolves once the server answered a request for `path`. Start it before the click that visits the
+ * page: under load the answer can come later than an assertion polls for the page it renders.
+ */
+export function answered(page: Page, path: string) {
+    return page.waitForResponse((response) => new URL(response.url()).pathname === path);
 }
 
 /**

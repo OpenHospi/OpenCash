@@ -79,7 +79,7 @@ pub(crate) async fn stored(vereniging: VerenigingId) -> laravel::Result<Vec<Moll
 }
 
 /// Stores the example settlement as paid out on 16 September 2026 and returns its id.
-async fn waiting(vereniging: VerenigingId) -> laravel::Result<MollieSettlementId> {
+pub(crate) async fn waiting(vereniging: VerenigingId) -> laravel::Result<MollieSettlementId> {
     vereniging
         .scope(async || MollieSettlement::store(vereniging, &settlement(example()), date(2026, 9, 16)).await)
         .await?;

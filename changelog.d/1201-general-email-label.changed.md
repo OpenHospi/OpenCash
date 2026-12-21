@@ -1,1 +1,0 @@
-- Instellingen, Vereniging, the mails and the admin notice now call the address "Algemeen e-mailadres van de vereniging", the same label and hint as at signup.

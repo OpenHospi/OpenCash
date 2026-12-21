@@ -30,7 +30,7 @@ use crate::mcp_server::{connect, rpc, scopes};
 use crate::relaties::add;
 use crate::roles::Cast;
 
-const ALL: &str = "declaraties boekhouding:lezen boekhouding:schrijven";
+pub(crate) const ALL: &str = "declaraties boekhouding:lezen boekhouding:schrijven";
 
 /// A memoriaal of 2026-10-05 from the bank (1100) to account 4010, as the booking form posts it.
 async fn memoriaal(a: VerenigingId, description: &str, cents: i64) -> laravel::Result<Value> {
@@ -53,6 +53,7 @@ async fn writes(a: VerenigingId, entry: &Value) -> laravel::Result<Vec<(&'static
         .scope(async || Ok(Kostenplaats::query().first_or_fail().await?.id))
         .await?;
     let relatie = json!({ "name": "Synthetische Sponsor", "kind": "sponsor", "iban": null });
+    let cost = account(a, "4610").await?;
     Ok(vec![
         (
             "save_concept",
@@ -92,6 +93,26 @@ async fn writes(a: VerenigingId, entry: &Value) -> laravel::Result<Vec<(&'static
             json!({ "file": sent("bon.png", &photo()), "entry": entry }),
         ),
         ("link_document", json!({ "document": 1, "entry": entry })),
+        (
+            "book_foreign_line",
+            json!({ "line": 1, "booking": { "account": cost, "description": "Invoice 77", "cents": 1_137 } }),
+        ),
+        ("mark_bank_changes_seen", json!({ "line": 1 })),
+        ("book_congressus_collection", json!({ "line": 1 })),
+        ("write_off_congressus_invoice", json!({ "invoice": 1, "write_off": {} })),
+        (
+            "book_mollie_day",
+            json!({ "on": "2026-09-15", "booking": { "rows": [{ "transaction": 1, "account": cost }] } }),
+        ),
+        (
+            "book_mollie_settlement",
+            json!({ "settlement": 1, "booking": { "account": cost } }),
+        ),
+        (
+            "book_mollie_invoice",
+            json!({ "invoice": 1, "booking": { "account": cost } }),
+        ),
+        ("mark_mollie_movement_handled", json!({ "movement": 1 })),
     ])
 }
 
@@ -101,14 +122,14 @@ fn sent(name: &str, bytes: &[u8]) -> Value {
 }
 
 /// Calls `tool` once with its own idempotency key.
-async fn write(app: &Application, token: &str, tool: &str, key: &str, arguments: &Value) -> TestResponse {
+pub(crate) async fn write(app: &Application, token: &str, tool: &str, key: &str, arguments: &Value) -> TestResponse {
     let mut arguments = arguments.clone();
     arguments["idempotency_key"] = json!(key);
     use_tool(app, token, tool, arguments).await
 }
 
 /// The text of a tool error.
-fn error(response: &TestResponse) -> String {
+pub(crate) fn error(response: &TestResponse) -> String {
     refused(response);
     response.json()["result"]["content"][0]["text"]
         .as_str()
@@ -195,6 +216,8 @@ async fn every_write_tool_says_what_it_changes(app: Application) -> laravel::Res
         "decide_duplicate",
         "reject_declaratie",
         "update_relatie",
+        "mark_bank_changes_seen",
+        "mark_mollie_movement_handled",
     ];
     for tool in response.json()["result"]["tools"].as_array().expect("tools") {
         let name = tool["name"].as_str().expect("a name");

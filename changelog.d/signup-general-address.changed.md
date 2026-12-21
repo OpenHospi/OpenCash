@@ -1,1 +1,0 @@
-- The signup form names the notice address "Algemeen e-mailadres van de vereniging" instead of "Rol-adres voor meldingen", with an example and why it should not be one person's address.
