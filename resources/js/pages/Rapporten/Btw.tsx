@@ -147,8 +147,8 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, aangifteTota
                                     </TableHead>
                                     <TableHead scope="col" className="text-right">
                                         <span className="inline-flex items-center gap-1">
-                                            {r.btw}
                                             <Hint text={r.aangifteHint} />
+                                            {r.btw}
                                         </span>
                                     </TableHead>
                                 </TableRow>
