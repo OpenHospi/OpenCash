@@ -28,7 +28,7 @@ use crate::roles::Cast;
 const VERSION: &str = "2026-07-28";
 /// What every MCP client accepts (MCP 2026-07-28 `basic/transports/streamable-http.mdx`, "Sending Messages").
 const ACCEPT: &str = "application/json, text/event-stream";
-const CLIENT: &str = "https://client.example.test/oauth/metadata.json";
+pub(crate) const CLIENT: &str = "https://client.example.test/oauth/metadata.json";
 const REDIRECT: &str = "https://client.example.test/callback";
 const VERIFIER: &str = "synthetic-verifier-0123456789-abcdefghijklmnopqrstuvwxyz";
 

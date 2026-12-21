@@ -5,14 +5,29 @@ import { InfoIcon, type LucideIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-/** An info button whose tooltip carries an explanation the page works without. */
-export function Hint({ text }: { text: string }) {
+/**
+ * An info button whose tooltip carries an explanation the page works without; with `href` it opens
+ * that page of the manual in a new tab.
+ */
+export function Hint({ text, href }: { text: string; href?: string }) {
+    const trigger = href ? (
+        <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={text}
+            className={buttonVariants({ variant: 'ghost', size: 'icon-xs' })}
+        />
+    ) : (
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={text} />
+    );
+
     return (
         <Tooltip>
-            <TooltipTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label={text} />}>
+            <TooltipTrigger render={trigger}>
                 <InfoIcon />
             </TooltipTrigger>
             <TooltipContent className="max-w-64">{text}</TooltipContent>

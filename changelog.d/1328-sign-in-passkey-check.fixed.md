@@ -1,0 +1,1 @@
+- The sign-in page no longer reports an error when a browser refuses to say whether it offers passkeys in its autofill.

@@ -4,6 +4,8 @@
 //! Ending the sessions of a member the issuer no longer admits: the refresh token kept at the
 //! sign-in, the scheduled check against the fake issuer, and what a check leaves alone.
 
+use std::net::Ipv4Addr;
+
 use app::models::{AuditAction, AuditRecord, IssuerGrant, User, VerenigingId};
 use laravel::model::update;
 use laravel::testing::TestResponse;
@@ -14,6 +16,7 @@ use crate::issuer_sign_in::{
     CLIENT_ID, ISSUER, Idp, SECRET, accept_through_issuer, authorization, claims, connect, discovery, info, invite,
     join, sign_in,
 };
+use crate::mcp_server::{CLIENT as MCP_CLIENT, connect as connect_mcp, rpc, scopes, tools};
 use crate::roles::as_user;
 use crate::verenigingen::vereniging;
 
@@ -289,6 +292,136 @@ async fn the_settings_show_whether_the_last_sign_in_gave_a_refresh_token(app: Ap
         .await
         .assert_redirect_to("/home");
     assert_eq!(refresh_tokens(&app, a, &pen).await, json!(true));
+
+    Ok(())
+}
+
+/// Connects an MCP client for the vereniging's member and returns the member with the access and
+/// refresh tokens.
+async fn connected_member(vereniging: VerenigingId, pen: &User) -> laravel::Result<(User, String, String)> {
+    let member = vereniging
+        .scope(async || User::query().filter(User::id.ne(pen.id)).first().await)
+        .await?
+        .expect("the member");
+    let (access, refresh) = connect_mcp(vereniging, &member, scopes("declaraties")).await?;
+
+    Ok((member, access, refresh))
+}
+
+async fn refresh_mcp(app: &Application, refresh_token: &str) -> TestResponse {
+    app.post("/oauth/token")
+        .with_ip(Ipv4Addr::new(10, 200, 0, 1))
+        .form([
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh_token),
+            ("client_id", MCP_CLIENT),
+        ])
+        .await
+}
+
+// NOTE: ASVS 5.0 7.4.2: an MCP grant keeps the issuer asked past the 8-hour session, so a member the
+// issuer disables later loses the client's access too.
+#[laravel::test]
+async fn an_issuer_refusal_after_the_session_time_ends_the_mcp_grant(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen, _) = signed_in_member(&app, &idp).await?;
+    let (_, access, refresh) = connected_member(a, &pen).await?;
+    assert!(!tools(&app, &access).await.is_empty());
+
+    age(a, 9 * 3600).await?;
+    idp.answer_refresh(400, json!({ "error": "invalid_grant" }));
+    IssuerGrant::check_due().await?;
+
+    let refused = refresh_mcp(&app, &refresh).await;
+    refused.assert_status(400);
+    assert_eq!(refused.json()["error"], "invalid_grant");
+    rpc(&app, &access, "tools/list", json!({})).await.assert_status(401);
+    assert!(grants(a).await?.is_empty());
+    assert!(audited(a).await?);
+
+    Ok(())
+}
+
+// NOTE: RFC 6749 section 6: a refresh token the issuer rotated replaces the kept one.
+#[laravel::test]
+async fn an_admitting_issuer_keeps_the_mcp_grant_past_the_session_time(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let http = idp.fake(discovery());
+    let (a, pen, _) = signed_in_member(&app, &idp).await?;
+    let (_, access, refresh) = connected_member(a, &pen).await?;
+
+    age(a, 9 * 3600).await?;
+    idp.answer_refresh(
+        200,
+        json!({ "access_token": "synthetic-access-3", "token_type": "bearer", "refresh_token": "synthetic-refresh-2" }),
+    );
+    IssuerGrant::check_due().await?;
+    let kept = grants(a).await?;
+    assert_eq!(kept.len(), 1);
+    assert!(laravel::now().timestamp().duration_since(kept[0].checked_at).as_secs() < 60);
+
+    age(a, 9 * 3600).await?;
+    IssuerGrant::check_due().await?;
+    http.assert_sent(|request| request.data()["refresh_token"] == "synthetic-refresh-2");
+    assert_eq!(grants(a).await?.len(), 1);
+    assert!(!tools(&app, &access).await.is_empty());
+    refresh_mcp(&app, &refresh).await.assert_ok();
+    assert!(!audited(a).await?);
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 7.4.2: past the session time an issuer that cannot vouch for the member ends the
+// MCP grant, and so does removing the issuer.
+#[laravel::test]
+async fn an_mcp_grant_the_issuer_cannot_vouch_for_ends(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen, _) = signed_in_member(&app, &idp).await?;
+    let (_, access, _) = connected_member(a, &pen).await?;
+
+    // Within the session time an issuer that does not answer ends nothing.
+    age(a, 241).await?;
+    idp.answer_refresh(503, json!({}));
+    IssuerGrant::check_due().await?;
+    assert!(!tools(&app, &access).await.is_empty());
+
+    age(a, 9 * 3600).await?;
+    IssuerGrant::check_due().await?;
+    rpc(&app, &access, "tools/list", json!({})).await.assert_status(401);
+    assert!(grants(a).await?.is_empty());
+
+    let (b, other, _) = signed_in_member(&app, &idp).await?;
+    let (_, access, _) = connected_member(b, &other).await?;
+    as_user(app.delete("/settings/sign-in/issuer"), b, &other)
+        .await
+        .assert_redirect_to("/settings/sign-in");
+    age(b, 241).await?;
+    IssuerGrant::check_due().await?;
+    rpc(&app, &access, "tools/list", json!({})).await.assert_status(401);
+
+    Ok(())
+}
+
+// NOTE: without an MCP grant, or for an older sign-in of the same member, the grant goes at the
+// session time as before.
+#[laravel::test]
+async fn only_the_newest_grant_stays_for_an_mcp_grant(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen, _) = signed_in_member(&app, &idp).await?;
+    let (_, access, _) = connected_member(a, &pen).await?;
+    age(a, 9 * 3600).await?;
+    sign_in(&app, &idp, "1234", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
+    assert_eq!(grants(a).await?.len(), 2);
+
+    IssuerGrant::check_due().await?;
+
+    assert_eq!(grants(a).await?.len(), 1);
+    assert!(!tools(&app, &access).await.is_empty());
 
     Ok(())
 }

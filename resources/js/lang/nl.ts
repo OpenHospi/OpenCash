@@ -1340,6 +1340,7 @@ const nl = {
             'boekhouding:lezen': 'De boekhouding lezen, zoals jij dat mag',
             'boekhouding:schrijven': 'De boekhouding wijzigen, zoals jij dat mag',
         },
+        hint: 'Een gekoppelde app handelt als jou, binnen je eigen rechten. Je trekt hem in onder Mijn account, Gekoppelde apps.',
         lifetime: 'De koppeling vervalt na 14 dagen zonder gebruik, en altijd na 90 dagen.',
         localOnly: 'Deze client draait alleen op een apparaat. Sta hem alleen toe als je hem zelf net hebt gestart.',
         approve: 'Toestaan',
@@ -1842,6 +1843,10 @@ const nl = {
         pontoSkipped: (lines: number, date: string) =>
             `${lines} ${lines === 1 ? 'regel' : 'regels'} overgeslagen: vanaf ${date} leest Ponto deze rekening in.`,
         caption: 'Bankregels te verwerken',
+        lines: 'Bankregels',
+        allAccounts: 'Alle rekeningen',
+        nothingWaiting: 'Niets te verwerken.',
+        process: 'Verwerken',
         counterparty: 'Tegenpartij',
         proposal: 'Voorstel',
         noProposal: 'Geen voorstel',
@@ -2522,6 +2527,7 @@ const nl = {
         },
         mcp: {
             switch: 'MCP-koppeling',
+            manualUrl: 'https://docs.opencash.nl/handleiding/mcp-koppeling',
             switchHint:
                 'Met de MCP-koppeling kan elke gebruiker Claude of een andere AI-assistent koppelen, binnen de eigen rechten. Uitzetten ontkoppelt elke assistent meteen. Het bestuur krijgt bij elke wijziging een mail.',
             offTitle: 'MCP-koppeling uitzetten?',

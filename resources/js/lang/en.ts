@@ -1332,6 +1332,7 @@ const en: Messages = {
             'boekhouding:lezen': 'Read the bookkeeping, as you may',
             'boekhouding:schrijven': 'Change the bookkeeping, as you may',
         },
+        hint: 'A connected app acts as you, within your own rights. You revoke it under My account, Connected apps.',
         lifetime: 'The connection ends after 14 days without use, and always after 90 days.',
         localOnly: 'This client runs on a device only. Allow it only if you just started it yourself.',
         approve: 'Allow',
@@ -1833,6 +1834,10 @@ const en: Messages = {
         pontoSkipped: (lines: number, date: string) =>
             `${lines} ${lines === 1 ? 'line' : 'lines'} skipped: from ${date} Ponto reads this account.`,
         caption: 'Bank lines to process',
+        lines: 'Bank lines',
+        allAccounts: 'All accounts',
+        nothingWaiting: 'Nothing to process.',
+        process: 'Process',
         counterparty: 'Counterparty',
         proposal: 'Proposal',
         noProposal: 'No proposal',
@@ -2530,6 +2535,7 @@ const en: Messages = {
         },
         mcp: {
             switch: 'MCP connection',
+            manualUrl: 'https://docs.opencash.nl/en/manual/mcp-connection',
             switchHint:
                 'With the MCP connection every user can connect Claude or another AI assistant, within their own rights. Switching it off disconnects every assistant at once. The board gets an e-mail on every change.',
             offTitle: 'Switch the MCP connection off?',
