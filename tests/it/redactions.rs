@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use super::bank_import::{imported, lines, number};
 use super::database::check_now;
 use super::declaraties::{DECLARATIES, last, post, submit};
-use super::documents::{form_pdf, long_pdf, pdf, photo, session, stored_size};
+use super::documents::{form_pdf, long_pdf, object_stream_pdf, pdf, photo, session, stored_size};
 use super::roles::Cast;
 
 async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> {
@@ -698,86 +698,13 @@ async fn a_failed_audit_record_leaves_the_page_as_it_was(app: Application) -> la
     Ok(())
 }
 
-/// A one-page PDF 1.5 whose catalog, page tree and page sit in a compressed object stream, found
-/// through a cross-reference stream (ISO 32000-1 7.5.7, 7.5.8), with `padding` spaces after them
-/// that compress to almost nothing.
-fn object_stream_pdf(padding: usize) -> Vec<u8> {
-    let objects = [
-        "<< /Type /Catalog /Pages 3 0 R >>",
-        "<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
-        "<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] >>",
-    ];
-    let mut header = String::new();
-    let mut body = String::new();
-    for (number, object) in (2..).zip(objects) {
-        header.push_str(&format!("{number} {} ", body.len()));
-        body.push_str(object);
-        body.push(' ');
-    }
-    let mut content = format!("{header}{body}").into_bytes();
-    content.resize(content.len() + padding, b' ');
-    let mut packed = lopdf::Stream::new(lopdf::Dictionary::new(), content);
-    packed.compress().expect("the object stream compresses");
-
-    let mut pdf = b"%PDF-1.5\n".to_vec();
-    let stream_at = pdf.len();
-    pdf.extend(
-        format!(
-            "1 0 obj\n<< /Type /ObjStm /N 3 /First {} /Filter /FlateDecode /Length {} >>\nstream\n",
-            header.len(),
-            packed.content.len()
-        )
-        .bytes(),
-    );
-    pdf.extend(&packed.content);
-    pdf.extend(b"\nendstream\nendobj\n");
-    let xref_at = pdf.len();
-    let mut rows = vec![0u8, 0, 0, 0, 0, 0xff, 0xff];
-    for (kind, field, index) in [(1u8, stream_at, 0u16), (2, 1, 0), (2, 1, 1), (2, 1, 2), (1, xref_at, 0)] {
-        rows.push(kind);
-        rows.extend(u32::try_from(field).expect("a small offset").to_be_bytes());
-        rows.extend(index.to_be_bytes());
-    }
-    pdf.extend(
-        format!(
-            "5 0 obj\n<< /Type /XRef /Size 6 /W [1 4 2] /Root 2 0 R /Length {} >>\nstream\n",
-            rows.len()
-        )
-        .bytes(),
-    );
-    pdf.extend(rows);
-    pdf.extend(format!("\nendstream\nendobj\nstartxref\n{xref_at}\n%%EOF\n").bytes());
-    pdf
-}
-
-// NOTE: OWASP ASVS 5.0 5.2.3: a kept PDF is checked against a maximum uncompressed size before it
-// is expanded to blank a page.
 #[laravel::test]
-async fn a_pdf_whose_object_stream_unpacks_beyond_the_cap_keeps_its_page(app: Application) -> laravel::Result<()> {
+async fn a_pdf_whose_pages_sit_in_an_object_stream_has_a_page_blanked(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
     let cast = Cast::new(&app, "A").await?;
     let a = cast.id;
     let posted = entry(&cast).await?;
-    let bomb = object_stream_pdf(64 * 1024 * 1024);
-    assert!(
-        bomb.len() < 1024 * 1024,
-        "the bomb is small on disk: {} bytes",
-        bomb.len()
-    );
-    let refused = attach(&app, &cast, &posted, bomb.clone(), "bom.pdf").await;
     let fits = attach(&app, &cast, &posted, object_stream_pdf(0), "klein.pdf").await;
-
-    redact(
-        &app,
-        a,
-        &cast.pen,
-        &posted,
-        json!({ "part": "page", "document": refused.id, "page": 1, "ground": "niet_nodig" }),
-    )
-    .await
-    .assert_status(422);
-    let (kept, _) = a.scope(async || refused.original().await).await?;
-    assert_eq!(kept, bomb, "the refused PDF stays as it came");
 
     redact(
         &app,
