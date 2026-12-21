@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { CheckIcon, ChevronRightIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
+import { CardLink, linkCard } from '@/components/card-link';
 import { FormDialog } from '@/components/form-dialog';
 import { Hint } from '@/components/hint';
 import { SettingsLayout } from '@/components/settings-layout';
@@ -56,13 +57,10 @@ export function IntegrationCard({ integration }: { integration: CatalogueEntry }
     const connected = integration.status !== 'notConnected';
 
     return (
-        <Card size="sm" className="relative">
+        <Card size="sm" className={linkCard}>
             <CardHeader>
                 <CardTitle>
-                    {/* The link covers the card, so the whole card opens the page. */}
-                    <Link href={integration.href} className="after:absolute after:inset-0 hover:underline">
-                        {k.names[integration.slug]}
-                    </Link>
+                    <CardLink href={integration.href}>{k.names[integration.slug]}</CardLink>
                 </CardTitle>
                 <CardDescription>{describe(k, integration, connected)}</CardDescription>
                 <CardAction className="flex items-center gap-2">
