@@ -160,6 +160,11 @@ jobs:
           bash scripts/checks/released-migrations.sh --self-test
           git fetch --quiet --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
           bash scripts/checks/released-migrations.sh
+      - name: Every manual video has its caption track and its page
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/checks/manual-videos.sh --self-test
+          bash scripts/checks/manual-videos.sh
       - name: The environment-file guard
         if: ${{ !cancelled() }}
         run: bash .claude/hooks/env_guard.sh --self-test

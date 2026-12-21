@@ -33,6 +33,11 @@ bunq en Qonto worden niet ondersteund: zij publiceren geen beschrijving van hun 
 
 ## Een afschrift downloaden en uploaden
 
+<video controls preload="metadata" width="1440" height="900" aria-label="Video: een afschrift uploaden en de bankregels boeken">
+  <source src="/videos/nl/afschrift-verwerken.webm" type="video/webm">
+  <track kind="captions" src="/videos/nl/afschrift-verwerken.vtt" srclang="nl" label="Nederlands" default>
+</video>
+
 1. Download in het internetbankieren van je bank de af- en bijschrijvingen van een periode, in het formaat camt.053. Begin waar het vorige afschrift ophield.
 2. Open in OpenCash **Boekingen**, **Te verwerken** en kies **Afschrift uploaden**.
 3. Kies het bestand: één camt.053-bestand, of een ZIP-bestand met camt.053-bestanden, samen hoogstens 10 MB.

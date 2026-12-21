@@ -33,6 +33,11 @@ bunq and Qonto are not supported: they publish no description of their export fo
 
 ## Download and upload a statement
 
+<video controls preload="metadata" width="1440" height="900" aria-label="Video: upload a statement and book its bank lines">
+  <source src="/videos/en/afschrift-verwerken.webm" type="video/webm">
+  <track kind="captions" src="/videos/en/afschrift-verwerken.vtt" srclang="en" label="English" default>
+</video>
+
 1. In your bank's online banking, download the transactions of a period in the camt.053 format. Start where the previous statement ended.
 2. In OpenCash, open **Entries**, **To process** and choose **Upload statement**.
 3. Choose the file: one camt.053 file, or a ZIP file of camt.053 files, together at most 10 MB.
