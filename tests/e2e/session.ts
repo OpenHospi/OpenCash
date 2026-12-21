@@ -7,7 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 /**
  * Creates a vereniging with the console command, run by the binary global-setup.ts built, and
@@ -238,11 +238,25 @@ export async function signInAsPenningmeester(page: Page, testInfo: TestInfo, ema
 }
 
 /**
- * Resolves once the server answered a request for `path`. Start it before the click that visits the
- * page: under load the answer can come later than an assertion polls for the page it renders.
+ * Resolves once the server answered a GET of `path`, or without a path any Inertia visit: a link,
+ * or the redirect after a form post. Start it before the click: under load the answer can come
+ * later than an assertion polls for the page it renders.
  */
-export function answered(page: Page, path: string) {
-    return page.waitForResponse((response) => new URL(response.url()).pathname === path);
+export function answered(page: Page, path?: string | RegExp) {
+    return page.waitForResponse((response) => {
+        const request = response.request();
+        const pathname = new URL(response.url()).pathname;
+        if (request.method() !== 'GET') return false;
+        if (path === undefined) return response.headers()['x-inertia'] === 'true';
+        return typeof path === 'string' ? pathname === path : path.test(pathname);
+    });
+}
+
+/** Clicks `target` and waits for the server's answer to the visit the click starts. */
+export async function clickThrough(page: Page, target: Locator) {
+    const answer = answered(page);
+    await target.click();
+    await answer;
 }
 
 /**

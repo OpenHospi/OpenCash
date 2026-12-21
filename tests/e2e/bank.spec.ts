@@ -5,7 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -49,9 +49,7 @@ async function uploadStatement(page: Page, xml: string) {
     await page
         .getByLabel('Bestand')
         .setInputFiles({ name: 'afschrift.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
-    const imported = page.waitForResponse(
-        (response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/te-verwerken',
-    );
+    const imported = answered(page, '/te-verwerken');
     await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
     await imported;
 }
@@ -191,7 +189,7 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     // Today lies in the test vereniging's first boekjaar, and the statement's lines are of today.
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page, page.getByRole('button', { name: 'Status vastleggen' }));
     await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
     await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
 
@@ -202,7 +200,7 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await page.getByRole('option', { name: /1100/ }).click();
     await register.getByLabel('IBAN').fill(account);
     await register.getByRole('checkbox', { name: /op naam van de vereniging/ }).click();
-    await register.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    await clickThrough(page, register.getByRole('button', { name: 'Rekening toevoegen' }));
     await expect(register).toBeHidden();
 
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
@@ -228,7 +226,9 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await book.getByLabel('Reden voor het afwijkende btw-bedrag').fill('Zo op de factuur');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken-btw');
+    const booked = answered(page, '/te-verwerken');
     await book.getByRole('button', { name: 'Boeken' }).click();
+    await booked;
     await expect(page.getByText('Synthetische Drukkerij')).toHaveCount(0);
 
     // Money in on a cost account is a credit note: its btw lowers the voorbelasting.
@@ -242,14 +242,11 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await book.getByLabel('Omschrijving').fill('Creditnota drukwerk');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken-creditnota');
-    await book.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page, book.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByText('Synthetisch Lid')).toHaveCount(0);
 
     await page.goto('/boekingen');
-    await page
-        .getByRole('link', { name: /Boeking 2026-0001 openen/ })
-        .first()
-        .click();
+    await clickThrough(page, page.getByRole('link', { name: /Boeking 2026-0001 openen/ }).first());
     await expect(page.getByRole('rowheader', { name: /1610/ })).toBeVisible();
     await expect(page.getByRole('cell', { name: '€ 7,01' })).toBeVisible();
     await expect(page.getByText('Zo op de factuur')).toBeVisible();
