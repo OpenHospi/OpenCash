@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { expectPopoverClosed } from './popover';
 import { screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester sets the deduction ratio of the herziening with a reason', async ({ page }, testInfo) => {
@@ -30,11 +31,15 @@ test('the penningmeester sets the deduction ratio of the herziening with a reaso
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: 'Naam' }).fill('Tapinstallatie');
     // Taken into use two years before the beginbalans, so it is in year 2 of its term.
-    await dialog.getByRole('button', { name: 'Aanschaf', exact: true }).click();
+    const aanschaf = dialog.getByRole('button', { name: 'Aanschaf', exact: true });
+    await aanschaf.click();
     for (let month = 0; month < 24; month++) {
         await page.locator('.rdp-button_previous').click();
     }
     await page.locator('[data-day$="-15"] button').click();
+    // The calendar hands focus back to its button as it closes; typing on before that loses the
+    // kostenplaats the combobox holds.
+    await expectPopoverClosed(page, aanschaf);
     await dialog.getByRole('textbox', { name: 'Aanschafprijs' }).fill('1.500');
     await dialog.getByRole('combobox', { name: 'Kostenplaats' }).fill('100');
     await page.getByRole('option', { name: /^100 Algemeen/ }).click();
