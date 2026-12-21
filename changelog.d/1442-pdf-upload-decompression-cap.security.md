@@ -1,1 +1,0 @@
-- An uploaded PDF is now refused when one of its streams unpacks to more than 200 MB, or one of its object streams to more than 16 MB, before it is read or drawn, so a small crafted PDF cannot take the server's memory.

@@ -1,1 +1,0 @@
-- The site says OpenCash is paid for by donations and sponsoring, and sends whoever wants to donate to the contact page.

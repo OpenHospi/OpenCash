@@ -1,1 +1,0 @@
-- The applicant's name and e-mail address and the vereniging's general e-mail address, kept for the review, are erased 30 days after the signup is approved or rejected.

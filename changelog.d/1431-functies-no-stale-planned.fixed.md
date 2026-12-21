@@ -1,1 +1,0 @@
-- The Functies page no longer lists reading e-invoices and signing up as coming: both work. The Documenten part now names reading a UBL e-invoice as a purchase invoice, uploaded or over Peppol.
