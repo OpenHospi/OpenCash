@@ -108,7 +108,8 @@ pub(crate) async fn alv_table(vereniging: VerenigingId, on: Date, locale: Locale
         .map(|relatie| (relatie.id, relatie.kind))
         .collect();
     let mut table =
-        Table::new(locale, "openstaandePosten", on.to_string())?.columns(&["relatie", "teOntvangen", "teBetalen"])?;
+        Table::new(locale, "openstaandePosten", String::new())?.columns(&["relatie", "teOntvangen", "teBetalen"])?;
+    table.boekjaar = format!("{} {}", table.text("alv.per")?, table.long_date(on)?);
     let row = |name: String, open: Open| -> laravel::Result<Vec<Cell>> {
         Ok(vec![
             Cell::Text(name),

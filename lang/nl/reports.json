@@ -123,6 +123,7 @@
     "begroting": "Begroting",
     "leden": "Leden",
     "alv": {
+        "per": "per",
         "until": "tot en met",
         "concept": "Concept: het boekjaar is nog open.",
         "afgesloten": "Het boekjaar is afgesloten en nog niet vastgesteld.",

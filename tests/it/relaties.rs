@@ -603,6 +603,22 @@ async fn openstaande_posten_list_each_relatie_with_overig_last_and_add_up_to_the
     Ok(())
 }
 
+/// The Dutch month names, as the ALV-overzicht writes a date.
+const MONTHS: [&str; 12] = [
+    "januari",
+    "februari",
+    "maart",
+    "april",
+    "mei",
+    "juni",
+    "juli",
+    "augustus",
+    "september",
+    "oktober",
+    "november",
+    "december",
+];
+
 // NOTE: #963: the toelichting of the ALV-overzicht lists the open items at the balansdatum.
 #[laravel::test]
 async fn the_toelichting_lists_the_open_items_at_the_balansdatum(app: Application) -> laravel::Result<()> {
@@ -620,7 +636,12 @@ async fn the_toelichting_lists_the_open_items_at_the_balansdatum(app: Applicatio
     response.assert_ok();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(response.bytes().to_vec())).expect("a ZIP");
     let mut file = zip
-        .by_name(&format!("Openstaande posten {ends_on}.csv"))
+        .by_name(&format!(
+            "Openstaande posten per {} {} {}.csv",
+            ends_on.day(),
+            MONTHS[usize::try_from(ends_on.month()).expect("a month") - 1],
+            ends_on.year()
+        ))
         .expect("the open items are part of the toelichting");
     let mut text = String::new();
     std::io::Read::read_to_string(&mut file, &mut text).expect("a CSV is text");

@@ -9,6 +9,7 @@ use std::io::{Cursor, Write};
 
 use laravel::http::Download;
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use printpdf::PdfDocument;
 use rust_xlsxwriter::{Format as CellFormat, Workbook, Worksheet};
 use serde::{Deserialize, Serialize};
@@ -100,6 +101,20 @@ impl Table {
             .and_then(Value::as_str)
             .map(str::to_owned)
             .or_abort(500)
+    }
+
+    /// Writes a date in full in the table's language: "1 september 2026".
+    ///
+    /// # Errors
+    ///
+    /// Returns a `500` when the strings lack the month's name.
+    pub fn long_date(&self, date: Date) -> laravel::Result<String> {
+        Ok(format!(
+            "{} {} {}",
+            date.day(),
+            self.text(&format!("monthNames.{}", date.month()))?,
+            date.year()
+        ))
     }
 
     /// Names the columns by the keys of their strings.

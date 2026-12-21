@@ -170,7 +170,7 @@ async fn voorblad(
         .first_or_fail()
         .await?
         .name;
-    let day = |date: Date| long_date(strings, date);
+    let day = |date: Date| strings.long_date(date);
     let mut lines = vec![
         name,
         format!(
@@ -205,16 +205,6 @@ async fn voorblad(
         text: lines.join("\n"),
         logo: VerenigingLogo::newest(vereniging).await?.map(|logo| logo.image),
     })
-}
-
-/// Writes a date in full in the language of `strings`: "1 september 2026".
-fn long_date(strings: &Table, date: Date) -> laravel::Result<String> {
-    Ok(format!(
-        "{} {} {}",
-        date.day(),
-        strings.text(&format!("monthNames.{}", date.month()))?,
-        date.year()
-    ))
 }
 
 /// The grondslagen of the toelichting: the text the penningmeester wrote, or OpenCash's sentence

@@ -123,6 +123,7 @@
     "begroting": "Budget",
     "leden": "Members",
     "alv": {
+        "per": "as at",
         "until": "to",
         "concept": "Draft: the financial year is still open.",
         "afgesloten": "The financial year is closed and not yet adopted.",

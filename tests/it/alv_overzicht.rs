@@ -343,6 +343,21 @@ async fn every_figure_equals_its_report_to_the_cent(app: Application) -> laravel
     let files = unzipped(&get(&app, a, &pen, &format!("boekjaar={}&formaat=csv", years.first)).await);
     let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names[3..5], ["Kostenplaatsen 2026-2027.csv", "Begroting 2027-2028.csv"]);
+    // The open items carry their balansdatum as the voorblad writes a date, never as ISO 8601.
+    assert!(
+        names.contains(&"Openstaande posten per 31 augustus 2027.csv"),
+        "{names:?}"
+    );
+    let text = pages(&get(&app, a, &pen, &format!("boekjaar={}&formaat=pdf", years.first)).await).join(" ");
+    assert!(text.contains("Openstaande posten per 31 augustus 2027"), "{text}");
+    let iso = text.split_whitespace().any(|word| {
+        let digits: Vec<&str> = word.split('-').collect();
+        digits.len() == 3
+            && digits
+                .iter()
+                .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
+    });
+    assert!(!iso, "no ISO date in the PDF: {text}");
     assert_eq!(
         file(&files, "Begroting 2027-2028"),
         "Kostenplaats,Baten,Lasten,Saldo\n\
