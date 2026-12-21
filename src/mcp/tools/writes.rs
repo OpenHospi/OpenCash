@@ -23,8 +23,8 @@ use crate::models::{Boekjaar, BudgetWarnings, Kostenplaats, User, VerenigingId};
 ///
 /// # Errors
 ///
-/// Returns a message for the client when the key is too long or empty, was used by another tool,
-/// or `work` was refused, as [`Caller::run`] does.
+/// Returns a message for the client when the vereniging reads only, the key is too long or empty
+/// or was used by another tool, or `work` was refused, as [`Caller::run`] does.
 // NOTE: MCP 2026-07-28 `server/tools.mdx`, "Tool annotations" (`idempotentHint`); the result holds
 // ids only, so the stored row keeps no personal data.
 pub async fn once<T, F, Fut>(caller: &Caller, key: String, tool: &'static str, work: F) -> Result<Json<T>, String>
@@ -36,6 +36,10 @@ where
     let grant = caller.grant();
     caller
         .run(move |user| async move {
+            // A 403 would read as the role's refusal; the client hears that the vereniging reads only.
+            if let Some(refusal) = user.vereniging_id.read_only().await? {
+                return Err(laravel::Error::new(http::StatusCode::CONFLICT, refusal));
+            }
             if key.is_empty() || key.chars().count() > 100 {
                 return Err(InvalidInput::new().with("idempotency_key", "length").into());
             }
