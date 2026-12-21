@@ -30,13 +30,12 @@ fn a_client_identifier_is_https_on_a_host_name_with_a_path() {
 }
 
 #[test]
-fn a_redirect_uri_is_https_loopback_http_or_a_reverse_domain_scheme() {
+fn a_redirect_uri_is_https_or_loopback_http() {
     for uri in [
         "https://client.example.test/callback",
         "http://127.0.0.1:3000/callback",
         "http://[::1]/callback",
         "http://localhost:8080/callback",
-        "test.example.client:/callback",
     ] {
         assert!(redirect_uri(uri), "{uri} was refused");
     }
@@ -46,6 +45,9 @@ fn a_redirect_uri_is_https_loopback_http_or_a_reverse_domain_scheme() {
         "javascript:alert(document.cookie)",
         "data:text/html,hi",
         "myapp://callback",
+        // NOTE: MCP 2026-07-28 security considerations: every redirect URI is localhost or https.
+        "com.example.app:/callback",
+        "test.example.client:/callback",
         "file:///etc/passwd",
     ] {
         assert!(!redirect_uri(uri), "{uri} passed");

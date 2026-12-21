@@ -40,7 +40,16 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?
     { name: 'declaraties-indienen', path: '/_fixtures/declaraties?role=declaratieIndiener', sizes: ['phone'] },
     { name: 'declaraties-beoordelen', path: '/_fixtures/declaraties/beoordelen' },
     { name: 'declaraties-goedkeuren', path: '/_fixtures/declaraties/beoordelen?state=goedkeuren' },
-    { name: 'declaraties-afwijzen', path: '/_fixtures/declaraties/beoordelen?state=afwijzen' },
+    {
+        name: 'declaraties-afwijzen',
+        path: '/_fixtures/declaraties/beoordelen?state=afwijzen',
+        // The reason field takes focus after the page draws, and its ring fades in.
+        act: async (page) => {
+            const reason = page.locator('textarea');
+            await expect(reason).toBeFocused();
+            await reason.evaluate((field) => Promise.all(field.getAnimations().map((animation) => animation.finished)));
+        },
+    },
     { name: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
     { name: 'relaties', path: '/_fixtures/relaties?openstaand[]=te-ontvangen' },
     { name: 'relatie', path: '/_fixtures/relaties/1?boekjaar=3' },

@@ -1319,10 +1319,9 @@ const en: Messages = {
     },
     oauthConsent: {
         title: 'Allow a connection',
-        asks: (client: string, vereniging: string) => `${client} asks for access to ${vereniging}`,
-        from: 'Client from',
+        asks: (client: string, vereniging: string) => `Calls itself ${client} and asks for access to ${vereniging}`,
         returnsTo: 'Sends you back to',
-        may: 'What the client may do',
+        may: 'What this app may do',
         scopes: {
             declaraties: 'Submit and view your own declaraties',
             'boekhouding:lezen': 'Read the bookkeeping, as you may',
@@ -1330,16 +1329,19 @@ const en: Messages = {
         },
         hint: 'A connected app acts as you, within your own rights. You revoke it under My account, Connected apps.',
         lifetime: 'The connection ends after 14 days without use, and always after 90 days.',
-        localOnly: 'This client runs on a device only. Allow it only if you just started it yourself.',
+        localOnly: 'This app runs on a device only. Allow it only if you just started it yourself.',
         approve: 'Allow',
+        approveWithPasskey: 'Allow with passkey',
+        signInAgain: 'Sign in again first',
+        cancelled: 'Cancelled. Nothing was allowed.',
         deny: 'Deny',
         notConnected: 'Not connected',
         problems: {
             off: (vereniging: string) =>
                 `The MCP connection is off for ${vereniging}. Only the penningmeester switches it on.`,
-            client: 'This client is unknown or its details are not valid.',
-            unreachable: 'The details of this client cannot be reached now. Try again later.',
-            redirect: 'This client asks for a return address that is not its own.',
+            client: 'This app is unknown or its details are not valid.',
+            unreachable: 'The details of this app cannot be reached now. Try again later.',
+            redirect: 'This app asks for a return address that is not its own.',
         },
     },
     takeover: {

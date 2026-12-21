@@ -51,7 +51,7 @@ Elke MCP-client die zich bij OpenCash meldt met een eigen adres voor zijn gegeve
 
 ## Toestemming geven
 
-Bij het koppelen opent OpenCash een scherm **Koppeling toestaan**. Het toont de naam van de app, van welk adres hij komt, waar OpenCash je daarna naartoe stuurt en wat hij mag.
+Bij het koppelen opent OpenCash een scherm **Koppeling toestaan**. Bovenaan staat het adres waar de app vandaan komt, daaronder de naam die de app zichzelf geeft, waar OpenCash je daarna naartoe stuurt en wat de app mag. Ben je langer dan 10 minuten geleden ingelogd, dan log je eerst opnieuw in: met je passkey (**Toestaan met passkey**) of via je vereniging (**Eerst opnieuw inloggen**).
 
 ![Toestemming geven aan een app](/screenshots/nl/koppeling-toestaan.webp)
 

@@ -51,7 +51,7 @@ Every MCP client that introduces itself to OpenCash with its own address for its
 
 ## Give consent
 
-While connecting, OpenCash opens an **Allow a connection** screen. It shows the app's name, the address it comes from, where OpenCash sends you afterwards and what it may do.
+While connecting, OpenCash opens an **Allow a connection** screen. At the top is the address the app comes from, below it the name the app gives itself, where OpenCash sends you afterwards and what the app may do. When you signed in more than 10 minutes ago, you sign in again first: with your passkey (**Allow with passkey**) or through your vereniging (**Sign in again first**).
 
 ![Giving an app consent](/screenshots/en/koppeling-toestaan.webp)
 

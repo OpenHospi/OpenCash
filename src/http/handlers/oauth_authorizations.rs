@@ -4,14 +4,46 @@
 //! The authorization endpoint of OpenCash for MCP clients: the consent page and the user's answer.
 
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::container::Inject;
 use laravel::http::RequestId;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use laravel::time::{SignedDuration, Timestamp};
+use laravel::validation::invalid;
+use serde::{Deserialize, Serialize};
 use url::Url;
+use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, RequestChallengeResponse, Webauthn};
 
+use crate::http::handlers::account_passkeys::{CHALLENGE_LIFETIME, refusal, refused};
+use crate::http::handlers::issuer_sign_in;
+use crate::http::handlers::passkey_sign_in::answer;
+use crate::http::middleware::SignedIn;
 use crate::mcp::client::{ClientError, McpClient, host_of};
 use crate::mcp::{self, Scope, Scopes};
-use crate::models::{LedgerPolicy, McpGrant, User, Vereniging, switched_on};
+use crate::models::{LedgerPolicy, McpGrant, Passkey, User, Vereniging, switched_on};
+
+/// How long after signing in a user may approve a client without signing in afresh.
+// NOTE: docs/research/mcp-server.md 4.3 (5 to 15 minutes); ASVS 5.0 7.5.3: a sensitive change asks
+// a recent authentication.
+const RECENT: SignedDuration = SignedDuration::from_mins(10);
+
+const CEREMONY: &str = "oauth_consent";
+
+/// The session key of the consent page the issuer's sign-in again goes back to.
+const BACK: &str = "oauth_consent_back";
+
+/// The challenge of the fresh passkey sign-in the consent page shows.
+#[derive(Serialize, Deserialize)]
+struct Ceremony {
+    confirm: PasskeyAuthentication,
+    issued: Timestamp,
+}
+
+/// The answer to the page's passkey challenge, as `PublicKeyCredential.toJSON()` gives it.
+#[derive(Deserialize)]
+struct Fresh {
+    confirmation: Option<PublicKeyCredential>,
+}
 
 /// The parameters of an authorization request.
 #[laravel::query]
@@ -83,8 +115,11 @@ enum Outcome {
 /// scopes in words and how long the connection lasts.
 // NOTE: ASVS 5.0 10.7.1 and 10.7.2; draft-ietf-oauth-v2-1-13 4.1.1 and 4.1.2.1.
 pub async fn show(
+    webauthn: Inject<Webauthn>,
     Authenticated(user): Authenticated<User>,
     Query(request): Query<AuthorizationRequest>,
+    session: Session,
+    page: Request,
 ) -> laravel::Result<Response> {
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
     let checked = match check(&request, &user).await? {
@@ -92,6 +127,7 @@ pub async fn show(
         Err(Outcome::Back(location)) => return Ok(inertia::location(location)?.into_response()),
         Err(Outcome::Problem(problem)) => return Ok(problem_page(problem, &vereniging.name).into_response()),
     };
+    let (confirm, sign_in_again) = start_afresh(&webauthn, &user, &session, &page).await?;
     let scopes: Vec<&str> = checked.scopes.iter().map(Scope::name).collect();
     let host = checked.client.host();
     let local_only = checked.client.local_only();
@@ -105,6 +141,8 @@ pub async fn show(
             redirectHost => host_of(&checked.redirect_uri),
             localOnly => local_only,
             scopes => scopes,
+            confirm => confirm,
+            signInAgain => sign_in_again,
         },
     )
     .into_response())
@@ -114,12 +152,14 @@ pub async fn show(
 /// request when the user approved, with `access_denied` otherwise.
 // NOTE: draft-ietf-oauth-v2-1-13 4.1.2 and 4.1.2.1; RFC 9207 section 2 (`iss` in every answer).
 pub async fn store(
+    webauthn: Inject<Webauthn>,
     Authenticated(user): Authenticated<User>,
     Query(request): Query<AuthorizationRequest>,
+    session: Session,
     request_id: RequestId,
     body: Request,
 ) -> laravel::Result<Response> {
-    let answer = body.parse::<Answer>()?;
+    let reply = body.parse::<Answer>()?;
     let checked = match check(&request, &user).await? {
         Ok(checked) => checked,
         Err(Outcome::Back(location)) => return Ok(inertia::location(location)?.into_response()),
@@ -129,7 +169,10 @@ pub async fn store(
         }
     };
     let state = request.state.as_deref();
-    let location = if answer.approve {
+    let location = if reply.approve {
+        if !SignedIn::recent(&session, RECENT) {
+            signed_in_afresh(&webauthn, &user, &session, &request_id, &body).await?;
+        }
         let code = McpGrant::start(
             &user,
             &checked.client,
@@ -148,6 +191,89 @@ pub async fn store(
     };
 
     Ok(inertia::location(location)?.into_response())
+}
+
+/// Starts the fresh sign-in a session signed in longer than [`RECENT`] ago gives before it approves:
+/// returns the passkey challenge, or for a user without a passkey whether they sign in again at the
+/// vereniging's issuer first.
+async fn start_afresh(
+    webauthn: &Webauthn,
+    user: &User,
+    session: &Session,
+    page: &Request,
+) -> laravel::Result<(Option<RequestChallengeResponse>, bool)> {
+    if SignedIn::recent(session, RECENT) {
+        return Ok((None, false));
+    }
+    let held: Vec<_> = Passkey::of(user)
+        .await?
+        .into_iter()
+        .map(|(_, credential)| credential)
+        .collect();
+    if !held.is_empty() {
+        let (options, confirm) = Passkey::start_confirming(webauthn, &held)?;
+        session.put(
+            CEREMONY,
+            Ceremony {
+                confirm,
+                issued: laravel::now().timestamp(),
+            },
+        );
+        return Ok((Some(options), false));
+    }
+    if user.issuer_subject_index.is_none()
+        || issuer_sign_in::holds_reauthentication(session, user.id, issuer_sign_in::FRESH)
+    {
+        return Ok((None, false));
+    }
+    if let Some(page) = page.uri().path_and_query() {
+        session.put(BACK, page.as_str());
+    }
+
+    Ok((None, true))
+}
+
+/// Checks the fresh sign-in of a session signed in longer than [`RECENT`] ago: the answer to the
+/// page's passkey challenge, or for a user without a passkey a sign-in again at the issuer.
+async fn signed_in_afresh(
+    webauthn: &Webauthn,
+    user: &User,
+    session: &Session,
+    request_id: &RequestId,
+    body: &Request,
+) -> laravel::Result<()> {
+    if Passkey::of(user).await?.is_empty() {
+        if issuer_sign_in::reauthenticated(session, user.id, issuer_sign_in::FRESH) {
+            return Ok(());
+        }
+        tracing::info!(
+            user = %user.id,
+            vereniging = %user.vereniging_id,
+            request = %request_id,
+            "a consent without a fresh issuer sign-in was refused"
+        );
+        invalid!(credential => "issuerAgain");
+    }
+    let ceremony = session
+        .pull::<Ceremony>(CEREMONY)
+        .filter(|ceremony| laravel::now().timestamp().duration_since(ceremony.issued) < CHALLENGE_LIFETIME);
+    let confirmation = answer::<Fresh>(body).and_then(|fresh| fresh.confirmation);
+    let (Some(confirmation), Some(ceremony)) = (confirmation, ceremony) else {
+        return refused(user, request_id).map(drop);
+    };
+    if let Err(error) = Passkey::confirm(webauthn, user, &confirmation, &ceremony.confirm).await {
+        return refusal(error, user, request_id).map(drop);
+    }
+
+    Ok(())
+}
+
+/// Returns the browser to the consent page that sent it to sign in again at the issuer.
+pub(crate) fn back_to_consent(session: &Session) -> Redirect {
+    let page = session
+        .pull::<String>(BACK)
+        .filter(|page| page.starts_with("/oauth/authorize?"));
+    Redirect::to(page.unwrap_or_else(|| "/home".to_owned()))
 }
 
 fn problem_page(problem: Problem, vereniging: &str) -> inertia::Page {

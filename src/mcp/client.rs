@@ -126,8 +126,8 @@ impl McpClient {
             .find(|registered| *registered == uri || same_but_loopback_port(registered, uri))
     }
 
-    /// Tells whether the client can only be redirected to this device or to an app on it, never
-    /// to an https site, which the consent page warns about.
+    /// Tells whether the client can only be redirected to this device, never to an https site,
+    /// which the consent page warns about.
     // NOTE: MCP 2026-07-28 `security-considerations.mdx`, "Localhost Redirect URI Risks".
     #[must_use]
     pub fn local_only(&self) -> bool {
@@ -141,12 +141,12 @@ impl McpClient {
     }
 }
 
-/// Returns the host of a URL, or the scheme of a private-use redirect URI that has none.
+/// Returns the host of a URL.
 #[must_use]
 pub fn host_of(uri: &str) -> String {
     Url::parse(uri)
         .ok()
-        .map(|url| url.host_str().map_or_else(|| url.scheme().to_owned(), str::to_owned))
+        .and_then(|url| url.host_str().map(str::to_owned))
         .unwrap_or_default()
 }
 
@@ -212,11 +212,12 @@ fn check(id: &str, document: Document) -> Result<McpClient, ClientError> {
     })
 }
 
-/// Tells whether a registered redirect URI is one OpenCash sends a browser to: https, plain http
-/// to the loopback interface, or a private-use scheme named after a reversed domain; never a
-/// fragment, and never a scheme such as `javascript:` that runs in OpenCash's own page.
-// NOTE: draft-ietf-oauth-v2-1-18 2.3.1 (no fragment), 8.4.2 (loopback), 8.4.3 (reverse-domain
-// private-use schemes); CIMD-03 10.7 (only known and supported URI schemes).
+/// Tells whether a registered redirect URI is one OpenCash sends a browser to: https, or plain http
+/// to the loopback interface; never a fragment, a private-use scheme or a scheme such as
+/// `javascript:` that runs in OpenCash's own page.
+// NOTE: MCP 2026-07-28 `basic/authorization/security-considerations.mdx`, "Communication Security":
+// every redirect URI is localhost or https; draft-ietf-oauth-v2-1-18 2.3.1 (no fragment), 8.4.2
+// (loopback).
 fn redirect_uri(uri: &str) -> bool {
     let Ok(url) = Url::parse(uri) else {
         return false;
@@ -227,7 +228,7 @@ fn redirect_uri(uri: &str) -> bool {
     match url.scheme() {
         "https" => url.host().is_some(),
         "http" => url.host().is_some_and(|host| loopback(&host)),
-        scheme => scheme.contains('.'),
+        _ => false,
     }
 }
 

@@ -94,6 +94,13 @@ impl SignedIn {
         session.put(HARDWARE_KEY_DUE, due);
     }
 
+    /// Tells whether the session's user signed in to its vereniging within the last `within`.
+    pub fn recent(session: &Session, within: SignedDuration) -> bool {
+        session
+            .get::<Self>(SIGNED_IN)
+            .is_some_and(|signed_in| laravel::now().timestamp().duration_since(signed_in.at) < within)
+    }
+
     /// Tells whether the user must add a passkey that cannot be backed up before anything else.
     pub fn is_hardware_key_due(session: &Session) -> bool {
         session.get::<bool>(HARDWARE_KEY_DUE) == Some(true)
