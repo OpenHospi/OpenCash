@@ -97,6 +97,32 @@ async fn google_takes_no_address(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
+// NOTE: Google, "OpenID Connect", "Authentication URI parameters" and "Refresh tokens": a refresh
+// token only for `access_type=offline` and only at the first code exchange, so every sign-in asks
+// consent (#1348).
+#[laravel::test]
+async fn google_is_asked_for_a_refresh_token(app: Application) -> laravel::Result<()> {
+    let _http = fake().with(
+        "accounts.google.com/.well-known/openid-configuration",
+        document(GOOGLE, &["openid", "email", "profile"]),
+    );
+    let (a, pen) = vereniging(&app, "A").await?;
+    save(&app, a, &pen, "google", "https://elders.example.test")
+        .await
+        .assert_redirect_to(SETTINGS);
+    let (_, link) = invite(&app, a, "lid@example.test").await?;
+
+    let start = accept_through_issuer(&app, &link).await;
+    let location = url::Url::parse(start.header("location").expect("a redirect")).expect("a URL");
+    assert!(location.as_str().starts_with(&format!("{GOOGLE}/authorize?")));
+    let query: HashMap<_, _> = location.query_pairs().into_owned().collect();
+    assert_eq!(query["access_type"], "offline");
+    assert_eq!(query["prompt"], "consent");
+    assert_eq!(query["scope"], "openid email profile");
+
+    Ok(())
+}
+
 // NOTE: Congressus kennisbank 2637210: only a Congressus website offers the `bank` scope, so a
 // website saved under the wrong provider is refused before anyone signs in through it.
 #[laravel::test]
@@ -269,8 +295,8 @@ async fn only_the_penningmeester_tests_the_issuer(app: Application) -> laravel::
     Ok(())
 }
 
-// NOTE: OIDC Discovery 1.0 section 3: an issuer that lists no `offline_access` (Google) gives no
-// refresh token, so the settings never warn about one.
+// NOTE: OIDC Discovery 1.0 section 3: a generic issuer that lists no `offline_access` is not asked
+// for a refresh token, so the settings never warn about one.
 #[laravel::test]
 async fn an_issuer_without_offline_access_never_warns_about_refresh_tokens(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();

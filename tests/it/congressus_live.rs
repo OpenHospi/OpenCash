@@ -437,6 +437,7 @@ async fn congressus_live_signs_in_through_the_demo_issuer(_app: Application) -> 
         "openid email profile",
         &binding,
         false,
+        false,
     )?;
     let listener = std::net::TcpListener::bind(("127.0.0.1", CALLBACK_PORT))?;
     let waiting = std::thread::spawn(move || callback(&listener));

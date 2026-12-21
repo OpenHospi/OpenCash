@@ -217,7 +217,8 @@ fn check(document: Document) -> Result<Discovery, OidcError> {
         algorithms,
         sends_iss: document.authorization_response_iss_parameter_supported,
         // NOTE: OIDC Discovery 1.0 section 3: a scope OIDC Core defines SHOULD be listed when it is
-        // supported, so an issuer that does not list `offline_access` (Google) is not asked it.
+        // supported, so an issuer that does not list `offline_access` is not asked it; Google takes
+        // `access_type=offline` instead (`authorization_url`).
         offline_access: document.scopes_supported.iter().any(|scope| scope == "offline_access"),
         // NOTE: Congressus kennisbank 2637210: `bank` is a scope of Congressus alone.
         congressus: document.scopes_supported.iter().any(|scope| scope == "bank"),
@@ -258,20 +259,24 @@ pub struct Client<'a> {
 }
 
 /// Returns the authorization URL of the code flow with PKCE S256, `state` and `nonce`; with
-/// `reauthenticate` the issuer signs the user in again, whatever session it holds.
+/// `reauthenticate` the issuer signs the user in again, whatever session it holds, and with
+/// `google_offline` Google gives a refresh token.
 ///
 /// # Errors
 ///
 /// Returns [`OidcError::UnsafeUrl`] when the stored endpoint no longer parses.
 // NOTE: OIDC Core 1.0 section 3.1.2.1 and RFC 7636 section 4.3. `prompt=login` with `max_age=0` asks an
 // active re-authentication and an `auth_time` in the ID token; Congressus supports both (kennisbank
-// 18356268).
+// 18356268). Google, "OpenID Connect", "Authentication URI parameters" and "Refresh tokens": no refresh
+// token "unless a value of `offline` is specified" for `access_type`, and only at the first code
+// exchange, so `prompt=consent` asks one at every sign-in.
 pub fn authorization_url(
     authorization_endpoint: &str,
     client: &Client<'_>,
     scopes: &str,
     binding: &Binding,
     reauthenticate: bool,
+    google_offline: bool,
 ) -> Result<String, OidcError> {
     let mut url = endpoint(authorization_endpoint)?;
     let challenge = jwt::base64url(aws_lc_rs::digest::digest(
@@ -287,10 +292,20 @@ pub fn authorization_url(
         .append_pair("nonce", &binding.nonce)
         .append_pair("code_challenge", &challenge)
         .append_pair("code_challenge_method", "S256");
+    let prompt = match (reauthenticate, google_offline) {
+        (true, true) => Some("login consent"),
+        (true, false) => Some("login"),
+        (false, true) => Some("consent"),
+        (false, false) => None,
+    };
+    if let Some(prompt) = prompt {
+        url.query_pairs_mut().append_pair("prompt", prompt);
+    }
     if reauthenticate {
-        url.query_pairs_mut()
-            .append_pair("prompt", "login")
-            .append_pair("max_age", "0");
+        url.query_pairs_mut().append_pair("max_age", "0");
+    }
+    if google_offline {
+        url.query_pairs_mut().append_pair("access_type", "offline");
     }
 
     Ok(url.into())

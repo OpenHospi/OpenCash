@@ -70,32 +70,47 @@ impl IssuerGrant {
     }
 
     /// Asks the issuer about every grant whose last check is older than [`CHECK_EVERY`], in every
-    /// vereniging, and ends the sessions of a user the issuer no longer admits.
+    /// vereniging, and ends the sessions of a user the issuer no longer admits. A grant that fails
+    /// is logged by its id and the others are still checked.
     ///
     /// # Errors
     ///
-    /// Returns the database's error and a [`KeyError`](encryption::KeyError); an issuer that does not answer is asked
-    /// again at the next run.
+    /// Returns the first database error or [`KeyError`](encryption::KeyError) once every grant was
+    /// tried; an issuer that does not answer is asked again at the next run.
     pub async fn check_due() -> laravel::Result<()> {
         let before = laravel::now().minus(CHECK_EVERY.seconds()).timestamp();
         let verenigingen = db::query!("SELECT verenigingen_with_due_issuer_grants({before})")
             .select_as::<VerenigingId>()
             .await?;
+        let mut first_error = None;
         for vereniging in verenigingen {
             let due = vereniging
                 .scope(async || {
                     Self::query()
                         .filter(Self::vereniging_id.eq(vereniging) & Self::checked_at.lt(before))
+                        .order_by(Self::id)
                         .get()
                         .await
                 })
-                .await?;
+                .await;
+            let due = match due {
+                Ok(due) => due,
+                Err(error) => {
+                    tracing::error!(vereniging = %vereniging, reason = %error, "the issuer grants could not be read");
+                    first_error.get_or_insert(error);
+                    continue;
+                }
+            };
             for grant in due {
-                grant.check().await?;
+                let id = grant.id;
+                if let Err(error) = grant.check().await {
+                    tracing::error!(grant = id, vereniging = %vereniging, reason = %error, "an issuer grant check failed");
+                    first_error.get_or_insert(error);
+                }
             }
         }
 
-        Ok(())
+        first_error.map_or(Ok(()), Err)
     }
 
     /// Asks the issuer whether it still admits the grant's user.
