@@ -149,7 +149,21 @@ export RUST_TEST_THREADS="${RUST_TEST_THREADS:-6}"
 # number another run holds.
 mkdir "$run/tmp"
 export TMPDIR="$run/tmp"
-# The port of the server the browser journeys start (playwright.config.ts).
-E2E_PORT="$(free_port)"
+# The port of the server the browser journeys start (playwright.config.ts), below every system's
+# ephemeral range (Linux 32768, macOS 49152). The server listens on 127.0.0.1 alone, and Chromium
+# tries ::1 first for a .localhost host: on an ephemeral port the kernel may hand that same port to
+# Chromium's own ::1 connection, which then reads back its own request (ERR_INVALID_HTTP_RESPONSE).
+E2E_PORT="$(node -e '
+  const net = require("net");
+  const free = (port, host) => new Promise((ok) => {
+    const s = net.createServer().once("error", () => ok(false)).listen(port, host, () => s.close(() => ok(true)));
+  });
+  (async () => {
+    for (;;) {
+      const port = 10000 + Math.floor(Math.random() * 22000);
+      if ((await free(port, "127.0.0.1")) && (await free(port, "::1"))) return console.log(port);
+    }
+  })();
+')"
 export E2E_PORT
 "$@"
