@@ -32,17 +32,20 @@ pub struct AgreementMail {
 
 impl AgreementMail {
     /// Writes the confirmation that `name` accepted the current texts as `function` for
-    /// `vereniging`, in `locale`.
+    /// `vereniging`, in `locale`, with each text attached as a PDF.
     ///
     /// # Errors
     ///
-    /// Returns an error when the strings of `locale` cannot be read or a text names no version.
+    /// Returns an error when the strings of `locale` cannot be read, a text names no version or its
+    /// PDF cannot be written.
     pub fn new(locale: Locale, name: &str, vereniging: &str, function: BoardRole) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "agreement_confirmed")?;
         let why = crate::mail::why(&t, "agreement_confirmed")?.replace(":vereniging", vereniging);
-        let attach = |document: LegalText, version: &str| {
-            Attachment::from_bytes(document.text().as_bytes(), document.file_name(version))
-                .content_type("text/markdown; charset=utf-8")
+        let attach = |document: LegalText, version: &str| -> laravel::Result<Attachment> {
+            Ok(
+                Attachment::from_bytes(document.pdf(version)?, document.file_name(version))
+                    .content_type("application/pdf"),
+            )
         };
         let agreement = LegalText::Verwerkersovereenkomst.version()?.label;
         let terms = LegalText::Gebruiksvoorwaarden.version()?.label;
@@ -55,8 +58,8 @@ impl AgreementMail {
             name: name.to_owned(),
             vereniging: vereniging.to_owned(),
             function,
-            agreement_text: attach(LegalText::Verwerkersovereenkomst, &agreement),
-            terms_text: attach(LegalText::Gebruiksvoorwaarden, &terms),
+            agreement_text: attach(LegalText::Verwerkersovereenkomst, &agreement)?,
+            terms_text: attach(LegalText::Gebruiksvoorwaarden, &terms)?,
             agreement,
             terms,
         })

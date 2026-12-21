@@ -51,12 +51,21 @@ impl LegalText {
         version_of(self.text()).ok_or(AgreementError::Unversioned(self))
     }
 
+    /// Returns the text as a PDF in OpenCash's house style, its footer naming `version`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `500` when a font of the house style does not parse.
+    pub fn pdf(self, version: &str) -> laravel::Result<Vec<u8>> {
+        crate::legal_pdf::render(self.text(), version)
+    }
+
     pub(crate) fn file_name(self, version: &str) -> String {
         let name = match self {
             Self::Verwerkersovereenkomst => "verwerkersovereenkomst",
             Self::Gebruiksvoorwaarden => "gebruiksvoorwaarden",
         };
-        format!("{name}-{version}.md")
+        format!("{name}-{version}.pdf")
     }
 }
 

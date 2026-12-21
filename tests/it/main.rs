@@ -72,6 +72,7 @@ mod kvk_extract;
 mod kvk_number_requests;
 mod language;
 mod leaving;
+mod legal_pdf;
 mod live;
 mod log;
 mod logos;

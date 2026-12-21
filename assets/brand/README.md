@@ -27,8 +27,11 @@ without the font installed. The outlines were drawn with fontTools from
 [tokotype/PlusJakartaSans](https://github.com/tokotype/PlusJakartaSans) at
 commit `18d1cd2f7ea10481919d2f05c1f7064b7307fc26` (SHA-256
 `7d60d21b5dec501c77437e80aabd539f1d7a7b0ac7d4ada361d4d42abc7c55ea`), without
-the font's kerning. The font is under the SIL Open Font License 1.1; no font
-file is in this repository.
+the font's kerning. The font is under the SIL Open Font License 1.1.
+
+The Regular and Bold faces from the same commit are in [`fonts/`](fonts/),
+fetched by `scripts/vendor/plus-jakarta-sans.sh` with `OFL.txt`; OpenCash
+embeds them in the PDFs it writes of the legal texts.
 
 ## Colours
 
