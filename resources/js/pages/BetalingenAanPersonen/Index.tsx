@@ -126,6 +126,7 @@ export default function Index({
                     {row.original.name}
                 </Link>
             ),
+            meta: { rowHeader: true },
         },
         {
             id: 'meerderjarig',

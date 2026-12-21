@@ -47,6 +47,7 @@ export default function OpenstaandePosten({ datum, lines, total }: Props) {
                         {row.original.name}
                     </Link>
                 ),
+            meta: { rowHeader: true },
         },
         {
             id: 'te-ontvangen',

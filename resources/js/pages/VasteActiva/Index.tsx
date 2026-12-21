@@ -174,6 +174,7 @@ export default function VasteActivaIndex({
                     </>
                 );
             },
+            meta: { rowHeader: true },
         },
         {
             id: 'aangeschaft',

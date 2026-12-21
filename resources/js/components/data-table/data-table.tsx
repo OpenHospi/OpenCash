@@ -36,6 +36,8 @@ declare module '@tanstack/react-table' {
     // The classes a column's header and cells carry, to align amounts or hide a column on a phone.
     interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue extends CellData = CellData> {
         className?: string;
+        /** Whether the column's cells head their rows (`<th scope="row">`), such as a name. */
+        rowHeader?: boolean;
     }
 }
 

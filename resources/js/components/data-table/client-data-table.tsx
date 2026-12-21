@@ -120,21 +120,29 @@ export function ClientDataTable<TData extends RowData>({
                     <TableBody key={chunk.key}>
                         {grouped && (
                             <TableRow className="bg-muted/50">
-                                <TableHead scope="rowgroup" colSpan={columns.length} className="font-semibold">
+                                <TableHead scope="colgroup" colSpan={columns.length} className="font-semibold">
                                     {group.label(chunk.key)}
                                 </TableHead>
                             </TableRow>
                         )}
                         {chunk.rows.map((row) => (
                             <TableRow key={row.id} className={rowClassName?.(row.original)}>
-                                {row.getAllCells().map((cell) => (
-                                    <TableCell
-                                        key={cell.id}
-                                        className={cn('whitespace-normal', cell.column.columnDef.meta?.className)}
-                                    >
-                                        <table.FlexRender cell={cell} />
-                                    </TableCell>
-                                ))}
+                                {row.getAllCells().map((cell) => {
+                                    const meta = cell.column.columnDef.meta;
+                                    return meta?.rowHeader ? (
+                                        <TableHead
+                                            key={cell.id}
+                                            scope="row"
+                                            className={cn('font-normal whitespace-normal', meta.className)}
+                                        >
+                                            <table.FlexRender cell={cell} />
+                                        </TableHead>
+                                    ) : (
+                                        <TableCell key={cell.id} className={cn('whitespace-normal', meta?.className)}>
+                                            <table.FlexRender cell={cell} />
+                                        </TableCell>
+                                    );
+                                })}
                             </TableRow>
                         ))}
                     </TableBody>

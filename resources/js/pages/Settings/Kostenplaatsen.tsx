@@ -160,6 +160,7 @@ export default function Kostenplaatsen({
                     </span>
                 );
             },
+            meta: { rowHeader: true },
         },
         ...(canConfigure
             ? [
@@ -273,6 +274,7 @@ function Subkostenplaatsen({
                     {!row.original.active && <Badge variant="outline">{k.inactive}</Badge>}
                 </span>
             ),
+            meta: { rowHeader: true },
         },
         {
             id: 'kostenplaats',
