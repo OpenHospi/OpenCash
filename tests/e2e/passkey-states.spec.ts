@@ -34,6 +34,14 @@ async function stubPasskeys(page: Page) {
                 }
             });
         };
+        // WebKit on Linux ships no WebAuthn, so the stub brings the parts the page reads.
+        Object.defineProperty(window, 'PublicKeyCredential', {
+            value: {
+                parseCreationOptionsFromJSON: (options: unknown) => options,
+                parseRequestOptionsFromJSON: (options: unknown) => options,
+                isConditionalMediationAvailable: () => Promise.resolve(false),
+            },
+        });
         Object.defineProperty(navigator, 'credentials', {
             value: {
                 get: (o: CredentialRequestOptions) => answer('get', o),
