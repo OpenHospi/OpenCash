@@ -20,6 +20,9 @@ import { FormDialog } from '@/components/form-dialog';
 import { Hint } from '@/components/hint';
 import { fieldsOf, MakeAssetDialog } from '@/components/make-asset-dialog';
 import type { Numbered } from '@/components/numbered-select';
+import { ClientDataTable } from '@/components/data-table/client-data-table';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import type { DataTableColumn } from '@/components/data-table/data-table';
 import { Page } from '@/components/page';
 import { type RowDialog, RowActions, rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
@@ -152,6 +155,110 @@ export default function VasteActivaIndex({
     const total = (pick: (asset: Asset) => number) => assets.reduce((sum, asset) => sum + pick(asset), 0);
     const [setting, setSetting] = useState(false);
     const grens = settings.activeringsgrens;
+    const columns: DataTableColumn<Asset>[] = [
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.name} />,
+            cell: ({ row }) => {
+                const asset = row.original;
+                return (
+                    <>
+                        <Link href={`/boekingen/${asset.entry}`} className="underline-offset-4 hover:underline">
+                            {asset.name}
+                        </Link>
+                        <div className="text-xs text-muted-foreground">
+                            {v.kinds[asset.kind]}
+                            {asset.kostenplaats && ` · ${asset.kostenplaats}`}
+                        </div>
+                    </>
+                );
+            },
+            meta: { rowHeader: true },
+        },
+        {
+            id: 'aangeschaft',
+            accessorKey: 'purchased',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={v.purchased} />,
+            cell: ({ row }) => date(row.original.purchased),
+            meta: { className: 'hidden tabular-nums sm:table-cell' },
+        },
+        {
+            id: 'aanschafwaarde',
+            accessorKey: 'cost',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={v.cost} className="justify-end" />,
+            cell: ({ row }) => money(row.original.cost),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'jaren',
+            accessorKey: 'years',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={v.years} />,
+            cell: ({ row }) => v.yearsValue(row.original.years),
+            meta: { className: 'hidden md:table-cell' },
+        },
+        {
+            id: 'afgeschreven',
+            accessorKey: 'depreciated',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={v.depreciated} className="justify-end" />
+            ),
+            cell: ({ row }) => (
+                <LedgerAmount ledger={row.original.ledger.depreciated} cents={row.original.depreciated} />
+            ),
+            meta: { className: 'hidden text-right tabular-nums md:table-cell' },
+        },
+        {
+            id: 'boekwaarde',
+            accessorKey: 'bookValue',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={v.bookValue} className="justify-end" />
+            ),
+            cell: ({ row }) => <LedgerAmount ledger={row.original.ledger.bookValue} cents={row.original.bookValue} />,
+            meta: { className: 'text-right tabular-nums' },
+        },
+        ...(canBook
+            ? [
+                  {
+                      id: 'acties',
+                      header: () => <span className="sr-only">{v.actions}</span>,
+                      enableSorting: false,
+                      meta: { className: cn(rowActionsCell, 'text-right') },
+                      cell: ({ row }) => {
+                          const asset = row.original;
+                          return (
+                              <RowActions
+                                  name={asset.name}
+                                  actions={[
+                                      {
+                                          label: v.dispose,
+                                          icon: ArchiveXIcon,
+                                          dialog: (dialog) => (
+                                              <Dispose
+                                                  asset={asset}
+                                                  accounts={accounts}
+                                                  disposal={disposal?.id === asset.id ? disposal : null}
+                                                  errors={errors}
+                                                  dialog={dialog}
+                                              />
+                                          ),
+                                      },
+                                      {
+                                          label: v.remove,
+                                          icon: Trash2Icon,
+                                          destructive: true,
+                                          hint: v.removeLine,
+                                          onSelect: () =>
+                                              router.delete(`${REGISTER}/${asset.id}`, { preserveScroll: true }),
+                                      },
+                                  ]}
+                              />
+                          );
+                      },
+                  } satisfies DataTableColumn<Asset>,
+              ]
+            : []),
+    ];
 
     return (
         <Page
@@ -269,114 +376,29 @@ export default function VasteActivaIndex({
             {assets.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{v.empty}</p>
             ) : (
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{v.caption}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col">{t.common.name}</TableHead>
-                                <TableHead scope="col" className="hidden sm:table-cell">
-                                    {v.purchased}
-                                </TableHead>
-                                <TableHead scope="col" className="text-right">
-                                    {v.cost}
-                                </TableHead>
-                                <TableHead scope="col" className="hidden md:table-cell">
-                                    {v.years}
-                                </TableHead>
-                                <TableHead scope="col" className="hidden text-right md:table-cell">
-                                    {v.depreciated}
-                                </TableHead>
-                                <TableHead scope="col" className="text-right">
-                                    {v.bookValue}
-                                </TableHead>
-                                {canBook && (
-                                    <TableHead scope="col">
-                                        <span className="sr-only">{v.actions}</span>
-                                    </TableHead>
-                                )}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {assets.map((asset) => (
-                                <TableRow key={asset.id}>
-                                    <TableHead scope="row" className="font-normal whitespace-normal">
-                                        <Link
-                                            href={`/boekingen/${asset.entry}`}
-                                            className="underline-offset-4 hover:underline"
-                                        >
-                                            {asset.name}
-                                        </Link>
-                                        <div className="text-xs text-muted-foreground">
-                                            {v.kinds[asset.kind]}
-                                            {asset.kostenplaats && ` · ${asset.kostenplaats}`}
-                                        </div>
-                                    </TableHead>
-                                    <TableCell className="hidden tabular-nums sm:table-cell">
-                                        {date(asset.purchased)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">{money(asset.cost)}</TableCell>
-                                    <TableCell className="hidden md:table-cell">{v.yearsValue(asset.years)}</TableCell>
-                                    <TableCell className="hidden text-right tabular-nums md:table-cell">
-                                        <LedgerAmount ledger={asset.ledger.depreciated} cents={asset.depreciated} />
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        <LedgerAmount ledger={asset.ledger.bookValue} cents={asset.bookValue} />
-                                    </TableCell>
-                                    {canBook && (
-                                        <TableCell className={cn(rowActionsCell, 'text-right')}>
-                                            <RowActions
-                                                name={asset.name}
-                                                actions={[
-                                                    {
-                                                        label: v.dispose,
-                                                        icon: ArchiveXIcon,
-                                                        dialog: (dialog) => (
-                                                            <Dispose
-                                                                asset={asset}
-                                                                accounts={accounts}
-                                                                disposal={disposal?.id === asset.id ? disposal : null}
-                                                                errors={errors}
-                                                                dialog={dialog}
-                                                            />
-                                                        ),
-                                                    },
-                                                    {
-                                                        label: v.remove,
-                                                        icon: Trash2Icon,
-                                                        destructive: true,
-                                                        hint: v.removeLine,
-                                                        onSelect: () =>
-                                                            router.delete(`${REGISTER}/${asset.id}`, {
-                                                                preserveScroll: true,
-                                                            }),
-                                                    },
-                                                ]}
-                                            />
-                                        </TableCell>
-                                    )}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                        <TableFooter>
-                            <TableRow>
-                                <TableHead scope="row">{t.common.total}</TableHead>
-                                <TableCell className="hidden sm:table-cell" />
-                                <TableCell className="text-right tabular-nums">
-                                    {money(total((asset) => asset.cost))}
-                                </TableCell>
-                                <TableCell className="hidden md:table-cell" />
-                                <TableCell className="hidden text-right tabular-nums md:table-cell">
-                                    {money(total((asset) => asset.depreciated))}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                    {money(total((asset) => asset.bookValue))}
-                                </TableCell>
-                                {canBook && <TableCell />}
-                            </TableRow>
-                        </TableFooter>
-                    </Table>
-                </div>
+                <ClientDataTable
+                    data={assets}
+                    columns={columns}
+                    caption={v.caption}
+                    rowId={(asset) => String(asset.id)}
+                    footer={
+                        <TableRow>
+                            <TableHead scope="row">{t.common.total}</TableHead>
+                            <TableCell className="hidden sm:table-cell" />
+                            <TableCell className="text-right tabular-nums">
+                                {money(total((asset) => asset.cost))}
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell" />
+                            <TableCell className="hidden text-right tabular-nums md:table-cell">
+                                {money(total((asset) => asset.depreciated))}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                                {money(total((asset) => asset.bookValue))}
+                            </TableCell>
+                            {canBook && <TableCell />}
+                        </TableRow>
+                    }
+                />
             )}
             {groups.length > 0 && (
                 <ul className="grid gap-2 text-sm">

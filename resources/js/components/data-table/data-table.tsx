@@ -6,6 +6,7 @@ import { Link, router } from '@inertiajs/react';
 import {
     type CellData,
     type ColumnDef,
+    createSortedRowModel,
     functionalUpdate,
     type ReactTable,
     type RowData,
@@ -35,11 +36,31 @@ declare module '@tanstack/react-table' {
     // The classes a column's header and cells carry, to align amounts or hide a column on a phone.
     interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue extends CellData = CellData> {
         className?: string;
+        /** Whether the column's cells head their rows (`<th scope="row">`), such as a name. */
+        rowHeader?: boolean;
     }
 }
 
-/** The TanStack features of every data table: sorting and paging, both done by the server. */
-export const features = tableFeatures({ rowSortingFeature, rowPaginationFeature });
+/**
+ * The TanStack features of every data table: sorting and paging, done by the server in a
+ * {@link DataTable} and sorting in the browser in a `ClientDataTable`.
+ */
+export const features = tableFeatures({
+    rowSortingFeature,
+    rowPaginationFeature,
+    sortedRowModel: createSortedRowModel(),
+});
+
+/**
+ * Renders a column's header or cell template. Calling it, where TanStack's `FlexRender` mounts it as a
+ * component, keeps the state of a cell (an open row dialog) when the page builds its columns again.
+ */
+export function render<TProps extends object>(
+    template: string | ((props: TProps) => ReactNode) | undefined,
+    props: TProps,
+): ReactNode {
+    return typeof template === 'function' ? template(props) : template;
+}
 
 /** A column of a data table; its `id` is the value the server sorts on. */
 export type DataTableColumn<TData extends RowData> = ColumnDef<typeof features, TData>;
@@ -177,7 +198,9 @@ export function DataTable<TData extends RowData>({
                                         }
                                         className={header.column.columnDef.meta?.className}
                                     >
-                                        {header.isPlaceholder ? null : <table.FlexRender header={header} />}
+                                        {header.isPlaceholder
+                                            ? null
+                                            : render(header.column.columnDef.header, header.getContext())}
                                     </TableHead>
                                 ))}
                             </TableRow>
@@ -206,10 +229,10 @@ export function DataTable<TData extends RowData>({
                                                     aria-label={rowLabel?.(row.original)}
                                                     className="font-medium underline-offset-4 outline-none after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                                                 >
-                                                    <table.FlexRender cell={cell} />
+                                                    {render(cell.column.columnDef.cell, cell.getContext())}
                                                 </Link>
                                             ) : (
-                                                <table.FlexRender cell={cell} />
+                                                render(cell.column.columnDef.cell, cell.getContext())
                                             )}
                                         </TableCell>
                                     ))}

@@ -12,7 +12,7 @@ A new association starts with a chart of accounts for student associations. Each
 - **On or off:** switch an account on when you need it. Off works only when the account has no balance in any open financial year. An account switched off stays in the old entries.
 - **Add account:** choose the **RGS code** and enter the **Number** and the **Name**. The **Name in English** is optional; left empty, it takes the Dutch name.
 - **Edit:** rename an account or give it another number or RGS code, in the **...** menu of the row. For an income account you also switch on **Turnover exempt from VAT** there; the row then shows **Exempt**.
-- **Search and show:** search by number, name or RGS code, and choose **All**, **On** or **Off**.
+- **Search, show and sort:** search by number, name or RGS code, and choose **All**, **On** or **Off**. Click a column header to sort; sorted by **Number**, the accounts stand under their rubriek.
 - **Length of the account numbers:** in the **...** menu beside **Add account**, choose **Make longer** to make every number one digit longer: 4210 becomes 42100. It cannot be made shorter afterwards.
 
 OpenCash never removes an account with entries. To merge two accounts, move the balance with a journal entry and switch the old account off.

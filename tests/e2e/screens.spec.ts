@@ -483,8 +483,7 @@ test('the kostenplaatsen list their numbers as text and change them through the 
     await expect(page.getByRole('menuitem', { name: 'Deactiveren' })).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
-    await page.getByRole('combobox', { name: 'Tonen' }).click();
-    await page.getByRole('option', { name: 'Inactief' }).click();
+    await page.getByRole('group', { name: 'Tonen' }).getByRole('button', { name: 'Inactief' }).click();
     await expect(page.getByRole('rowheader', { name: /Lustrumcommissie/ })).toContainText('Inactief');
     await expect(page.getByRole('rowheader', { name: /Kerstdiner/ })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: /Borrel/ })).toHaveCount(0);

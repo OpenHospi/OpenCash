@@ -16,6 +16,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
+import { ClientDataTable } from '@/components/data-table/client-data-table';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import type { DataTableColumn } from '@/components/data-table/data-table';
 import { FormDialog } from '@/components/form-dialog';
 import { NumberedSelect } from '@/components/numbered-select';
 import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
@@ -31,9 +34,9 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMessages, validationMessage } from '@/lang';
-import type { Messages } from '@/lang/nl';
 import { useForm } from '@/lib/form';
 
 interface Kostenplaats {
@@ -95,7 +98,8 @@ interface Props {
     canViewUsers: boolean;
 }
 
-type Shown = keyof Messages['kostenplaatsen']['shown'];
+const SHOWN = ['all', 'active', 'inactive'] as const;
+type Shown = (typeof SHOWN)[number];
 
 const SETTINGS = '/settings/kostenplaatsen';
 
@@ -117,7 +121,61 @@ export default function Kostenplaatsen({
     const { errors } = usePage().props;
     const sections = useVerenigingSections(canViewUsers);
     const [shown, setShown] = useState<Shown>('all');
-    const shownItems = (Object.keys(k.shown) as Shown[]).map((value) => ({ value, label: k.shown[value] }));
+    const columns: DataTableColumn<Kostenplaats>[] = [
+        {
+            id: 'nummer',
+            accessorKey: 'number',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={k.number} />,
+            cell: ({ row }) => <span className="text-muted-foreground">{row.original.number}</span>,
+            meta: { className: 'w-20 tabular-nums' },
+        },
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.name} />,
+            cell: ({ row }) => {
+                const kostenplaats = row.original;
+                return (
+                    <span className="flex flex-wrap items-center gap-2">
+                        {kostenplaats.name}
+                        {kostenplaats.commissie && <Badge variant="secondary">{k.commissie}</Badge>}
+                        {!kostenplaats.active && <Badge variant="outline">{k.inactive}</Badge>}
+                        {kostenplaats.fixed && (
+                            <Tooltip>
+                                <TooltipTrigger
+                                    render={<Badge variant="outline" className="font-normal" tabIndex={0} />}
+                                >
+                                    <LockIcon />
+                                    {k.fixed}
+                                </TooltipTrigger>
+                                <TooltipContent>{k.fixedWhy}</TooltipContent>
+                            </Tooltip>
+                        )}
+                        {kostenplaats.accounts.map((account) => (
+                            <Badge key={account.id} variant="outline" className="font-normal">
+                                <LandmarkIcon />
+                                <span className="tabular-nums">{account.number}</span> {account.name}
+                            </Badge>
+                        ))}
+                    </span>
+                );
+            },
+            meta: { rowHeader: true },
+        },
+        ...(canConfigure
+            ? [
+                  {
+                      id: 'acties',
+                      header: () => <span className="sr-only">{t.common.actions}</span>,
+                      enableSorting: false,
+                      meta: { className: rowActionsCell },
+                      cell: ({ row }) => (
+                          <KostenplaatsActions kostenplaats={row.original} moneyAccounts={moneyAccounts} />
+                      ),
+                  } satisfies DataTableColumn<Kostenplaats>,
+              ]
+            : []),
+    ];
 
     return (
         <SettingsLayout
@@ -134,96 +192,31 @@ export default function Kostenplaatsen({
                         </AlertDescription>
                     </Alert>
                 )}
-                <Field orientation="horizontal" className="w-auto">
-                    <FieldLabel htmlFor="kostenplaatsen-shown" className="flex-none">
-                        {k.show}
-                    </FieldLabel>
-                    <Select
-                        items={shownItems}
-                        value={shown}
-                        onValueChange={(value: Shown | null) => value && setShown(value)}
+                <div className="flex flex-col gap-4">
+                    <ToggleGroup
+                        variant="outline"
+                        spacing={0}
+                        aria-label={k.show}
+                        value={[shown]}
+                        onValueChange={(value: string[]) => {
+                            const next = SHOWN.find((option) => option === value[0]);
+                            if (next) setShown(next);
+                        }}
+                        className="self-start"
                     >
-                        <SelectTrigger id="kostenplaatsen-shown" className="w-40">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {shownItems.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{k.caption}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col" className="w-20">
-                                    {k.number}
-                                </TableHead>
-                                <TableHead scope="col">{t.common.name}</TableHead>
-                                {canConfigure && (
-                                    <TableHead scope="col" className="w-12">
-                                        <span className="sr-only">{t.common.actions}</span>
-                                    </TableHead>
-                                )}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {kostenplaatsen
-                                .filter((kostenplaats) => visible(shown, kostenplaats.active))
-                                .map((kostenplaats) => (
-                                    <TableRow key={kostenplaats.id}>
-                                        <TableCell className="text-muted-foreground tabular-nums">
-                                            {kostenplaats.number}
-                                        </TableCell>
-                                        <TableHead scope="row" className="font-normal whitespace-normal">
-                                            <span className="flex flex-wrap items-center gap-2">
-                                                {kostenplaats.name}
-                                                {kostenplaats.commissie && (
-                                                    <Badge variant="secondary">{k.commissie}</Badge>
-                                                )}
-                                                {!kostenplaats.active && <Badge variant="outline">{k.inactive}</Badge>}
-                                                {kostenplaats.fixed && (
-                                                    <Tooltip>
-                                                        <TooltipTrigger
-                                                            render={
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className="font-normal"
-                                                                    tabIndex={0}
-                                                                />
-                                                            }
-                                                        >
-                                                            <LockIcon />
-                                                            {k.fixed}
-                                                        </TooltipTrigger>
-                                                        <TooltipContent>{k.fixedWhy}</TooltipContent>
-                                                    </Tooltip>
-                                                )}
-                                                {kostenplaats.accounts.map((account) => (
-                                                    <Badge key={account.id} variant="outline" className="font-normal">
-                                                        <LandmarkIcon />
-                                                        <span className="tabular-nums">{account.number}</span>{' '}
-                                                        {account.name}
-                                                    </Badge>
-                                                ))}
-                                            </span>
-                                        </TableHead>
-                                        {canConfigure && (
-                                            <TableCell className={rowActionsCell}>
-                                                <KostenplaatsActions
-                                                    kostenplaats={kostenplaats}
-                                                    moneyAccounts={moneyAccounts}
-                                                />
-                                            </TableCell>
-                                        )}
-                                    </TableRow>
-                                ))}
-                        </TableBody>
-                    </Table>
+                        {SHOWN.map((option) => (
+                            <ToggleGroupItem key={option} value={option}>
+                                {k.shown[option]}
+                            </ToggleGroupItem>
+                        ))}
+                    </ToggleGroup>
+                    <ClientDataTable
+                        data={kostenplaatsen.filter((kostenplaats) => visible(shown, kostenplaats.active))}
+                        columns={columns}
+                        defaultSort={{ id: 'nummer' }}
+                        caption={k.caption}
+                        rowId={(kostenplaats) => String(kostenplaats.id)}
+                    />
                 </div>
                 <Groups groups={groups} canConfigure={canConfigure} />
                 <Subkostenplaatsen
@@ -257,6 +250,53 @@ function Subkostenplaatsen({
     const k = t.kostenplaatsen;
     const { errors } = usePage().props;
     const names = new Map(kostenplaatsen.map(({ number, name }) => [number, name]));
+    const columns: DataTableColumn<Subkostenplaats>[] = [
+        {
+            id: 'nummer',
+            accessorFn: (sub) => `${sub.kostenplaats}.${sub.number}`,
+            header: ({ column }) => <DataTableColumnHeader column={column} title={k.number} />,
+            cell: ({ row }) => (
+                <span className="text-muted-foreground">
+                    {row.original.kostenplaats}.{row.original.number}
+                </span>
+            ),
+            meta: { className: 'w-28 tabular-nums' },
+        },
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={a.label} />,
+            cell: ({ row }) => (
+                <span className="flex flex-wrap items-center gap-2">
+                    {row.original.name}
+                    {!row.original.active && <Badge variant="outline">{k.inactive}</Badge>}
+                </span>
+            ),
+            meta: { rowHeader: true },
+        },
+        {
+            id: 'kostenplaats',
+            accessorKey: 'kostenplaats',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.kostenplaats} />,
+            cell: ({ row }) => (
+                <>
+                    <span className="text-muted-foreground tabular-nums">{row.original.kostenplaats}</span>{' '}
+                    {names.get(row.original.kostenplaats)}
+                </>
+            ),
+        },
+        ...(canBook
+            ? [
+                  {
+                      id: 'acties',
+                      header: () => <span className="sr-only">{t.common.actions}</span>,
+                      enableSorting: false,
+                      meta: { className: rowActionsCell },
+                      cell: ({ row }) => <SubkostenplaatsActions sub={row.original} />,
+                  } satisfies DataTableColumn<Subkostenplaats>,
+              ]
+            : []),
+    ];
 
     return (
         <section aria-labelledby="subkostenplaatsen" className="flex flex-col gap-4">
@@ -282,55 +322,13 @@ function Subkostenplaatsen({
                 </Alert>
             )}
             {on && list.length > 0 && (
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{a.list}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col" className="w-28">
-                                    {k.number}
-                                </TableHead>
-                                <TableHead scope="col">{a.label}</TableHead>
-                                <TableHead scope="col">{t.common.kostenplaats}</TableHead>
-                                {canBook && (
-                                    <TableHead scope="col" className="w-12">
-                                        <span className="sr-only">{t.common.actions}</span>
-                                    </TableHead>
-                                )}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {list
-                                .filter((sub) => visible(shown, sub.active))
-                                .map((sub) => (
-                                    <TableRow key={sub.id}>
-                                        <TableCell>
-                                            <span className="text-muted-foreground tabular-nums">
-                                                {sub.kostenplaats}.{sub.number}
-                                            </span>
-                                        </TableCell>
-                                        <TableHead scope="row" className="font-normal whitespace-normal">
-                                            <span className="flex flex-wrap items-center gap-2">
-                                                {sub.name}
-                                                {!sub.active && <Badge variant="outline">{k.inactive}</Badge>}
-                                            </span>
-                                        </TableHead>
-                                        <TableCell>
-                                            <span className="text-muted-foreground tabular-nums">
-                                                {sub.kostenplaats}
-                                            </span>{' '}
-                                            {names.get(sub.kostenplaats)}
-                                        </TableCell>
-                                        {canBook && (
-                                            <TableCell className={rowActionsCell}>
-                                                <SubkostenplaatsActions sub={sub} />
-                                            </TableCell>
-                                        )}
-                                    </TableRow>
-                                ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                <ClientDataTable
+                    data={list.filter((sub) => visible(shown, sub.active))}
+                    columns={columns}
+                    defaultSort={{ id: 'nummer' }}
+                    caption={a.list}
+                    rowId={(sub) => String(sub.id)}
+                />
             )}
         </section>
     );
