@@ -4,12 +4,14 @@
 import { Link, router } from '@inertiajs/react';
 import { PlusIcon, RepeatIcon, SquareIcon } from 'lucide-react';
 
+import { ClientDataTable } from '@/components/data-table/client-data-table';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import type { DataTableColumn } from '@/components/data-table/data-table';
 import { Page } from '@/components/page';
 import { RowActions, rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
@@ -34,6 +36,73 @@ export default function Terugkerend({ recurring }: { recurring: Recurring[] }) {
     const t = useMessages();
     const r = t.recurring;
     const { date, money } = useFormat();
+    const name = (item: Recurring) => item.description ?? t.newBooking.kinds[item.kind];
+    const columns: DataTableColumn<Recurring>[] = [
+        {
+            id: 'omschrijving',
+            accessorFn: name,
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.description} />,
+            cell: ({ row }) => {
+                const item = row.original;
+                return (
+                    <>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{name(item)}</span>
+                            {!item.running && <Badge variant="outline">{r.ended}</Badge>}
+                        </div>
+                        <div className="text-muted-foreground">
+                            {[t.newBooking.kinds[item.kind], item.ends && r.until(date(item.ends)), item.iban]
+                                .filter(Boolean)
+                                .join(' · ')}
+                        </div>
+                    </>
+                );
+            },
+        },
+        {
+            id: 'interval',
+            accessorFn: (item) => r.intervals[item.interval],
+            header: ({ column }) => <DataTableColumnHeader column={column} title={r.interval} />,
+            meta: { className: 'hidden sm:table-cell' },
+        },
+        {
+            id: 'volgende',
+            // An ended booking has no next date; it sorts as empty.
+            accessorFn: (item) => (item.running ? item.next : null),
+            header: ({ column }) => <DataTableColumnHeader column={column} title={r.next} />,
+            cell: ({ row }) => (row.original.running ? date(row.original.next) : ''),
+            meta: { className: 'tabular-nums' },
+        },
+        {
+            id: 'bedrag',
+            accessorKey: 'cents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.amount} className="justify-end" />
+            ),
+            cell: ({ row }) => (row.original.cents === null ? '' : money(row.original.cents)),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'acties',
+            header: () => <span className="sr-only">{t.common.actions}</span>,
+            enableSorting: false,
+            meta: { className: rowActionsCell },
+            cell: ({ row }) => (
+                <RowActions
+                    name={name(row.original)}
+                    actions={[
+                        {
+                            label: r.stop,
+                            icon: SquareIcon,
+                            destructive: true,
+                            onSelect: () =>
+                                router.delete(`/boekingen/terugkerend/${row.original.id}`, { preserveScroll: true }),
+                        },
+                    ]}
+                />
+            ),
+        },
+    ];
 
     return (
         <Page
@@ -56,75 +125,7 @@ export default function Terugkerend({ recurring }: { recurring: Recurring[] }) {
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{t.navigation.terugkerend}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col">{t.common.description}</TableHead>
-                                <TableHead scope="col" className="hidden sm:table-cell">
-                                    {r.interval}
-                                </TableHead>
-                                <TableHead scope="col">{r.next}</TableHead>
-                                <TableHead scope="col" className="text-right">
-                                    {t.common.amount}
-                                </TableHead>
-                                <TableHead scope="col">
-                                    <span className="sr-only">{t.common.actions}</span>
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {recurring.map((item) => {
-                                const name = item.description ?? t.newBooking.kinds[item.kind];
-                                return (
-                                    <TableRow key={item.id}>
-                                        <TableCell className="whitespace-normal">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="font-medium">{name}</span>
-                                                {!item.running && <Badge variant="outline">{r.ended}</Badge>}
-                                            </div>
-                                            <div className="text-muted-foreground">
-                                                {[
-                                                    t.newBooking.kinds[item.kind],
-                                                    item.ends && r.until(date(item.ends)),
-                                                    item.iban,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="hidden sm:table-cell">
-                                            {r.intervals[item.interval]}
-                                        </TableCell>
-                                        <TableCell className="tabular-nums">
-                                            {item.running ? date(item.next) : ''}
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {item.cents === null ? '' : money(item.cents)}
-                                        </TableCell>
-                                        <TableCell className={rowActionsCell}>
-                                            <RowActions
-                                                name={name}
-                                                actions={[
-                                                    {
-                                                        label: r.stop,
-                                                        icon: SquareIcon,
-                                                        destructive: true,
-                                                        onSelect: () =>
-                                                            router.delete(`/boekingen/terugkerend/${item.id}`, {
-                                                                preserveScroll: true,
-                                                            }),
-                                                    },
-                                                ]}
-                                            />
-                                        </TableCell>
-                                    </TableRow>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
-                </div>
+                <ClientDataTable data={recurring} columns={columns} caption={t.navigation.terugkerend} />
             )}
         </Page>
     );

@@ -6,6 +6,9 @@ import { PlusIcon, SettingsIcon, Trash2Icon, UserPenIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
+import { ClientDataTable } from '@/components/data-table/client-data-table';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import type { DataTableColumn } from '@/components/data-table/data-table';
 import { ExportMenu } from '@/components/export-menu';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
@@ -17,7 +20,6 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
     type Kind,
@@ -110,6 +112,169 @@ export default function Index({
     const months = useMonths();
     const [tab, setTab] = useState<'jaar' | 'register' | 'ubd'>('jaar');
     const source = sources(limits);
+    const yesNo = (value: boolean) => (value ? t.common.yes : t.common.no);
+    const personColumns: DataTableColumn<Person>[] = [
+        {
+            id: 'ontvanger',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.recipient} />,
+            cell: ({ row }) => (
+                <Link
+                    href={`${REGISTER}/personen/${row.original.id}?jaar=${year}`}
+                    className="underline-offset-4 hover:underline"
+                >
+                    {row.original.name}
+                </Link>
+            ),
+        },
+        {
+            id: 'meerderjarig',
+            accessorFn: (person) => yesNo(person.adult),
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.adult} />,
+            meta: { className: 'hidden sm:table-cell' },
+        },
+        {
+            id: 'totaal',
+            accessorKey: 'total',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.total} className="justify-end" />
+            ),
+            cell: ({ row }) => money(row.original.total),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'status',
+            accessorKey: 'percent',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.status} />,
+            cell: ({ row }) => (
+                <div className="flex flex-col gap-1">
+                    <StatusBadge status={row.original.status} />
+                    {row.original.percent !== null && (
+                        <Progress value={Math.min(row.original.percent, 100)} aria-label={`${row.original.percent}%`} />
+                    )}
+                </div>
+            ),
+            meta: { className: 'w-56' },
+        },
+    ];
+    const paymentColumns: DataTableColumn<Payment>[] = [
+        {
+            id: 'ontvanger',
+            accessorKey: 'recipient',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.recipient} />,
+        },
+        {
+            id: 'datum',
+            accessorKey: 'date',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
+            cell: ({ row }) => date(row.original.date),
+            meta: { className: 'tabular-nums' },
+        },
+        {
+            id: 'soort',
+            accessorFn: (payment) => p.kinds[payment.kind],
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.kind} />,
+            meta: { className: 'hidden md:table-cell' },
+        },
+        {
+            id: 'maanden',
+            accessorKey: 'firstMonth',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.months} />,
+            cell: ({ row }) => months(row.original.firstMonth, row.original.lastMonth),
+            meta: { className: 'hidden lg:table-cell' },
+        },
+        {
+            id: 'bedrag',
+            accessorKey: 'cents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.amount} className="justify-end" />
+            ),
+            cell: ({ row }) => money(row.original.cents),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'meegeteld',
+            accessorFn: (payment) => yesNo(payment.counted),
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.counted} />,
+            meta: { className: 'hidden sm:table-cell' },
+        },
+        ...(canEdit
+            ? [
+                  {
+                      id: 'acties',
+                      header: () => <span className="sr-only">{t.common.actions}</span>,
+                      enableSorting: false,
+                      meta: { className: rowActionsCell },
+                      cell: ({ row }) => (
+                          <RowActions
+                              name={row.original.recipient ?? ''}
+                              actions={[
+                                  {
+                                      label: p.remove,
+                                      icon: Trash2Icon,
+                                      destructive: true,
+                                      dialog: (dialog) => <Remove {...dialog} payment={row.original} />,
+                                  },
+                              ]}
+                          />
+                      ),
+                  } satisfies DataTableColumn<Payment>,
+              ]
+            : []),
+    ];
+    const missing = <span className="text-muted-foreground">{p.missing}</span>;
+    const ubdColumns: DataTableColumn<UbdRow>[] = [
+        {
+            id: 'ontvanger',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.recipient} />,
+        },
+        {
+            id: 'adres',
+            accessorKey: 'address',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.address} />,
+            cell: ({ row }) => row.original.address ?? missing,
+            meta: { className: 'hidden md:table-cell' },
+        },
+        {
+            id: 'geboortedatum',
+            accessorKey: 'birthDate',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={p.birthDate} />,
+            cell: ({ row }) => (row.original.birthDate ? date(row.original.birthDate) : missing),
+            meta: { className: 'hidden tabular-nums sm:table-cell' },
+        },
+        {
+            id: 'bedrag',
+            accessorKey: 'cents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.amount} className="justify-end" />
+            ),
+            cell: ({ row }) => money(row.original.cents),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        ...(canEdit
+            ? [
+                  {
+                      id: 'acties',
+                      header: () => <span className="sr-only">{t.common.actions}</span>,
+                      enableSorting: false,
+                      meta: { className: rowActionsCell },
+                      cell: ({ row }) => (
+                          <RowActions
+                              name={row.original.name}
+                              actions={[
+                                  {
+                                      label: p.details,
+                                      icon: UserPenIcon,
+                                      dialog: (dialog) => <Details {...dialog} year={year} row={row.original} />,
+                                  },
+                              ]}
+                          />
+                      ),
+                  } satisfies DataTableColumn<UbdRow>,
+              ]
+            : []),
+    ];
 
     return (
         <Page
@@ -160,127 +325,19 @@ export default function Index({
                     {people.length === 0 ? (
                         <p className="text-sm text-muted-foreground">{p.none}</p>
                     ) : (
-                        <div className="overflow-x-auto rounded-lg border">
-                            <Table>
-                                <TableCaption>{source && p.sourceOf(source)}</TableCaption>
-                                <TableHeader className="bg-muted">
-                                    <TableRow>
-                                        <TableHead scope="col">{p.recipient}</TableHead>
-                                        <TableHead scope="col" className="hidden sm:table-cell">
-                                            {p.adult}
-                                        </TableHead>
-                                        <TableHead scope="col" className="text-right">
-                                            {t.common.total}
-                                        </TableHead>
-                                        <TableHead scope="col" className="w-56">
-                                            {t.common.status}
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {people.map((person) => (
-                                        <TableRow key={person.id}>
-                                            <TableHead scope="row" className="font-normal whitespace-normal">
-                                                <Link
-                                                    href={`${REGISTER}/personen/${person.id}?jaar=${year}`}
-                                                    className="underline-offset-4 hover:underline"
-                                                >
-                                                    {person.name}
-                                                </Link>
-                                            </TableHead>
-                                            <TableCell className="hidden sm:table-cell">
-                                                {person.adult ? t.common.yes : t.common.no}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {money(person.total)}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex flex-col gap-1">
-                                                    <StatusBadge status={person.status} />
-                                                    {person.percent !== null && (
-                                                        <Progress
-                                                            value={Math.min(person.percent, 100)}
-                                                            aria-label={`${person.percent}%`}
-                                                        />
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                        <ClientDataTable
+                            data={people}
+                            columns={personColumns}
+                            caption={source ? p.sourceOf(source) : ''}
+                            captionVisible
+                        />
                     )}
                 </TabsContent>
                 <TabsContent value="register" className="pt-2">
                     {payments.length === 0 ? (
                         <p className="text-sm text-muted-foreground">{p.none}</p>
                     ) : (
-                        <div className="overflow-x-auto rounded-lg border">
-                            <Table>
-                                <TableCaption className="sr-only">{p.caption}</TableCaption>
-                                <TableHeader className="bg-muted">
-                                    <TableRow>
-                                        <TableHead scope="col">{p.recipient}</TableHead>
-                                        <TableHead scope="col">{t.common.date}</TableHead>
-                                        <TableHead scope="col" className="hidden md:table-cell">
-                                            {p.kind}
-                                        </TableHead>
-                                        <TableHead scope="col" className="hidden lg:table-cell">
-                                            {p.months}
-                                        </TableHead>
-                                        <TableHead scope="col" className="text-right">
-                                            {t.common.amount}
-                                        </TableHead>
-                                        <TableHead scope="col" className="hidden sm:table-cell">
-                                            {p.counted}
-                                        </TableHead>
-                                        {canEdit && (
-                                            <TableHead scope="col" className={rowActionsCell}>
-                                                <span className="sr-only">{t.common.actions}</span>
-                                            </TableHead>
-                                        )}
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {payments.map((payment) => (
-                                        <TableRow key={payment.id}>
-                                            <TableCell className="whitespace-normal">{payment.recipient}</TableCell>
-                                            <TableCell className="tabular-nums">{date(payment.date)}</TableCell>
-                                            <TableCell className="hidden md:table-cell">
-                                                {p.kinds[payment.kind]}
-                                            </TableCell>
-                                            <TableCell className="hidden lg:table-cell">
-                                                {months(payment.firstMonth, payment.lastMonth)}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {money(payment.cents)}
-                                            </TableCell>
-                                            <TableCell className="hidden sm:table-cell">
-                                                {payment.counted ? t.common.yes : t.common.no}
-                                            </TableCell>
-                                            {canEdit && (
-                                                <TableCell className={rowActionsCell}>
-                                                    <RowActions
-                                                        name={payment.recipient ?? ''}
-                                                        actions={[
-                                                            {
-                                                                label: p.remove,
-                                                                icon: Trash2Icon,
-                                                                destructive: true,
-                                                                dialog: (dialog) => (
-                                                                    <Remove {...dialog} payment={payment} />
-                                                                ),
-                                                            },
-                                                        ]}
-                                                    />
-                                                </TableCell>
-                                            )}
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                        <ClientDataTable data={payments} columns={paymentColumns} caption={p.caption} />
                     )}
                 </TabsContent>
                 {ubd && (
@@ -289,68 +346,7 @@ export default function Index({
                         {ubd.length === 0 ? (
                             <p className="text-sm text-muted-foreground">{p.noUbd}</p>
                         ) : (
-                            <div className="overflow-x-auto rounded-lg border">
-                                <Table>
-                                    <TableCaption className="sr-only">{p.ubdCaption(year)}</TableCaption>
-                                    <TableHeader className="bg-muted">
-                                        <TableRow>
-                                            <TableHead scope="col">{p.recipient}</TableHead>
-                                            <TableHead scope="col" className="hidden md:table-cell">
-                                                {p.address}
-                                            </TableHead>
-                                            <TableHead scope="col" className="hidden sm:table-cell">
-                                                {p.birthDate}
-                                            </TableHead>
-                                            <TableHead scope="col" className="text-right">
-                                                {t.common.amount}
-                                            </TableHead>
-                                            {canEdit && (
-                                                <TableHead scope="col" className={rowActionsCell}>
-                                                    <span className="sr-only">{t.common.actions}</span>
-                                                </TableHead>
-                                            )}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {ubd.map((row) => (
-                                            <TableRow key={row.id}>
-                                                <TableCell className="whitespace-normal">{row.name}</TableCell>
-                                                <TableCell className="hidden whitespace-normal md:table-cell">
-                                                    {row.address ?? (
-                                                        <span className="text-muted-foreground">{p.missing}</span>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="hidden tabular-nums sm:table-cell">
-                                                    {row.birthDate ? (
-                                                        date(row.birthDate)
-                                                    ) : (
-                                                        <span className="text-muted-foreground">{p.missing}</span>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {money(row.cents)}
-                                                </TableCell>
-                                                {canEdit && (
-                                                    <TableCell className={rowActionsCell}>
-                                                        <RowActions
-                                                            name={row.name}
-                                                            actions={[
-                                                                {
-                                                                    label: p.details,
-                                                                    icon: UserPenIcon,
-                                                                    dialog: (dialog) => (
-                                                                        <Details {...dialog} year={year} row={row} />
-                                                                    ),
-                                                                },
-                                                            ]}
-                                                        />
-                                                    </TableCell>
-                                                )}
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </div>
+                            <ClientDataTable data={ubd} columns={ubdColumns} caption={p.ubdCaption(year)} />
                         )}
                     </TabsContent>
                 )}

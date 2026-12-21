@@ -6,6 +6,9 @@ import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
+import { ClientDataTable } from '@/components/data-table/client-data-table';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import type { DataTableColumn } from '@/components/data-table/data-table';
 import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
@@ -15,7 +18,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import { useForm } from '@/lib/form';
@@ -63,6 +65,53 @@ export default function Declaraties({
 }) {
     const t = useMessages();
     const format = useFormat();
+    const columns: DataTableColumn<Declaratie>[] = [
+        {
+            id: 'datum',
+            accessorKey: 'date',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
+            cell: ({ row }) => format.date(row.original.date),
+            meta: { className: 'hidden tabular-nums sm:table-cell' },
+        },
+        {
+            id: 'omschrijving',
+            accessorKey: 'description',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.description} />,
+            cell: ({ row }) => {
+                const declaratie = row.original;
+                return (
+                    <>
+                        <Link
+                            href={declaratie.href}
+                            className="underline-offset-4 hover:underline"
+                            aria-label={t.declaraties.open(declaratie.description)}
+                        >
+                            {declaratie.description}
+                        </Link>
+                        <div className="text-muted-foreground tabular-nums sm:hidden">
+                            {format.date(declaratie.date)}
+                        </div>
+                        {declaratie.reason && <div className="text-muted-foreground">{declaratie.reason}</div>}
+                    </>
+                );
+            },
+        },
+        {
+            id: 'bedrag',
+            accessorKey: 'cents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.amount} className="justify-end" />
+            ),
+            cell: ({ row }) => format.money(row.original.cents),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'status',
+            accessorFn: (declaratie) => t.declaraties.status[declaratie.status],
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.status} />,
+            cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        },
+    ];
 
     return (
         <Page
@@ -78,53 +127,7 @@ export default function Declaraties({
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{t.declaraties.caption}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col" className="hidden sm:table-cell">
-                                    {t.common.date}
-                                </TableHead>
-                                <TableHead scope="col">{t.common.description}</TableHead>
-                                <TableHead scope="col" className="text-right">
-                                    {t.common.amount}
-                                </TableHead>
-                                <TableHead scope="col">{t.common.status}</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {declaraties.map((declaratie) => (
-                                <TableRow key={declaratie.id}>
-                                    <TableCell className="hidden tabular-nums sm:table-cell">
-                                        {format.date(declaratie.date)}
-                                    </TableCell>
-                                    <TableCell className="whitespace-normal">
-                                        <Link
-                                            href={declaratie.href}
-                                            className="underline-offset-4 hover:underline"
-                                            aria-label={t.declaraties.open(declaratie.description)}
-                                        >
-                                            {declaratie.description}
-                                        </Link>
-                                        <div className="text-muted-foreground tabular-nums sm:hidden">
-                                            {format.date(declaratie.date)}
-                                        </div>
-                                        {declaratie.reason && (
-                                            <div className="text-muted-foreground">{declaratie.reason}</div>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {format.money(declaratie.cents)}
-                                    </TableCell>
-                                    <TableCell>
-                                        <StatusBadge status={declaratie.status} />
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                <ClientDataTable data={declaraties} columns={columns} caption={t.declaraties.caption} />
             )}
         </Page>
     );

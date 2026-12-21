@@ -6,6 +6,7 @@ import { Link, router } from '@inertiajs/react';
 import {
     type CellData,
     type ColumnDef,
+    createSortedRowModel,
     functionalUpdate,
     type ReactTable,
     type RowData,
@@ -38,8 +39,15 @@ declare module '@tanstack/react-table' {
     }
 }
 
-/** The TanStack features of every data table: sorting and paging, both done by the server. */
-export const features = tableFeatures({ rowSortingFeature, rowPaginationFeature });
+/**
+ * The TanStack features of every data table: sorting and paging, done by the server in a
+ * {@link DataTable} and sorting in the browser in a `ClientDataTable`.
+ */
+export const features = tableFeatures({
+    rowSortingFeature,
+    rowPaginationFeature,
+    sortedRowModel: createSortedRowModel(),
+});
 
 /** A column of a data table; its `id` is the value the server sorts on. */
 export type DataTableColumn<TData extends RowData> = ColumnDef<typeof features, TData>;

@@ -6,6 +6,9 @@ import { InfoIcon, PencilIcon, PlusIcon, SearchIcon, TriangleAlertIcon } from 'l
 import { useEffect, useState } from 'react';
 
 import { type AccountKind, KindBadge } from '@/components/account-link';
+import { ClientDataTable } from '@/components/data-table/client-data-table';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import type { DataTableColumn } from '@/components/data-table/data-table';
 import { FormDialog } from '@/components/form-dialog';
 import { NumberedSelect } from '@/components/numbered-select';
 import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
@@ -19,7 +22,6 @@ import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useVerenigingSections } from '@/lib/settings-sections';
@@ -264,154 +266,159 @@ function Chart({
     canEdit: boolean;
 }) {
     const t = useMessages();
-    const rubrieken: Partial<Record<string, string>> = t.account.rubrieken;
-    const groups = [...Map.groupBy(accounts, (account) => account.number.charAt(0))];
-    const columns = canEdit ? 6 : 5;
-
-    return (
-        <div className="overflow-x-auto rounded-lg border">
-            <Table>
-                <TableCaption className="sr-only">{t.rekeningschema.caption}</TableCaption>
-                <TableHeader className="bg-muted">
-                    <TableRow>
-                        <TableHead scope="col" className="w-20">
-                            {t.rekeningschema.number}
-                        </TableHead>
-                        <TableHead scope="col">{t.common.name}</TableHead>
-                        <TableHead scope="col" className="hidden md:table-cell">
-                            {t.rapporten.kind}
-                        </TableHead>
-                        <TableHead scope="col" className="hidden sm:table-cell">
-                            {t.rekeningschema.rgs}
-                        </TableHead>
-                        <TableHead scope="col" className="w-16">
-                            {t.rekeningschema.on}
-                        </TableHead>
-                        {canEdit && (
-                            <TableHead scope="col" className={rowActionsCell}>
-                                <span className="sr-only">{t.common.actions}</span>
-                            </TableHead>
-                        )}
-                    </TableRow>
-                </TableHeader>
-                {groups.map(([rubriek, items]) => (
-                    <TableBody key={rubriek}>
-                        <TableRow className="bg-muted/50">
-                            <TableHead scope="colgroup" colSpan={columns} className="font-semibold">
-                                {rubriek} · {rubrieken[rubriek]}
-                            </TableHead>
-                        </TableRow>
-                        {items.map((account) => (
-                            <AccountRow
-                                key={account.id}
-                                account={account}
-                                numberLength={numberLength}
-                                rgsCodes={rgsCodes}
-                                canEdit={canEdit}
-                            />
-                        ))}
-                    </TableBody>
-                ))}
-            </Table>
-        </div>
-    );
-}
-
-function AccountRow({
-    account,
-    numberLength,
-    rgsCodes,
-    canEdit,
-}: {
-    account: ChartAccount;
-    numberLength: number;
-    rgsCodes?: string[];
-    canEdit: boolean;
-}) {
-    const t = useMessages();
     const r = t.rekeningschema;
-    const [error, setError] = useState<string | null>(null);
-    const label = `${account.number} ${account.name}`;
-    const message = error && validationMessage(t, error);
+    const rubrieken: Partial<Record<string, string>> = t.account.rubrieken;
+    // The refusal of a switch, shown under the account's name.
+    const [errors, setErrors] = useState<Partial<Record<number, string>>>({});
+    const setError = (id: number, error: string | undefined) => setErrors((all) => ({ ...all, [id]: error }));
+    const message = (account: ChartAccount) => {
+        const error = errors[account.id];
+        return error === undefined ? null : validationMessage(t, error);
+    };
+    const label = (account: ChartAccount) => `${account.number} ${account.name}`;
+    const columns: DataTableColumn<ChartAccount>[] = [
+        {
+            id: 'nummer',
+            accessorKey: 'number',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={r.number} />,
+            meta: { className: 'w-20 tabular-nums' },
+        },
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.name} />,
+            cell: ({ row }) => {
+                const account = row.original;
+                const error = message(account);
+                return (
+                    <>
+                        <span className="flex flex-wrap items-center gap-2">
+                            {account.name}
+                            {!account.enabled && <Badge variant="outline">{r.off}</Badge>}
+                            {account.vrijgesteld && <Badge variant="secondary">{r.vrijgesteld}</Badge>}
+                            {!account.fitsSide && (
+                                <Tooltip>
+                                    <TooltipTrigger
+                                        render={
+                                            <span
+                                                tabIndex={0}
+                                                aria-label={r.offSide}
+                                                className="text-muted-foreground"
+                                            />
+                                        }
+                                    >
+                                        <TriangleAlertIcon className="size-4" />
+                                    </TooltipTrigger>
+                                    <TooltipContent>{r.offSide}</TooltipContent>
+                                </Tooltip>
+                            )}
+                        </span>
+                        {error && (
+                            <FieldError>
+                                {error}
+                                {errors[account.id] === 'accountCongressusDebiteuren' && (
+                                    <>
+                                        {' '}
+                                        <Link
+                                            href="/settings/koppelingen/mollie"
+                                            className="underline underline-offset-4"
+                                        >
+                                            {r.mollieSettings}
+                                        </Link>
+                                    </>
+                                )}
+                            </FieldError>
+                        )}
+                    </>
+                );
+            },
+        },
+        {
+            id: 'soort',
+            accessorFn: (account) => t.kinds[account.kind],
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.rapporten.kind} />,
+            cell: ({ row }) => <KindBadge kind={row.original.kind} />,
+            meta: { className: 'hidden md:table-cell' },
+        },
+        {
+            id: 'rgs',
+            accessorKey: 'rgs',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={r.rgs} />,
+            meta: { className: 'hidden font-mono text-xs sm:table-cell' },
+        },
+        {
+            id: 'aan',
+            accessorFn: (account) => (account.enabled ? 0 : 1),
+            header: ({ column }) => <DataTableColumnHeader column={column} title={r.on} />,
+            cell: ({ row }) => {
+                const account = row.original;
+                return (
+                    <Switch
+                        checked={account.enabled}
+                        disabled={!canEdit}
+                        aria-label={r.onFor(label(account))}
+                        onCheckedChange={(enabled) =>
+                            router.patch(
+                                `/accounts/${account.id}`,
+                                { enabled },
+                                {
+                                    preserveScroll: true,
+                                    onSuccess: () => setError(account.id, undefined),
+                                    onError: (refusal) => setError(account.id, refusal.enabled ?? ''),
+                                },
+                            )
+                        }
+                    />
+                );
+            },
+            meta: { className: 'w-16' },
+        },
+        ...(canEdit
+            ? [
+                  {
+                      id: 'acties',
+                      header: () => <span className="sr-only">{t.common.actions}</span>,
+                      enableSorting: false,
+                      meta: { className: rowActionsCell },
+                      cell: ({ row }) => (
+                          <RowActions
+                              name={label(row.original)}
+                              actions={[
+                                  {
+                                      label: r.edit,
+                                      icon: PencilIcon,
+                                      dialog: (dialog) => (
+                                          <AccountDialog
+                                              {...dialog}
+                                              account={row.original}
+                                              numberLength={numberLength}
+                                              rgsCodes={rgsCodes}
+                                          />
+                                      ),
+                                  },
+                              ]}
+                          />
+                      ),
+                  } satisfies DataTableColumn<ChartAccount>,
+              ]
+            : []),
+    ];
 
     return (
-        // The hover tint takes the error text under 4.5:1 (WCAG 1.4.3), so a row with an error keeps its background.
-        <TableRow className={message ? 'hover:bg-transparent' : undefined}>
-            <TableCell className="tabular-nums">{account.number}</TableCell>
-            <TableCell className="whitespace-normal">
-                <span className="flex flex-wrap items-center gap-2">
-                    {account.name}
-                    {!account.enabled && <Badge variant="outline">{r.off}</Badge>}
-                    {account.vrijgesteld && <Badge variant="secondary">{r.vrijgesteld}</Badge>}
-                    {!account.fitsSide && (
-                        <Tooltip>
-                            <TooltipTrigger
-                                render={<span tabIndex={0} aria-label={r.offSide} className="text-muted-foreground" />}
-                            >
-                                <TriangleAlertIcon className="size-4" />
-                            </TooltipTrigger>
-                            <TooltipContent>{r.offSide}</TooltipContent>
-                        </Tooltip>
-                    )}
-                </span>
-                {message && (
-                    <FieldError>
-                        {message}
-                        {error === 'accountCongressusDebiteuren' && (
-                            <>
-                                {' '}
-                                <Link href="/settings/koppelingen/mollie" className="underline underline-offset-4">
-                                    {r.mollieSettings}
-                                </Link>
-                            </>
-                        )}
-                    </FieldError>
-                )}
-            </TableCell>
-            <TableCell className="hidden md:table-cell">
-                <KindBadge kind={account.kind} />
-            </TableCell>
-            <TableCell className="hidden font-mono text-xs sm:table-cell">{account.rgs}</TableCell>
-            <TableCell>
-                <Switch
-                    checked={account.enabled}
-                    disabled={!canEdit}
-                    aria-label={r.onFor(label)}
-                    onCheckedChange={(enabled) =>
-                        router.patch(
-                            `/accounts/${account.id}`,
-                            { enabled },
-                            {
-                                preserveScroll: true,
-                                onSuccess: () => setError(null),
-                                onError: (errors) => setError(errors.enabled ?? ''),
-                            },
-                        )
-                    }
-                />
-            </TableCell>
-            {canEdit && (
-                <TableCell className={rowActionsCell}>
-                    <RowActions
-                        name={label}
-                        actions={[
-                            {
-                                label: r.edit,
-                                icon: PencilIcon,
-                                dialog: (dialog) => (
-                                    <AccountDialog
-                                        {...dialog}
-                                        account={account}
-                                        numberLength={numberLength}
-                                        rgsCodes={rgsCodes}
-                                    />
-                                ),
-                            },
-                        ]}
-                    />
-                </TableCell>
-            )}
-        </TableRow>
+        <ClientDataTable
+            data={accounts}
+            columns={columns}
+            defaultSort={{ id: 'nummer' }}
+            caption={r.caption}
+            rowId={(account) => String(account.id)}
+            // The hover tint takes the error text under 4.5:1 (WCAG 1.4.3), so a row with an error keeps its background.
+            rowClassName={(account) => (message(account) ? 'hover:bg-transparent' : undefined)}
+            group={{
+                column: 'nummer',
+                key: (account) => account.number.charAt(0),
+                label: (rubriek) => `${rubriek} · ${rubrieken[rubriek] ?? ''}`,
+            }}
+        />
     );
 }
 

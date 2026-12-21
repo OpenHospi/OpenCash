@@ -6,13 +6,15 @@ import { CircleAlertIcon, CircleCheckIcon, WalletIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
+import { ClientDataTable } from '@/components/data-table/client-data-table';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import type { DataTableColumn } from '@/components/data-table/data-table';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 
@@ -48,6 +50,53 @@ export default function Kas({ canBook, accounts, counts, difference }: Props) {
     const t = useMessages();
     const k = t.kas;
     const { date, money, signed } = useFormat();
+    const columns: DataTableColumn<Count>[] = [
+        {
+            id: 'datum',
+            accessorKey: 'date',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
+            cell: ({ row }) => date(row.original.date),
+            meta: { className: 'tabular-nums' },
+        },
+        {
+            id: 'kas',
+            accessorKey: 'account',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={k.account} />,
+        },
+        {
+            id: 'geteld',
+            accessorKey: 'counted',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={k.counted} className="justify-end" />,
+            cell: ({ row }) => money(row.original.counted),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'verschil',
+            accessorKey: 'difference',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={k.difference} className="justify-end" />
+            ),
+            cell: ({ row }) => (row.original.difference === 0 ? k.noDifference : signed(row.original.difference)),
+            meta: { className: 'text-right whitespace-nowrap tabular-nums' },
+        },
+        {
+            id: 'reden',
+            accessorKey: 'reason',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={k.reason} />,
+        },
+        {
+            id: 'boeking',
+            accessorFn: (count) => count.entry?.number ?? null,
+            header: ({ column }) => <DataTableColumnHeader column={column} title={k.entry} />,
+            cell: ({ row }) =>
+                row.original.entry && (
+                    <Link href={`/boekingen/${row.original.entry.id}`} className="underline-offset-4 hover:underline">
+                        {row.original.entry.number}
+                    </Link>
+                ),
+            meta: { className: 'tabular-nums' },
+        },
+    ];
 
     return (
         <Page title={t.navigation.kas} crumbs={[{ label: t.navigation.boekingen, href: '/boekingen' }]}>
@@ -70,52 +119,7 @@ export default function Kas({ canBook, accounts, counts, difference }: Props) {
                         {counts.length === 0 ? (
                             <p className="text-muted-foreground">{k.none}</p>
                         ) : (
-                            <div className="overflow-x-auto rounded-lg border">
-                                <Table>
-                                    <TableCaption className="sr-only">{k.history}</TableCaption>
-                                    <TableHeader className="bg-muted">
-                                        <TableRow>
-                                            <TableHead scope="col">{t.common.date}</TableHead>
-                                            <TableHead scope="col">{k.account}</TableHead>
-                                            <TableHead scope="col" className="text-right">
-                                                {k.counted}
-                                            </TableHead>
-                                            <TableHead scope="col" className="text-right">
-                                                {k.difference}
-                                            </TableHead>
-                                            <TableHead scope="col">{k.reason}</TableHead>
-                                            <TableHead scope="col">{k.entry}</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {counts.map((count) => (
-                                            <TableRow key={count.id}>
-                                                <TableCell className="tabular-nums">{date(count.date)}</TableCell>
-                                                <TableCell>{count.account ?? ''}</TableCell>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {money(count.counted)}
-                                                </TableCell>
-                                                <TableCell className="text-right whitespace-nowrap tabular-nums">
-                                                    {count.difference === 0 ? k.noDifference : signed(count.difference)}
-                                                </TableCell>
-                                                <TableCell className="whitespace-normal">
-                                                    {count.reason ?? ''}
-                                                </TableCell>
-                                                <TableCell className="tabular-nums">
-                                                    {count.entry && (
-                                                        <Link
-                                                            href={`/boekingen/${count.entry.id}`}
-                                                            className="underline-offset-4 hover:underline"
-                                                        >
-                                                            {count.entry.number}
-                                                        </Link>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </div>
+                            <ClientDataTable data={counts} columns={columns} caption={k.history} />
                         )}
                     </section>
                 </div>

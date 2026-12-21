@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { ClientDataTable } from '@/components/data-table/client-data-table';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import type { DataTableColumn } from '@/components/data-table/data-table';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { Hint } from '@/components/hint';
@@ -42,7 +45,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 import { useForm } from '@/lib/form';
@@ -209,6 +211,81 @@ export default function Users({ people, invites, me, can, startSkipped, list, to
         return list;
     };
 
+    // On a phone the role stacks under the name, so the row fits without scrolling.
+    const role = (person: Person) => (
+        <>
+            <div className="flex flex-wrap items-center gap-1">
+                <Badge variant={person.role === 'penningmeester' ? 'default' : 'secondary'}>
+                    {t.leden.roles[person.role]}
+                </Badge>
+                {person.proposedBy !== null && <Badge variant="outline">{t.leden.proposed}</Badge>}
+                {person.resetProposedBy !== null && (
+                    <Badge variant="outline">
+                        {person.handoverTo ? t.leden.handoverProposed(person.handoverTo) : t.leden.resetProposed}
+                    </Badge>
+                )}
+                {person.invited && <Badge variant="outline">{t.leden.invited}</Badge>}
+            </div>
+            {person.appointedOn && (
+                <div className="text-muted-foreground">{t.leden.since(format.date(person.appointedOn))}</div>
+            )}
+        </>
+    );
+    const columns: DataTableColumn<Person>[] = [
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.name} />,
+            cell: ({ row }) => (
+                <>
+                    <div className="font-medium">{row.original.name}</div>
+                    <div className="text-muted-foreground">
+                        <EmailAddress address={row.original.email} />
+                    </div>
+                    <div className="mt-1 sm:hidden">{role(row.original)}</div>
+                </>
+            ),
+            meta: { className: 'wrap-break-word' },
+        },
+        {
+            id: 'rol',
+            accessorFn: (person) => t.leden.roles[person.role],
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.leden.role} />,
+            cell: ({ row }) => role(row.original),
+            meta: { className: 'hidden sm:table-cell' },
+        },
+        {
+            id: 'mag-boeken',
+            accessorFn: (person) => (person.mayBook ? 0 : 1),
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.leden.mayBook} />,
+            cell: ({ row }) => {
+                const person = row.original;
+                return person.role === 'penningmeester' || person.role === 'bestuur' ? (
+                    <Switch
+                        checked={person.mayBook}
+                        disabled={person.role === 'penningmeester' || !can.book}
+                        aria-label={t.leden.mayBookFor(person.name)}
+                        onCheckedChange={(mayBook) =>
+                            router.put(`${users}/${person.id}/booking-right`, { may_book: mayBook }, options)
+                        }
+                    />
+                ) : (
+                    <span className="text-muted-foreground">—</span>
+                );
+            },
+        },
+        {
+            id: 'acties',
+            header: () => <span className="sr-only">{t.common.actions}</span>,
+            enableSorting: false,
+            meta: { className: rowActionsCell },
+            cell: ({ row }) => {
+                const rowActions = actions(row.original);
+                return rowActions.length > 0 && <RowActions name={row.original.name} actions={rowActions} />;
+            },
+        },
+    ];
+
     return (
         <SettingsLayout
             title={t.settings.vereniging.title}
@@ -253,91 +330,7 @@ export default function Users({ people, invites, me, can, startSkipped, list, to
                     </Button>
                 </div>
             )}
-            <div className="overflow-hidden rounded-lg border">
-                <Table>
-                    <TableCaption className="sr-only">{t.leden.caption}</TableCaption>
-                    <TableHeader className="bg-muted">
-                        <TableRow>
-                            <TableHead scope="col">{t.common.name}</TableHead>
-                            <TableHead scope="col" className="hidden sm:table-cell">
-                                {t.leden.role}
-                            </TableHead>
-                            <TableHead scope="col" className="whitespace-normal">
-                                {t.leden.mayBook}
-                            </TableHead>
-                            <TableHead scope="col">
-                                <span className="sr-only">{t.common.actions}</span>
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {people.map((person) => {
-                            const rowActions = actions(person);
-                            // On a phone the role stacks under the name, so the row fits without scrolling.
-                            const role = (
-                                <>
-                                    <div className="flex flex-wrap items-center gap-1">
-                                        <Badge variant={person.role === 'penningmeester' ? 'default' : 'secondary'}>
-                                            {t.leden.roles[person.role]}
-                                        </Badge>
-                                        {person.proposedBy !== null && (
-                                            <Badge variant="outline">{t.leden.proposed}</Badge>
-                                        )}
-                                        {person.resetProposedBy !== null && (
-                                            <Badge variant="outline">
-                                                {person.handoverTo
-                                                    ? t.leden.handoverProposed(person.handoverTo)
-                                                    : t.leden.resetProposed}
-                                            </Badge>
-                                        )}
-                                        {person.invited && <Badge variant="outline">{t.leden.invited}</Badge>}
-                                    </div>
-                                    {person.appointedOn && (
-                                        <div className="text-muted-foreground">
-                                            {t.leden.since(format.date(person.appointedOn))}
-                                        </div>
-                                    )}
-                                </>
-                            );
-                            return (
-                                <TableRow key={person.id}>
-                                    <TableCell className="whitespace-normal wrap-break-word">
-                                        <div className="font-medium">{person.name}</div>
-                                        <div className="text-muted-foreground">
-                                            <EmailAddress address={person.email} />
-                                        </div>
-                                        <div className="mt-1 sm:hidden">{role}</div>
-                                    </TableCell>
-                                    <TableCell className="hidden sm:table-cell">{role}</TableCell>
-                                    <TableCell>
-                                        {person.role === 'penningmeester' || person.role === 'bestuur' ? (
-                                            <Switch
-                                                checked={person.mayBook}
-                                                disabled={person.role === 'penningmeester' || !can.book}
-                                                aria-label={t.leden.mayBookFor(person.name)}
-                                                onCheckedChange={(mayBook) =>
-                                                    router.put(
-                                                        `${users}/${person.id}/booking-right`,
-                                                        { may_book: mayBook },
-                                                        options,
-                                                    )
-                                                }
-                                            />
-                                        ) : (
-                                            <span className="text-muted-foreground">—</span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className={rowActionsCell}>
-                                        {rowActions.length > 0 && (
-                                            <RowActions name={person.name} actions={rowActions} />
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
-            </div>
+            <ClientDataTable data={people} columns={columns} caption={t.leden.caption} />
         </SettingsLayout>
     );
 }
