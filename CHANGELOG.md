@@ -10,6 +10,46 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Added
+
+- The Handleiding explains the MCP-koppeling: switching it on, connecting Claude or another MCP client, what an app may do per role, and seeing and revoking connected apps. The info icons at the switch, on the consent screen and under Gekoppelde apps open that page (#1142).
+- The Functies page names the MCP-koppeling under Koppelingen: Claude or another MCP client works within the user's own rights, off until the penningmeester switches it on, with a link to its manual page (#1143).
+- An MCP client handles every item of Te verwerken the penningmeester handles in the app: it books a day of Mollie payments, the costs of a Mollie settlement and the btw of a Mollie invoice, marks a Mollie movement handled, books a Congressus direct debit or storno, writes off an uncollectible Congressus invoice, books a line in another currency at the euro amount given and marks the bank's changes to a booked line seen. `list_te_verwerken` now also lists the lines in another currency, the lines the bank changed and the Mollie movements to handle (#1283).
+- Relaties can be searched by name, member number, IBAN or e-mail address, narrowed with filters on kind, open items and status that show their counts, sorted on any column up or down and paged 50 at a time; everything stays in the address. A relatie shows every line booked on it with its documents, the saldo after each line and the totals, for one boekjaar or all (#1285).
+- Vaste activa lists every line without an asset with Activum maken, or Naar kosten under the activeringsgrens, and the booking forms hint when an amount sits on the other side of the grens (#1302).
+- Signup asks the activeringsgrens, without a default (#1302).
+- A purchase booked with Geld uit or from Te verwerken on an asset account makes the fixed asset in the same booking, with its name and years under the line (#1302).
+- Allowing an MCP client asks a fresh passkey or issuer sign-in when you signed in more than 10 minutes ago, and the consent page shows the client's host first. A client may only send you back to an https address or to your own device. Uploads of documents, on the web and over MCP together, are limited to 200 an hour per user (#1318).
+- An MCP client connected by someone who signs in through the vereniging's own issuer now loses its access as soon as the issuer stops admitting that person, also after the 8-hour sign-in has ended. When the issuer cannot confirm the person for 8 hours, or the vereniging removes its issuer, the client's access ends as well (#1319).
+- A vereniging past its end date, rejected or suspended takes no write from an MCP client any more: every write tool answers that the vereniging reads only, the read tools still answer, and a suspended vereniging gets no new token. The database now refuses a new entry, declaratie, document or MCP write of such a vereniging, whichever path writes it (#1321).
+- When you sign in again with Google to let an MCP client act for you, OpenCash gets a refresh token, so it learns within minutes when your Google Workspace disables you and ends the client's access. An ordinary Google sign-in asks no extra consent. An MCP client of someone who signs in only through an issuer that gives no refresh token, and who has no passkey, loses its access when that sign-in ends after 8 hours (#1348).
+- Answering the MCP consent page counts toward the same limit of 20 a minute as opening it. The database refuses a new entry, declaratie, document or MCP write whose vereniging it cannot see open (#1349).
+
+### Changed
+
+- Under Beoordelen you decide on a declaratie in the queue itself: Goedkeuren or Afwijzen first, then the booking fields, each starting empty, or the reason open beside the bon, and the next declaratie follows; keyboard shortcuts make it quicker (#1287).
+- A notice with a button, such as the XAF import on the Beginbalans page, shows the button beside its text on a wide screen and below it on a phone (#1288).
+- Instellingen groups its pages under Vereniging, Boekhouding and Toegang en koppelingen, and every page follows one layout: a titled section beside its card, one Opslaan per card, and the add action at the top right. The logo moves into Algemeen and uploads as soon as you pick it; marking a btw-tijdvak as aangegeven moves to Rapporten, Btw; the hardware-key requirement moves to Inloggen; the Rekeningschema gets a search field and an Aan, Uit or Alle filter (#1297).
+- The admin dashboard's Verenigingen and Opslag lists work like the other lists: search by name, sort on each column and pages of 25, 50 or 100; Verenigingen filters on status with a count per status (#1300).
+- Boekingen works like Relaties: filter on kostenplaats, kind (Geld uit, Geld in, Overboeking, Memoriaal) and correction with a count per value, sort on any column and page 25, 50 or 100 at a time. The lines of a relatie filter on boekjaar and account and sort on date, with the totals of the lines kept (#1300).
+- The Documenten archive and Alle declaraties work like Boekingen: search, filters with a count per value, sortable columns and pages of 25, 50 or 100. The archive filters on status and kostenplaats and sets a period and an amount in their own controls; Alle declaraties filters on status and on who submitted (#1300).
+- Every list sorts names and descriptions as you read them: "Voorbeeld 4" before "Voorbeeld 12", without regard to capitals or accents (#1300).
+- The lines of a grootboekrekening and of a kostenplaats work like Boekingen: search, filters with a count per value and pages of 25, 50 or 100. An account page filters on kostenplaats, correctie and a date range, and each page starts with the saldo before its first line; a kostenplaats page filters on subkostenplaats and rekening and sorts on each column (#1300).
+- The short lists sort by a click on a column header: your own declaraties, the kas counts, Vaste activa, the tabs of Betalingen aan personen, Gebruikers en rollen, Kostenplaatsen, the Rekeningschema, Terugkerend, Concepten and Openstaande posten. The Rekeningschema keeps its rubrieken while it is sorted by number (#1300).
+- The btw overview shows each rubriek in the whole euros the aangifte asks for, rounded in the vereniging's favour (omzet and btw owed down, voorbelasting up), with the exact amount beneath it where the rounding changed it. The total te betalen or terug te vragen follows from the rounded rubrieken, and the export carries both (#1309).
+- Te verwerken opens with the bank account cards. Click a card to see only that account's lines, and click it again to see every line. Each line shows its first action (Boeken, Verwerken or Boeken als incasso), and Congressus, Mollie and recurring bookings follow below the bank lines, each only when something waits (#1313).
+
+### Fixed
+
+- The Handleiding and the English manual match the app again, CI fails when a manual screenshot drifts, Herhalen shows only to the penningmeester, a budget warning names itself in a tooltip, the settings page Bankrekeningen no longer promises a kas, and the Congressus help asks for the Webhooks right (#1286).
+- Profiel shows your whole e-mail address on a phone; a long address wraps instead of being cut off (#1290).
+- Turning on https on a server that already has a certificate now adds the new address to it instead of stopping at certbot's question (#1314).
+- An MCP write tool now refuses an idempotency key the client already used with other arguments (`usedWithOtherArguments`) instead of answering the first call's result, so a second booking under a reused key is never lost without an error. OpenCash keeps the key as its SHA-256 only and deletes the stored writes once they are older than a grant lives (90 days) (#1320).
+- The sign-in page no longer reports an error when a browser refuses to say whether it offers passkeys in its autofill (#1328).
+- Someone who signs in only with Google and has no passkey now always signs in again at Google when connecting an MCP client, also right after signing in, so the client keeps working past 8 hours while Google still admits them. The server logs of the MCP client's messages never hold the tool arguments, whatever the log level (#1361).
+
 ## [0.2.0] - 2026-12-20
 
 ### Added
@@ -501,7 +541,8 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/OpenHospi/OpenCash/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/OpenHospi/OpenCash/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/OpenHospi/OpenCash/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/OpenHospi/OpenCash/compare/v0.1.3...v0.1.4

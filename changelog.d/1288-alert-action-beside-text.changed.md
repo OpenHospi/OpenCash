@@ -1,1 +1,0 @@
-- A notice with a button, such as the XAF import on the Beginbalans page, shows the button beside its text on a wide screen and below it on a phone.

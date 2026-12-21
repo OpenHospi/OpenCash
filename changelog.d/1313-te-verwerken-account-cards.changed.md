@@ -1,1 +1,0 @@
-- Te verwerken opens with the bank account cards. Click a card to see only that account's lines, and click it again to see every line. Each line shows its first action (Boeken, Verwerken or Boeken als incasso), and Congressus, Mollie and recurring bookings follow below the bank lines, each only when something waits.

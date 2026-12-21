@@ -1,1 +1,0 @@
-- A vereniging past its end date, rejected or suspended takes no write from an MCP client any more: every write tool answers that the vereniging reads only, the read tools still answer, and a suspended vereniging gets no new token. The database now refuses a new entry, declaratie, document or MCP write of such a vereniging, whichever path writes it.

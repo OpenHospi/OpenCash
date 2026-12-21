@@ -1,1 +1,0 @@
-- The Functies page names the MCP-koppeling under Koppelingen: Claude or another MCP client works within the user's own rights, off until the penningmeester switches it on, with a link to its manual page.

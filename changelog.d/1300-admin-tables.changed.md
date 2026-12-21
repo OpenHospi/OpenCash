@@ -1,1 +1,0 @@
-- The admin dashboard's Verenigingen and Opslag lists work like the other lists: search by name, sort on each column and pages of 25, 50 or 100; Verenigingen filters on status with a count per status.

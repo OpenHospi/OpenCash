@@ -1,1 +1,0 @@
-- An MCP write tool now refuses an idempotency key the client already used with other arguments (`usedWithOtherArguments`) instead of answering the first call's result, so a second booking under a reused key is never lost without an error. OpenCash keeps the key as its SHA-256 only and deletes the stored writes once they are older than a grant lives (90 days).

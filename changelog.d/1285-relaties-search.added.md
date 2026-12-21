@@ -1,1 +1,0 @@
-- Relaties can be searched by name, member number, IBAN or e-mail address, narrowed with filters on kind, open items and status that show their counts, sorted on any column up or down and paged 50 at a time; everything stays in the address. A relatie shows every line booked on it with its documents, the saldo after each line and the totals, for one boekjaar or all.

@@ -1,1 +1,0 @@
-- Answering the MCP consent page counts toward the same limit of 20 a minute as opening it. The database refuses a new entry, declaratie, document or MCP write whose vereniging it cannot see open.

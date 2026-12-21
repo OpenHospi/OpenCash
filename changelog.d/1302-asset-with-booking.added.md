@@ -1,1 +1,0 @@
-- A purchase booked with Geld uit or from Te verwerken on an asset account makes the fixed asset in the same booking, with its name and years under the line.

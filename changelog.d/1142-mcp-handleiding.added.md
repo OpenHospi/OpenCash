@@ -1,1 +1,0 @@
-- The Handleiding explains the MCP-koppeling: switching it on, connecting Claude or another MCP client, what an app may do per role, and seeing and revoking connected apps. The info icons at the switch, on the consent screen and under Gekoppelde apps open that page.

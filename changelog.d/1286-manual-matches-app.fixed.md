@@ -1,1 +1,0 @@
-- The Handleiding and the English manual match the app again, CI fails when a manual screenshot drifts, Herhalen shows only to the penningmeester, a budget warning names itself in a tooltip, the settings page Bankrekeningen no longer promises a kas, and the Congressus help asks for the Webhooks right.
