@@ -1,1 +1,0 @@
-- A notice that asks you to act, such as the one about your signup under review, now has a light blue tint and its button on the right, beside the text; on a phone the button sits below it.

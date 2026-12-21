@@ -10,6 +10,34 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-21
+
+### Added
+
+- The manual has a page on switching from Excel: start on the first day of a boekjaar and enter the beginbalans by hand. The page on switching from e-Boekhouden.nl now says to export the auditfile as version 3.2, per week or per month (#1376).
+- Overzicht, the Account overdragen dialog and the handover of a penningmeester's account in Gebruikers en rollen show what is still open: bank lines and declaraties waiting, declaraties to pay, documents to link, your concepten, the open posten with their totals, the last statement per bank account and an ended boekjaar that is not closed yet, each a link to its list. The aspirant-penningmeester sees it too. Nothing has to be ticked and nothing blocks the handover (#1378).
+- A bestuurslid can now withdraw the notice during the 30 read-only days after the end date, with "Opzegging intrekken" under Instellingen, Export en opzeggen; the vereniging is active again at once. A rejected, suspended or liquidated vereniging cannot (#1390).
+- The admin page of a signup shows who applied: the applicant's name and e-mail address and the vereniging's general e-mail address, sealed under a separate key of the stichting for the review team. Privacyverklaring 1.1 says so. The contact goes with the applicant's account and with the vereniging (#1394).
+- The RGS code picker in the chart of accounts, the XAF import and the move to a later RGS release shows each code with its description, under its heading, and finds a code by a word of its description. The chart of accounts shows the description under each account's code (#1396).
+- Withdrawing the notice to leave OpenCash, before the end date or during the read-only days, now mails the bestuur and the vereniging's general e-mail address, in Dutch or English, with who withdrew it and that the vereniging stays active (#1416).
+
+### Changed
+
+- The Veiligheid page answers where the data is, what is encrypted, whether the OpenCash team can read along, sign-in, roles, backups, the audit log, leaving and the post-quantum connection, each with a link to the manual; every deploy and a daily check now require X25519MLKEM768 at opencash.nl and app.opencash.nl (#1379).
+- A notice that asks you to act, such as the one about your signup under review, now has a light blue tint and its button on the right, beside the text; on a phone the button sits below it (#1393).
+- The mail that confirms a signup's acceptance attaches the verwerkersovereenkomst and the gebruiksvoorwaarden as PDF documents in OpenCash's house style (logo, Plus Jakarta Sans, version and page numbers on every page) instead of Markdown files (#1406).
+- Every card on Koppelingen lights up when you point at it and opens its page from anywhere on the card (#1421).
+
+### Fixed
+
+- A passkey prompt opens only when you click its button, a new one ends the one before, and a prompt Safari never shows can be started again. Every refused or cancelled passkey now says why (#1405).
+- Overzicht shows the Te doen card also while the boekjaar has no entries yet, and the count of documents to link now equals the list Nog te koppelen on Documenten, which its line opens (#1413).
+- Adding a passkey on the passkeys page takes two clicks, one for the passkey you hold and one for the new one, so Safari opens both prompts. A passkey prompt left open for more than 10 minutes says it expired and asks you to try again (#1417).
+
+### Security
+
+- Every hour OpenCash records the state of each audit log on its separate key server, where it can add a record but never change or remove one. A record deleted or changed afterwards, even outside OpenCash, now fails the check and mails the team. The Veiligheid page and the manual say so. Upgrade step: enable the `audit-anchors` engine and write the new app policy on the OpenBao server, as "The audit anchors" in `docs/operations/openbao.md` describes (#1410).
+
 ## [0.3.1] - 2026-12-21
 
 ### Changed
@@ -552,7 +580,8 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/OpenHospi/OpenCash/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/OpenHospi/OpenCash/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/OpenHospi/OpenCash/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/OpenHospi/OpenCash/compare/v0.1.5...v0.2.0

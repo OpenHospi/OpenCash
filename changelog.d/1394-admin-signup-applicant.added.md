@@ -1,1 +1,0 @@
-- The admin page of a signup shows who applied: the applicant's name and e-mail address and the vereniging's general e-mail address, sealed under a separate key of the stichting for the review team. Privacyverklaring 1.1 says so. The contact goes with the applicant's account and with the vereniging.
