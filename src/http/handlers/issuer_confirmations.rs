@@ -30,7 +30,7 @@ pub async fn store(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(IntegrationPolicy::connect, ()).await?;
     if user.issuer_subject_index.is_some() {
-        return issuer_sign_in::reauthenticate(&user, true, &session, &inertia)
+        return issuer_sign_in::reauthenticate(&user, true, false, &session, &inertia)
             .await?
             .or_abort(404);
     }

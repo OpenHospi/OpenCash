@@ -428,8 +428,11 @@ async fn only_the_newest_grant_stays_for_an_mcp_grant(app: Application) -> larav
 }
 
 /// Connects the fake issuer as a generic one that does not list `offline_access`, and signs a member
-/// in through it, the issuer giving no refresh token.
-async fn member_without_refresh_token(app: &Application, idp: &Idp) -> laravel::Result<(VerenigingId, User)> {
+/// in through it, the issuer giving no refresh token; returns the member's session too.
+async fn member_without_refresh_token(
+    app: &Application,
+    idp: &Idp,
+) -> laravel::Result<(VerenigingId, User, TestResponse)> {
     let (a, pen) = vereniging(app, "A").await?;
     connect_generic(app, a, &pen).await;
     let (_, link) = invite(app, a, "lid@example.test").await?;
@@ -440,12 +443,11 @@ async fn member_without_refresh_token(app: &Application, idp: &Idp) -> laravel::
         info("1234", "lid@example.test"),
     );
     idp.withhold_refresh_token();
-    callback(app, &start, &format!("code=c1&state={}", request["state"]))
-        .await
-        .assert_redirect_to("/home");
+    let session = callback(app, &start, &format!("code=c1&state={}", request["state"])).await;
+    session.assert_redirect_to("/home");
     assert!(grants(a).await?.is_empty());
 
-    Ok((a, pen))
+    Ok((a, pen, session))
 }
 
 // NOTE: ASVS 5.0 7.4.2 (ARCHITECTURE 4.15, #1348): without a refresh token OpenCash never learns that
@@ -456,7 +458,7 @@ async fn an_mcp_grant_without_a_refresh_token_ends_with_the_sign_in(app: Applica
     let mut plain = discovery();
     plain["scopes_supported"] = json!(["openid", "profile", "email"]);
     let _http = idp.fake(plain);
-    let (a, pen) = member_without_refresh_token(&app, &idp).await?;
+    let (a, pen, _) = member_without_refresh_token(&app, &idp).await?;
     let (_, _, refresh) = connected_member(a, &pen).await?;
 
     app.travel((7 * 3600).seconds());
@@ -486,6 +488,44 @@ async fn an_mcp_grant_without_a_refresh_token_ends_with_the_sign_in(app: Applica
     Ok(())
 }
 
+/// Signs the member of `session` in again at the issuer from the page `back` names, the issuer giving
+/// a refresh token, and checks that the answer goes back `to`.
+async fn signed_in_again(app: &Application, idp: &Idp, session: &TestResponse, back: &str, to: &str) {
+    let start = app
+        .post("/account/passkeys/issuer")
+        .with_cookies_from(session)
+        .json(json!({ "back": back }))
+        .await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("1234", &request["nonce"])),
+        info("1234", "lid@example.test"),
+    );
+    callback(app, &start, &format!("code=c9&state={}", request["state"]))
+        .await
+        .assert_redirect_to(to);
+}
+
+// NOTE: ASVS 5.0 7.4.2 (ARCHITECTURE 4.15, #1357): the fresh sign-in an MCP consent asks keeps the
+// issuer's refresh token, so the issuer vouches for the member past the session; another
+// re-authentication keeps none.
+#[laravel::test]
+async fn the_sign_in_again_for_an_mcp_consent_keeps_the_refresh_token(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let mut plain = discovery();
+    plain["scopes_supported"] = json!(["openid", "profile", "email"]);
+    let _http = idp.fake(plain);
+    let (a, _, session) = member_without_refresh_token(&app, &idp).await?;
+
+    signed_in_again(&app, &idp, &session, "profiel", "/account/profiel").await;
+    assert!(grants(a).await?.is_empty());
+
+    signed_in_again(&app, &idp, &session, "toestemming", "/home").await;
+    assert_eq!(grants(a).await?.len(), 1);
+
+    Ok(())
+}
+
 // NOTE: a member with a passkey signs in without the issuer, so the issuer does not bound the grant.
 #[laravel::test]
 async fn an_mcp_grant_of_a_member_with_a_passkey_outlasts_the_sign_in(app: Application) -> laravel::Result<()> {
@@ -493,7 +533,7 @@ async fn an_mcp_grant_of_a_member_with_a_passkey_outlasts_the_sign_in(app: Appli
     let mut plain = discovery();
     plain["scopes_supported"] = json!(["openid", "profile", "email"]);
     let _http = idp.fake(plain);
-    let (a, pen) = member_without_refresh_token(&app, &idp).await?;
+    let (a, pen, _) = member_without_refresh_token(&app, &idp).await?;
     let (member, _, refresh) = connected_member(a, &pen).await?;
     with_passkey(a, &member).await?;
 

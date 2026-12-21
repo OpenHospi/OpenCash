@@ -265,15 +265,16 @@ impl Issuer {
         }
     }
 
-    /// Records whether the issuer's last sign-in gave a refresh token, which the settings warn about
-    /// when it did not.
+    /// Records whether the issuer's last sign-in that asked a refresh token gave one, which the
+    /// settings warn about when it did not; `google_offline` tells that the sign-in asked Google.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn saw_refresh_token(&mut self, given: bool) -> laravel::Result<()> {
-        // A generic issuer without `offline_access`, Google aside, is never asked for one.
-        let asked = self.kind == IssuerKind::Congressus || self.offline_access || self.google();
+    pub async fn saw_refresh_token(&mut self, google_offline: bool, given: bool) -> laravel::Result<()> {
+        // A generic issuer without `offline_access` is never asked for one, and Google only on the
+        // re-authentication of an MCP consent.
+        let asked = self.kind == IssuerKind::Congressus || self.offline_access || google_offline;
         if self.refresh_tokens == Some(given) || !asked {
             return Ok(());
         }
