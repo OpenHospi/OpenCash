@@ -3,13 +3,14 @@
 
 use laravel::auth::policy;
 use laravel::db::{self, Json};
+use laravel::errors::Status;
 use laravel::mail::{self, Address, PendingMail, Recipients};
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use super::{Account, Boekjaar, Invitation, Length, Offer, Person, Role, RoleKind, StartItem, User, UserId};
+use super::{Account, Boekjaar, Invitation, Length, Offer, Person, Role, RoleKind, StartItem, User, UserId, today};
 use crate::encryption;
 use crate::models::Locale;
 
@@ -32,6 +33,19 @@ pub enum VerenigingStatus {
     Pending,
     Active,
     Rejected,
+    Suspended,
+}
+
+/// Why a vereniging refuses every change while everything stays readable and the export downloads.
+// NOTE: verwerkersovereenkomst art. 15 lid 4 and lid 8, art. 17 lid 3. A rejection sets the end date
+// to yesterday, so a rejected vereniging has left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error, Status)]
+pub enum ReadOnly {
+    #[error("the vereniging left OpenCash and reads only")]
+    #[status(403)]
+    Left,
+    #[error("the stichting suspended the vereniging, so it reads only")]
+    #[status(403)]
     Suspended,
 }
 
@@ -382,6 +396,24 @@ async fn next_id() -> laravel::Result<KostenplaatsId> {
 }
 
 impl VerenigingId {
+    /// Returns why nothing changes in the vereniging today, or `None` while it takes changes. The
+    /// web routes, the MCP write tools and a database trigger all keep to it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a 404 when the vereniging does not exist.
+    pub async fn read_only(self) -> laravel::Result<Option<ReadOnly>> {
+        let vereniging = Vereniging::find_or_fail(self).await?;
+        let today = today()?;
+        Ok(if vereniging.read_only_from().is_some_and(|from| from <= today) {
+            Some(ReadOnly::Left)
+        } else if vereniging.status == VerenigingStatus::Suspended {
+            Some(ReadOnly::Suspended)
+        } else {
+            None
+        })
+    }
+
     /// Locks the vereniging's row until the transaction ends, so the work that counts or numbers
     /// the rows under it runs one at a time.
     ///

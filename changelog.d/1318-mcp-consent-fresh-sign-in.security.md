@@ -1,0 +1,1 @@
+- Allowing an MCP client asks a fresh passkey or issuer sign-in when you signed in more than 10 minutes ago, and the consent page shows the client's host first. A client may only send you back to an https address or to your own device. Uploads of documents, on the web and over MCP together, are limited to 200 an hour per user.

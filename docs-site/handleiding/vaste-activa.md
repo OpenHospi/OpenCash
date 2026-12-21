@@ -36,9 +36,9 @@ Eén keer per boekjaar boekt de penningmeester de afschrijving van alle activa i
 
 ## Afvoeren of verkopen
 
-Verkoop je een activum of gooi je het weg, kies dan **Afvoeren of verkopen**.
+Verkoop je een activum of gooi je het weg, kies dan in het menu **⋯** van het activum **Afvoeren of verkopen**.
 
-1. Vul de **Datum** in, en bij een verkoop de **Opbrengst** en **Ontvangen op**.
+1. Vul de **Datum** in, en bij een verkoop de **Opbrengst** en **Ontvangen op**. Is de verkoop belast, vink dan **Btw berekend over de verkoop** aan.
 2. Kies **Verschil berekenen**. OpenCash toont de **Boekwinst** of het **Boekverlies**.
 3. Kies **Afvoeren boeken**.
 

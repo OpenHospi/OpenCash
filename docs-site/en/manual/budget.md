@@ -7,13 +7,13 @@ The budget (begroting) sets the budgeted income and expenses of a financial year
 
 ## Enter a budget
 
-1. Choose **New version**. The first version is called **Budget**; choose **Save**.
+1. Choose **New version**. The first version is called **Budget**. When the general meeting has adopted it already, enter the **Date of the general meeting decision** too. Choose **Save**.
 2. For each cost centre, enter the **Budgeted income** and **Budgeted expenses**, and at the bottom the amount for **Contingency**. OpenCash works out the **Balance** itself.
 3. Choose **Save**.
 
-![Entering the budget](/screenshots/en/begroting.webp)
-
 Until the general meeting (ALV) adopts it, the version is provisional and you can keep changing it.
+
+![A provisional version of the budget](/screenshots/en/begroting.webp)
 
 ## Adopt and revise
 
@@ -24,7 +24,7 @@ An adopted version no longer changes. When something has to change, choose **New
 
 ## Budget against actual
 
-The **Cost centres** report under **Reports** sets the budget beside what was booked, per cost centre, with the difference. A cost centre over its budget shows **Over budget**. Under **Version** you choose one version, or **Budget beside revised budget**. You can export to Excel, CSV and PDF.
+The **Cost centres** report under **Reports** sets the budget beside what was booked, per cost centre, with the difference. A cost centre over its budget gets a warning sign; point at it for **Over budget**. Under **Version** you choose one version, or **Budget beside revised budget**. You can export to Excel, CSV and PDF.
 
 ![Budget against actual](/screenshots/en/begroting-rapport.webp)
 
@@ -32,6 +32,6 @@ A budget never blocks: you can always book, over the budget too. The booking for
 
 ## Warnings and reserves
 
-- **Warn from:** the share of the budgeted expenses above which a cost centre shows **Nearly used**, 80% by default. Above 100% it is **Over budget**.
+- **Warn from:** the share of the budgeted expenses above which a cost centre gets the sign **Nearly used**, 80% by default. Above 100% it is **Over budget**.
 - **Floor of the general reserve:** when the general reserve falls below it, the [Balance sheet](./reports.md) warns.
 - **Reserve movements:** in each version you plan an addition to or a withdrawal from each designated reserve. The general reserve takes what is left. The Cost centres report sets them beside what the appropriation of the result booked.

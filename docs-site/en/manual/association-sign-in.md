@@ -18,6 +18,9 @@ Choose your kind under **How do members sign in?**. The page then shows only the
 
 1. Make an app for OpenCash in Congressus Manager, see [below](#an-app-in-congressus). Put the **Redirect URI** OpenCash shows in it.
 2. Enter the **Address of your Congressus website**, where members sign in, and the **Client ID** and **Client secret** of the app.
+
+![Connecting Congressus](/screenshots/en/inloggen-congressus-koppelen.webp)
+
 3. Choose **Save**, then **Test**. You confirm with your passkey and sign in through Congressus. This also links your own account.
 4. Under [Congressus](./congressus.md) in **Integrations**, save the API key and leave **Members may sign in and submit expense claims** on. OpenCash then reads the members at once. Only then can members sign in.
 

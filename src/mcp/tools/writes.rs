@@ -30,8 +30,8 @@ use crate::models::{Boekjaar, BudgetWarnings, Kostenplaats, User, VerenigingId};
 ///
 /// # Errors
 ///
-/// Returns a message for the client when the key is too long or empty, was used by another tool or
-/// with other arguments, or `work` was refused, as [`Caller::run`] does.
+/// Returns a message for the client when the vereniging reads only, the key is too long or empty,
+/// was used by another tool or with other arguments, or `work` was refused, as [`Caller::run`] does.
 // NOTE: MCP 2026-07-28 `server/tools.mdx`, "Tool annotations" (`idempotentHint`); ASVS 5.0 2.3.3: a
 // key reused for other arguments is refused, never answered with the first call's result. The key
 // is kept as its SHA-256 and the result holds ids only, so the row keeps no personal data.
@@ -45,6 +45,10 @@ where
     let arguments = caller.arguments();
     caller
         .run(move |user| async move {
+            // A 403 would read as the role's refusal; the client hears that the vereniging reads only.
+            if let Some(refusal) = user.vereniging_id.read_only().await? {
+                return Err(laravel::Error::new(http::StatusCode::CONFLICT, refusal));
+            }
             if key.is_empty() || key.chars().count() > 100 {
                 return Err(InvalidInput::new().with("idempotency_key", "length").into());
             }

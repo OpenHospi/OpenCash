@@ -24,7 +24,7 @@ Na je eerste passkey toont OpenCash tien herstelcodes. Je ziet ze maar één kee
 
 1. Kies **Downloaden** of **Kopiëren**.
 2. Bewaar de codes op een veilige plek, bijvoorbeeld in je wachtwoordbeheer.
-3. Kies **Verder naar OpenCash**. Die knop werkt pas als je de codes hebt gedownload of gekopieerd.
+3. Kies **Verder naar OpenCash**. Die knop werkt pas als je de codes hebt gedownload of gekopieerd. Met **Tweede passkey toevoegen** voeg je meteen een tweede apparaat toe.
 
 Elke code werkt één keer. Met een code herstel je je account als je je passkey kwijt bent (zie [Inloggen](./inloggen.md#passkey-kwijt)).
 

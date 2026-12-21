@@ -55,8 +55,17 @@ async fn its_own_host_serves_the_dashboard_and_nothing_else(app: Application) ->
             "/invitations/1",
             "/api/version",
             "/admin/sign-in",
+            "/oauth/authorize",
+            "/.well-known/oauth-authorization-server",
+            "/.well-known/oauth-protected-resource",
+            "/.well-known/oauth-protected-resource/mcp",
         ] {
             app.get(format!("{admin}{page}")).await.assert_not_found();
+        }
+        // NOTE: docs/ARCHITECTURE.md 4.15: the MCP server and its authorization server live on the
+        // app's host alone.
+        for endpoint in ["/mcp", "/oauth/token", "/oauth/revoke", "/oauth/authorize"] {
+            app.post(format!("{admin}{endpoint}")).await.assert_not_found();
         }
         // On the app's host, the dashboard's routes do not exist.
         for page in [

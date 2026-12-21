@@ -21,13 +21,13 @@ OpenCash controleert de sleutel bij Congressus, bewaart hem versleuteld en toont
 
 ## Leden
 
-OpenCash leest elke nacht de leden uit de **Lidstatussen** die je kiest; standaard elke status behalve gearchiveerd en overleden. Elk lid wordt een [relatie](./relaties.md) met zijn lidnummer en IBAN. Een gewijzigd lid meldt Congressus meteen via de webhook. Weigert Congressus die webhook, dan zegt de pagina dat; geef de gebruikersgroep dan volledige toegang tot Webhooks.
+OpenCash leest elke nacht de leden uit de **Lidstatussen** die je aanvinkt en met **Opslaan** bewaart; standaard elke status behalve gearchiveerd en overleden. Elk lid wordt een [relatie](./relaties.md) met zijn lidnummer en IBAN. Een gewijzigd lid meldt Congressus meteen via de webhook. Weigert Congressus die webhook, dan zegt de pagina dat; geef de gebruikersgroep dan volledige toegang tot Webhooks.
 
 Zet **Leden mogen inloggen en declaraties indienen** aan, dan loggen leden uit die statussen in via jullie Congressus-website, zonder uitnodiging. Dat werkt alleen als Congressus ook onder **Inloggen** gekoppeld is. Een rol geef je apart onder Gebruikers en rollen.
 
 ## Verkoopfacturen
 
-OpenCash leest elke nacht de verkoopfacturen van de open boekjaren, of meteen met **Nu ophalen**. Daarvoor heeft je Congressus de financiële module nodig.
+OpenCash leest elke nacht de verkoopfacturen van de open boekjaren, of meteen met **Nu ophalen**, dat ook de leden opnieuw inleest. Daarvoor heeft je Congressus de financiële module nodig. Weigert OpenCash een factuur, dan noemt de pagina het nummer en het veld; pas de factuur aan in Congressus en kies **Nu ophalen**.
 
 Elke factuur wacht in [Te verwerken](./te-verwerken.md) onder **Congressus-facturen** als voorstel: de debiteur, de btw per tarief en de opbrengst, op Contributie, Donaties of de rekening die je per soort factuur en tarief onthield.
 

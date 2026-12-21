@@ -7,13 +7,13 @@ De bankregels komen in OpenCash met een afschrift dat je bij je bank downloadt e
 
 ## Een bankrekening toevoegen
 
-De penningmeester legt elke rekening van de vereniging vast bij **Instellingen**, **Bank- en kasrekeningen**.
+De penningmeester legt elke rekening van de vereniging vast bij **Instellingen**, **Bankrekeningen**. Een kas zet je aan in het [rekeningschema](./rekeningschema-en-boekjaren.md).
 
 ![Bankrekeningen in de instellingen](/screenshots/nl/bankrekeningen.webp)
 
 1. Kies **Rekening toevoegen**.
-2. Vul de naam en het **IBAN** in en kies eventueel een **Kostenplaats (optioneel)**, als de rekening van één commissie is.
-3. Vink **Deze rekening staat op naam van de vereniging.** aan en kies **Opslaan**.
+2. Kies de **Grootboekrekening** van de bank, vul het **IBAN** in en kies eventueel een **Kostenplaats (optioneel)**, als de rekening van één commissie is. De lijst toont de bankrekeningen die aan staan in het rekeningschema en nog geen IBAN hebben.
+3. Vink **Deze rekening staat op naam van de vereniging.** aan en kies **Rekening toevoegen**.
 
 Een privérekening van een bestuurslid hoort hier niet. OpenCash herkent de bank aan het IBAN en toont haar logo.
 
@@ -34,14 +34,14 @@ bunq en Qonto worden niet ondersteund: zij publiceren geen beschrijving van hun 
 ## Een afschrift downloaden en uploaden
 
 1. Download in het internetbankieren van je bank de af- en bijschrijvingen van een periode, in het formaat camt.053. Begin waar het vorige afschrift ophield.
-2. Open in OpenCash **Te verwerken** en kies **Afschrift uploaden**.
+2. Open in OpenCash **Boekingen**, **Te verwerken** en kies **Afschrift uploaden**.
 3. Kies het bestand: één camt.053-bestand, of een ZIP-bestand met camt.053-bestanden, samen hoogstens 10 MB.
 
 Alleen de penningmeester uploadt. OpenCash leest elke regel één keer: upload je hetzelfde afschrift nog eens, dan komt er niets dubbel bij. De regels wachten daarna in [Te verwerken](./te-verwerken.md).
 
 OpenCash weigert:
 
-- een afschrift van een rekening die niet bij **Bank- en kasrekeningen** staat;
+- een afschrift van een rekening die niet bij **Bankrekeningen** staat;
 - een ZIP-bestand met een wachtwoord, of met een archief erin;
 - een bestand met bekende malware.
 

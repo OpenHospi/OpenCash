@@ -1015,8 +1015,9 @@ async fn the_relatie_shows_its_lines_per_boekjaar_with_saldo_documents_and_total
         .assert_redirect_to("/boekingen");
     let contract = a
         .scope(async || {
+            // Both boekjaren number their first entry 1.
             JournalEntry::query()
-                .filter(JournalEntry::number.eq(1))
+                .filter(JournalEntry::boekjaar_id.eq(first) & JournalEntry::number.eq(1))
                 .first_or_fail()
                 .await
         })

@@ -63,6 +63,16 @@ async fn each_host_answers_its_own_routes_and_no_other(app: Application) -> lara
         for page in ["/home", "/boekingen", "/invitations/1", "/sign-in/issuer/callback"] {
             app.get(format!("{SITE}{page}")).await.assert_not_found();
         }
+        for page in [
+            "/oauth/authorize",
+            "/.well-known/oauth-protected-resource",
+            "/.well-known/oauth-authorization-server",
+        ] {
+            app.get(format!("{ADMIN}{page}")).await.assert_not_found();
+        }
+        for endpoint in ["/mcp", "/oauth/token", "/oauth/revoke", "/oauth/authorize"] {
+            app.post(format!("{ADMIN}{endpoint}")).await.assert_not_found();
+        }
         app.post(format!("{SITE}/mcp")).await.assert_not_found();
         app.post(format!("{SITE}/api/webhooks/ponto")).await.assert_not_found();
         app.post(format!("{APP}/mcp")).await.assert_status(401);

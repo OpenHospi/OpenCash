@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester books Geld uit and a memoriaal and sees them in Boekingen', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -154,25 +154,29 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await page.getByLabel('Omschrijving').fill('Drukwerk almanak');
     await page.getByRole('button', { name: 'Boeken' }).click();
 
-    await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
+    await clickThrough(page, page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first());
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001' })).toBeVisible();
     await expect(page.getByRole('main').getByText('Sam Proef')).toBeVisible();
     await page.getByRole('button', { name: 'Document toevoegen' }).click();
     await page
         .getByLabel('Nieuw bestand')
         .setInputFiles({ name: 'factuur-drukkerij.pdf', mimeType: 'application/pdf', buffer: invoice('Drukwerk') });
+    const added = answered(page, /^\/boekingen\/[^/]+$/);
     await page.getByRole('dialog').getByRole('button', { name: 'Document toevoegen' }).click();
+    await added;
     await expect(page.getByText('factuur-drukkerij.pdf', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boeking-met-document-naam');
 
     // A line's account opens the account's page in the entry's boekjaar, with the entry among its lines.
-    await page.getByRole('link', { name: /^Rekening 4300 .* openen$/ }).click();
+    await clickThrough(page, page.getByRole('link', { name: /^Rekening 4300 .* openen$/ }));
     await expect(page.getByRole('heading', { level: 1, name: /^4300 / })).toBeVisible();
+    const opened = answered(page, /^\/boekingen\/[^/]+$/);
     await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).click();
+    await opened;
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Corrigeren' }).click();
+    await clickThrough(page, page.getByRole('link', { name: 'Corrigeren' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001 corrigeren' })).toBeVisible();
     await page.getByRole('textbox', { name: /Debet/ }).first().fill('254');
     await page
@@ -182,7 +186,7 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await page.getByLabel('Reden').fill('Verkeerd bedrag.');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'corrigeren');
-    await page.getByRole('button', { name: 'Corrigeren en boeken' }).click();
+    await clickThrough(page, page.getByRole('button', { name: 'Corrigeren en boeken' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0003' })).toBeVisible();
     await expect(page.getByText('Verkeerd bedrag.')).toBeVisible();
@@ -191,7 +195,7 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boeking');
 
-    await page.getByRole('link', { name: '2026-0001' }).click();
+    await clickThrough(page, page.getByRole('link', { name: '2026-0001' }));
     await expect(page.getByRole('link', { name: '2026-0002' })).toBeVisible();
     await expect(page.getByRole('link', { name: '2026-0003' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Corrigeren' })).toHaveCount(0);

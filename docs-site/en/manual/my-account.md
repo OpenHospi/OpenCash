@@ -7,7 +7,7 @@ Open your name at the bottom left and choose **My account**. Your passkeys and r
 
 ## Profile
 
-Under **Profile** you change your name. You change your e-mail address with **New e-mail address**: sign in again with your passkey first, or through your association when you have no passkey. OpenCash then sends a link to the new address. Only when you open it and click **Confirm** does your account use the new address. The old address hears of it. The link works for 24 hours; when you ask for another address in the meantime, only the last link works.
+Under **Profile** you change your name. You change your e-mail address at **New e-mail address**: enter the address and choose **Send confirmation link**. Sign in again with your passkey first, or through your association when you have no passkey. OpenCash then sends a link to the new address. Only when you open it and click **Confirm** does your account use the new address. The old address hears of it. The link works for 24 hours; when you ask for another address in the meantime, only the last link works.
 
 ![The profile under My account](/screenshots/en/profiel.webp)
 

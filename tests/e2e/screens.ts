@@ -135,10 +135,6 @@ export const screens: Screen[] = [
     })),
     { slug: 'instellingen-vereniging-aspirant', path: '/_fixtures/instellingen/vereniging?role=aspirant' },
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
-    {
-        slug: 'instellingen-gebruikers-zonder-uitgever',
-        path: '/_fixtures/instellingen/gebruikers?state=zonder-uitgever',
-    },
     ...['', 'bijna', 'inlezen', 'vernieuwen', 'geblokkeerd', 'onbereikbaar', 'leeg'].map((state) => ({
         slug: `ponto${state && `-${state}`}`,
         path: `/_fixtures/instellingen/ponto${state && `?state=${state}`}`,
@@ -192,6 +188,8 @@ export const screens: Screen[] = [
     { slug: 'mcp-koppelen', path: '/_fixtures/koppelen' },
     { slug: 'mcp-koppelen-lokaal', path: '/_fixtures/koppelen?client=lokaal' },
     { slug: 'mcp-koppelen-uit', path: '/_fixtures/koppelen?probleem=off' },
+    { slug: 'mcp-koppelen-passkey', path: '/_fixtures/koppelen?stap=passkey' },
+    { slug: 'mcp-koppelen-opnieuw', path: '/_fixtures/koppelen?stap=issuer' },
     { slug: 'beheer-inloggen', path: '/admin/sign-in' },
     { slug: 'beheer-verenigingen', path: '/_fixtures/beheer' },
     { slug: 'beheer-verenigingen-leeg', path: '/_fixtures/beheer?state=empty' },

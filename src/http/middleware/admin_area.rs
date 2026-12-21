@@ -47,18 +47,23 @@ impl Admin {
     }
 }
 
-/// Answers `404` on the dashboard's own host to every page of the app, so that host serves the
-/// dashboard's routes and nothing else. On the app's host the dashboard's routes do not match.
+/// Answers `404` on the dashboard's own host to every route not bound to that host, so it serves
+/// the dashboard's routes and nothing else. On the app's host the dashboard's routes do not match.
 #[middleware]
 pub async fn keep_admin_apart(request: Request, next: Next) -> laravel::Result<Response> {
     let config = laravel::config();
-    let on_admin_host = config
+    let admin_host = config
         .section::<AdminDashboard>()
         .host()
-        .is_some_and(|host| request.host().eq_ignore_ascii_case(host));
-    let admin_route = request.current_route().is_some_and(|route| route.domain().is_some());
-    if on_admin_host && !admin_route {
-        return Err(laravel::abort(404));
+        .filter(|host| request.host().eq_ignore_ascii_case(host));
+    if let Some(host) = admin_host {
+        let admin_route = request
+            .current_route()
+            .and_then(|route| route.domain())
+            .is_some_and(|domain| domain.eq_ignore_ascii_case(host));
+        if !admin_route {
+            return Err(laravel::abort(404));
+        }
     }
 
     Ok(next.run(request).await)

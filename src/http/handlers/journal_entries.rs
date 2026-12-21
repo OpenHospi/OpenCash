@@ -573,6 +573,8 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             document => start.document,
             recurring => start.recurring,
             copy => start.copy,
+            // Only the penningmeester saves a booking as a recurring one (RecurringBooking::make).
+            canRepeat => user.can(LedgerPolicy::configure, ()).await?,
             assetSettings => Asset::settings(vereniging).await?,
         },
     ))
@@ -652,7 +654,10 @@ pub async fn post(
         .await?
         .overriding(overridden);
     let read = match &file {
-        Some(file) => Some(documents::kept(Document::read(file).await)?),
+        Some(file) => {
+            Document::count_uploads(user, 1).await?;
+            Some(documents::kept(Document::read(file).await)?)
+        }
         None => None,
     };
     // The seller of an e-invoice becomes a relatie only with the entry that books it.

@@ -3,7 +3,7 @@
 
 # Getting started
 
-You join OpenCash through an invitation by e-mail, or you sign your association up yourself (see [Signing up](./signing-up.md)). You need no password: you sign in with a passkey on your phone, laptop or security key, or through your association's own sign-in. The screenshots show the Dutch interface; the English labels are in this text.
+You join OpenCash through an invitation by e-mail, or you sign your association up yourself (see [Signing up](./signing-up.md)). You need no password: you sign in with a passkey on your phone, laptop or security key, or through your association's own sign-in.
 
 ## Open the invitation
 
@@ -24,7 +24,7 @@ After your first passkey, OpenCash shows ten recovery codes. You see them once.
 
 1. Choose **Download** or **Copy**.
 2. Keep the codes in a safe place, such as your password manager.
-3. Choose **Continue to OpenCash**. The button works only after you downloaded or copied the codes.
+3. Choose **Continue to OpenCash**. The button works only after you downloaded or copied the codes. **Add a second passkey** adds another device at once.
 
 Each code works once. With a code you recover your account when you lose your passkey (see [Signing in](./signing-in.md#lost-your-passkey)).
 
