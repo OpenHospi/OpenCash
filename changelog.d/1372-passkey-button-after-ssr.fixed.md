@@ -1,1 +1,0 @@
-- The "Inloggen met passkey" button on the sign-in page works again; it stayed disabled after the page loaded. A browser that cannot use passkeys shows why next to the button.
