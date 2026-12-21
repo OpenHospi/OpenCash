@@ -7,7 +7,7 @@ Open je naam linksonder en kies **Mijn account**. Je passkeys en herstelcodes st
 
 ## Profiel
 
-Onder **Profiel** wijzig je je naam. Je e-mailadres wijzig je met **Nieuw e-mailadres**: log eerst opnieuw in met je passkey, of via je vereniging als je geen passkey hebt. OpenCash stuurt dan een link naar het nieuwe adres. Pas als je die opent en op **Bevestigen** klikt, gebruikt je account het nieuwe adres. Het oude adres krijgt daar bericht van. De link werkt 24 uur; vraag je intussen een ander adres, dan werkt alleen de laatste link.
+Onder **Profiel** wijzig je je naam. Je e-mailadres wijzig je bij **Nieuw e-mailadres**: vul het adres in en kies **Bevestigingslink sturen**. Log eerst opnieuw in met je passkey, of via je vereniging als je geen passkey hebt. OpenCash stuurt dan een link naar het nieuwe adres. Pas als je die opent en op **Bevestigen** klikt, gebruikt je account het nieuwe adres. Het oude adres krijgt daar bericht van. De link werkt 24 uur; vraag je intussen een ander adres, dan werkt alleen de laatste link.
 
 ![Het profiel onder Mijn account](/screenshots/nl/profiel.webp)
 

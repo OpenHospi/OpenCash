@@ -32,6 +32,10 @@ Does your association have its own sign-in, such as Congressus or Google Workspa
 
 When you sign in only through your association and want to add a passkey, OpenCash first sends you to your association's sign-in again.
 
+## Hand over your account
+
+When you pass your role on to someone else, choose **Hand over** under **Hand over account** and fill in the **Name of the new person**. You sign in again first; after that you no longer sign in yourself. See [Change of board](./users-and-roles.md#change-of-board-hand-an-account-over).
+
 ## Recovery codes
 
 You get your recovery codes once, after your first passkey (see [Getting started](./getting-started.md#keep-your-recovery-codes)). Keep them apart from your devices. When you have lost all your passkeys, recover your account with a code (see [Signing in](./signing-in.md#lost-your-passkey)).
