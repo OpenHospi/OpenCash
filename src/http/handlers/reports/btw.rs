@@ -283,13 +283,14 @@ pub(crate) async fn table(
 ) -> laravel::Result<Table> {
     let form = BtwForm::on(from).or_abort(404)?;
     let overview = Overview::of(form, vereniging, from, to).await?;
-    let mut table = Table::new(locale, "btw", format!("{from} – {to}"))?.columns(&[
+    let mut table = Table::new(locale, "btw", String::new())?.columns(&[
         "rubriek",
         "omzet",
         "btwAmount",
         "aangifteOmzet",
         "aangifteBtw",
     ])?;
+    table.boekjaar = format!("{} – {}", table.long_date(from)?, table.long_date(to)?);
     if let Some(btw_id) = Vereniging::find_or_fail(vereniging).await?.decrypt_btw_id().await? {
         table.rows.push(vec![
             Cell::Text(format!("{} {btw_id}", table.text("btwId")?)),
