@@ -1011,10 +1011,13 @@ const nl = {
         kind: { vrijval: 'Vrijval', herbestemming: 'Herbestemming' },
     },
     documenten: {
+        keptColumn: 'Bewaren tot',
+        keptRule: 'Standaard 7 jaar na het boekjaar van de boeking',
+        keptOpen: 'Lopend',
+        setCurrent: 'Actueel tot instellen',
         search: 'Zoek op naam, tegenpartij of boeking',
         count: (n: number) => (n === 1 ? '1 document' : `${n} documenten`),
         inbox: 'Nog te koppelen',
-        keptUntil: (date: string, by: string) => `Bewaren tot ${date} (${by})`,
         keptBy: {
             boekjaar: '7 jaar na het boekjaar',
             activum: '7 jaar na het boekjaar waarin het activum van de balans ging',
@@ -1025,7 +1028,6 @@ const nl = {
             activum: 'Bewaren zolang het activum op de balans staat',
             actueel: 'Bewaren zolang het document actueel is',
         },
-        current: 'Actueel tot',
         currentTitle: (name: string) => `Actueel tot: ${name}`,
         currentUntil: 'Actueel tot en met',
         currentOpen: 'Nog lopend',

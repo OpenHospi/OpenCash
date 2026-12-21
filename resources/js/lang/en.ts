@@ -1003,10 +1003,13 @@ const en: Messages = {
         kind: { vrijval: 'Release', herbestemming: 'Redesignation' },
     },
     documenten: {
+        keptColumn: 'Keep until',
+        keptRule: 'By default 7 years after the financial year of the entry',
+        keptOpen: 'Running',
+        setCurrent: 'Set current until',
         search: 'Search by name, counterparty or entry',
         count: (n: number) => (n === 1 ? '1 document' : `${n} documents`),
         inbox: 'To link',
-        keptUntil: (date: string, by: string) => `Keep until ${date} (${by})`,
         keptBy: {
             boekjaar: '7 years after the financial year',
             activum: '7 years after the financial year in which the asset left the balance sheet',
@@ -1017,7 +1020,6 @@ const en: Messages = {
             activum: 'Keep while the asset is on the balance sheet',
             actueel: 'Keep while the document is current',
         },
-        current: 'Current until',
         currentTitle: (name: string) => `Current until: ${name}`,
         currentUntil: 'Current up to and including',
         currentOpen: 'Still running',

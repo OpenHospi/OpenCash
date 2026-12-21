@@ -3,6 +3,7 @@
 
 import { type InertiaFormProps, Link, router } from '@inertiajs/react';
 import {
+    CalendarClockIcon,
     FileCodeIcon,
     FileIcon,
     FileImageIcon,
@@ -24,7 +25,8 @@ import { DataTablePopoverFilter } from '@/components/data-table/popover-filter';
 import { type FacetFilter, type TableState, tableHref } from '@/components/data-table/state';
 import { DocumentPreview } from '@/components/document-preview';
 import { Page } from '@/components/page';
-import { RowActions, type RowDialog } from '@/components/row-actions';
+import { Hint } from '@/components/hint';
+import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -292,7 +294,7 @@ function Archive({
             accessorKey: 'name',
             header: ({ column }) => <DataTableColumnHeader column={column} title={d.name} />,
             cell: ({ row }) => (
-                <div className="max-w-36 truncate sm:max-w-56">
+                <div className="max-w-24 truncate sm:max-w-56">
                     <a href={row.original.file} className="underline-offset-4 hover:underline">
                         {row.original.name}
                     </a>
@@ -309,23 +311,8 @@ function Archive({
             id: 'datum',
             accessorKey: 'date',
             header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
-            cell: ({ row }) => {
-                const document = row.original;
-                return (
-                    <>
-                        <div className="whitespace-nowrap">{date(document.date)}</div>
-                        {document.kept && (
-                            <div className="hidden text-xs text-muted-foreground sm:block">
-                                {document.kept.until === null
-                                    ? d.keptRunning[document.kept.by]
-                                    : d.keptUntil(date(document.kept.until), d.keptBy[document.kept.by])}
-                            </div>
-                        )}
-                        {canBook && <CurrentDialog document={document} />}
-                    </>
-                );
-            },
-            meta: { className: 'tabular-nums' },
+            cell: ({ row }) => date(row.original.date),
+            meta: { className: 'whitespace-nowrap tabular-nums' },
         },
         {
             id: 'kostenplaats',
@@ -333,6 +320,31 @@ function Archive({
             header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.kostenplaats} />,
             cell: ({ row }) => row.original.kostenplaats ?? '',
             meta: { className: 'hidden lg:table-cell' },
+        },
+        {
+            id: 'bewaren',
+            header: () => (
+                <span className="flex items-center gap-1">
+                    {d.keptColumn}
+                    <Hint text={d.keptRule} />
+                </span>
+            ),
+            enableSorting: false,
+            cell: ({ row }) => {
+                const kept = row.original.kept;
+                if (!kept) return '';
+                return (
+                    <span className="flex items-center gap-1">
+                        {kept.until === null ? d.keptOpen : date(kept.until)}
+                        {kept.until === null ? (
+                            <Hint text={d.keptRunning[kept.by]} />
+                        ) : (
+                            kept.by !== 'boekjaar' && <Hint text={d.keptBy[kept.by]} />
+                        )}
+                    </span>
+                );
+            },
+            meta: { className: 'hidden tabular-nums lg:table-cell' },
         },
         {
             id: 'bedrag',
@@ -361,6 +373,30 @@ function Archive({
                 );
             },
         },
+        ...(canBook
+            ? [
+                  {
+                      id: 'acties',
+                      header: () => <span className="sr-only">{t.common.actions}</span>,
+                      enableSorting: false,
+                      cell: ({ row }: { row: { original: Archived } }) => (
+                          <RowActions
+                              name={row.original.name}
+                              actions={[
+                                  {
+                                      label: d.setCurrent,
+                                      icon: CalendarClockIcon,
+                                      dialog: (dialog: RowDialog) => (
+                                          <CurrentDialog document={row.original} {...dialog} />
+                                      ),
+                                  },
+                              ]}
+                          />
+                      ),
+                      meta: { className: rowActionsCell },
+                  } satisfies DataTableColumn<Archived>,
+              ]
+            : []),
     ];
 
     return (
@@ -423,10 +459,9 @@ function FileKindIcon({ name }: { name: string }) {
 }
 
 /** Sets until when a document is current, or that it still runs, which keeps it past its boekjaar. */
-function CurrentDialog({ document }: { document: Archived }) {
+function CurrentDialog({ document, ...dialog }: RowDialog & { document: Archived }) {
     const t = useMessages();
     const d = t.documenten;
-    const [open, setOpen] = useState(false);
     const form = useForm<{ until: string; open: boolean }>({
         until: document.current.until ?? '',
         open: document.current.open,
@@ -435,23 +470,18 @@ function CurrentDialog({ document }: { document: Archived }) {
 
     return (
         <FormDialog
-            open={open}
+            {...dialog}
             onOpenChange={(next) => {
-                setOpen(next);
+                dialog.onOpenChange(next);
                 if (!next) form.reset();
             }}
-            trigger={
-                <Button variant="link" size="sm" className="h-auto p-0 text-xs">
-                    {d.current}
-                </Button>
-            }
             title={d.currentTitle(document.name)}
             submit={t.common.save}
             onSubmit={() => {
                 form.transform((data) => ({ until: data.open ? null : data.until || null, open: data.open }));
                 form.put(`${DOCUMENTEN}/${document.id}/actueel`, {
                     preserveScroll: true,
-                    onSuccess: () => setOpen(false),
+                    onSuccess: () => dialog.onOpenChange(false),
                 });
             }}
         >

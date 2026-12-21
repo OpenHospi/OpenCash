@@ -66,15 +66,18 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
     // The archive says until when the invoice is kept; a contract still running stays longer.
     await clickThrough(page, page.getByRole('link', { name: /^Documenten/ }));
     await page.getByRole('tab', { name: 'Archief' }).click();
-    await expect(page.getByText(/Bewaren tot .* \(7 jaar na het boekjaar\)/)).toBeVisible();
-    await page.getByRole('button', { name: 'Actueel tot' }).click();
+    const row = page.getByRole('row', { name: /factuur-zaalhuur\.pdf/ });
+    // The entry's date and the date it is kept until.
+    await expect(row.getByRole('cell').filter({ hasText: /^\d{1,2} \S+ \d{4}$/ })).toHaveCount(2);
+    await row.getByRole('button', { name: 'Acties voor factuur-zaalhuur.pdf' }).click();
+    await page.getByRole('menuitem', { name: 'Actueel tot instellen' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('checkbox', { name: 'Nog lopend' }).click();
     await expect(dialog.getByLabel('Actueel tot en met')).toBeDisabled();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'document-actueel-tot');
     await clickThrough(page, dialog.getByRole('button', { name: 'Opslaan' }));
-    await expect(page.getByText('Bewaren zolang het document actueel is')).toBeVisible();
+    await expect(row.getByRole('cell').filter({ hasText: /^Lopend$/ })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'document-nog-lopend');
 });
