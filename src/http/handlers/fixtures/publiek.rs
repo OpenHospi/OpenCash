@@ -16,6 +16,23 @@ use crate::mail::{InvitationMail, Reopened, ReopenedMail, SignupCodeMail, TeamKv
 use crate::models::Locale;
 use crate::models::VerenigingKind;
 
+/// Picks the reason of a refused passkey sign-in (`?reden=bevestigen`), by default that the
+/// issuer no longer admits the member.
+#[laravel::query]
+pub struct RefusalQuery {
+    #[default]
+    reden: String,
+}
+
+/// Refuses a passkey sign-in of a member a proven domain let in the way the real sign-in does
+/// (docs/ARCHITECTURE.md 4.4, #1350), back to the page the browser came from.
+pub async fn geweigerd(Query(query): Query<RefusalQuery>) -> laravel::Result<Redirect> {
+    if query.reden == "bevestigen" {
+        laravel::validation::invalid!(credential => "issuerConfirm");
+    }
+    laravel::validation::invalid!(credential => "issuerWithdrawn");
+}
+
 /// Picks the page of the signup (`?stap=1` to `6`), a KvK number in use (`?kvk=bezet`), a
 /// vereniging without KvK number (`?kvk=geen`) and a code that expired or ran out of attempts
 /// (`?code=verlopen` or `geblokkeerd`).

@@ -506,12 +506,19 @@ async fn a_passkey_does_not_pass_the_switch(app: Application) -> laravel::Result
     crate::sign_in::signed_in(&app, "/sign-in/passkey", &passkey, UP | UV)
         .await
         .assert_authenticated();
+    // NOTE: decision on #1350 (owner, 2026-12-21): the member list decides, never the time since the
+    // issuer last vouched.
+    app.travel((9 * 3600).seconds());
+    passkey.counter = 3;
+    crate::sign_in::signed_in(&app, "/sign-in/passkey", &passkey, UP | UV)
+        .await
+        .assert_authenticated();
 
     as_user(app.put(MEMBERS).json(json!({ "sign_in": false })), a, &pen)
         .await
         .assert_redirect_to("/settings/koppelingen/congressus");
 
-    passkey.counter = 3;
+    passkey.counter = 4;
     crate::sign_in::signed_in(&app, "/sign-in/passkey", &passkey, UP | UV)
         .await
         .assert_status(422)

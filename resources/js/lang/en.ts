@@ -441,6 +441,8 @@ const en: Messages = {
         congressusBusy: 'Congressus asks to wait. Try again in a minute.',
         statuses: 'Choose at least one member status.',
         noAccess: 'You can no longer sign in. Ask your treasurer.',
+        issuerWithdrawn: 'Your association no longer gives you access. Ask your treasurer if this is wrong.',
+        issuerConfirm: 'Sign in through your association first. After that your passkey works again.',
         passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
         unknownVereniging: 'You can no longer sign in through this association. Choose again.',
         recoveryCode: 'Enter one of your recovery codes.',

@@ -12,7 +12,9 @@ use webauthn_rs::prelude::{DiscoverableAuthentication, PublicKeyCredential, Requ
 
 use crate::http::handlers::{home, sign_in_verenigingen};
 use crate::http::middleware::SignedIn;
-use crate::models::{DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, User, Vereniging, VerenigingId};
+use crate::models::{
+    DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, SignInAccess, User, Vereniging, VerenigingId,
+};
 
 const CEREMONY: &str = "passkey_sign_in";
 
@@ -93,9 +95,16 @@ pub(crate) async fn finish(
         Ok((user, due)) => {
             // NOTE: decision on #995 (owner, 2026-12-19): a member whose access ended signs in with
             // no factor, a passkey included; ASVS 5.0 16.3.1: the refusal is logged with ids only.
-            if !user.vereniging_id.scope(async || user.admitted().await).await? {
-                tracing::info!(request = %request_id, vereniging = %user.vereniging_id, "a passkey sign-in of a member without access was refused");
-                laravel::validation::invalid!(credential => "noAccess");
+            // NOTE: decision on #1350 (owner, 2026-12-21): where the issuer's word decides, its refusal
+            // or its silence past the confirmation time refuses the passkey too (ASVS 5.0 7.4.2).
+            let access = user.vereniging_id.scope(async || user.access().await).await?;
+            if access != SignInAccess::Admitted {
+                tracing::info!(request = %request_id, vereniging = %user.vereniging_id, ?access, "a passkey sign-in of a member without access was refused");
+                match access {
+                    SignInAccess::Withdrawn => laravel::validation::invalid!(credential => "issuerWithdrawn"),
+                    SignInAccess::Unconfirmed => laravel::validation::invalid!(credential => "issuerConfirm"),
+                    _ => laravel::validation::invalid!(credential => "noAccess"),
+                }
             }
             auth.login(&user).await?;
             SignedIn::start(session, user.vereniging_id);

@@ -55,6 +55,17 @@ struct Asked {
     /// The user lets an MCP client act for them, whose grant the issuer's refresh token keeps.
     #[serde(default)]
     mcp: bool,
+    /// The user adds a first passkey while the issuer's word decides their access, which the
+    /// issuer's refresh token keeps asking.
+    #[serde(default)]
+    passkey: bool,
+}
+
+impl Asked {
+    /// Whether the answer's refresh token is kept, for which Google is asked `access_type=offline`.
+    fn offline(self) -> bool {
+        self.mcp || self.passkey
+    }
 }
 
 /// A re-authentication the issuer proved, kept in the session until a change uses it; `at` is the
@@ -129,8 +140,9 @@ pub(crate) async fn accept(
 }
 
 /// Sends the signed-in user to their issuer to sign in again (ASVS 5.0 7.5.1), for an MCP consent
-/// (`mcp`) asking the refresh token that keeps its grant, or returns `None` when the vereniging has
-/// no issuer or the user does not sign in through it.
+/// (`mcp`) asking the refresh token that keeps its grant, and for a first passkey of a user the
+/// issuer's word decides ([`User::bound_to_issuer`]) the refresh token that keeps asking it, or
+/// returns `None` when the vereniging has no issuer or the user does not sign in through it.
 ///
 /// # Errors
 ///
@@ -139,6 +151,7 @@ pub(crate) async fn reauthenticate(
     user: &User,
     settings: bool,
     mcp: bool,
+    first_passkey: bool,
     session: &Session,
     inertia: &Inertia,
 ) -> laravel::Result<Option<HttpResponse>> {
@@ -154,6 +167,7 @@ pub(crate) async fn reauthenticate(
         link: false,
         settings,
         mcp,
+        passkey: first_passkey && user.bound_to_issuer().await?,
     };
 
     send(&issuer, None, Some(asked), false, session, inertia).map(Some)
@@ -184,6 +198,7 @@ pub(crate) async fn link(
         link: true,
         settings,
         mcp: false,
+        passkey: false,
     };
 
     send(&issuer, None, Some(asked), false, session, inertia).map(Some)
@@ -248,7 +263,7 @@ fn send(
         issuer.scopes(),
         &binding,
         asked.is_some(),
-        issuer.google() && asked.is_some_and(|asked| asked.mcp),
+        issuer.google() && asked.is_some_and(Asked::offline),
     )?;
     session.put(
         PENDING,
@@ -373,6 +388,7 @@ async fn confirm(
     let link = pending.reauthentication.is_some_and(|asked| asked.link);
     let settings = pending.reauthentication.is_some_and(|asked| asked.settings);
     let mcp = pending.reauthentication.is_some_and(|asked| asked.mcp);
+    let offline = pending.reauthentication.is_some_and(|asked| asked.offline());
     let result = match user {
         Some(mut user) => {
             pending
@@ -387,10 +403,11 @@ async fn confirm(
                             .and_then(|second| Timestamp::from_second(second).ok())
                             .ok_or(OidcError::Invalid("auth_time"))?;
                         session.put(REAUTHENTICATED, Reauthenticated { user: user.id, at, mcp });
+                        user.confirmed_by_issuer().await?;
                     } else {
                         return Err(OidcError::Invalid("sub").into());
                     }
-                    if mcp {
+                    if offline {
                         if let Some(refresh_token) = &tokens.refresh_token {
                             IssuerGrant::keep(&user, refresh_token).await?;
                         }
@@ -497,6 +514,7 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
     let (mut issuer, tokens, token) = answer(callback, pending).await?;
     let info = oidc::userinfo(&issuer.userinfo_endpoint, &tokens.access_token, &token.subject).await?;
     let (mut user, notice) = issuer.account(&token, pending.invitation).await?;
+    user.confirmed_by_issuer().await?;
     if !user.admitted().await? {
         return Err(IssuerError::NoAccess.into());
     }

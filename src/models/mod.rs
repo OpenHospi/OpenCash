@@ -199,8 +199,8 @@ pub use signup::{
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
 pub use user::{
-    Admission, CONGRESSUS_MEMBER_INDEX, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME, SignInAccount, User, UserId,
-    Users, usable,
+    Admission, CONGRESSUS_MEMBER_INDEX, ISSUER_CONFIRMATION, Leaving, ONE_FACTOR, Person, SESSION_LIFETIME,
+    SignInAccess, SignInAccount, User, UserId, Users, usable,
 };
 pub use user_profile::{EMAIL_CONFIRMATION_LIFETIME, ProfileError};
 pub use user_session::UserSession;
