@@ -57,8 +57,8 @@ OpenBao 2.7.3.
   `opencash-bao-watch` as `openbao` every five minutes over the new response
   lines of the audit log (OpenBao docs, "Audit Devices", "Format"). It
   fails, and `alert@.service` mails `ALERT_TO`, on a `permission denied`; on
-  a token whose policies are not exactly `opencash-app`, `opencash-backup`
-  or `opencash-key-delete`, so every root token alerts; and on a `sys/`
+  a token whose policies are not exactly `opencash-app`, `opencash-admin`,
+  `opencash-backup` or `opencash-key-delete`, so every root token alerts; and on a `sys/`
   path other than `sys/storage/raft/snapshot`. `journalctl -u
   openbao-watch.service` shows each finding's reasons, path and policies,
   never a token or value. The watch keeps its place in
@@ -120,16 +120,18 @@ bao operator init -recovery-shares=1 -recovery-threshold=1
 bao secrets enable transit
 bao secrets enable -path=audit-anchors -version=1 kv
 bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl
+bao policy write opencash-admin /etc/openbao/policies/opencash-admin.hcl
 bao policy write opencash-backup /etc/openbao/policies/opencash-backup.hcl
 bao policy write opencash-key-delete /etc/openbao/policies/opencash-key-delete.hcl
 bao token create -policy=opencash-app -no-default-policy -orphan -period=768h
+bao token create -policy=opencash-admin -no-default-policy -orphan -period=768h
 bao token create -policy=opencash-backup -no-default-policy -orphan -period=768h
 bao token create -policy=opencash-key-delete -no-default-policy -orphan -period=768h
 bao token revoke -self
 ```
 
 With a static seal, `init` hands out recovery keys; one share matches the
-decision of no Shamir scheme. The three tokens go into
+decision of no Shamir scheme. The four tokens go into
 `/root/opencash-tokens.env`, which `opencash-bao-tokens` on the app server
 reads from stdin (`deploy/hetzner/README.md`, step 10); then the file is
 shredded. The recovery key and the unseal key appear once, on the owner's
@@ -165,16 +167,19 @@ It prints no token and no key. Every run mails `ALERT_TO` through
 
 The app (`src/encryption.rs`) creates and rotates a vereniging's key, asks
 for a wrapped data key, unwraps it and rewraps it under the newest version.
-It cannot delete a key or set `deletion_allowed`. It also makes the
-`sign-in-lookup` key and its HMACs, the `signup-contacts` key that seals and
-opens the applicant's contact for the review (#1394), and the restore test's
+It reads a key's metadata, which holds the creation time of each version
+and never the key itself (OpenBao docs, Transit API, "Read key"), so the
+audit anchors run sees that a departed vereniging's key is gone. It cannot
+delete a key or set `deletion_allowed`. It also makes the
+`sign-in-lookup` key and its HMACs, the `signup-contacts` key that seals
+the applicant's contact for the review (#1394), and the restore test's
 canary document key with one data key, which it never unwraps again. Its token carries only this
 policy (`deploy/hetzner/openbao/root/etc/opencash/openbao/opencash-app.hcl`);
 the vereniging part reads:
 
 ```hcl
 path "transit/keys/vereniging-*" {
-  capabilities = ["update"]
+  capabilities = ["read", "update"]
   allowed_parameters = {
     "type" = ["aes256-gcm96"]
   }
@@ -212,9 +217,38 @@ What the drill showed about policies:
 - A `*` mid-path (`transit/keys/vereniging-*/*`) matches nothing.
 - `allowed_parameters` compares strings: `"bits" = [512]` refuses a JSON
   512, so `bits` is open, and `deletion_allowed` must be sent as `"true"`.
-- The token cannot read a key, encrypt, export, get a plaintext data key,
+- The token cannot encrypt, export, get a plaintext data key,
   touch a key outside `vereniging-`, or delete one (each a 403;
-  `encryption::only_the_deletion_token_deletes_a_key`).
+  `encryption::only_the_deletion_token_deletes_a_key`). Its read of a key
+  answers the type and the creation time of each version
+  (`encryption::the_app_token_tells_a_kept_key_from_a_deleted_one`).
+
+### The admin's token
+
+Every admin request sends its Transit calls with the token in
+`OPENBAO_ADMIN_TOKEN` (`encryption::as_admin`, set by the admin routes'
+middleware). Its policy `opencash-admin.hcl` opens the applicant's sealed
+contact for the review and renews itself, and nothing else:
+
+```hcl
+path "transit/decrypt/signup-contacts" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "ciphertext" = []
+  }
+}
+path "auth/token/renew-self" {
+  capabilities = ["update"]
+}
+```
+
+So a bug in an admin handler that reaches for a vereniging's key gets a
+403, which `opencash-bao-watch` mails as a refusal
+(`encryption::an_admin_request_reaches_no_key_of_a_vereniging`, #1435).
+The app's own token seals a contact but no longer opens one. A queued job
+keeps the app's token: the admin token holds for the request's own task
+only. Both tokens sit in `/etc/opencash/app.env`, so this bounds a defect
+in admin code, never root on the app server.
 
 ### The audit anchors
 
@@ -245,8 +279,15 @@ The run also fails while the engine or the policy is missing.
 The run also lists the chains at the top of the engine
 (`bao list audit-anchors`). A `vereniging-<id>` chain whose vereniging no
 longer exists fails the run unless the admin chain holds the `key_deleted`
-record of the exit or rejection deletion (`docs/ARCHITECTURE.md` 4.11), so the removal of a whole
-vereniging outside that flow shows (#1428). The log names the chain. Anchors
+record of the exit or rejection deletion (`docs/ARCHITECTURE.md` 4.11) and
+the vereniging's Transit key is gone from OpenBao, so the removal of a whole
+vereniging outside that flow shows (#1428, #1435). A `key_deleted` record
+that the owner of the tables appends does not pass while the key exists.
+Root on the app server can read the deletion token and delete the key too;
+that deletion lands in the audit log on the OpenBao server, where
+`opencash-bao-watch` mails it as `key deleted`. The run lists the
+verenigingen and reads the admin chain as the admin's database user, so no
+tenant request can call those functions. The log names the chain. Anchors
 of an earlier database stay, so rebuilding the database from scratch needs
 the owner to empty the engine first, as root:
 `bao secrets disable audit-anchors && bao secrets enable -path=audit-anchors -version=1 kv`.
@@ -284,12 +325,12 @@ that only the deletion token deletes
 
 ### Renewing the tokens
 
-The three tokens are periodic orphan tokens with a period of 768 hours. A
+The four tokens are periodic orphan tokens with a period of 768 hours. A
 renewal resets the TTL; a token not renewed within a period expires
 (OpenBao docs, "Tokens", "Periodic tokens"; `POST /auth/token/renew-self`).
 A refused renewal mails `ALERT_TO` through the failed unit:
 
-- the app's scheduler renews daily (`src/console/mod.rs`),
+- the app's scheduler renews its own and the admin's token daily (`src/console/mod.rs`),
   `opencash-schedule.service`;
 - `vereniging:delete-departed` renews at each run, `key-deletion.service`;
 - `opencash-backup` runs `bao token renew` nightly, `backup.service`.

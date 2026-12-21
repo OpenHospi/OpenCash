@@ -8,6 +8,7 @@ use laravel::time::SignedDuration;
 
 use crate::config::admin::AdminDashboard;
 use crate::config::database::ADMIN_CONNECTION;
+use crate::encryption;
 use crate::http::handlers::admin::sign_in;
 use crate::models::Admin;
 
@@ -70,10 +71,10 @@ pub async fn keep_admin_apart(request: Request, next: Next) -> laravel::Result<R
 }
 
 /// Runs an admin request on the admin user's own connection, which reads the metadata view and
-/// writes the admin audit log and nothing else.
+/// writes the admin audit log and nothing else, and with the admin's own OpenBao token.
 #[middleware]
 pub async fn on_admin_connection(request: Request, next: Next) -> laravel::Result<Response> {
-    Ok(db::using_connection(ADMIN_CONNECTION, next.run(request)).await)
+    Ok(db::using_connection(ADMIN_CONNECTION, encryption::as_admin(next.run(request))).await)
 }
 
 /// Lets only a signed-in admin through, and ends an admin session that sat idle too long or lasted

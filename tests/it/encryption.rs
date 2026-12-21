@@ -379,47 +379,105 @@ async fn only_the_deletion_token_deletes_a_key(_app: Application) -> laravel::Re
     Ok(())
 }
 
-// NOTE: #1394: under the server's policy the app's token makes the `signup-contacts` key twice
-// without harm, seals a contact and opens it; the deletion token opens nothing.
+// NOTE: #1394 and #1435: under the server's policies the app's token makes the `signup-contacts`
+// key twice without harm and seals a contact; only the admin's token opens it.
 #[laravel::test]
-async fn the_app_token_seals_a_signup_contact(_app: Application) -> laravel::Result<()> {
+async fn the_app_token_seals_a_signup_contact_and_the_admin_token_opens_it(_app: Application) -> laravel::Result<()> {
     server_policy("opencash-app").await?;
+    server_policy("opencash-admin").await?;
     server_policy("opencash-key-delete").await?;
     let app_token = periodic_token(&["opencash-app"]).await?;
+    let admin_token = periodic_token(&["opencash-admin"]).await?;
     let deletion_token = periodic_token(&["opencash-key-delete"]).await?;
-    let config = laravel::config();
-    let address = &config.section::<OpenBao>().address;
-    let post = async |token: &str, path: &str, body: Value| -> laravel::Result<(u16, Value)> {
-        let response = client::post(format!("{address}/v1/transit/{path}"))
-            .json(body)
-            .token(token)
-            .await?;
-        let status = response.status().as_u16();
-        Ok((status, response.json::<Value>().unwrap_or(Value::Null)))
-    };
     for _ in 0..2 {
-        let (made, _) = post(&app_token, "keys/signup-contacts", json!({ "type": "aes256-gcm96" })).await?;
+        let (made, _) = transit(&app_token, "keys/signup-contacts", json!({ "type": "aes256-gcm96" })).await?;
         assert!((200..300).contains(&made), "{made}");
     }
     let plaintext = BASE64_STANDARD.encode(b"{}");
-    let (sealed, reply) = post(&app_token, "encrypt/signup-contacts", json!({ "plaintext": plaintext })).await?;
+    let (sealed, reply) = transit(&app_token, "encrypt/signup-contacts", json!({ "plaintext": plaintext })).await?;
     assert_eq!(sealed, 200);
-    let ciphertext = reply["data"]["ciphertext"].as_str().expect("a ciphertext").to_owned();
-    let (opened, reply) = post(
-        &app_token,
-        "decrypt/signup-contacts",
-        json!({ "ciphertext": ciphertext }),
-    )
-    .await?;
+    let ciphertext = json!({ "ciphertext": reply["data"]["ciphertext"] });
+    let (opened, reply) = transit(&admin_token, "decrypt/signup-contacts", ciphertext.clone()).await?;
     assert_eq!(opened, 200);
     assert_eq!(reply["data"]["plaintext"], plaintext);
-    let (refused, _) = post(
-        &deletion_token,
-        "decrypt/signup-contacts",
-        json!({ "ciphertext": ciphertext }),
+    for token in [&app_token, &deletion_token] {
+        let (refused, _) = transit(token, "decrypt/signup-contacts", ciphertext.clone()).await?;
+        assert_eq!(refused, 403);
+    }
+
+    Ok(())
+}
+
+/// Posts to the Transit engine of the test server with `token`, and returns the status and the body.
+async fn transit(token: &str, path: &str, body: Value) -> laravel::Result<(u16, Value)> {
+    let address = laravel::config().section::<OpenBao>().address.clone();
+    let response = client::post(format!("{address}/v1/transit/{path}"))
+        .json(body)
+        .token(token)
+        .await?;
+    let status = response.status().as_u16();
+
+    Ok((status, response.json::<Value>().unwrap_or(Value::Null)))
+}
+
+// NOTE: OWASP ASVS 5.0 13.2.2 and #1435: the admin's token reaches no vereniging's key, and an
+// admin request sends every Transit call with it, so an admin handler unwraps no data key.
+#[laravel::test]
+async fn an_admin_request_reaches_no_key_of_a_vereniging(app: Application) -> laravel::Result<()> {
+    server_policy("opencash-admin").await?;
+    let admin_token = periodic_token(&["opencash-admin"]).await?;
+    let (a, _) = vereniging(&app, "A", "pen@example.test").await?;
+    let wrapped = a
+        .scope(async || db::query!("SELECT wrapped FROM data_keys").scalar::<String>().await)
+        .await?
+        .expect("A has a data key");
+    let (unwrapped, _) = transit(
+        &admin_token,
+        &format!("decrypt/vereniging-{a}"),
+        json!({ "ciphertext": wrapped }),
     )
     .await?;
-    assert_eq!(refused, 403);
+    assert_eq!(unwrapped, 403);
+    let (made, _) = transit(
+        &admin_token,
+        &format!("datakey/wrapped/vereniging-{a}"),
+        json!({ "bits": 512 }),
+    )
+    .await?;
+    assert_eq!(made, 403);
+    encryption::renew_token(&laravel::config().section::<OpenBao>().address, &admin_token).await?;
+
+    // Nothing in this test unwrapped A's data key yet, so sealing a value asks OpenBao for it.
+    let error = encryption::as_admin(a.scope(async || encryption::encrypt(a, "test", b"synthetic").await))
+        .await
+        .unwrap_err();
+    assert!(matches!(key_error(&error), Some(KeyError::Refused(403))), "{error:?}");
+
+    Ok(())
+}
+
+// NOTE: OpenBao 2.7 Transit API, "Read key": the app's token reads a key's metadata, never the key,
+// and a missing key answers 404, which the anchors run reads as gone (#1435).
+#[laravel::test]
+async fn the_app_token_tells_a_kept_key_from_a_deleted_one(app: Application) -> laravel::Result<()> {
+    server_policy("opencash-app").await?;
+    let app_token = periodic_token(&["opencash-app"]).await?;
+    let (a, _) = vereniging(&app, "A", "pen@example.test").await?;
+    let address = laravel::config().section::<OpenBao>().address.clone();
+    let read = client::get(format!("{address}/v1/transit/keys/vereniging-{a}"))
+        .token(&app_token)
+        .await?;
+    assert_eq!(read.status().as_u16(), 200);
+    let metadata: Value = read.json()?;
+    let keys = metadata["data"]["keys"].as_object().expect("the key versions");
+    assert!(
+        keys.values().all(Value::is_number),
+        "a version shows its creation time only"
+    );
+
+    assert!(encryption::key_exists(a).await?);
+    encryption::delete_key(a).await?;
+    assert!(!encryption::key_exists(a).await?);
 
     Ok(())
 }

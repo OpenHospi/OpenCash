@@ -22,12 +22,15 @@ use crate::models::{
     RecommandFetch, TakeoverRequest, decision, dormancy, notice, ponto_consent, restore_canary, retention,
 };
 
-// The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
-// days, and a refused one fails `schedule:run`, whose unit mails the team.
+// The app's and the admin's OpenBao tokens are periodic, 768 hours on the server: a daily renewal
+// survives 31 missed days, and a refused one fails `schedule:run`, whose unit mails the team.
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     schedule
-        .call(async |bao: Section<OpenBao>| renew_token(&bao.address, &bao.token).await)
+        .call(async |bao: Section<OpenBao>| {
+            renew_token(&bao.address, &bao.token).await?;
+            renew_token(&bao.address, &bao.admin_token).await
+        })
         .daily();
     schedule.call(PasskeyReset::expire_lapsed).hourly();
     // NOTE: owner decision of 2026-12-20: the restore test opens only this canary; a missing one is

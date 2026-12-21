@@ -9,7 +9,12 @@
 //! request returns every anchor of a chain. Anchors stay after a vereniging leaves: they hold a
 //! number and a hash of ids, and the token that may delete keys gets no right on them, so root on
 //! the app server cannot wipe them either. An anchored vereniging that no longer exists must have
-//! left through the exit or rejection deletion, whose record the admin chain keeps.
+//! left through the exit or rejection deletion: the admin chain keeps its record, and its Transit
+//! key is gone from OpenBao. Root on the app server holds the deletion token and can still delete
+//! a key, but that deletion stays in the audit log of the OpenBao server, out of its reach.
+//!
+//! The platform-wide checks run as the admin's database user, so no tenant request can list the
+//! verenigingen or read the admin chain.
 
 use std::fmt;
 use std::time::Duration;
@@ -21,7 +26,9 @@ use laravel::prelude::*;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::config::database::ADMIN_CONNECTION;
 use crate::config::services::OpenBao;
+use crate::encryption;
 use crate::models::VerenigingId;
 use crate::outbound::{self, Unanswered};
 
@@ -81,6 +88,14 @@ pub struct Check {
     pub broken: Option<i64>,
 }
 
+/// An anchored vereniging that no longer exists.
+#[derive(db::FromRow)]
+struct Departed {
+    id: VerenigingId,
+    /// Whether the admin chain records the deletion of its key.
+    key_deleted: bool,
+}
+
 #[derive(Deserialize)]
 struct Listed {
     data: Keys,
@@ -112,9 +127,12 @@ pub async fn check(chain: Chain) -> laravel::Result<Check> {
             .await?
         }
         Chain::Admin => {
-            db::query!("SELECT * FROM admin_audit_chain_check({anchors})")
-                .select_one_as::<Check>()
-                .await?
+            db::using_connection(ADMIN_CONNECTION, async {
+                db::query!("SELECT * FROM admin_audit_chain_check({anchors})")
+                    .select_one_as::<Check>()
+                    .await
+            })
+            .await?
         }
     };
 
@@ -160,9 +178,12 @@ pub async fn anchor(chain: Chain) -> laravel::Result<Check> {
 /// Returns the first error after the other chains ran: a broken or vanished chain, or an OpenBao
 /// that refuses or cannot be reached, fails the run, which mails the team.
 pub async fn anchor_all() -> laravel::Result<()> {
-    let verenigingen = db::query!("SELECT audited_verenigingen()")
-        .select_as::<VerenigingId>()
-        .await?;
+    let verenigingen = db::using_connection(ADMIN_CONNECTION, async {
+        db::query!("SELECT audited_verenigingen()")
+            .select_as::<VerenigingId>()
+            .await
+    })
+    .await?;
     let mut first = None;
     for chain in std::iter::once(Chain::Admin).chain(verenigingen.into_iter().map(Chain::Vereniging)) {
         if let Err(error) = anchor(chain).await {
@@ -186,12 +207,14 @@ pub async fn anchor_all() -> laravel::Result<()> {
     first.map_or(Ok(()), Err)
 }
 
-/// Returns every vereniging with anchors in OpenBao that no longer exists and has no record of its
-/// key's deletion in the admin chain: its rows went outside the exit and rejection flow.
+/// Returns every vereniging with anchors in OpenBao that no longer exists, and has no record of its
+/// key's deletion in the admin chain or still has its Transit key: its rows went outside the exit
+/// and rejection flow.
 ///
 /// # Errors
 ///
-/// Returns an [`AnchorError`] when OpenBao does not list the chains, and the database's error.
+/// Returns an [`AnchorError`] when OpenBao does not list the chains, a
+/// [`crate::encryption::KeyError`] when it does not answer for a key, and the database's error.
 pub async fn vanished() -> laravel::Result<Vec<VerenigingId>> {
     let anchored: Vec<i64> = list("")
         .await?
@@ -199,10 +222,20 @@ pub async fn vanished() -> laravel::Result<Vec<VerenigingId>> {
         .filter_map(|key| key.strip_prefix("vereniging-")?.strip_suffix('/')?.parse().ok())
         .collect();
     let anchored = json!(anchored);
+    let departed = db::using_connection(ADMIN_CONNECTION, async {
+        db::query!("SELECT * FROM departed_verenigingen({anchored})")
+            .select_as::<Departed>()
+            .await
+    })
+    .await?;
+    let mut vanished = Vec::new();
+    for gone in departed {
+        if !gone.key_deleted || encryption::key_exists(gone.id).await? {
+            vanished.push(gone.id);
+        }
+    }
 
-    db::query!("SELECT vanished_verenigingen({anchored})")
-        .select_as::<VerenigingId>()
-        .await
+    Ok(vanished)
 }
 
 /// Lists the anchors of a chain as seq and hash.

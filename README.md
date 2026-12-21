@@ -125,6 +125,8 @@ psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash_owner CREATEDB"  
 bao server -dev &            # in-memory OpenBao; put its address and root token in OPENBAO_ADDR and OPENBAO_TOKEN
 bao secrets enable transit   # with BAO_ADDR and BAO_TOKEN set to the same
 bao secrets enable -path=audit-anchors -version=1 kv   # where the audit chains are anchored
+bao policy write opencash-admin deploy/hetzner/openbao/root/etc/opencash/openbao/opencash-admin.hcl
+bao token create -policy=opencash-admin -no-default-policy -orphan -period=768h -field=token   # into OPENBAO_ADMIN_TOKEN
 cargo run -- migrate --database migrations   # as opencash_owner: the database DATABASE_URL names, and its tables
 npm run dev                  # the server, a queue worker and Vite together
 ```

@@ -13,7 +13,7 @@
 # new folder under <dir>. PostgreSQL takes TLS 1.3 only, with the certificate
 # of scripts/dev/postgres-tls.sh, and DATABASE_URL verifies it
 # (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR,
-# OPENBAO_TOKEN, OPENBAO_THROWAWAY_ADDR (cargo test refuses any other
+# OPENBAO_TOKEN, OPENBAO_ADMIN_TOKEN, OPENBAO_THROWAWAY_ADDR (cargo test refuses any other
 # OpenBao, src/testing.rs), SESSION_DRIVER, APP_ENV (local unless set), a free
 # E2E_PORT for the journeys' server, RUST_TEST_THREADS and a TMPDIR of its
 # own, runs the command, then stops both services by PID and
@@ -129,10 +129,13 @@ for attempt in 1 2 3 4 5; do
     exit 1
   }
 done
+# Admin requests use a token of the server's own admin policy, as on the server (opencash-bao-init).
+bao policy write opencash-admin "$root/deploy/hetzner/openbao/root/etc/opencash/openbao/opencash-admin.hcl" >/dev/null
+admin_token="$(bao token create -policy=opencash-admin -no-default-policy -orphan -period=768h -field=token)"
 unset BAO_ADDR BAO_TOKEN
 
 export DATABASE_URL="postgres://opencash@127.0.0.1:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
-export OPENBAO_ADDR="http://127.0.0.1:$bao_port" OPENBAO_TOKEN="$token"
+export OPENBAO_ADDR="http://127.0.0.1:$bao_port" OPENBAO_TOKEN="$token" OPENBAO_ADMIN_TOKEN="$admin_token"
 # The tests run only against an OpenBao named as thrown away after the run (src/testing.rs).
 export OPENBAO_THROWAWAY_ADDR="$OPENBAO_ADDR"
 # The app refuses to boot without a session driver, and outside APP_ENV=local or testing without

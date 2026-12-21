@@ -411,8 +411,9 @@ again after every change to Sentry's terms.
 
 10. Initialise OpenBao, in your own terminal:
     `ssh -t <the OpenBao server> sudo opencash-bao-init`. It enables
-    Transit, writes the policies `opencash-app`, `opencash-backup` and
-    `opencash-key-delete` from `/etc/openbao/policies/`, makes the three
+    Transit, writes the policies `opencash-app`, `opencash-admin`,
+    `opencash-backup` and `opencash-key-delete` from `/etc/openbao/policies/`,
+    makes the four
     periodic tokens into `/root/opencash-tokens.env` on the OpenBao server,
     revokes the root token, and shows the recovery key and the unseal key
     once. Keep both offline, each in your two places. A later root token
@@ -428,12 +429,13 @@ again after every change to Sentry's terms.
     ssh <the OpenBao server> sudo shred -u /root/opencash-tokens.env
     ```
 
-    `opencash-bao-tokens` puts the app's token in `OPENBAO_TOKEN` of
+    `opencash-bao-tokens` puts the app's token in `OPENBAO_TOKEN` and the
+    admin requests' token in `OPENBAO_ADMIN_TOKEN` of
     `/etc/opencash/app.env`, the backup's in `BAO_TOKEN` of
     `/etc/opencash/backup/backup.env` and the deletion's in
     `OPENBAO_DELETION_TOKEN` of `/etc/opencash/key-deletion.env`. A periodic
     token lives as long as it is renewed within its period: the app renews
-    its token every day from its scheduler, the key deletion and the backup
+    both its tokens every day from its scheduler, the key deletion and the backup
     at every run. A refused renewal fails `opencash-schedule`,
     `key-deletion` or `backup`, which mails `ALERT_TO`.
 
@@ -449,7 +451,7 @@ again after every change to Sentry's terms.
 
     | Variable | Value |
     |---|---|
-    | `OPENBAO_TOKEN` | already set by `opencash-bao-tokens` in step 10 |
+    | `OPENBAO_TOKEN`, `OPENBAO_ADMIN_TOKEN` | already set by `opencash-bao-tokens` in step 10 |
     | `ADMIN_GOOGLE_CLIENT_ID`, `ADMIN_GOOGLE_CLIENT_SECRET` | the OAuth client `OpenCash Admin (production)` of the Google Cloud project `opencash-admin`, with the redirect URI `https://admin.opencash.nl/auth/google/callback` (#418); empty, admin sign-in is off |
     | `SENTRY_DSN`, `OTEL_*` | Sentry project `opencash-server`, as `.env.example` describes |
 

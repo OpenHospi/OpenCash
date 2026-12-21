@@ -416,7 +416,16 @@ async fn the_admin_user_reaches_only_the_definer_triggers_of_its_decisions(_app:
     )
     .select_as::<String>()
     .await?;
-    assert!(executable.is_empty(), "{executable:?}");
+    // The hourly audit-anchors run lists the verenigingen and reads the admin chain as this user,
+    // so no tenant request can (#1435); each only reads.
+    assert_eq!(
+        executable,
+        [
+            "admin_audit_chain_check",
+            "audited_verenigingen",
+            "departed_verenigingen"
+        ]
+    );
 
     Ok(())
 }
