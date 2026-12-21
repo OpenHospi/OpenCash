@@ -135,7 +135,15 @@ pub async fn show(
         .get()
         .await?;
     let contact = match &vereniging.contact {
-        Some(sealed) => Some(SignupContact::open(vereniging.id, sealed).await?),
+        Some(sealed) => {
+            let SignupContact {
+                name,
+                email,
+                role_address,
+                ..
+            } = SignupContact::open(vereniging.id, sealed).await?;
+            Some(serde_json::json!({ "name": name, "email": email, "role_address": role_address }))
+        }
         None => None,
     };
 

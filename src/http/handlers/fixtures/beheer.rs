@@ -119,7 +119,7 @@ pub async fn show(Query(variant): Query<Variant>) -> Page {
                 questions => json!([
                     { "record_id": 7, "vereniging_id": 4, "created_at": "2026-12-16T10:05:00Z", "question": "Kunnen jullie een link sturen naar de statuten van het dispuut?", "answer": "De statuten staan op https://dispuut.example.org/statuten.", "answered_at": "2026-12-16T14:20:00Z" },
                 ]),
-                contact => json!({ "vereniging": 4, "name": "Sam Voorbeeld", "email": "voorzitter@example.org", "role_address": "bestuur@example.org" }),
+                contact => json!({ "name": "Sam Voorbeeld", "email": "voorzitter@example.org", "role_address": "bestuur@example.org" }),
             },
         );
     }
