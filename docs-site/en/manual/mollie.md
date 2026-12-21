@@ -7,7 +7,7 @@ When your association receives members' payments through Mollie, for membership 
 
 ## Connect
 
-1. Open **Settings**, **Integrations** and choose **Connect** at Mollie.
+1. Open **Settings**, **Integrations**, choose the Mollie card and choose **Connect**.
 2. Sign in at Mollie and give OpenCash every right it asks for.
 3. When your chart has more than one account for the Mollie balance, choose the **Mollie balance account** with **Choose account**: the account that tracks the money at Mollie.
 4. Check the day at **Read from**. OpenCash reads the Mollie balance from that day; it proposes the first day of the current financial year. **Change** changes it, until something from Mollie is booked. A later day asks for a reason, because payments before it then do not count.

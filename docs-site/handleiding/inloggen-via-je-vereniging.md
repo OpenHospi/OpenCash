@@ -40,7 +40,7 @@ Volgens de [kennisbank van Congressus](https://support.congressus.nl/nl/articles
 
 ### IBAN uit Congressus invullen
 
-Zet **IBAN uit Congressus invullen** aan om het IBAN en de naam van een lid al in het declaratieformulier te zetten. Zet daarvoor eerst in je Congressus-app de scope `bank` aan bij **Maximum access scope**.
+Zet onder **IBAN uit Congressus invullen** de schakelaar **IBAN invullen bij declaraties** aan om het IBAN en de naam van een lid al in het declaratieformulier te zetten. Zet daarvoor eerst in je Congressus-app de scope `bank` aan bij **Maximum access scope**.
 
 ## Met Microsoft 365, Google Workspace of een andere uitgever
 

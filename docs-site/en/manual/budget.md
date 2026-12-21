@@ -32,6 +32,11 @@ A budget never blocks: you can always book, over the budget too. The booking for
 
 ## Warnings and reserves
 
+Under **Warnings** the treasurer sets two limits and chooses **Save**:
+
 - **Warn from:** the share of the budgeted expenses above which a cost centre gets the sign **Nearly used**, 80% by default. Above 100% it is **Over budget**.
-- **Floor of the general reserve:** when the general reserve falls below it, the [Balance sheet](./reports.md) warns.
+- **Floor of the general reserve:** when the general reserve falls below it, the [Balance sheet](./reports.md) warns. Leave it empty for no floor.
+
+In the budget itself:
+
 - **Reserve movements:** in each version you plan an addition to or a withdrawal from each designated reserve. The general reserve takes what is left. The Cost centres report sets them beside what the appropriation of the result booked.

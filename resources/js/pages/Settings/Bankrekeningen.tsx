@@ -53,7 +53,17 @@ export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatse
     const sections = useVerenigingSections();
 
     return (
-        <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
+        <SettingsLayout
+            title={t.settings.vereniging.title}
+            sections={sections}
+            current={SETTINGS}
+            action={
+                canEdit &&
+                ledgerAccounts.length > 0 && (
+                    <Register ledgerAccounts={ledgerAccounts} kostenplaatsen={kostenplaatsen} />
+                )
+            }
+        >
             <PontoConsentBanner consent={pontoConsent} />
             {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{b.none}</p>
@@ -138,9 +148,6 @@ export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatse
                     </Table>
                 </div>
             )}
-            {canEdit && ledgerAccounts.length > 0 && (
-                <Register ledgerAccounts={ledgerAccounts} kostenplaatsen={kostenplaatsen} />
-            )}
         </SettingsLayout>
     );
 }
@@ -161,7 +168,7 @@ function Register({ ledgerAccounts, kostenplaatsen }: { ledgerAccounts: Numbered
                 if (!next) form.reset();
             }}
             trigger={
-                <Button variant="outline" className="self-start">
+                <Button>
                     <PlusIcon data-icon="inline-start" />
                     {b.add}
                 </Button>

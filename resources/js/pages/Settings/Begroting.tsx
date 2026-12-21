@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { router, usePage } from '@inertiajs/react';
-import { CalendarCheckIcon, InfoIcon, PlusIcon } from 'lucide-react';
+import { CalendarCheckIcon, PlusIcon } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
@@ -10,16 +10,17 @@ import { useBoekjaar } from '@/components/boekjaar-menu';
 import { VersionSelect } from '@/components/budget-report';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
-import { SettingsLayout } from '@/components/settings-layout';
+import { Hint } from '@/components/hint';
+import { SettingsLayout, SettingsSection } from '@/components/settings-layout';
+import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import { useVerenigingSections } from '@/lib/settings-sections';
 
@@ -126,146 +127,163 @@ export default function Begroting({
             wide
         >
             <div className="flex flex-col gap-6">
-                <div className="flex flex-wrap items-end gap-2">
-                    {version && (
-                        <VersionSelect
-                            versions={versions.map((item) => ({ ...item, key: String(item.id) }))}
-                            value={String(version.id)}
-                            onChange={(versie) => router.get(SETTINGS, { boekjaar: chosen.id, versie })}
-                        />
-                    )}
-                    {version?.adoptedOn && <Badge variant="secondary">{b.adoptedOn(date(version.adoptedOn))}</Badge>}
-                    {editable && version && <Adopt version={version.id} />}
-                </div>
-                {error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{validationMessage(t, error)}</AlertDescription>
-                    </Alert>
-                )}
-                {version ? (
-                    <form key={version.id} onSubmit={save} className="flex flex-col gap-6">
-                        <div className="overflow-x-auto rounded-lg border">
-                            <Table>
-                                <TableCaption className="sr-only">{b.form(chosen.label)}</TableCaption>
-                                <TableHeader className="bg-muted">
-                                    <TableRow>
-                                        <TableHead scope="col">{t.common.kostenplaats}</TableHead>
-                                        <TableHead scope="col" className="w-44 text-right">
-                                            {b.begroteBaten}
-                                        </TableHead>
-                                        <TableHead scope="col" className="w-44 text-right">
-                                            {b.begroteLasten}
-                                        </TableHead>
-                                        <TableHead scope="col" className="w-36 text-right">
-                                            {b.saldo}
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {kostenplaatsen.map((kostenplaats) => (
-                                        <TableRow key={kostenplaats.id}>
-                                            <TableHead scope="row" className="font-normal whitespace-normal">
-                                                <span className="text-muted-foreground tabular-nums">
-                                                    {kostenplaats.number}
-                                                </span>{' '}
-                                                {kostenplaats.name}
-                                                {!kostenplaats.active && (
-                                                    <Badge variant="outline" className="ml-2">
-                                                        {t.kostenplaatsen.inactive}
-                                                    </Badge>
-                                                )}
-                                            </TableHead>
-                                            <TableCell className="text-right tabular-nums">
-                                                {amount(
-                                                    `baten[${kostenplaats.id}]`,
-                                                    b.batenFor(kostenplaats.name),
-                                                    kostenplaats.baten,
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {amount(
-                                                    `lasten[${kostenplaats.id}]`,
-                                                    b.lastenFor(kostenplaats.name),
-                                                    kostenplaats.lasten,
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {money(kostenplaats.saldo)}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                    <TableRow>
-                                        <TableHead scope="row" className="font-normal">
-                                            {b.onvoorzien}
-                                        </TableHead>
-                                        <TableCell />
-                                        <TableCell className="text-right tabular-nums">
-                                            {amount('onvoorzien', b.lastenFor(b.onvoorzien), onvoorzien)}
-                                        </TableCell>
-                                        <TableCell />
-                                    </TableRow>
-                                </TableBody>
-                            </Table>
-                        </div>
-                        {reserves.length > 0 && (
-                            <div className="overflow-x-auto rounded-lg border">
-                                <Table>
-                                    <TableCaption className="sr-only">{b.reserveringen}</TableCaption>
-                                    <TableHeader className="bg-muted">
-                                        <TableRow>
-                                            <TableHead scope="col">{b.reserve}</TableHead>
-                                            <TableHead scope="col" className="w-44 min-w-36 text-right">
-                                                {b.toevoeging}
-                                            </TableHead>
-                                            <TableHead scope="col" className="w-44 min-w-36 text-right">
-                                                {b.onttrekking}
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {reserves.map((reserve) => (
-                                            <TableRow key={reserve.id}>
-                                                <TableHead scope="row" className="font-normal whitespace-normal">
-                                                    <span className="text-muted-foreground tabular-nums">
-                                                        {reserve.number}
-                                                    </span>{' '}
-                                                    {reserve.name}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>
+                            <h3>{b.form(chosen.label)}</h3>
+                        </CardTitle>
+                        {version && (
+                            <CardAction className="flex flex-wrap items-end justify-end gap-2">
+                                <VersionSelect
+                                    versions={versions.map((item) => ({ ...item, key: String(item.id) }))}
+                                    value={String(version.id)}
+                                    onChange={(versie) => router.get(SETTINGS, { boekjaar: chosen.id, versie })}
+                                />
+                                {version.adoptedOn && (
+                                    <Badge variant="secondary">{b.adoptedOn(date(version.adoptedOn))}</Badge>
+                                )}
+                                {editable && <Adopt version={version.id} />}
+                            </CardAction>
+                        )}
+                    </CardHeader>
+                    {version ? (
+                        <form key={version.id} onSubmit={save} className="contents">
+                            <CardContent className="flex flex-col gap-6">
+                                {error && (
+                                    <Alert variant="destructive">
+                                        <AlertDescription>{validationMessage(t, error)}</AlertDescription>
+                                    </Alert>
+                                )}
+                                <div className="overflow-x-auto rounded-lg border">
+                                    <Table>
+                                        <TableCaption className="sr-only">{b.form(chosen.label)}</TableCaption>
+                                        <TableHeader className="bg-muted">
+                                            <TableRow>
+                                                <TableHead scope="col">{t.common.kostenplaats}</TableHead>
+                                                <TableHead scope="col" className="w-44 text-right">
+                                                    {b.begroteBaten}
                                                 </TableHead>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {amount(
-                                                        `toevoegingen[${reserve.id}]`,
-                                                        b.toevoegingFor(reserve.name),
-                                                        reserve.toevoeging,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {amount(
-                                                        `onttrekkingen[${reserve.id}]`,
-                                                        b.onttrekkingFor(reserve.name),
-                                                        reserve.onttrekking,
-                                                    )}
-                                                </TableCell>
+                                                <TableHead scope="col" className="w-44 text-right">
+                                                    {b.begroteLasten}
+                                                </TableHead>
+                                                <TableHead scope="col" className="w-36 text-right">
+                                                    {b.saldo}
+                                                </TableHead>
                                             </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                        )}
-                        {editable && (
-                            <Button type="submit" className="self-start">
-                                {t.common.save}
-                            </Button>
-                        )}
-                    </form>
-                ) : (
-                    <Empty className="border border-dashed">
-                        <EmptyHeader>
-                            <EmptyTitle>{b.none}</EmptyTitle>
-                        </EmptyHeader>
-                    </Empty>
-                )}
-                <Threshold percent={warningPercent} canConfigure={canConfigure} />
-                <BufferFloor cents={bufferFloor} canConfigure={canConfigure} />
+                                        </TableHeader>
+                                        <TableBody>
+                                            {kostenplaatsen.map((kostenplaats) => (
+                                                <TableRow key={kostenplaats.id}>
+                                                    <TableHead scope="row" className="font-normal whitespace-normal">
+                                                        <span className="text-muted-foreground tabular-nums">
+                                                            {kostenplaats.number}
+                                                        </span>{' '}
+                                                        {kostenplaats.name}
+                                                        {!kostenplaats.active && (
+                                                            <Badge variant="outline" className="ml-2">
+                                                                {t.kostenplaatsen.inactive}
+                                                            </Badge>
+                                                        )}
+                                                    </TableHead>
+                                                    <TableCell className="text-right tabular-nums">
+                                                        {amount(
+                                                            `baten[${kostenplaats.id}]`,
+                                                            b.batenFor(kostenplaats.name),
+                                                            kostenplaats.baten,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="text-right tabular-nums">
+                                                        {amount(
+                                                            `lasten[${kostenplaats.id}]`,
+                                                            b.lastenFor(kostenplaats.name),
+                                                            kostenplaats.lasten,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="text-right tabular-nums">
+                                                        {money(kostenplaats.saldo)}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                            <TableRow>
+                                                <TableHead scope="row" className="font-normal">
+                                                    {b.onvoorzien}
+                                                </TableHead>
+                                                <TableCell />
+                                                <TableCell className="text-right tabular-nums">
+                                                    {amount('onvoorzien', b.lastenFor(b.onvoorzien), onvoorzien)}
+                                                </TableCell>
+                                                <TableCell />
+                                            </TableRow>
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                                {reserves.length > 0 && (
+                                    <div className="overflow-x-auto rounded-lg border">
+                                        <Table>
+                                            <TableCaption className="sr-only">{b.reserveringen}</TableCaption>
+                                            <TableHeader className="bg-muted">
+                                                <TableRow>
+                                                    <TableHead scope="col">{b.reserve}</TableHead>
+                                                    <TableHead scope="col" className="w-44 min-w-36 text-right">
+                                                        {b.toevoeging}
+                                                    </TableHead>
+                                                    <TableHead scope="col" className="w-44 min-w-36 text-right">
+                                                        {b.onttrekking}
+                                                    </TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {reserves.map((reserve) => (
+                                                    <TableRow key={reserve.id}>
+                                                        <TableHead
+                                                            scope="row"
+                                                            className="font-normal whitespace-normal"
+                                                        >
+                                                            <span className="text-muted-foreground tabular-nums">
+                                                                {reserve.number}
+                                                            </span>{' '}
+                                                            {reserve.name}
+                                                        </TableHead>
+                                                        <TableCell className="text-right tabular-nums">
+                                                            {amount(
+                                                                `toevoegingen[${reserve.id}]`,
+                                                                b.toevoegingFor(reserve.name),
+                                                                reserve.toevoeging,
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="text-right tabular-nums">
+                                                            {amount(
+                                                                `onttrekkingen[${reserve.id}]`,
+                                                                b.onttrekkingFor(reserve.name),
+                                                                reserve.onttrekking,
+                                                            )}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                )}
+                            </CardContent>
+                            {editable && (
+                                <CardFooter className="justify-end border-t">
+                                    <Button type="submit">{t.common.save}</Button>
+                                </CardFooter>
+                            )}
+                        </form>
+                    ) : (
+                        <CardContent>
+                            <Empty className="border border-dashed">
+                                <EmptyHeader>
+                                    <EmptyTitle>{b.none}</EmptyTitle>
+                                </EmptyHeader>
+                            </Empty>
+                        </CardContent>
+                    )}
+                </Card>
+                <SettingsSection id="waarschuwingen" title={b.warningSettings}>
+                    <Warnings percent={warningPercent} cents={bufferFloor} canConfigure={canConfigure} />
+                </SettingsSection>
             </div>
         </SettingsLayout>
     );
@@ -362,105 +380,89 @@ function Adopt({ version }: { version: number }) {
     );
 }
 
-/** The share of its begrote lasten at which a kostenplaats gets a warning; one for the whole vereniging. */
-function Threshold({ percent, canConfigure }: { percent: number; canConfigure: boolean }) {
-    const t = useMessages();
-    const b = t.begroting;
-    const { errors } = usePage().props;
-    const [value, setValue] = useState(String(percent));
-    const id = useId();
-    const hint = (
-        <Tooltip>
-            <TooltipTrigger
-                render={<Button type="button" variant="ghost" size="icon-sm" aria-label={b.warningPercentHint} />}
-            >
-                <InfoIcon />
-            </TooltipTrigger>
-            <TooltipContent>{b.warningPercentHint}</TooltipContent>
-        </Tooltip>
-    );
-
-    if (!canConfigure) {
-        return (
-            <p className="flex items-center gap-1 text-sm">
-                <span className="text-muted-foreground">{b.warningPercent}</span>
-                <span className="tabular-nums">{percent}%</span>
-                {hint}
-            </p>
-        );
-    }
-
-    return (
-        <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-                event.preventDefault();
-                router.put(`${SETTINGS}/drempel`, { percent: Number(value) }, { preserveScroll: true });
-            }}
-        >
-            <Field data-invalid={errors.percent ? true : undefined} className="w-auto">
-                <div className="flex items-center gap-1">
-                    <FieldLabel htmlFor={id}>{b.warningPercent}</FieldLabel>
-                    {hint}
-                </div>
-                <InputGroup className="max-w-28">
-                    <InputGroupInput
-                        id={id}
-                        inputMode="numeric"
-                        value={value}
-                        onChange={(event) => setValue(event.target.value)}
-                        required
-                        aria-invalid={errors.percent ? true : undefined}
-                        className="text-right tabular-nums"
-                    />
-                    <InputGroupAddon align="inline-end">%</InputGroupAddon>
-                </InputGroup>
-                <FieldError>{errors.percent && validationMessage(t, errors.percent)}</FieldError>
-            </Field>
-            <Button type="submit" variant="outline">
-                {t.common.save}
-            </Button>
-        </form>
-    );
-}
-
-/** The floor of the algemene reserve, below which the balans warns; empty clears it. */
-function BufferFloor({ cents, canConfigure }: { cents: number | null; canConfigure: boolean }) {
+/**
+ * The share of its begrote lasten at which a kostenplaats gets a warning, and the floor of the
+ * algemene reserve below which the balans warns; one form for the whole vereniging.
+ */
+function Warnings({ percent, cents, canConfigure }: { percent: number; cents: number | null; canConfigure: boolean }) {
     const t = useMessages();
     const b = t.begroting;
     const { money } = useFormat();
     const { errors } = usePage().props;
-    const [value, setValue] = useState<number | null>(cents);
+    const [value, setValue] = useState(String(percent));
+    const [floor, setFloor] = useState<number | null>(cents);
+    const id = useId();
+    const hint = <Hint text={b.warningPercentHint} />;
 
     if (!canConfigure) {
         return (
-            <p className="flex items-center gap-1 text-sm">
-                <span className="text-muted-foreground">{b.bufferFloor}</span>
-                <span className="tabular-nums">{cents === null ? b.noBufferFloor : money(cents)}</span>
-            </p>
+            <Card>
+                <CardContent>
+                    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]">
+                        <dt className="flex items-center gap-1 text-muted-foreground">
+                            {b.warningPercent}
+                            {hint}
+                        </dt>
+                        <dd className="tabular-nums">{percent}%</dd>
+                        <dt className="text-muted-foreground">{b.bufferFloor}</dt>
+                        <dd className="tabular-nums">{cents === null ? b.noBufferFloor : money(cents)}</dd>
+                    </dl>
+                </CardContent>
+            </Card>
         );
     }
 
     return (
-        <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-                event.preventDefault();
-                router.put(`${SETTINGS}/buffer`, { cents: value }, { preserveScroll: true });
-            }}
-        >
-            <div className="w-40">
-                <AmountInput
-                    label={b.bufferFloor}
-                    defaultCents={cents ?? undefined}
-                    onCents={setValue}
-                    required={false}
-                    error={errors.cents && validationMessage(t, errors.cents)}
-                />
-            </div>
-            <Button type="submit" variant="outline">
-                {t.common.save}
-            </Button>
-        </form>
+        <Card>
+            <form
+                className="contents"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    router.put(
+                        `${SETTINGS}/waarschuwingen`,
+                        { percent: Number(value), cents: floor },
+                        { preserveScroll: true },
+                    );
+                }}
+            >
+                <CardContent>
+                    <FieldGroup>
+                        <Field data-invalid={errors.percent ? true : undefined}>
+                            <div className="flex items-center gap-1">
+                                <FieldLabel htmlFor={id}>{b.warningPercent}</FieldLabel>
+                                {hint}
+                            </div>
+                            <InputGroup className="max-w-28">
+                                <InputGroupInput
+                                    id={id}
+                                    inputMode="numeric"
+                                    value={value}
+                                    onChange={(event) => setValue(event.target.value)}
+                                    required
+                                    aria-invalid={errors.percent ? true : undefined}
+                                    className="text-right tabular-nums"
+                                />
+                                <InputGroupAddon align="inline-end">%</InputGroupAddon>
+                            </InputGroup>
+                            <FieldError>{errors.percent && validationMessage(t, errors.percent)}</FieldError>
+                        </Field>
+                        <div className="max-w-56">
+                            <AmountInput
+                                label={b.bufferFloor}
+                                defaultCents={cents ?? undefined}
+                                onCents={setFloor}
+                                required={false}
+                                error={errors.cents && validationMessage(t, errors.cents)}
+                            />
+                        </div>
+                    </FieldGroup>
+                </CardContent>
+                <CardFooter className="justify-end border-t">
+                    <Button type="submit" disabled={value === String(percent) && floor === cents}>
+                        {t.common.save}
+                    </Button>
+                </CardFooter>
+            </form>
+        </Card>
     );
 }

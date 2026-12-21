@@ -7,9 +7,17 @@ import { useRef, useState } from 'react';
 
 import { useBoekjaar } from '@/components/boekjaar-menu';
 import { DatePicker } from '@/components/DatePicker';
-import { SettingsLayout } from '@/components/settings-layout';
+import { SettingsLayout, SettingsSection } from '@/components/settings-layout';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -42,29 +50,30 @@ export default function Export({ canExport, leaving, canLeave, errors }: Props) 
 
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={exportSection}>
-            <div className="grid gap-4">
+            <SettingsSection id="export" title={t.exportAndLeave.export} line={t.exportAndLeave.exportLine}>
                 <Card>
                     <CardHeader>
-                        <CardTitle>{t.exportAndLeave.export}</CardTitle>
-                        <CardDescription>{t.exportAndLeave.exportLine}</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <p>
+                        <CardTitle>
                             {t.common.boekjaar} {chosen.label}
-                        </p>
-                    </CardContent>
-                    {canExport && (
-                        <CardFooter>
-                            <a href={`/exports/${chosen.id}`} download className={buttonVariants()}>
-                                <DownloadIcon data-icon="inline-start" />
-                                {x.download}
-                            </a>
-                        </CardFooter>
-                    )}
+                        </CardTitle>
+                        {canExport && (
+                            <CardAction>
+                                <a
+                                    href={`/exports/${chosen.id}`}
+                                    download
+                                    className={buttonVariants({ variant: 'outline' })}
+                                >
+                                    <DownloadIcon data-icon="inline-start" />
+                                    {x.download}
+                                </a>
+                            </CardAction>
+                        )}
+                    </CardHeader>
                 </Card>
-                <Card>
+            </SettingsSection>
+            <SettingsSection id="opzeggen" title={t.exportAndLeave.leave}>
+                <Card className="ring-destructive/30">
                     <CardHeader>
-                        <CardTitle>{t.exportAndLeave.leave}</CardTitle>
                         <CardDescription>
                             {leaving.readOnlyUntil
                                 ? x.readOnlyUntil(date(leaving.readOnlyUntil))
@@ -75,6 +84,7 @@ export default function Export({ canExport, leaving, canLeave, errors }: Props) 
                     </CardHeader>
                     {open && (
                         <form
+                            className="contents"
                             ref={form}
                             onSubmit={(event) => {
                                 event.preventDefault();
@@ -114,7 +124,7 @@ export default function Export({ canExport, leaving, canLeave, errors }: Props) 
                                     </FieldError>
                                 </FieldGroup>
                             </CardContent>
-                            <CardFooter className="mt-6">
+                            <CardFooter className="justify-end border-t">
                                 <Button type="submit" variant="destructive">
                                     {leaving.leavesOn ? x.moveButton : t.exportAndLeave.leaveButton}
                                 </Button>
@@ -132,7 +142,7 @@ export default function Export({ canExport, leaving, canLeave, errors }: Props) 
                         </CardFooter>
                     )}
                 </Card>
-            </div>
+            </SettingsSection>
         </SettingsLayout>
     );
 }

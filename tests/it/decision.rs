@@ -79,7 +79,7 @@ async fn a_suspended_vereniging_reads_and_exports_and_changes_nothing(app: Appli
             assert!(refused.text().contains("suspended"), "{}", refused.text());
         }
         as_user(
-            app.put("/settings/users/hardware-key").json(json!({ "on": true })),
+            app.put("/settings/sign-in/hardware-key").json(json!({ "on": true })),
             a.id,
             &a.pen,
         )

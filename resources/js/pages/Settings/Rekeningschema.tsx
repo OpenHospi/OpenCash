@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router } from '@inertiajs/react';
-import { InfoIcon, PencilIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
+import { InfoIcon, PencilIcon, PlusIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { type AccountKind, KindBadge } from '@/components/account-link';
@@ -16,9 +16,11 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useMessages, validationMessage } from '@/lang';
@@ -64,24 +66,90 @@ interface Props {
 
 const SETTINGS = '/settings/rekeningschema';
 
+const SHOWS = ['alle', 'aan', 'uit'] as const;
+type Show = (typeof SHOWS)[number];
+
 // The settings section Rekeningschema: the accounts by rubriek on their RGS codes, which the
 // penningmeester adds, edits and switches on or off, and the move to a later RGS release from the
 // next boekjaar on (docs/ARCHITECTURE.md 4.8).
 export default function Rekeningschema({ accounts, numberLength, rgsCodes, rgsMove, canEdit }: Props) {
     const t = useMessages();
+    const r = t.rekeningschema;
     const sections = useVerenigingSections();
+    const [search, setSearch] = useState('');
+    const [show, setShow] = useState<Show>('alle');
+    const longer = [5, 6].filter((digits) => digits > numberLength);
+    const needle = search.trim().toLocaleLowerCase();
+    const shown = accounts.filter(
+        (account) =>
+            (show === 'alle' || account.enabled === (show === 'aan')) &&
+            (needle === '' ||
+                [account.number, account.name, account.rgs].some((text) => text.toLocaleLowerCase().includes(needle))),
+    );
 
     return (
         <SettingsLayout
             title={t.settings.vereniging.title}
             sections={sections}
             current={SETTINGS}
-            action={canEdit && <AddAccount numberLength={numberLength} rgsCodes={rgsCodes} />}
+            action={
+                canEdit && (
+                    <>
+                        <AddAccount numberLength={numberLength} rgsCodes={rgsCodes} />
+                        {longer.length > 0 && (
+                            <RowActions
+                                name={t.settings.vereniging.sections.rekeningschema}
+                                actions={[
+                                    {
+                                        label: r.lengthen,
+                                        dialog: (dialog) => (
+                                            <NumberLength {...dialog} length={numberLength} longer={longer} />
+                                        ),
+                                    },
+                                ]}
+                            />
+                        )}
+                    </>
+                )
+            }
             wide
         >
             {rgsMove && <RgsNotice move={rgsMove} canEdit={canEdit} />}
-            <NumberLength length={numberLength} canEdit={canEdit} />
-            <Chart accounts={accounts} numberLength={numberLength} rgsCodes={rgsCodes} canEdit={canEdit} />
+            <div role="search" className="flex flex-wrap items-center gap-2">
+                <InputGroup className="w-full sm:w-80">
+                    <InputGroupAddon>
+                        <SearchIcon />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                        type="search"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        aria-label={r.searchLabel}
+                        placeholder={r.search}
+                    />
+                </InputGroup>
+                <ToggleGroup
+                    variant="outline"
+                    spacing={0}
+                    aria-label={r.show}
+                    value={[show]}
+                    onValueChange={(value: string[]) => {
+                        const next = SHOWS.find((option) => option === value[0]);
+                        if (next) setShow(next);
+                    }}
+                >
+                    {SHOWS.map((option) => (
+                        <ToggleGroupItem key={option} value={option}>
+                            {r.shows[option]}
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
+            </div>
+            {shown.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{r.noneFound}</p>
+            ) : (
+                <Chart accounts={shown} numberLength={numberLength} rgsCodes={rgsCodes} canEdit={canEdit} />
+            )}
         </SettingsLayout>
     );
 }
@@ -137,57 +205,50 @@ function RgsNotice({ move, canEdit }: { move: RgsMove; canEdit: boolean }) {
     );
 }
 
-/** The number of digits of every account number, which the penningmeester can make longer. */
-function NumberLength({ length, canEdit }: { length: number; canEdit: boolean }) {
+/** Makes every account number longer; never shorter, as a shorter number could collide. */
+function NumberLength({
+    open,
+    onOpenChange,
+    finalFocus,
+    length,
+    longer,
+}: RowDialog & { length: number; longer: number[] }) {
     const t = useMessages();
     const r = t.rekeningschema;
-    const [open, setOpen] = useState(false);
-    const longer = [5, 6].filter((digits) => digits > length);
     const form = useForm({ length: longer[0] ?? length });
 
     return (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="text-sm">
-                {r.numberLength}: <span className="font-medium">{r.digits(length)}</span>
-            </span>
-            {canEdit && longer.length > 0 && (
-                <FormDialog
-                    open={open}
-                    onOpenChange={setOpen}
-                    trigger={
-                        <Button variant="outline" size="sm">
-                            {r.lengthen}
-                        </Button>
-                    }
-                    title={r.lengthenTitle}
-                    line={r.lengthenLine}
-                    submit={r.lengthen}
-                    disabled={form.processing}
-                    onSubmit={() =>
-                        form.put(`${SETTINGS}/nummerlengte`, {
-                            preserveScroll: true,
-                            onSuccess: () => setOpen(false),
-                        })
-                    }
+        <FormDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            finalFocus={finalFocus}
+            title={r.lengthenTitle}
+            line={`${r.numberLength}: ${r.digits(length)}. ${r.lengthenLine}`}
+            submit={r.lengthen}
+            disabled={form.processing}
+            onSubmit={() =>
+                form.put(`${SETTINGS}/nummerlengte`, {
+                    preserveScroll: true,
+                    onSuccess: () => onOpenChange(false),
+                })
+            }
+        >
+            <Field data-invalid={form.errors.length ? true : undefined}>
+                <FieldLabel htmlFor="number-length">{r.numberLength}</FieldLabel>
+                <NativeSelect
+                    id="number-length"
+                    value={String(form.data.length)}
+                    onChange={(event) => form.setData('length', Number(event.target.value))}
                 >
-                    <Field data-invalid={form.errors.length ? true : undefined}>
-                        <FieldLabel htmlFor="number-length">{r.numberLength}</FieldLabel>
-                        <NativeSelect
-                            id="number-length"
-                            value={String(form.data.length)}
-                            onChange={(event) => form.setData('length', Number(event.target.value))}
-                        >
-                            {longer.map((digits) => (
-                                <NativeSelectOption key={digits} value={digits}>
-                                    {r.digits(digits)}
-                                </NativeSelectOption>
-                            ))}
-                        </NativeSelect>
-                        <FieldError>{form.errors.length && validationMessage(t, form.errors.length)}</FieldError>
-                    </Field>
-                </FormDialog>
-            )}
-        </div>
+                    {longer.map((digits) => (
+                        <NativeSelectOption key={digits} value={digits}>
+                            {r.digits(digits)}
+                        </NativeSelectOption>
+                    ))}
+                </NativeSelect>
+                <FieldError>{form.errors.length && validationMessage(t, form.errors.length)}</FieldError>
+            </Field>
+        </FormDialog>
     );
 }
 

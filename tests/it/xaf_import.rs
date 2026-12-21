@@ -804,14 +804,10 @@ async fn each_tijdvak_before_the_switch_keeps_the_date_it_was_filed_elsewhere(ap
     assert!(refused.contains("btw_aangiften_aangegeven_on_check"), "{refused}");
 
     for (vereniging, user, on) in [(a, &pen, json!("2026-12-15")), (b, &pen_b, Value::Null)] {
-        let settings = get(&app, "/settings/btw", vereniging, user).await;
-        let tijdvakken = prop(&settings, "tijdvakken");
-        let first = tijdvakken
-            .as_array()
-            .and_then(|all| all.iter().find(|tijdvak| tijdvak["from"] == json!("2026-09-01")))
-            .expect("the tijdvak filed elsewhere");
-        assert_eq!(first["aangifte"]["on"], on);
-        assert_eq!(first["aangifte"]["elsewhere"], json!(true));
+        let report = get(&app, "/rapporten/btw?tijdvak=2026-09-01", vereniging, user).await;
+        let mark = prop(&report, "aangifte.mark");
+        assert_eq!(mark["on"], on);
+        assert_eq!(mark["elsewhere"], json!(true));
     }
 
     Ok(())

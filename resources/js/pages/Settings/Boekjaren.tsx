@@ -80,7 +80,12 @@ export default function Boekjaren({ boekjaren, next, rgs, canEdit, errors }: Pro
     const askReason = dialog?.kind === 'close' && errors.reason !== undefined;
 
     return (
-        <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
+        <SettingsLayout
+            title={t.settings.vereniging.title}
+            sections={sections}
+            current={SETTINGS}
+            action={canEdit && next && <OpenNext next={next} rgs={rgs} errors={errors} />}
+        >
             {errors.boekjaar && (
                 <p role="alert" className="text-sm text-destructive">
                     {error('boekjaar')}
@@ -183,7 +188,6 @@ export default function Boekjaren({ boekjaren, next, rgs, canEdit, errors }: Pro
                     </TableBody>
                 </Table>
             </div>
-            {canEdit && next && <OpenNext next={next} rgs={rgs} errors={errors} />}
             <AlertDialog open={dialog?.kind === 'close'} onOpenChange={close}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -273,7 +277,7 @@ function OpenNext({ next, rgs, errors }: { next: NonNullable<Props['next']>; rgs
                 if (!value) setTransition(false);
             }}
             trigger={
-                <Button variant="outline" className="self-start">
+                <Button>
                     <PlusIcon data-icon="inline-start" />
                     {b.openNext}
                 </Button>

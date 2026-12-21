@@ -304,8 +304,8 @@ test('the penningmeester requires a hardware security key for every role', async
     test.setTimeout(120_000);
     await signInAsPenningmeester(page, testInfo);
 
-    await page.goto('/settings/users');
-    const requirement = page.getByRole('switch', { name: 'Hardwaresleutel voor elke rol' });
+    await page.goto('/settings/sign-in');
+    const requirement = page.getByRole('switch', { name: 'Verplicht voor elke rol' });
     await expect(requirement).not.toBeChecked();
     await requirement.click();
     await expect(requirement).toBeChecked();

@@ -22,8 +22,8 @@ use serde_json::{Value, json};
 use crate::roles::{Cast, as_user};
 
 const BTW: &str = "/settings/btw";
-const BTW_ID: &str = "/settings/btw/btw-id";
-const NUMBER: &str = "/settings/btw/omzetbelastingnummer";
+/// One form holds both numbers; an empty field removes its number.
+const NUMBERS: &str = "/settings/btw/nummers";
 const VIES: &str = "ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number";
 
 /// Fakes VIES with `answer`; the key service runs for real.
@@ -53,7 +53,13 @@ pub(crate) fn known(valid: bool) -> Value {
 
 /// Saves `btw_id` as `user` and returns what the page then says of VIES.
 async fn save(app: &Application, a: VerenigingId, user: &User, btw_id: &str) -> Value {
-    let back = as_user(app.put(BTW_ID).form([("btw_id", btw_id)]), a, user).await;
+    let back = as_user(
+        app.put(NUMBERS)
+            .form([("btw_id", btw_id), ("omzetbelastingnummer", "")]),
+        a,
+        user,
+    )
+    .await;
     back.assert_redirect_to(BTW);
     let page = as_user(app.get(BTW).with_cookies_from(&back), a, user).await;
     page.assert_inertia().page().flash["vies"].clone()
@@ -130,9 +136,14 @@ async fn an_outage_says_vies_is_unreachable_and_keeps_the_btw_id(app: Applicatio
 
     // Removing the btw-id asks nothing.
     let http = vies(known(true));
-    let back = as_user(app.put(BTW_ID).form([("btw_id", "")]), a.id, &a.pen).await;
+    let back = as_user(
+        app.put(NUMBERS).form([("btw_id", ""), ("omzetbelastingnummer", "")]),
+        a.id,
+        &a.pen,
+    )
+    .await;
     back.assert_redirect_to(BTW);
-    http.assert_nothing_sent();
+    http.assert_not_sent(|request: &Request| request.url().contains(VIES));
 
     Ok(())
 }
@@ -194,7 +205,13 @@ fn the_omzetbelastingnummer_follows_the_rules_of_the_aangifte() {
 }
 
 async fn enter(app: &Application, a: VerenigingId, user: &User, number: &str) -> TestResponse {
-    as_user(app.put(NUMBER).form([("omzetbelastingnummer", number)]), a, user).await
+    as_user(
+        app.put(NUMBERS)
+            .form([("btw_id", ""), ("omzetbelastingnummer", number)]),
+        a,
+        user,
+    )
+    .await
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.7 (owner, 2026-12-15): the omzetbelastingnummer is optional and
@@ -251,12 +268,17 @@ async fn only_the_penningmeester_sets_the_numbers_of_their_own_vereniging(app: A
 
     for holder in [&a.bestuurslid, &a.kascommissie, &a.aspirant, &a.lid] {
         enter(&app, a.id, holder, "123456782B01").await.assert_forbidden();
-        as_user(app.put(BTW_ID).form([("btw_id", "NL123456789B01")]), a.id, holder)
-            .await
-            .assert_forbidden();
+        as_user(
+            app.put(NUMBERS)
+                .form([("btw_id", "NL123456789B01"), ("omzetbelastingnummer", "")]),
+            a.id,
+            holder,
+        )
+        .await
+        .assert_forbidden();
     }
-    app.put(NUMBER)
-        .form([("omzetbelastingnummer", "123456782B01")])
+    app.put(NUMBERS)
+        .form([("btw_id", ""), ("omzetbelastingnummer", "123456782B01")])
         .await
         .assert_redirect_to("/sign-in");
     http.assert_nothing_sent();
@@ -273,6 +295,42 @@ async fn only_the_penningmeester_sets_the_numbers_of_their_own_vereniging(app: A
         .await
         .assert_inertia()
         .equals("omzetbelastingnummer", json!(null));
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.7: the form saves both numbers at once; a number that did not
+// change leaves no audit record.
+#[laravel::test]
+async fn one_save_sets_both_numbers_and_an_unchanged_one_is_left_alone(app: Application) -> laravel::Result<()> {
+    let a = Cast::new(&app, "A").await?;
+    btw_plichtig(&a).await?;
+    let both = [("btw_id", "NL123456789B01"), ("omzetbelastingnummer", "123456782B01")];
+    let changes = |action: AuditAction| {
+        a.id.scope(async move || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(action))
+                .count()
+                .await
+        })
+    };
+
+    let _http = vies(known(true));
+    as_user(app.put(NUMBERS).form(both), a.id, &a.pen)
+        .await
+        .assert_redirect_to(BTW);
+    let vereniging = stored(a.id).await?;
+    assert_eq!(vereniging.decrypt_btw_id().await?.as_deref(), Some("NL123456789B01"));
+    assert_eq!(
+        vereniging.decrypt_omzetbelastingnummer().await?.as_deref(),
+        Some("123456782B01")
+    );
+
+    as_user(app.put(NUMBERS).form(both), a.id, &a.pen)
+        .await
+        .assert_redirect_to(BTW);
+    assert_eq!(changes(AuditAction::BtwIdChanged).await?, 1);
+    assert_eq!(changes(AuditAction::OmzetbelastingnummerChanged).await?, 1);
 
     Ok(())
 }

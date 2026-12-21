@@ -13,7 +13,7 @@ Beide stelt de penningmeester in, nadat het OpenCash-team de vereniging heeft go
 ## De API-sleutel opslaan
 
 1. Maak in Congressus Manager een eigen gebruiker voor OpenCash, in een eigen gebruikersgroep. Geef die groep onder **Instellingen** > **Gebruikersgroepen**, tabblad **Rechten**, **Alleen bekijken** voor Leden en de verkoopfacturen, en **Volledige toegang** voor Webhooks. Maak daarvoor een API-sleutel aan (zie [Toegang tot de Congressus API](https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api)).
-2. Open in OpenCash **Instellingen**, **Koppelingen**, kies bij Congressus **Koppelen** en plak de **API-sleutel**.
+2. Open in OpenCash **Instellingen**, **Koppelingen**, kies de kaart van Congressus, kies **Koppelen** en plak de **API-sleutel**.
 
 ![Congressus onder Koppelingen](/screenshots/nl/congressus.webp)
 

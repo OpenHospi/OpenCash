@@ -661,7 +661,7 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/relaties/{relatie}",
         "/sessions",
         "/sessions/others",
-        "/settings/btw/aangiften/{aangifte}",
+        "/rapporten/btw/aangiften/{aangifte}",
         "/settings/sign-in/domains/{domain}",
         "/settings/sign-in/issuer",
         // Drops a looked-up KvK number from the session; no row goes.
