@@ -107,16 +107,10 @@ test('the menu marks the current page and the footer names the stichting', async
     await expect(page.locator('main form')).toHaveCount(0);
 });
 
-test('planned work is marked as coming, never as built', async ({ page }, testInfo) => {
+test('the features page shows only what is built', async ({ page }, testInfo) => {
     await page.goto('/functies');
-    for (const name of ['Bank', 'Declaraties', 'Koppelingen']) {
-        await expect(page.getByRole('heading', { level: 2, name })).not.toContainText('Binnenkort');
-    }
-    const planned = page.getByRole('region', { name: 'Wat er nog komt' }).getByRole('listitem');
-    await expect(planned).toHaveCount(2);
-    for (const item of await planned.all()) {
-        await expect(item).toContainText('Binnenkort');
-    }
+    await expect(page.getByRole('main').getByText('Binnenkort', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('main')).toContainText('Een e-factuur (UBL) wordt ingelezen als inkoopfactuur');
     for (const name of [
         'Een nieuwe boeking Geld uit met de bon ernaast',
         'De pagina Documenten',
