@@ -146,6 +146,7 @@ mod vereniging_details;
 mod vereniging_switches;
 mod verenigingen;
 mod vrijwilligersregeling;
+mod xaf_eboekhouden;
 mod xaf_import;
 mod xaf_relaties;
 mod xaf_retention;
