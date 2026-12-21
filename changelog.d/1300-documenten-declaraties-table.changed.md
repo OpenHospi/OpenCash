@@ -1,0 +1,1 @@
+- The Documenten archive and Alle declaraties work like Boekingen: search, filters with a count per value, sortable columns and pages of 25, 50 or 100. The archive filters on status and kostenplaats and sets a period and an amount in their own controls; Alle declaraties filters on status and on who submitted.

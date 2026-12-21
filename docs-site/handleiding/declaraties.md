@@ -44,7 +44,7 @@ OpenCash waarschuwt als de kostenplaats met deze boeking over haar budget gaat; 
 
 Je eigen declaratie keur je niet zelf goed; dat doet een tweede persoon. Op een telefoon open je een declaratie door erop te tikken. Achter het info-icoon staan de sneltoetsen.
 
-Onder **Alle declaraties** zien de penningmeester, de aspirant-penningmeester en de kascommissie alle declaraties van het boekjaar, te filteren op status.
+Onder **Alle declaraties** zien de penningmeester, de aspirant-penningmeester en de kascommissie alle declaraties van het boekjaar. Zoek op omschrijving of persoon, filter op **Status** en **Ingediend door**, en klik op een kolomkop om te sorteren.
 
 ## Uitbetalen
 

@@ -44,7 +44,7 @@ OpenCash warns when the cost centre goes over its budget with this booking; you 
 
 You do not approve your own claim; a second person does. On a phone you open a claim by tapping it. The keyboard shortcuts are behind the info icon.
 
-Under **All expense claims**, the treasurer, the treasurer-elect and the kascommissie see every claim of the year, filtered by status.
+Under **All expense claims**, the treasurer, the treasurer-elect and the kascommissie see every claim of the year. Search by description or person, filter on **Status** and **Submitted by**, and click a column header to sort.
 
 ## Pay out
 

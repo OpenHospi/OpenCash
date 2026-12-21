@@ -8,7 +8,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use crate::http::handlers::documents::{ArchiveQuery, Sort, Status};
 use crate::http::handlers::reports::export::Table;
+use crate::http::table::{self, Dir, Facet, TableQuery};
+use crate::models::KostenplaatsId;
 use crate::models::Locale;
 
 use super::{
@@ -17,8 +20,13 @@ use super::{
 };
 
 /// Shows the inbox of documents without an entry, one with a proposed bank line, and the archive
-/// of the boekjaar (docs/ARCHITECTURE.md 4.10).
-pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+/// of the boekjaar: 70 documents searched, filtered, counted, sorted and paged as the real archive
+/// does (docs/ARCHITECTURE.md 4.10).
+pub async fn documenten(
+    Query(variant): Query<Variant>,
+    Query(table): Query<TableQuery>,
+    Query(query): Query<ArchiveQuery>,
+) -> laravel::Result<Page> {
     let receipt = |name: &str| format!("/_fixtures/bon/{name}");
     let archived = |id: u32,
                     name: &str,
@@ -61,23 +69,134 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
     } else {
         Value::Null
     };
+    let mut all = vec![
+        archived(
+            70,
+            "factuur-2026-118.pdf",
+            "drukkerij",
+            "2026-10-03",
+            Some(25400),
+            "Drukkerij Voorbeeld",
+            Some("Almanakcommissie"),
+            "2026-0119",
+        ),
+        archived(
+            69,
+            "bon-busreis-gent.pdf",
+            "papierhandel",
+            "2026-09-28",
+            Some(145000),
+            "Touringcar Voorbeeld",
+            Some("Reiscommissie"),
+            "2026-0114",
+        ),
+    ];
+    const MADE: [(&str, &str, Option<&str>); 6] = [
+        ("bon-supermarkt", "Supermarkt Fictief", Some("Borrel")),
+        ("factuur-brouwerij", "Brouwerij Voorbeeld", Some("Bar")),
+        ("bankafschrift", "Bank Voorbeeld", None),
+        ("factuur-zaalhuur", "Zaalverhuur Voorbeeld", Some("Huisvesting")),
+        ("bon-lunch", "Lunchroom Fictief", Some("Bestuur")),
+        ("factuur-drukwerk", "Drukkerij Voorbeeld", Some("Algemeen")),
+    ];
+    for n in (1..=68_u32).rev() {
+        let (name, counterparty, place) = MADE[usize::try_from(n)? % MADE.len()];
+        let days = (n - 1) * 3;
+        let date = format!("2026-{:02}-{:02}", 1 + days / 28, 1 + days % 28);
+        let entry = format!("2026-{:04}", n + 40);
+        let cents = i64::from(n) * 1_250 + 495;
+        // Every seventh document waits for an entry still.
+        all.push(if n % 7 == 0 {
+            json!({
+                "id": n, "name": format!("{name}-{n}.pdf"), "file": receipt("supermarkt"), "date": date,
+                "cents": null, "counterparty": counterparty, "kostenplaats": null, "entry": null, "kept": null,
+                "current": { "until": null, "open": false },
+            })
+        } else {
+            archived(
+                n,
+                &format!("{name}-{n}.pdf"),
+                "supermarkt",
+                &date,
+                Some(cents),
+                counterparty,
+                place,
+                &entry,
+            )
+        });
+    }
+    let wanted = table.search().map(str::to_lowercase);
+    let mut options: Vec<KostenplaatsId> = KOSTENPLAATSEN
+        .iter()
+        .filter_map(|row| row.0.parse::<i64>().ok())
+        .map(KostenplaatsId::from)
+        .collect();
+    options.push(KostenplaatsId::from(0));
+    let mut kostenplaats = Facet::new(query.kostenplaats, options);
+    let mut status = Facet::of(query.status);
+    let mut archive = Vec::new();
+    for row in all {
+        let text = |key: &str| row[key].as_str().unwrap_or_default().to_lowercase();
+        let date = text("date");
+        if query.van.is_some_and(|van| date < van.to_string())
+            || query.tot.is_some_and(|tot| date > tot.to_string())
+            || query.bedrag.is_some_and(|cents| row["cents"].as_i64() != Some(cents))
+            || wanted
+                .as_deref()
+                .is_some_and(|wanted| !text("name").contains(wanted) && !text("counterparty").contains(wanted))
+        {
+            continue;
+        }
+        let state = [if row["entry"].is_null() {
+            Status::Los
+        } else {
+            Status::Gekoppeld
+        }];
+        let number = row["kostenplaats"]
+            .as_str()
+            .and_then(|label| label.split(' ').next())
+            .and_then(|number| number.parse::<i64>().ok())
+            .unwrap_or(0);
+        let places = [KostenplaatsId::from(number)];
+        let keeps = [status.keeps(&state), kostenplaats.keeps(&places)];
+        if table::others(&keeps, 0) {
+            status.count(&state);
+        }
+        if table::others(&keeps, 1) {
+            kostenplaats.count(&places);
+        }
+        if keeps.iter().all(|keeps| *keeps) {
+            archive.push(row);
+        }
+    }
+    let sorted = table.sorted(query.sort, Dir::Desc);
+    let text = |row: &Value, key: &str| row[key].as_str().unwrap_or_default().to_lowercase();
+    match sorted.column {
+        Sort::Datum => sorted.sort_by(&mut archive, |row| text(row, "date")),
+        Sort::Naam => sorted.sort_by(&mut archive, |row| text(row, "name")),
+        Sort::Kostenplaats => sorted.sort_by(&mut archive, |row| row["kostenplaats"].as_str().map(str::to_owned)),
+        Sort::Bedrag => sorted.sort_by(&mut archive, |row| row["cents"].as_i64()),
+    }
+    let facets = serde_json::Map::from_iter([
+        ("status".to_owned(), status.json()),
+        ("kostenplaats".to_owned(), kostenplaats.json()),
+    ]);
+    let (archive, state) = table.page(archive, &sorted, facets)?;
     Ok(inertia::render(
         "Documenten/Index",
         props! {
             shell => shell(&variant),
             "canBook" => penningmeester,
             kostenplaatsen => KOSTENPLAATSEN.map(|(number, name)| json!({ "value": number, "label": format!("{number} {name}") })),
-            filters => json!({ "status": null, "kostenplaats": null, "van": null, "tot": null, "bedrag": null, "zoek": null, "tegenpartij": null }),
             inbox => json!([
                 { "id": 4, "name": "bon-supermarkt.jpg", "date": "2026-10-04", "pages": [receipt("supermarkt")], "file": receipt("supermarkt"),
                   "cents": 3495, "datedOn": "2026-10-04", "counterparty": "Supermarkt Fictief", "proposal": if penningmeester { json!(8) } else { Value::Null } },
                 { "id": 5, "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "pages": [receipt("zaalverhuur")], "file": receipt("zaalverhuur"),
                   "cents": 60000, "datedOn": null, "counterparty": "Zaalverhuur Voorbeeld", "proposal": null },
             ]),
-            archive => json!([
-                archived(1, "factuur-2026-118.pdf", "drukkerij", "2026-10-03", Some(25400), "Drukkerij Voorbeeld", Some("Almanakcommissie"), "2026-0025"),
-                archived(3, "bon-busreis-gent.pdf", "papierhandel", "2026-09-28", Some(145000), "Touringcar Voorbeeld", Some("Reiscommissie"), "2026-0020"),
-            ]),
+            archive,
+            table => state,
+            range => json!({ "van": query.van, "tot": query.tot, "bedrag": query.bedrag }),
             bank,
         },
     ))

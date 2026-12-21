@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { type InertiaFormProps, Link } from '@inertiajs/react';
+import { type InertiaFormProps, Link, router } from '@inertiajs/react';
 import {
     FileCodeIcon,
     FileIcon,
@@ -10,7 +10,6 @@ import {
     LinkIcon,
     NotebookPenIcon,
     PencilIcon,
-    SearchIcon,
     UploadIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -19,6 +18,10 @@ import { AmountInput } from '@/components/AmountInput';
 import { type BankChoices, type BankLine, BankLineDialog, useBankLineLabel } from '@/components/bank-line-dialog';
 import { FormDialog } from '@/components/form-dialog';
 import { useBoekjaar } from '@/components/boekjaar-menu';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { DataTablePopoverFilter } from '@/components/data-table/popover-filter';
+import { type FacetFilter, type TableState, tableHref } from '@/components/data-table/state';
 import { DocumentPreview } from '@/components/document-preview';
 import { Page } from '@/components/page';
 import { RowActions, type RowDialog } from '@/components/row-actions';
@@ -28,14 +31,11 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormat, useMessages, validationMessage } from '@/lang';
-import { Form, useForm } from '@/lib/form';
+import { useForm } from '@/lib/form';
 
 /** A document without an entry. */
 interface Unlinked {
@@ -74,44 +74,40 @@ interface Archived {
     current: { until: string | null; open: boolean };
 }
 
-interface Filters {
-    status: 'gekoppeld' | 'los' | null;
-    kostenplaats: number | null;
+/** The archive's own filters beside the facets: a date range and the amount of the entry. */
+interface Range {
     van: string | null;
     tot: string | null;
+    /** In cents. */
     bedrag: number | null;
-    zoek: string | null;
-    tegenpartij: string | null;
 }
 
 interface Props {
     canBook: boolean;
     kostenplaatsen: { value: string; label: string }[];
-    filters: Filters;
+    range: Range;
     inbox: Unlinked[];
     archive: Archived[];
+    table: TableState;
     /** The waiting bank lines and what they book against, for the penningmeester only. */
     bank: (BankChoices & { lines: BankLine[] }) | null;
 }
 
 const DOCUMENTEN = '/documenten';
-const ALL = 'alle';
+const SORT = { sort: 'datum', dir: 'desc' } as const;
 
 /** The documents still to link and the archive of every document (docs/ARCHITECTURE.md 4.10). */
-export default function Index({ canBook, kostenplaatsen, filters, inbox, archive, bank }: Props) {
+export default function Index({ canBook, kostenplaatsen, range, inbox, archive, table, bank }: Props) {
     const t = useMessages();
     const d = t.documenten;
     const { date, money } = useFormat();
     const label = useBankLineLabel();
     const proposed = (document: Unlinked) => bank?.lines.find((line) => line.id === document.proposal);
-    const filtered = Object.values(filters).some((value) => value !== null);
-    const boekjaar = useBoekjaar().id;
-    const statuses = [
-        { value: ALL, label: d.all },
-        { value: 'gekoppeld', label: d.linked },
-        { value: 'los', label: d.unlinked },
-    ];
-    const places = [{ value: ALL, label: d.all }, ...kostenplaatsen];
+    const filtered =
+        Object.values(range).some((value) => value !== null) ||
+        table.query.zoek !== null ||
+        Object.values(table.facets).some((facet) => facet.picked.length > 0) ||
+        table.page.current > 1;
 
     return (
         <Page title={t.navigation.documenten} action={canBook && <Upload />}>
@@ -226,159 +222,188 @@ export default function Index({ canBook, kostenplaatsen, filters, inbox, archive
                         </ItemGroup>
                     )}
                 </TabsContent>
-                <TabsContent value="archive" className="flex flex-col gap-4 pt-2">
-                    <Form
-                        action={DOCUMENTEN}
-                        method="get"
-                        role="search"
-                        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-                        transform={(data) =>
-                            Object.fromEntries(
-                                Object.entries(data).filter(([, value]) => value !== '' && value !== ALL),
-                            )
-                        }
-                    >
-                        <input type="hidden" name="boekjaar" value={boekjaar} />
-                        <Field>
-                            <FieldLabel htmlFor="status">{d.status}</FieldLabel>
-                            <Select name="status" items={statuses} defaultValue={filters.status ?? ALL}>
-                                <SelectTrigger id="status">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {statuses.map((item) => (
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="kostenplaats">{t.common.kostenplaats}</FieldLabel>
-                            <Select
-                                name="kostenplaats"
-                                items={places}
-                                defaultValue={filters.kostenplaats === null ? ALL : String(filters.kostenplaats)}
-                            >
-                                <SelectTrigger id="kostenplaats">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {places.map((item) => (
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </Field>
-                        <AmountInput name="bedrag" label={d.amount} defaultCents={filters.bedrag ?? undefined} />
-                        <Field>
-                            <FieldLabel htmlFor="van">{d.from}</FieldLabel>
-                            <Input id="van" name="van" type="date" defaultValue={filters.van ?? ''} />
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="tot">{d.to}</FieldLabel>
-                            <Input id="tot" name="tot" type="date" defaultValue={filters.tot ?? ''} />
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="tegenpartij">{d.counterparty}</FieldLabel>
-                            <Input id="tegenpartij" name="tegenpartij" defaultValue={filters.tegenpartij ?? ''} />
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="zoek">{t.common.search}</FieldLabel>
-                            <InputGroup>
-                                <InputGroupAddon>
-                                    <SearchIcon />
-                                </InputGroupAddon>
-                                <InputGroupInput
-                                    id="zoek"
-                                    type="search"
-                                    name="zoek"
-                                    defaultValue={filters.zoek ?? ''}
-                                />
-                            </InputGroup>
-                        </Field>
-                        <Button type="submit" variant="outline" className="self-end">
-                            {d.filter}
-                        </Button>
-                    </Form>
-                    {archive.length === 0 ? (
-                        <p className="text-muted-foreground">{d.archiveEmpty}</p>
-                    ) : (
-                        <div className="overflow-x-auto rounded-lg border">
-                            <Table>
-                                <TableCaption className="sr-only">{d.caption}</TableCaption>
-                                <TableHeader className="bg-muted">
-                                    <TableRow>
-                                        <TableHead scope="col">{d.name}</TableHead>
-                                        <TableHead scope="col">{t.common.date}</TableHead>
-                                        <TableHead scope="col" className="hidden lg:table-cell">
-                                            {t.common.kostenplaats}
-                                        </TableHead>
-                                        <TableHead scope="col" className="text-right">
-                                            {t.common.amount}
-                                        </TableHead>
-                                        <TableHead scope="col">{d.linked}</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {archive.map((document) => (
-                                        <TableRow key={document.id}>
-                                            <TableCell className="max-w-48 truncate">
-                                                <a href={document.file} className="underline-offset-4 hover:underline">
-                                                    {document.name}
-                                                </a>
-                                                {document.counterparty && (
-                                                    <div className="truncate text-muted-foreground">
-                                                        {document.counterparty}
-                                                    </div>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="tabular-nums">
-                                                {date(document.date)}
-                                                {document.kept && (
-                                                    <div className="text-xs text-muted-foreground">
-                                                        {document.kept.until === null
-                                                            ? d.keptRunning[document.kept.by]
-                                                            : d.keptUntil(
-                                                                  date(document.kept.until),
-                                                                  d.keptBy[document.kept.by],
-                                                              )}
-                                                    </div>
-                                                )}
-                                                {canBook && <CurrentDialog document={document} />}
-                                            </TableCell>
-                                            <TableCell className="hidden lg:table-cell">
-                                                {document.kostenplaats ?? ''}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {document.cents === null ? '' : money(document.cents)}
-                                            </TableCell>
-                                            <TableCell>
-                                                {document.entry?.id === null ? (
-                                                    <span className="tabular-nums">{document.entry.number}</span>
-                                                ) : document.entry ? (
-                                                    <Link
-                                                        href={`/boekingen/${document.entry.id}`}
-                                                        className="underline-offset-4 tabular-nums hover:underline"
-                                                    >
-                                                        {document.entry.number}
-                                                    </Link>
-                                                ) : (
-                                                    <span className="text-muted-foreground">{d.unlinked}</span>
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    )}
+                <TabsContent value="archive" className="pt-2">
+                    <Archive
+                        canBook={canBook}
+                        kostenplaatsen={kostenplaatsen}
+                        rows={archive}
+                        table={table}
+                        range={range}
+                    />
                 </TabsContent>
             </Tabs>
         </Page>
+    );
+}
+
+/** The archive of every document of the boekjaar as a data table (#1300). */
+function Archive({
+    canBook,
+    kostenplaatsen,
+    rows,
+    table,
+    range,
+}: {
+    canBook: boolean;
+    kostenplaatsen: { value: string; label: string }[];
+    rows: Archived[];
+    table: TableState;
+    range: Range;
+}) {
+    const t = useMessages();
+    const d = t.documenten;
+    const { date, money } = useFormat();
+    const boekjaar = useBoekjaar().id;
+    const [van, setVan] = useState(range.van ?? '');
+    const [tot, setTot] = useState(range.tot ?? '');
+    const [bedrag, setBedrag] = useState<number | null>(range.bedrag);
+    const filters: FacetFilter[] = [
+        {
+            name: 'status',
+            title: d.status,
+            options: [
+                { value: 'gekoppeld', label: d.linked },
+                { value: 'los', label: d.unlinked },
+            ],
+        },
+        {
+            name: 'kostenplaats',
+            title: t.common.kostenplaats,
+            // The server's value for a document without a kostenplaats is 0.
+            options: [...kostenplaatsen, { value: '0', label: t.boekingen.withoutKostenplaats }],
+        },
+    ];
+    const at = (next: Range) => {
+        const params = new URLSearchParams({ boekjaar: String(boekjaar) });
+        if (next.van) params.set('van', next.van);
+        if (next.tot) params.set('tot', next.tot);
+        if (next.bedrag !== null) params.set('bedrag', String(next.bedrag));
+        return `${DOCUMENTEN}?${params}`;
+    };
+    const go = (next: Range) =>
+        router.get(tableHref(at(next), table, filters, SORT, {}), {}, { preserveScroll: true, replace: true });
+    const dates =
+        range.van || range.tot
+            ? [range.van && date(range.van), range.tot && date(range.tot)].map((day) => day || '…').join(' – ')
+            : null;
+    const columns: DataTableColumn<Archived>[] = [
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={d.name} />,
+            cell: ({ row }) => (
+                <div className="max-w-36 truncate sm:max-w-56">
+                    <a href={row.original.file} className="underline-offset-4 hover:underline">
+                        {row.original.name}
+                    </a>
+                    {row.original.counterparty && (
+                        <div className="truncate text-muted-foreground">{row.original.counterparty}</div>
+                    )}
+                    {row.original.entry && (
+                        <div className="text-muted-foreground tabular-nums sm:hidden">{row.original.entry.number}</div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            id: 'datum',
+            accessorKey: 'date',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
+            cell: ({ row }) => {
+                const document = row.original;
+                return (
+                    <>
+                        <div className="whitespace-nowrap">{date(document.date)}</div>
+                        {document.kept && (
+                            <div className="hidden text-xs text-muted-foreground sm:block">
+                                {document.kept.until === null
+                                    ? d.keptRunning[document.kept.by]
+                                    : d.keptUntil(date(document.kept.until), d.keptBy[document.kept.by])}
+                            </div>
+                        )}
+                        {canBook && <CurrentDialog document={document} />}
+                    </>
+                );
+            },
+            meta: { className: 'tabular-nums' },
+        },
+        {
+            id: 'kostenplaats',
+            accessorKey: 'kostenplaats',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.kostenplaats} />,
+            cell: ({ row }) => row.original.kostenplaats ?? '',
+            meta: { className: 'hidden lg:table-cell' },
+        },
+        {
+            id: 'bedrag',
+            accessorKey: 'cents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t.common.amount} className="justify-end" />
+            ),
+            cell: ({ row }) => (row.original.cents === null ? '' : money(row.original.cents)),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'boeking',
+            header: d.linked,
+            enableSorting: false,
+            meta: { className: 'hidden sm:table-cell' },
+            cell: ({ row }) => {
+                const entry = row.original.entry;
+                return entry?.id === null ? (
+                    <span className="tabular-nums">{entry.number}</span>
+                ) : entry ? (
+                    <Link href={`/boekingen/${entry.id}`} className="underline-offset-4 tabular-nums hover:underline">
+                        {entry.number}
+                    </Link>
+                ) : (
+                    <span className="text-muted-foreground">{d.unlinked}</span>
+                );
+            },
+        },
+    ];
+
+    return (
+        <DataTable
+            href={at(range)}
+            resetHref={at({ van: null, tot: null, bedrag: null })}
+            state={table}
+            data={rows}
+            columns={columns}
+            defaultSort={SORT}
+            filters={filters}
+            search={{ placeholder: d.search, label: d.search }}
+            caption={d.caption}
+            count={d.count}
+            controlsActive={Object.values(range).some((value) => value !== null)}
+            controls={
+                <>
+                    <DataTablePopoverFilter
+                        title={t.common.date}
+                        value={dates}
+                        onApply={() => go({ ...range, van: van || null, tot: tot || null })}
+                        onClear={() => go({ ...range, van: null, tot: null })}
+                    >
+                        <Field>
+                            <FieldLabel htmlFor="van">{d.from}</FieldLabel>
+                            <Input id="van" type="date" value={van} onChange={(event) => setVan(event.target.value)} />
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor="tot">{d.to}</FieldLabel>
+                            <Input id="tot" type="date" value={tot} onChange={(event) => setTot(event.target.value)} />
+                        </Field>
+                    </DataTablePopoverFilter>
+                    <DataTablePopoverFilter
+                        title={d.amount}
+                        value={range.bedrag === null ? null : money(range.bedrag)}
+                        onApply={() => go({ ...range, bedrag })}
+                        onClear={() => go({ ...range, bedrag: null })}
+                    >
+                        <AmountInput label={d.amount} defaultCents={range.bedrag ?? undefined} onCents={setBedrag} />
+                    </DataTablePopoverFilter>
+                </>
+            }
+        />
     );
 }
 

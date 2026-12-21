@@ -1012,7 +1012,7 @@ async fn a_document_still_to_link_is_booked_with_the_entry_and_then_kept(app: Ap
         .assert_inertia()
         .has_count("documents", 1)
         .equals("documents.0.name", "factuur.pdf");
-    app.get("/documenten?status=gekoppeld&bedrag=60000")
+    app.get("/documenten?status[]=gekoppeld&bedrag=60000")
         .acting_as(&pen)
         .with_session(session(a))
         .await
@@ -1020,8 +1020,30 @@ async fn a_document_still_to_link_is_booked_with_the_entry_and_then_kept(app: Ap
         .has_count("inbox", 0)
         .has_count("archive", 1)
         .equals("archive.0.cents", 60000)
-        .equals("archive.0.entry.id", i64::from(entry.id));
-    app.get("/documenten?status=los")
+        .equals("archive.0.entry.id", i64::from(entry.id))
+        .equals("table.facets.status.counts.gekoppeld", 1)
+        .equals("table.facets.status.counts.los", 0)
+        .equals("table.facets.kostenplaats.counts.0", 0);
+    app.get("/documenten?status[]=los")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .has_count("archive", 0);
+    app.get("/documenten?bedrag=59999")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .has_count("archive", 0);
+    app.get("/documenten?zoek=FACTUUR&van=2026-10-05&tot=2026-10-05")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .has_count("archive", 1)
+        .equals("range.van", "2026-10-05");
+    app.get("/documenten?van=2026-10-06")
         .acting_as(&pen)
         .with_session(session(a))
         .await
