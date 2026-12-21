@@ -1,0 +1,1 @@
+- A member who signs in through a proven domain of the association, holds no role and gives OpenCash no refresh token is now signed out at the first request once eight hours pass since the association's own sign-in last vouched for them, also in a session opened with a passkey, until they sign in there again.

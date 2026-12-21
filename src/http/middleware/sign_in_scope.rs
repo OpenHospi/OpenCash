@@ -160,14 +160,18 @@ impl SignedIn {
         (IDLE - now.duration_since(self.seen)).min(SESSION_LIFETIME - now.duration_since(self.at))
     }
 
-    /// Tells whether this sign-in still holds at `now`: within both timeouts, and not ended by its
-    /// user since. Runs inside the vereniging's scope, where row-level security finds the user.
+    /// Tells whether this sign-in still holds at `now`: within both timeouts, not ended by its user
+    /// since, and not waiting for the vereniging's issuer ([`User::awaits_issuer`]). Runs inside the
+    /// vereniging's scope, where row-level security finds the user.
     async fn holds(&self, auth: &Auth<User>, now: Timestamp) -> laravel::Result<bool> {
-        Ok(self.ends_in(now).is_positive()
-            && auth
-                .user()
-                .await?
-                .is_some_and(|user| user.sessions_ended_at.is_none_or(|ended| ended <= self.at)))
+        if !self.ends_in(now).is_positive() {
+            return Ok(false);
+        }
+        let Some(user) = auth.user().await? else {
+            return Ok(false);
+        };
+
+        Ok(user.sessions_ended_at.is_none_or(|ended| ended <= self.at) && !user.awaits_issuer().await?)
     }
 }
 
