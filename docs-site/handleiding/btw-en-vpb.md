@@ -30,7 +30,7 @@ OpenCash maakt geen vpb-aangifte. De Balans en de Staat van baten en lasten geve
 
 ## Het btw-overzicht
 
-Onder **Rapporten**, **Btw** kies je het **Tijdvak**. Je ziet de rubrieken van de aangifte met de omzet en de btw, zoals de Belastingdienst ze voor dat jaar indeelt, en het **Totaal te betalen/terug te vragen**. Klik op een bedrag voor de regels erachter. Exporteren kan naar Excel, CSV en PDF.
+Onder **Rapporten**, **Btw** kies je het **Tijdvak**. Je ziet de rubrieken van de aangifte met de omzet en de btw, zoals de Belastingdienst ze voor dat jaar indeelt, en het **Totaal te betalen/terug te vragen**. Elk bedrag staat er in hele euro's, zoals je het in de aangifte invult: afgerond in het voordeel van de vereniging, dus omzet en verschuldigde btw naar beneden en voorbelasting naar boven. Het totaal volgt uit die afgeronde bedragen. Waar het afronden iets verandert, staat het exacte bedrag klein eronder. Klik op een bedrag voor de regels erachter. Exporteren kan naar Excel, CSV en PDF.
 
 ![Het btw-overzicht van een tijdvak](/screenshots/nl/btw-overzicht.webp)
 

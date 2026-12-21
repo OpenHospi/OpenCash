@@ -30,7 +30,7 @@ OpenCash makes no vpb return. The Balance sheet and the Income and expenditure r
 
 ## The btw overview
 
-Under **Reports**, **Btw** you choose the **Return period**. You see the boxes (rubrieken) of the return with the turnover and the btw, as the Belastingdienst lays them out for that year, and the **Total to pay or reclaim**. Click an amount for the lines behind it. You can export to Excel, CSV and PDF.
+Under **Reports**, **Btw** you choose the **Return period**. You see the boxes (rubrieken) of the return with the turnover and the btw, as the Belastingdienst lays them out for that year, and the **Total to pay or reclaim**. Each amount shows in whole euros, as you enter it in the return: rounded in the association's favour, so turnover and btw owed down and voorbelasting (input btw) up. The total follows from those rounded amounts. Where the rounding changes an amount, the exact amount shows small beneath it. Click an amount for the lines behind it. You can export to Excel, CSV and PDF.
 
 ![The btw overview of a return period](/screenshots/en/btw-overzicht.webp)
 
