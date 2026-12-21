@@ -140,7 +140,7 @@
     "leaving_set": {
         "subject": "End date set: :vereniging leaves OpenCash",
         "title": "End date set",
-        "body": ":vereniging leaves OpenCash after :date. After that everything stays readable and exportable for 30 days; then OpenCash deletes the records. Any board member can withdraw the end date until that day under Settings > Export and leaving.",
+        "body": ":vereniging leaves OpenCash after :date. After that everything stays readable and exportable for 30 days; then OpenCash deletes the records. Until the end of those 30 days any board member can withdraw the notice under Settings > Export and leaving; everything then works again at once.",
         "why": "You get this e-mail because you are on the board of :vereniging, or because the vereniging signed up with this address."
     },
     "deletion_confirmed": {

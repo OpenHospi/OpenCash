@@ -11,8 +11,8 @@ use app::encryption;
 use app::mail::{DeletionConfirmedMail, LeavingMail, LeavingNotice};
 use app::models::Locale;
 use app::models::{
-    AuditAction, AuditRecord, Grant, Kostenplaats, LeaveError, Person, TENANT_TABLES, User, UserId, Vereniging,
-    VerenigingId, today,
+    AuditAction, AuditRecord, CongressusSync, Grant, Kostenplaats, LeaveError, Person, TENANT_TABLES, User, UserId,
+    Vereniging, VerenigingId, today,
 };
 use laravel::db::{self, col};
 use laravel::http::client;
@@ -25,6 +25,7 @@ use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
 use super::admin::database_user::broken_links;
+use super::congressus_sync::{at_night_slot, congressus, page, with_key};
 use super::database::{unique_id, with_own_database};
 use super::documents::session;
 use super::verenigingen::{accepted, give_role, member, vereniging};
@@ -261,35 +262,219 @@ async fn after_the_end_date_the_vereniging_reads_only(app: Application) -> larav
     Ok(())
 }
 
-// NOTE: decision 10 on #759 (2026-12-18): any bestuurslid withdraws the end date until that day; from
-// the day after, the read-only days run and nothing withdraws it.
+// NOTE: decision 10 on #759 (2026-12-18) and owner decision on #1390 (2026-12-21): any bestuurslid
+// withdraws the notice until the last of the 30 read-only days, and everything works again at once.
 #[laravel::test]
-async fn the_bestuur_withdraws_the_end_date_until_that_day(app: Application) -> laravel::Result<()> {
+async fn the_bestuur_withdraws_the_notice_until_the_last_read_only_day(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let bestuur = a.scope(async || bestuurslid(&pen, "Bestuurslid").await).await?;
     withdraw(&app, a, &bestuur).await.assert_not_found();
+    let add = async |number: i32| {
+        app.post("/kostenplaatsen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .from("/settings/kostenplaatsen")
+            .json(json!({ "number": number, "name": "Lustrum", "is_commissie": false }))
+            .await
+    };
+    let can_withdraw = async || {
+        app.get("/settings/export")
+            .acting_as(&bestuur)
+            .with_session(session(a))
+            .await
+            .assert_inertia()
+            .prop("canWithdraw")
+            .cloned()
+    };
 
     leave(&app, a, &pen, later(3), true).await.assert_redirect();
+    assert_eq!(can_withdraw().await, Some(json!(true)));
     withdraw(&app, a, &bestuur).await.assert_redirect();
     assert_eq!(leaves_on(a).await?, None, "another bestuurslid withdraws it");
 
     set_end_date(&app, a, &pen, later(0)).await;
+    app.travel(1.day());
+    add(500).await.assert_forbidden();
+    assert_eq!(can_withdraw().await, Some(json!(true)), "the first read-only day");
     withdraw(&app, a, &bestuur).await.assert_redirect();
-    assert_eq!(leaves_on(a).await?, None, "withdrawn on the end date itself");
+    assert_eq!(leaves_on(a).await?, None);
+    assert_eq!(
+        a.scope(async || a.read_only().await).await?,
+        None,
+        "active again at once"
+    );
+    add(500).await.assert_redirect();
+
+    set_end_date(&app, a, &pen, later(0)).await;
+    app.travel(30.days());
+    assert_eq!(can_withdraw().await, Some(json!(true)), "the last read-only day");
+    withdraw(&app, a, &bestuur).await.assert_redirect();
+    assert_eq!(leaves_on(a).await?, None);
     assert_eq!(
         actors(a, AuditAction::LeaveDateWithdrawn).await?,
-        vec![Some(bestuur.id), Some(bestuur.id)]
+        vec![Some(bestuur.id); 3]
     );
 
     set_end_date(&app, a, &pen, later(0)).await;
-    app.travel(1.day());
-    withdraw(&app, a, &bestuur).await.assert_forbidden();
-    assert_eq!(leaves_on(a).await?, Some(later(-1)));
+    app.travel(31.days());
+    assert_eq!(
+        can_withdraw().await,
+        Some(json!(false)),
+        "the day the deletion may start"
+    );
+    withdraw(&app, a, &bestuur).await.assert_status(422);
+    assert_eq!(leaves_on(a).await?, Some(later(-31)));
     let withdrawn = a.scope(async || Vereniging::withdraw_leaving(&bestuur).await).await;
     assert!(matches!(
         withdrawn.as_ref().err().and_then(|error| error.downcast_ref()),
         Some(LeaveError::Passed)
     ));
+    leave(&app, a, &pen, later(10), true).await.assert_forbidden();
+
+    Ok(())
+}
+
+// NOTE: #1390: during the read-only days only a bestuurslid withdraws, and only its own vereniging's
+// notice.
+#[laravel::test]
+async fn only_the_bestuur_withdraws_during_the_read_only_days(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let others = a
+        .scope(async || {
+            let kascommissie = member("Kascommissielid").await?;
+            give_role(
+                &pen,
+                kascommissie.id,
+                Grant::Kascommissie {
+                    appointed_on: later(-30),
+                },
+            )
+            .await?;
+            let aspirant = member("Aspirant").await?;
+            give_role(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+            Ok([kascommissie, aspirant, member("Lid").await?])
+        })
+        .await?;
+    set_end_date(&app, a, &pen, later(0)).await;
+    set_end_date(&app, b, &pen_b, later(0)).await;
+    app.travel(1.day());
+
+    for user in &others {
+        withdraw(&app, a, user).await.assert_forbidden();
+    }
+    assert_eq!(leaves_on(a).await?, Some(later(-1)));
+    withdraw(&app, b, &pen_b).await.assert_redirect();
+    assert_eq!(
+        (leaves_on(a).await?, leaves_on(b).await?),
+        (Some(later(-1)), None),
+        "B withdraws nothing of A"
+    );
+    withdraw(&app, a, &pen).await.assert_redirect();
+    assert_eq!(leaves_on(a).await?, None);
+
+    Ok(())
+}
+
+// NOTE: #1390: a rejection, a suspension and the end of a vereffening are no notice of the vereniging,
+// so nothing withdraws them.
+#[laravel::test]
+async fn a_rejected_suspended_or_liquidated_vereniging_withdraws_nothing(app: Application) -> laravel::Result<()> {
+    for state in ["rejected", "suspended", "liquidated"] {
+        let (a, pen) = vereniging(&app, state).await?;
+        let yesterday = later(-1);
+        a.scope(async || {
+            match state {
+                "rejected" => db::query!("UPDATE verenigingen SET status = 'rejected', leaves_on = {yesterday} WHERE id = {a}"),
+                "suspended" => db::query!(
+                    "UPDATE verenigingen SET status = 'suspended', suspended_from = status, leaves_on = {yesterday} WHERE id = {a}"
+                ),
+                _ => db::query!(
+                    "UPDATE verenigingen SET leaves_on = {yesterday}, liquidation_ended_on = {yesterday},
+                     liquidation_recorded_on = {yesterday} WHERE id = {a}"
+                ),
+            }
+            .statement()
+            .await
+            .map(drop)
+        })
+        .await?;
+
+        let page = app
+            .get("/settings/export")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .await;
+        assert_eq!(
+            page.assert_inertia().prop("canWithdraw"),
+            Some(&json!(false)),
+            "{state}"
+        );
+        withdraw(&app, a, &pen).await.assert_forbidden();
+        assert_eq!(leaves_on(a).await?, Some(yesterday), "{state}");
+    }
+
+    Ok(())
+}
+
+// NOTE: #1390: the lock and the date keep a withdrawal and the exit deletion apart: one withdrawn on
+// the last read-only day is not due the day after, and once the deletion took the key the notice
+// stands, whatever the date.
+#[laravel::test]
+async fn a_withdrawal_and_the_exit_deletion_never_both_succeed(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let start = async || {
+        let today = today()?;
+        a.scope(async || {
+            db::query!("SELECT start_exit_deletion({today})")
+                .scalar::<String>()
+                .await
+                .map(Option::unwrap_or_default)
+        })
+        .await
+    };
+    set_end_date(&app, a, &pen, later(0)).await;
+    app.travel(30.days());
+    withdraw(&app, a, &pen).await.assert_redirect();
+    app.travel(1.day());
+    assert_eq!(start().await?, "not_due", "a withdrawn notice is never deleted");
+
+    set_end_date(&app, a, &pen, later(0)).await;
+    app.travel(31.days());
+    assert_eq!(start().await?, "deleting");
+    app.travel((-1).days());
+    withdraw(&app, a, &pen).await.assert_status(422);
+    let withdrawn = a.scope(async || Vereniging::withdraw_leaving(&pen).await).await;
+    assert!(matches!(
+        withdrawn.as_ref().err().and_then(|error| error.downcast_ref()),
+        Some(LeaveError::Passed)
+    ));
+    assert_eq!(
+        leaves_on(a).await?,
+        Some(later(-30)),
+        "the key went, so the notice stands"
+    );
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.11 (#809, #1390): no job reads for a vereniging in its read-only
+// days, and once its notice is withdrawn the night run reads Congressus again.
+#[laravel::test]
+async fn the_night_run_reads_congressus_again_after_a_withdrawal(app: Application) -> laravel::Result<()> {
+    let _http = congressus(page(Vec::new(), None));
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen).await;
+    set_end_date(&app, a, &pen, later(0)).await;
+    let queue = queue::fake();
+    at_night_slot(&app, a)?;
+    CongressusSync::dispatch_due().await?;
+    queue.assert_pushed_times::<CongressusSync>(0);
+
+    withdraw(&app, a, &pen).await.assert_redirect();
+    CongressusSync::dispatch_due().await?;
+
+    queue.assert_pushed_times::<CongressusSync>(1);
 
     Ok(())
 }

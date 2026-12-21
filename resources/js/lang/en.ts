@@ -1578,7 +1578,7 @@ const en: Messages = {
         leavesOn: (date: string) => `Last day: ${date}`,
         readOnlyUntil: (date: string) => `Read only until ${date}`,
         moveButton: 'Move the end date',
-        withdrawButton: 'Withdraw',
+        withdrawButton: 'Withdraw the notice',
     },
     mail: {
         title: 'E-mail',
