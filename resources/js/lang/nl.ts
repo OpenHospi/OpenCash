@@ -1909,6 +1909,13 @@ const nl = {
         approveSubmit: 'Goedkeuren en boeken',
         amount: 'Bedrag',
         reject: 'Afwijzen',
+        book: 'Boeken',
+        rejectConfirm: 'Afwijzen bevestigen',
+        backToQueue: 'Terug naar wachtrij',
+        shortcuts: 'Sneltoetsen',
+        shortcutsLine:
+            'G goedkeuren, A afwijzen, Enter (Ctrl+Enter in een veld) boeken of afwijzen bevestigen, ↑ en ↓ vorige en volgende declaratie, Esc terug.',
+        showing: (description: string, person: string) => `${description} van ${person}`,
         rejectTitle: 'Declaratie afwijzen',
         reason: 'Reden',
         receiptOf: (description: string) => `Bon: ${description}`,
@@ -1930,6 +1937,7 @@ const nl = {
         holderOf: (holder: string) => `Op naam van ${holder}`,
         kind: 'Soort',
         kinds: { aankoop: 'Aankoop voor de vereniging', eigen_kosten: 'Eigen kosten (reiskosten)' },
+        chooseTariff: 'Kies het tarief',
         btwTariff: 'Btw op de bon',
         invoice: 'De bon is een factuur waarop de btw af te trekken is',
         simplified:

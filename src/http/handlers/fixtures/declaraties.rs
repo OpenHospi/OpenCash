@@ -285,24 +285,13 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
     };
     // NOTE: docs/ARCHITECTURE.md 4.5: the submitter gives no account or kostenplaats; the
     // penningmeester sets them, and the subkostenplaats, when approving.
-    let review = (writes(&variant.role) && declaratie["status"] == "ingediend")
-        .then(|| -> laravel::Result<Value> {
-            let lasten: Vec<Value> = accounts(4)?
-                .into_iter()
-                .filter(|account| account["kind"] == "lasten")
-                .collect();
-            Ok(json!({
-                "accounts": lasten,
-                "kostenplaatsen": kostenplaatsen(),
-                "subkostenplaatsen": subkostenplaatsen(&variant),
-                "btw": true,
-                "tarieven": { "hoog": 21, "laag": 9 },
-                "budgets": { "Activiteitencommissie": { "near": 1500, "over": 0 } },
-                "simplified": declaratie["total"].as_i64().is_some_and(|cents| cents <= 10_000),
-                "vereniging": "Studievereniging Voorbeeld",
-            }))
-        })
-        .transpose()?;
+    let review = if writes(&variant.role) && declaratie["status"] == "ingediend" {
+        let mut review = choices(&variant)?;
+        review["assessment"] = assessment(declaratie["total"].as_i64().unwrap_or_default(), true);
+        review
+    } else {
+        Value::Null
+    };
     Ok(inertia::render(
         "Declaraties/Show",
         props! {
@@ -313,26 +302,61 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
     ))
 }
 
-/// Shows the queue of submitted declaraties with the receipt of the selected one.
+/// What a review chooses from: the lasten accounts, the kostenplaatsen and subkostenplaatsen.
+fn choices(variant: &Variant) -> laravel::Result<Value> {
+    let lasten: Vec<Value> = accounts(4)?
+        .into_iter()
+        .filter(|account| account["kind"] == "lasten")
+        .map(|mut account| {
+            account["parked"] = json!(false);
+            account
+        })
+        .collect();
+    Ok(json!({
+        "accounts": lasten,
+        "kostenplaatsen": kostenplaatsen(),
+        "subkostenplaatsen": subkostenplaatsen(variant),
+        "vereniging": "Studievereniging Voorbeeld",
+    }))
+}
+
+/// The btw and budget room of one declaratie's review; Activiteitencommissie is near its budget.
+fn assessment(cents: i64, btw: bool) -> Value {
+    json!({
+        "btw": btw,
+        "tarieven": { "hoog": 21, "laag": 9 },
+        "budgets": { "Activiteitencommissie": { "near": 1500, "over": 0 } },
+        "simplified": cents <= 10_000,
+    })
+}
+
+/// Shows the queue of submitted declaraties with the receipt of the selected one; with
+/// `?state=goedkeuren` the first opens on its booking fields and with `?state=afwijzen` on its
+/// reason.
 pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    // Prijzen pubquiz came in late, Parkeren studiereis goes to a new IBAN without a receipt, and
-    // the penningmeester's own waits for a second person.
+    // Prijzen pubquiz came in late, from before the vereniging was btw-plichtig, Parkeren studiereis
+    // goes to a new IBAN without a receipt, and the penningmeester's own waits for a second person.
     let queue = json!([
         { "id": 19, "href": "/_fixtures/declaraties/19", "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299,
-          "iban": "NL13 TEST 0123 4567 89", "newIban": false, "late": false, "own": false, "receipt": "/_fixtures/bon/papierhandel" },
+          "iban": "NL13 TEST 0123 4567 89", "newIban": false, "late": false, "own": false, "receipt": "/_fixtures/bon/papierhandel",
+          "assessment": assessment(1299, true) },
         { "id": 20, "href": "/_fixtures/declaraties/20", "date": "2026-07-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750,
-          "iban": "NL62 TEST 0123 4567 80", "newIban": false, "late": true, "own": false, "receipt": "/_fixtures/bon/papierhandel" },
+          "iban": "NL62 TEST 0123 4567 80", "newIban": false, "late": true, "own": false, "receipt": "/_fixtures/bon/papierhandel",
+          "assessment": assessment(2750, false) },
         { "id": 21, "href": "/_fixtures/declaraties/21", "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500,
-          "iban": "NL30 TEST 0002 4455 88", "newIban": true, "late": false, "own": false, "receipt": null },
+          "iban": "NL30 TEST 0002 4455 88", "newIban": true, "late": false, "own": false, "receipt": null,
+          "assessment": assessment(1500, true) },
         { "id": 22, "href": "/_fixtures/declaraties/22", "date": "2026-10-03", "person": "Sam de Penningmeester", "description": "Postzegels uitnodigingen", "cents": 980,
-          "iban": "NL44 TEST 0987 6543 21", "newIban": false, "late": false, "own": true, "receipt": "/_fixtures/bon/supermarkt" },
+          "iban": "NL44 TEST 0987 6543 21", "newIban": false, "late": false, "own": true, "receipt": "/_fixtures/bon/supermarkt",
+          "assessment": null },
     ]);
     Ok(inertia::render(
         "Declaraties/Beoordelen",
         props! {
             shell => shell(&variant),
-            "canBook" => writes(&variant.role),
+            choices => if writes(&variant.role) { choices(&variant)? } else { Value::Null },
             queue,
+            step => variant.state.as_str(),
         },
     ))
 }

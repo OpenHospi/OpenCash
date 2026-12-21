@@ -614,7 +614,7 @@ async fn the_export_holds_every_declaratie_with_its_receipt_and_decision(app: Ap
         a,
         &cast.pen,
         &format!("/declaraties/{}/goedkeuring", approved.id),
-        json!({ "account": account(a, "4010").await?, "kind": "aankoop" }),
+        json!({ "account": account(a, "4010").await?, "kind": "aankoop", "kostenplaats": super::declaraties::algemeen(a).await? }),
     )
     .await
     .assert_redirect();
