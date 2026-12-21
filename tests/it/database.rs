@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use laravel::config::database::{ConnectionConfig, Source};
 use laravel::db::{self, AssertSqlSafe, DatabaseManager};
 use laravel::testing::prelude::*;
+use tokio::sync::OnceCell;
 
 use super::verenigingen::{borrowed_database, two_verenigingen};
 
@@ -61,12 +62,17 @@ pub(crate) fn unique_id() -> i64 {
     NEXT.fetch_add(1_000, Ordering::Relaxed)
 }
 
-/// Runs `test` with an application on a pool of `connections` that commit, in a database of the test's own that
-/// `migrate:fresh` rebuilds first and [`two_verenigingen`] seeds.
+/// Runs `test` with an application on a pool of `connections` that commit, in a database of the
+/// test's own that starts as a copy of the run's migrated template and [`two_verenigingen`] seeds.
 ///
 /// The framework keeps each test's database copy between runs (laravel-rust `testing.md`, "The
-/// copies stay between test runs"), so rows committed there would pile up; this database starts
-/// from the same state on every run.
+/// copies stay between test runs"), so rows committed there would pile up; this database is
+/// dropped and copied again, so it starts from the same state on every run.
+// NOTE: about a hundred tests use this. Each ran `migrate:fresh` on its own database, and the
+// tests that sort first ran those at once, next to the numbered copies the framework builds at the
+// start of a run; the load pushed other tests' connection set-up past the framework's 5 s test
+// acquire cap. The run now migrates one template and each test copies it (PostgreSQL 18
+// documentation, CREATE DATABASE: `TEMPLATE`, `STRATEGY FILE_COPY`).
 pub(crate) async fn with_own_database(
     app: &Application,
     test_name: &str,
@@ -74,6 +80,8 @@ pub(crate) async fn with_own_database(
     envs: &[(&str, &str)],
     test: impl AsyncFnOnce(&Application) -> laravel::Result<()>,
 ) -> laravel::Result<()> {
+    static TEMPLATE: OnceCell<()> = OnceCell::const_new();
+
     let Source::Url(url) = &app.config().database.connections["postgres"].source else {
         panic!("DATABASE_URL is a URL");
     };
@@ -85,33 +93,11 @@ pub(crate) async fn with_own_database(
         .map_or((url.as_str(), ""), |(address, query)| (address, query));
     let (server, base) = address.rsplit_once('/').expect("a URL names its database");
     let on = |database: &str| format!("{server}/{database}?{options}");
+    let template = format!("{base}_committed_template");
     let name = format!("{base}_committed_{test_name}");
-
-    let maintenance = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("DATABASE_URL", on("postgres"))])
-        .create();
-    maintenance
-        .scope(async || {
-            let exists = db::query!("SELECT EXISTS (SELECT FROM pg_database WHERE datname = {name})")
-                .scalar::<bool>()
-                .await?;
-            if exists != Some(true) {
-                let create = format!("CREATE DATABASE \"{name}\"");
-                db::default_connection()?
-                    .query(AssertSqlSafe(create))
-                    .statement()
-                    .await?;
-            }
-
-            Ok::<_, laravel::Error>(())
-        })
-        .await?;
-
-    let own = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("DATABASE_URL", on(&name)),
+    let own_app = |database: &str, connections: u32| {
+        app::configure().for_testing(env!("CARGO_MANIFEST_DIR")).with_envs([
+            ("DATABASE_URL", on(database)),
             ("DB_MAX_CONNECTIONS", connections.to_string()),
             ("CLAMD_SOCKET", app::testing::fake_clamd().to_owned()),
             // The throwaway OpenBao's root token deletes keys, as the deletion token does on the server.
@@ -120,9 +106,49 @@ pub(crate) async fn with_own_database(
                 std::env::var("OPENBAO_TOKEN").unwrap_or_default(),
             ),
         ])
+    };
+    let maintenance = app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("DATABASE_URL", on("postgres"))])
+        .create();
+    let on_server = async |sql: String| {
+        maintenance
+            .scope(async || {
+                db::default_connection()?
+                    .query(AssertSqlSafe(sql))
+                    .statement()
+                    .await
+                    .map(drop)
+            })
+            .await
+    };
+
+    TEMPLATE
+        .get_or_try_init(async || {
+            on_server(format!("DROP DATABASE IF EXISTS \"{template}\"")).await?;
+            on_server(format!("CREATE DATABASE \"{template}\"")).await?;
+            let migrated = own_app(&template, 1).create();
+            migrated.command("migrate:fresh").await.assert_successful();
+            // A database with a session open cannot be copied.
+            migrated
+                .scope(async || {
+                    for connection in migrated.config().database.connections.keys() {
+                        db::connection(connection)?.close().await;
+                    }
+                    Ok::<_, laravel::Error>(())
+                })
+                .await
+        })
+        .await?;
+    on_server(format!("DROP DATABASE IF EXISTS \"{name}\"")).await?;
+    on_server(format!(
+        "CREATE DATABASE \"{name}\" TEMPLATE \"{template}\" STRATEGY FILE_COPY"
+    ))
+    .await?;
+
+    let own = own_app(&name, connections)
         .with_envs(envs.iter().map(|&(key, value)| (key, value.to_owned())))
         .create();
-    own.command("migrate:fresh").await.assert_successful();
     own.scope(async || {
         two_verenigingen().await?;
         test(&own).await
