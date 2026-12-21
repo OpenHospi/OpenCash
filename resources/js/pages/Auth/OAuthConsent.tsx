@@ -6,6 +6,7 @@ import { CircleAlertIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AuthFrame } from '@/components/auth-frame';
+import { Hint } from '@/components/hint';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -62,7 +63,8 @@ function Refused({ problem, vereniging }: { problem: Problem; vereniging: string
 
 /** The client, its hosts, the scopes in words and the lifetime, with Toestaan and Weigeren. */
 function Consent({ vereniging, client, redirectHost, localOnly, scopes }: Extract<Props, { problem: null }>) {
-    const o = useMessages().oauthConsent;
+    const t = useMessages();
+    const o = t.oauthConsent;
     const { url } = usePage();
     const [processing, setProcessing] = useState(false);
     const answer = (approve: boolean) =>
@@ -87,9 +89,12 @@ function Consent({ vereniging, client, redirectHost, localOnly, scopes }: Extrac
                     </Alert>
                 )}
                 <section aria-labelledby="oauth-scopes" className="flex flex-col gap-2">
-                    <h2 id="oauth-scopes" className="font-medium">
-                        {o.may}
-                    </h2>
+                    <div className="flex items-center gap-1">
+                        <h2 id="oauth-scopes" className="font-medium">
+                            {o.may}
+                        </h2>
+                        <Hint text={o.hint} href={t.koppelingen.mcp.manualUrl} />
+                    </div>
                     <ul className="list-disc space-y-1 pl-5">
                         {scopes.map((scope) => (
                             <li key={scope}>{o.scopes[scope]}</li>

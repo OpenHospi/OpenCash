@@ -624,6 +624,37 @@ async fn a_refresh_token_rotates_and_a_replay_ends_the_grant(app: Application) -
     Ok(())
 }
 
+// NOTE: RFC 6749 5.2 (`invalid_grant`: a refresh token "issued to another client") and RFC 9700
+// 4.14.2: the token is judged only within its own client, so a rotated token sent with another
+// client_id is refused like an unknown one. The replay that ends the grant is the client's own.
+#[laravel::test]
+async fn a_replay_under_another_client_is_refused_and_leaves_the_grant(app: Application) -> laravel::Result<()> {
+    let _http = clients();
+    let cast = Cast::new(&app, "A").await?;
+    switch_on(cast.id).await?;
+    let (_, first) = tokens_of(&redeem(&app, &code(&app, cast.id, &cast.pen).await).await);
+    let rotated = refresh(&app, &first).await;
+    rotated.assert_ok();
+    let (_, second) = tokens_of(&rotated);
+
+    let replayed = token(
+        &app,
+        &[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", &first),
+            ("client_id", LOCAL),
+        ],
+    )
+    .await;
+
+    assert_eq!(error_of(&replayed), "invalid_grant");
+    assert!(grants(cast.id).await?[0].revoked_at.is_none());
+    assert!(!actions(cast.id).await?.contains(&AuditAction::McpRefreshTokenReplayed));
+    refresh(&app, &second).await.assert_ok();
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_refresh_is_refused_to_another_client_an_access_token_and_wider_scopes(
     app: Application,
