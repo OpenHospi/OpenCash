@@ -11,6 +11,7 @@ pub mod google_workspace;
 pub mod http;
 pub mod integrations;
 pub mod kvk;
+pub mod legal_pdf;
 pub mod listeners;
 pub mod mail;
 pub mod mcp;
