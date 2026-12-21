@@ -4,7 +4,7 @@
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, screenshot, seedCast } from './session';
+import { answered, authenticator, clickThrough, screenshot, seedCast } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -45,7 +45,7 @@ async function signedIn(browser: Browser, testInfo: TestInfo, link: string): Pro
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page, page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     return page;
 }
@@ -57,7 +57,7 @@ test('a member hands in a declaratie and the penningmeester approves and books i
 
     const lid = await signedIn(browser, testInfo, link('lid'));
     await expect(lid.getByText('Mijn declaraties')).toBeVisible();
-    await lid.getByRole('link', { name: 'Declaraties', exact: true }).click();
+    await clickThrough(lid, lid.getByRole('link', { name: 'Declaraties', exact: true }));
     await expect(lid.getByRole('heading', { level: 1, name: 'Declaraties' })).toBeVisible();
     await expect(lid.getByText('Nog geen declaraties.')).toBeVisible();
     await expectNoAxeViolations(lid);
@@ -77,7 +77,7 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expect(dialog.getByText('Te laat ingediend')).toBeVisible();
     await dialog.getByLabel('Reden van te laat indienen').fill('Bon pas later gevonden');
     await expectNoAxeViolations(lid);
-    await dialog.getByRole('button', { name: 'Indienen' }).click();
+    await clickThrough(lid, dialog.getByRole('button', { name: 'Indienen' }));
 
     await expect(lid.getByRole('heading', { level: 1, name: /^Declaratie \d+$/ })).toBeVisible();
     await expect(lid.getByText('Ingediend').first()).toBeVisible();
@@ -98,12 +98,12 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await second.getByLabel('Omschrijving').fill('Taxi na feest');
     await second.getByRole('checkbox', { name: /opnieuw gebruiken/ }).click();
     await second.getByLabel('Reden van te laat indienen').fill('Bon pas later gevonden');
-    await second.getByRole('button', { name: 'Indienen' }).click();
+    await clickThrough(lid, second.getByRole('button', { name: 'Indienen' }));
     await expect(lid.getByRole('heading', { level: 1, name: /^Declaratie \d+$/ })).toBeVisible();
     await lid.context().close();
 
     const pen = await signedIn(browser, testInfo, link('penningmeester'));
-    await pen.getByRole('link', { name: /^Beoordelen/ }).click();
+    await clickThrough(pen, pen.getByRole('link', { name: /^Beoordelen/ }));
     await expect(pen.getByRole('heading', { level: 1, name: 'Beoordelen' })).toBeVisible();
     await expect(pen.getByText('Nieuw IBAN')).toBeVisible();
     await expect(pen.getByText('Te laat ingediend')).toBeVisible();
@@ -129,7 +129,7 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expect(chosen('Boodschappen borrel')).toHaveAttribute('aria-pressed', 'true');
 
     // The declaratie's own page offers the same review.
-    await pen.getByRole('link', { name: 'Boodschappen borrel', exact: true }).click();
+    await clickThrough(pen, pen.getByRole('link', { name: 'Boodschappen borrel', exact: true }));
     await expect(pen.getByRole('heading', { level: 1, name: /^Declaratie \d+$/ })).toBeVisible();
     await expect(pen.getByRole('button', { name: 'Goedkeuren', exact: true })).toBeVisible();
     await expect(pen.getByRole('button', { name: 'Afwijzen', exact: true })).toBeVisible();
@@ -165,7 +165,9 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await reason.fill('Geen taxi vergoed');
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaraties-afwijzen');
+    const rejected = answered(pen);
     await reason.press('ControlOrMeta+Enter');
+    await rejected;
 
     // The rejected one leaves the queue and the next is chosen.
     await expect(chosen('Taxi na feest')).toHaveCount(0);
@@ -187,22 +189,24 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await screenshot(pen, testInfo, 'declaratie-budget');
     // Enter books once the focus is out of the fields.
     await pen.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null));
+    const approved = answered(pen);
     await pen.keyboard.press('Enter');
+    await approved;
     await expect(pen.getByText('Niets te beoordelen')).toBeVisible();
     await expectNoAxeViolations(pen);
 
-    await pen.getByRole('link', { name: 'Alle declaraties' }).click();
+    await clickThrough(pen, pen.getByRole('link', { name: 'Alle declaraties' }));
     await expect(pen.getByRole('heading', { level: 1, name: 'Alle declaraties' })).toBeVisible();
     await expect(pen.getByRole('link', { name: 'Declaratie Boodschappen borrel openen' })).toBeVisible();
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaraties-alle');
     await pen.getByRole('combobox', { name: 'Status' }).click();
-    await pen.getByRole('option', { name: 'Afgewezen' }).click();
+    await clickThrough(pen, pen.getByRole('option', { name: 'Afgewezen' }));
     await expect(pen.getByRole('link', { name: 'Declaratie Boodschappen borrel openen' })).toHaveCount(0);
     await expectNoAxeViolations(pen);
     await pen.getByRole('combobox', { name: 'Status' }).click();
-    await pen.getByRole('option', { name: 'Goedgekeurd' }).click();
-    await pen.getByRole('link', { name: 'Declaratie Boodschappen borrel openen' }).click();
+    await clickThrough(pen, pen.getByRole('option', { name: 'Goedgekeurd' }));
+    await clickThrough(pen, pen.getByRole('link', { name: 'Declaratie Boodschappen borrel openen' }));
     await expect(pen.getByText('Goedgekeurd').first()).toBeVisible();
     await expect(pen.getByRole('cell', { name: /4010/ })).toBeVisible();
     await expectNoAxeViolations(pen);
@@ -217,10 +221,10 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await pen.getByRole('option', { name: /1100/ }).click();
     await register.getByLabel('IBAN').fill(iban(1, 'ABNA'));
     await register.getByRole('checkbox', { name: /op naam van de vereniging/ }).click();
-    await register.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    await clickThrough(pen, register.getByRole('button', { name: 'Rekening toevoegen' }));
     await expect(register).toHaveCount(0);
 
-    await pen.getByRole('link', { name: 'Uitbetalen' }).click();
+    await clickThrough(pen, pen.getByRole('link', { name: 'Uitbetalen' }));
     await expect(pen.getByRole('heading', { level: 1, name: 'Uitbetalen' })).toBeVisible();
     await expect(pen.getByRole('button', { name: 'SEPA-bestand', exact: true })).toHaveAttribute(
         'aria-pressed',
@@ -236,7 +240,7 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaraties-uitbetalen');
     const downloading = pen.waitForEvent('download');
-    await pen.getByRole('button', { name: 'SEPA-bestand downloaden' }).click();
+    await clickThrough(pen, pen.getByRole('button', { name: 'SEPA-bestand downloaden' }));
     const file = await downloading;
     expect(file.suggestedFilename()).toMatch(/^OPENCASH-\d+-\d+\.xml$/);
     await expect(
@@ -244,12 +248,12 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     ).toBeVisible();
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaraties-betaalbestand');
-    await pen.getByRole('button', { name: 'Boodschappen borrel vrijgeven uit het betaalbestand' }).click();
+    await clickThrough(pen, pen.getByRole('button', { name: 'Boodschappen borrel vrijgeven uit het betaalbestand' }));
     await expect(pen.getByRole('checkbox', { name: 'Boodschappen borrel kiezen' })).toBeVisible();
 
     await pen.getByRole('button', { name: /Sam Proef/ }).click();
     await pen.getByRole('menuitem', { name: 'Taal' }).click();
-    await pen.getByRole('menuitemradio', { name: 'English' }).click();
+    await clickThrough(pen, pen.getByRole('menuitemradio', { name: 'English' }));
     await expect(pen.locator('html')).toHaveAttribute('lang', 'en');
     await expect(pen.getByRole('heading', { level: 1, name: 'Pay out' })).toBeVisible();
     await pen.getByRole('checkbox', { name: 'Choose Boodschappen borrel' }).click();
