@@ -113,7 +113,7 @@ export function RgsCodeSelect({ id, name, label, groups, defaultValue, labelClas
                                 <ComboboxCollection>
                                     {(code: Listed) => (
                                         <ComboboxItem key={code.code} value={code} className="items-baseline">
-                                            <span className="min-w-0 flex-1">{code.description}</span>{' '}
+                                            <span className="min-w-0 flex-1 wrap-break-word">{code.description}</span>{' '}
                                             <span className="shrink-0 font-mono text-xs text-muted-foreground">
                                                 {code.code}
                                             </span>

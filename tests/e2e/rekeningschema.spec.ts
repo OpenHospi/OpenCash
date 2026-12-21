@@ -53,7 +53,7 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
     // The codes are found by the words of their description or their heading, under that heading.
     const code = dialog.getByRole('combobox', { name: 'RGS-code' });
     await code.fill('huisvesting huur');
-    await expect(page.getByRole('group', { name: 'Huisvestingskosten' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Huisvestingskosten', exact: true })).toBeVisible();
     await expect(page.getByRole('option', { name: 'Betaalde huur WBedHuiBeh' })).toBeVisible();
     await expectNoAxeViolations(page);
     await code.fill('algemene kosten');

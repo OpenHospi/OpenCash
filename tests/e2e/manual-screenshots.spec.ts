@@ -25,7 +25,14 @@ const folder = path.join(import.meta.dirname, '../../docs-site/public/screenshot
  * A screen of the manual: the file name, its fixture path, the sizes it is shown at (desktop by
  * default) and what to do on the page before the shot.
  */
-const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?: (page: Page) => Promise<void> }[] = [
+const shots: {
+    name: string;
+    path: string;
+    sizes?: ('desktop' | 'phone')[];
+    act?: (page: Page) => Promise<void>;
+    /** Shoots the window only, for an open popup that a taller window would close. */
+    window?: boolean;
+}[] = [
     { name: 'overzicht', path: '/_fixtures/home' },
     { name: 'overzicht-kascommissie', path: '/_fixtures/home?role=kascommissie' },
     { name: 'aanmelden', path: '/_fixtures/aanmelden?stap=1' },
@@ -62,6 +69,7 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?
     {
         name: 'rekening-toevoegen',
         path: '/_fixtures/rekeningschema',
+        window: true,
         act: async (page) => {
             await page.getByRole('button', { name: /^(Rekening toevoegen|Add account)$/ }).click();
             await page.getByRole('dialog').getByRole('combobox', { name: /^RGS/ }).fill('huur');
@@ -153,8 +161,9 @@ for (const language of languages) {
         test.setTimeout(600_000);
         const encoder = await context.newPage();
         mkdirSync(path.join(folder, language.code), { recursive: true });
-        const save = async (name: string, size = desktop) => {
-            await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+        const save = async (name: string, size = desktop, window = false) => {
+            // A modal dialog takes the page's heading out of the accessibility tree, not off the screen.
+            await expect(page.locator('h1').first()).toBeVisible();
             await page.waitForLoadState('networkidle');
             // Inertia's progress bar fades out after a visit; caught halfway it lands in the shot.
             await expect(page.locator('#nprogress')).toHaveCount(0);
@@ -162,7 +171,9 @@ for (const language of languages) {
             await page.evaluate(() =>
                 document.querySelector('a[href="/_fixtures/components"]')?.closest('[data-sidebar="group"]')?.remove(),
             );
-            const png = await fullPage(page, size.width, size.height);
+            const png = window
+                ? await page.screenshot({ animations: 'disabled' })
+                : await fullPage(page, size.width, size.height);
             writeFileSync(path.join(folder, language.code, `${name}.webp`), await webp(encoder, png));
             await page.setViewportSize(desktop);
         };
@@ -176,7 +187,7 @@ for (const language of languages) {
             if (sizes.includes('desktop')) {
                 await page.goto(shot.path);
                 await shot.act?.(page);
-                await save(shot.name);
+                await save(shot.name, desktop, shot.window);
             }
             if (sizes.includes('phone')) {
                 await page.setViewportSize(phone);
