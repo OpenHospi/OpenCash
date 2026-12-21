@@ -1374,6 +1374,9 @@ const nl = {
         objected: 'De aanvraag is gestopt.',
     },
     admin: {
+        searchName: 'Zoek op naam',
+        verenigingenCount: (n: number) => (n === 1 ? '1 vereniging' : `${n} verenigingen`),
+        storageCount: (n: number) => (n === 1 ? '1 rij' : `${n} rijen`),
         title: 'OpenCash-beheer',
         queue: 'Aanmeldingen',
         caption: 'Aanmeldingen in de wachtrij',
@@ -1465,7 +1468,6 @@ const nl = {
         storageBoekjaar: 'Boekjaar',
         storageNoBoekjaar: 'Buiten een boekjaar',
         storageSize: 'Grootte',
-        storageSort: (column: string) => `Sorteren op ${column}`,
         queueEmpty: 'Geen aanmeldingen in afwachting.',
         signupsOpen: 'Aanmelden open',
         logos: "Logo's",

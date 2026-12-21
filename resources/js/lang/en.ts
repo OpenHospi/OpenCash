@@ -1365,6 +1365,9 @@ const en: Messages = {
         objected: 'The request was stopped.',
     },
     admin: {
+        searchName: 'Search by name',
+        verenigingenCount: (n: number) => (n === 1 ? '1 association' : `${n} associations`),
+        storageCount: (n: number) => (n === 1 ? '1 row' : `${n} rows`),
         title: 'OpenCash administration',
         queue: 'Sign-ups',
         caption: 'Sign-ups in the queue',
@@ -1456,7 +1459,6 @@ const en: Messages = {
         storageBoekjaar: 'Financial year',
         storageNoBoekjaar: 'Outside a financial year',
         storageSize: 'Size',
-        storageSort: (column: string) => `Sort by ${column}`,
         queueEmpty: 'No pending sign-ups.',
         signupsOpen: 'Sign-ups open',
         logos: 'Logos',

@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, usePage } from '@inertiajs/react';
-import { ArrowDownIcon, ArrowUpIcon, HardDriveIcon } from 'lucide-react';
-import { useState } from 'react';
+import { usePage } from '@inertiajs/react';
+import { HardDriveIcon } from 'lucide-react';
 
 import type { AdminPerson } from '@/components/admin-sidebar';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { narrowed, type TableState } from '@/components/data-table/state';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { useFormat, useMessages } from '@/lang';
 
@@ -30,38 +30,62 @@ interface Props {
     admin: AdminPerson;
     pendingCount: number;
     logoCount: number;
+    /** The median over every row, not only the page's. */
     median: number | null;
     outlierTimes: number;
     rows: StorageRow[];
+    table: TableState;
 }
 
-type Column = 'name' | 'boekjaar' | 'documents' | 'storedBytes';
-
-const compare: Record<Column, (a: StorageRow, b: StorageRow) => number> = {
-    name: (a, b) => a.name.localeCompare(b.name),
-    boekjaar: (a, b) => (a.startsOn ?? '').localeCompare(b.startsOn ?? ''),
-    documents: (a, b) => a.documents - b.documents,
-    storedBytes: (a, b) => a.storedBytes - b.storedBytes,
-};
-
-/** The storage each vereniging's documents take per boekjaar, with the median and a mark far above it. */
-export default function Opslag({ base, admin, pendingCount, logoCount, median, outlierTimes, rows }: Props) {
+/** The storage each vereniging's documents take per boekjaar as a data table, with the median and a mark far above it (#1300). */
+export default function Opslag({ base, admin, pendingCount, logoCount, median, outlierTimes, rows, table }: Props) {
     const t = useMessages();
     const a = t.admin;
     const format = useFormat();
-    const { locale } = usePage().props;
-    const [sort, setSort] = useState<{ column: Column; descending: boolean }>({
-        column: 'storedBytes',
-        descending: true,
-    });
+    const { url, props } = usePage();
+    const { locale } = props;
     const megabytes = new Intl.NumberFormat(locale, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
     const size = (bytes: number) => megabytes.format(bytes / 1_000_000);
-    const sorted = [...rows].sort((x, y) => (sort.descending ? -1 : 1) * compare[sort.column](x, y));
-    const columns: { column: Column; label: string; numeric: boolean }[] = [
-        { column: 'name', label: t.common.name, numeric: false },
-        { column: 'boekjaar', label: a.storageBoekjaar, numeric: false },
-        { column: 'documents', label: a.documents, numeric: true },
-        { column: 'storedBytes', label: a.storageSize, numeric: true },
+    const columns: DataTableColumn<StorageRow>[] = [
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.name} />,
+            cell: ({ row }) => row.original.name,
+        },
+        {
+            id: 'boekjaar',
+            accessorKey: 'startsOn',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={a.storageBoekjaar} />,
+            cell: ({ row }) =>
+                row.original.startsOn && row.original.endsOn
+                    ? `${format.date(row.original.startsOn)} – ${format.date(row.original.endsOn)}`
+                    : a.storageNoBoekjaar,
+            meta: { className: 'hidden sm:table-cell' },
+        },
+        {
+            id: 'documenten',
+            accessorKey: 'documents',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={a.documents} className="justify-end" />
+            ),
+            cell: ({ row }) => row.original.documents,
+            meta: { className: 'hidden text-right tabular-nums md:table-cell' },
+        },
+        {
+            id: 'opslag',
+            accessorKey: 'storedBytes',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={a.storageSize} className="justify-end" />
+            ),
+            cell: ({ row }) => (
+                <span className="inline-flex flex-col items-end gap-1 whitespace-nowrap sm:flex-row sm:items-center sm:gap-2">
+                    {row.original.outlier && <Badge variant="destructive">{a.storageOutlier(outlierTimes)}</Badge>}
+                    {size(row.original.storedBytes)}
+                </span>
+            ),
+            meta: { className: 'text-right tabular-nums' },
+        },
     ];
 
     return (
@@ -73,7 +97,7 @@ export default function Opslag({ base, admin, pendingCount, logoCount, median, o
             logoCount={logoCount}
             section="opslag"
         >
-            {rows.length === 0 ? (
+            {table.page.total === 0 && !narrowed(table, []) ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
@@ -87,79 +111,18 @@ export default function Opslag({ base, admin, pendingCount, logoCount, median, o
                     {median !== null && (
                         <p className="text-sm text-muted-foreground">{a.storageMedian(size(median))}</p>
                     )}
-                    <div className="overflow-x-auto rounded-lg border">
-                        <Table>
-                            <TableCaption className="sr-only">{a.storageCaption}</TableCaption>
-                            <TableHeader className="bg-muted">
-                                <TableRow>
-                                    {columns.map(({ column, label, numeric }) => {
-                                        const active = sort.column === column;
-                                        return (
-                                            <TableHead
-                                                key={column}
-                                                scope="col"
-                                                className={numeric ? 'text-right' : undefined}
-                                                aria-sort={
-                                                    active ? (sort.descending ? 'descending' : 'ascending') : undefined
-                                                }
-                                            >
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="-mx-2"
-                                                    aria-label={a.storageSort(label)}
-                                                    onClick={() =>
-                                                        setSort({
-                                                            column,
-                                                            descending: active ? !sort.descending : numeric,
-                                                        })
-                                                    }
-                                                >
-                                                    {label}
-                                                    {active &&
-                                                        (sort.descending ? (
-                                                            <ArrowDownIcon aria-hidden />
-                                                        ) : (
-                                                            <ArrowUpIcon aria-hidden />
-                                                        ))}
-                                                </Button>
-                                            </TableHead>
-                                        );
-                                    })}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {sorted.map((row) => (
-                                    <TableRow key={`${row.verenigingId}-${row.boekjaarId ?? 'none'}`}>
-                                        <TableHead scope="row" className="font-normal whitespace-normal">
-                                            <Link
-                                                href={`${base}/verenigingen/${row.verenigingId}`}
-                                                className="font-medium underline-offset-4 hover:underline"
-                                            >
-                                                {row.name}
-                                            </Link>
-                                        </TableHead>
-                                        <TableCell>
-                                            {row.startsOn && row.endsOn
-                                                ? `${format.date(row.startsOn)} – ${format.date(row.endsOn)}`
-                                                : a.storageNoBoekjaar}
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">{row.documents}</TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            <span className="inline-flex items-center justify-end gap-2">
-                                                {row.outlier && (
-                                                    <Badge variant="destructive">
-                                                        {a.storageOutlier(outlierTimes)}
-                                                    </Badge>
-                                                )}
-                                                {size(row.storedBytes)}
-                                            </span>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
+                    <DataTable
+                        href={url.split('?')[0]}
+                        state={table}
+                        data={rows}
+                        columns={columns}
+                        defaultSort={{ sort: 'opslag', dir: 'desc' }}
+                        filters={[]}
+                        search={{ placeholder: a.searchName, label: a.searchName }}
+                        caption={a.storageCaption}
+                        count={a.storageCount}
+                        rowHref={(row) => `${base}/verenigingen/${row.verenigingId}`}
+                    />
                 </>
             )}
         </AdminLayout>
