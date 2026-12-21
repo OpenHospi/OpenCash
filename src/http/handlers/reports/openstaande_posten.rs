@@ -61,7 +61,8 @@ pub async fn show(
 /// Returns a `500` when the strings lack a key, and an error for an amount out of range.
 pub(crate) fn table(lines: Vec<OpenLine>, on: Date, locale: Locale) -> laravel::Result<Table> {
     let mut table =
-        Table::new(locale, "openstaandePosten", on.to_string())?.columns(&["relatie", "teOntvangen", "teBetalen"])?;
+        Table::new(locale, "openstaandePosten", String::new())?.columns(&["relatie", "teOntvangen", "teBetalen"])?;
+    table.boekjaar = format!("{} {}", table.text("per")?, table.long_date(on)?);
     let total = total(&lines);
     for line in lines {
         let name = match line.name {
@@ -109,7 +110,7 @@ pub(crate) async fn alv_table(vereniging: VerenigingId, on: Date, locale: Locale
         .collect();
     let mut table =
         Table::new(locale, "openstaandePosten", String::new())?.columns(&["relatie", "teOntvangen", "teBetalen"])?;
-    table.boekjaar = format!("{} {}", table.text("alv.per")?, table.long_date(on)?);
+    table.boekjaar = format!("{} {}", table.text("per")?, table.long_date(on)?);
     let row = |name: String, open: Open| -> laravel::Result<Vec<Cell>> {
         Ok(vec![
             Cell::Text(name),
