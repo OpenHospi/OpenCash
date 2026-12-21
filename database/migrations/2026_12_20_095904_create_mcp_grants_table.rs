@@ -59,6 +59,28 @@ BEGIN
 END $$;
 ALTER TABLE mcp_writes ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON mcp_writes USING (vereniging_id = current_vereniging());
+CREATE POLICY mcp_prune ON mcp_writes TO opencash_owner
+    USING (current_setting('opencash.mcp_prune', true) = 'on');
+
+-- A write older than the grant's absolute lifetime belongs to an ended grant, which no client can
+-- retry; the scheduler deletes it for every vereniging.
+CREATE FUNCTION prune_mcp_writes(created_before timestamptz) RETURNS bigint
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+    pruned bigint;
+BEGIN
+    IF created_before IS NULL OR NOT isfinite(created_before) THEN
+        RAISE EXCEPTION 'the cutoff % is no finite moment', created_before
+            USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    PERFORM set_config('opencash.mcp_prune', 'on', true);
+    DELETE FROM mcp_writes WHERE created_at < created_before;
+    GET DIAGNOSTICS pruned = ROW_COUNT;
+    PERFORM set_config('opencash.mcp_prune', '', true);
+    RETURN pruned;
+END $$;
+REVOKE ALL ON FUNCTION prune_mcp_writes(timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION prune_mcp_writes(timestamptz) TO opencash;
 ALTER TABLE journal_entries ADD FOREIGN KEY (mcp_grant_id) REFERENCES mcp_grants;
 ALTER TABLE audit_records ADD FOREIGN KEY (mcp_grant_id) REFERENCES mcp_grants;
 
@@ -140,8 +162,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check("mcp_tokens_used_check", db::raw!("used_at IS NULL OR kind = 'refresh'"));
         })
         .await?;
-    // NOTE: MCP 2026-07-28 `server/tools.mdx`: a client may retry a call; a write tool keeps its
-    // key per grant, so a retried write answers what the first did and books once.
+    // NOTE: MCP 2026-07-28 `server/tools.mdx`: a client may retry a call; a write tool keeps the
+    // SHA-256 of its key per grant with that of its arguments, so a retried write answers what the
+    // first did and books once, and a key reused for other arguments is refused (ASVS 5.0 2.3.3).
     tx.schema()
         .create("mcp_writes", |table| {
             table.id();
@@ -150,12 +173,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .default(db::raw!("current_vereniging()"))
                 .references("verenigingen");
             table.foreign_id("grant_id").references("mcp_grants");
-            table.text("key");
+            table.binary("key_hash");
             table.text("tool");
+            table.binary("arguments_hash");
             table.jsonb("result").nullable();
             table.timestamp_tz("created_at").use_current();
-            table.unique(["grant_id", "key"]);
-            table.check("mcp_writes_key_check", db::raw!("length(key) BETWEEN 1 AND 100"));
+            table.unique(["grant_id", "key_hash"]);
+            table.check("mcp_writes_key_hash_check", db::raw!("octet_length(key_hash) = 32"));
+            table.check(
+                "mcp_writes_arguments_hash_check",
+                db::raw!("octet_length(arguments_hash) = 32"),
+            );
         })
         .await?;
     tx.query(RULES).unprepared().await?;

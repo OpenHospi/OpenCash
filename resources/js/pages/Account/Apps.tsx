@@ -8,10 +8,11 @@ import { useMessages } from '@/lang';
 
 /** The MCP clients connected as the user, each with Intrekken (docs/ARCHITECTURE.md 4.15). */
 export default function Apps({ connections, endpoint }: { connections: McpConnection[]; endpoint: string }) {
-    const a = useMessages().myAccount.apps;
+    const t = useMessages();
+    const a = t.myAccount.apps;
 
     return (
-        <AccountLayout current="apps" action={<Hint text={a.hint(endpoint)} />}>
+        <AccountLayout current="apps" action={<Hint text={a.hint(endpoint)} href={t.koppelingen.mcp.manualUrl} />}>
             {connections.length > 0 ? (
                 <McpConnections connections={connections} label={a.caption} />
             ) : (

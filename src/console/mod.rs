@@ -15,6 +15,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
+use crate::mcp::tools::writes;
 use crate::models::{
     CongressusMemberSync, CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
     RecommandFetch, TakeoverRequest, decision, dormancy, notice, ponto_consent, restore_canary, retention,
@@ -79,6 +80,12 @@ fn schedule(schedule: &mut Schedule) {
     // week or it goes. No specification governs the week: our own design (#519).
     // NOTE: OWASP ASVS 5.0 14.2.7 and AVG art. 5 lid 1 onder e (storage limitation).
     schedule.command("queue:flush --hours=168").daily();
+    // A grant lives 90 days at most; a write older than that cannot be retried (#1320).
+    schedule
+        .call(writes::prune)
+        .name("mcp-writes-prune")
+        .daily()
+        .without_overlapping_for(1.hours());
     // NOTE: docs/ARCHITECTURE.md 4.11: each boekjaar goes when its retention ends, after the notices.
     schedule
         .call(retention::run)

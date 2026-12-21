@@ -1339,8 +1339,9 @@ const nl = {
             'boekhouding:lezen': 'De boekhouding lezen, zoals jij dat mag',
             'boekhouding:schrijven': 'De boekhouding wijzigen, zoals jij dat mag',
         },
+        hint: 'Een gekoppelde app handelt als jou, binnen je eigen rechten. Je trekt hem in onder Mijn account, Gekoppelde apps.',
         lifetime: 'De koppeling vervalt na 14 dagen zonder gebruik, en altijd na 90 dagen.',
-        localOnly: 'Deze app draait alleen op een apparaat. Sta haar alleen toe als je haar zelf net hebt gestart.',
+        localOnly: 'Deze app draait alleen op een apparaat. Sta hem alleen toe als je hem zelf net hebt gestart.',
         approve: 'Toestaan',
         approveWithPasskey: 'Toestaan met passkey',
         signInAgain: 'Eerst opnieuw inloggen',
@@ -1350,9 +1351,9 @@ const nl = {
         problems: {
             off: (vereniging: string) =>
                 `De MCP-koppeling staat uit voor ${vereniging}. Alleen de penningmeester zet haar aan.`,
-            client: 'Deze app is onbekend of haar gegevens kloppen niet.',
+            client: 'Deze app is onbekend of zijn gegevens kloppen niet.',
             unreachable: 'De gegevens van deze app zijn nu niet te bereiken. Probeer het later opnieuw.',
-            redirect: 'Deze app vraagt een terugkeeradres dat niet bij haar hoort.',
+            redirect: 'Deze app vraagt een terugkeeradres dat niet bij hem hoort.',
         },
     },
     takeover: {
@@ -2528,6 +2529,7 @@ const nl = {
         },
         mcp: {
             switch: 'MCP-koppeling',
+            manualUrl: 'https://docs.opencash.nl/handleiding/mcp-koppeling',
             switchHint:
                 'Met de MCP-koppeling kan elke gebruiker Claude of een andere AI-assistent koppelen, binnen de eigen rechten. Uitzetten ontkoppelt elke assistent meteen. Het bestuur krijgt bij elke wijziging een mail.',
             offTitle: 'MCP-koppeling uitzetten?',

@@ -17,7 +17,7 @@ use rmcp::handler::server::common::reject_cursor;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, ListToolsResult,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, JsonObject, ListToolsResult,
     PaginatedRequestParams, ProtocolVersion, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::RequestContext;
@@ -28,7 +28,7 @@ use tokio::sync::{mpsc, oneshot};
 use url::Url;
 
 use super::Scope;
-use super::tools::{self, Page};
+use super::tools::{self, Page, writes};
 use crate::models::{DeclaratieError, DeclaratiePolicy, LedgerPolicy, McpAccess, McpGrantId, RolePolicy, User};
 
 /// What a tool answers when the user's role does not allow it.
@@ -37,12 +37,14 @@ const REFUSED: &str = "The user's role in this vereniging does not allow this.";
 /// Work a tool hands back to the request's own task, and the error it met there, if any.
 pub type Job = Pin<Box<dyn Future<Output = Option<laravel::Error>> + Send>>;
 
-/// The caller of one request: the token's user, what the grant gives, and the way back into the
-/// request's task, where the framework's context (database, keys, configuration) lives.
+/// The caller of one request: the token's user, what the grant gives, the hash of the arguments of
+/// the tool it calls, and the way back into the request's task, where the framework's context
+/// (database, keys, configuration) lives.
 #[derive(Clone)]
 pub struct Caller {
     user: Arc<User>,
     access: McpAccess,
+    arguments: Option<Vec<u8>>,
     jobs: mpsc::UnboundedSender<Job>,
 }
 
@@ -55,6 +57,7 @@ impl Caller {
             Self {
                 user: Arc::new(user),
                 access,
+                arguments: None,
                 jobs,
             },
             receiver,
@@ -65,6 +68,12 @@ impl Caller {
     #[must_use]
     pub const fn grant(&self) -> McpGrantId {
         self.access.grant
+    }
+
+    /// The SHA-256 of the canonical arguments of the tool called, without its idempotency key.
+    #[must_use]
+    pub fn arguments(&self) -> Option<Vec<u8>> {
+        self.arguments.clone()
     }
 
     /// Tells whether the token's scopes cover `scope`.
@@ -148,18 +157,26 @@ impl Default for McpServer {
     }
 }
 
-/// Tells whether `caller`'s role allows a tool that reads from `page`, by that page's policy.
-async fn allowed(caller: &Caller, page: Page) -> Result<bool, String> {
+/// The pages of `pages` whose policy allows `caller`'s role, each checked once, in one transaction.
+async fn allowed(caller: &Caller, mut pages: Vec<Page>) -> Result<Vec<Page>, String> {
+    pages.dedup();
     caller
         .run(move |user| async move {
-            match page {
-                Page::Ledger => user.can(LedgerPolicy::view, ()).await,
-                Page::Chart => user.can(RolePolicy::view, ()).await,
-                Page::Declaraties => user.can(DeclaratiePolicy::view_any, ()).await,
-                Page::Own => Ok(true),
-                Page::Book => user.can(LedgerPolicy::book, ()).await,
-                Page::Configure => user.can(LedgerPolicy::configure, ()).await,
+            let mut allowed = Vec::with_capacity(pages.len());
+            for page in pages {
+                let can = match page {
+                    Page::Ledger => user.can(LedgerPolicy::view, ()).await?,
+                    Page::Chart => user.can(RolePolicy::view, ()).await?,
+                    Page::Declaraties => user.can(DeclaratiePolicy::view_any, ()).await?,
+                    Page::Own => true,
+                    Page::Book => user.can(LedgerPolicy::book, ()).await?,
+                    Page::Configure => user.can(LedgerPolicy::configure, ()).await?,
+                };
+                if can {
+                    allowed.push(page);
+                }
             }
+            Ok(allowed)
         })
         .await
 }
@@ -199,26 +216,34 @@ impl ServerHandler for McpServer {
     ) -> Result<ListToolsResult, ErrorData> {
         reject_cursor(request.as_ref())?;
         let caller = caller(&context)?;
-        let mut tools = Vec::new();
-        for tool in self.tools.list_all() {
-            let shown = match tools::access(&tool.name) {
-                Some((scope, page)) if caller.has(scope) => allowed(&caller, page)
-                    .await
-                    .map_err(|message| ErrorData::internal_error(message, None))?,
-                _ => false,
-            };
-            if shown {
-                tools.push(tool);
-            }
-        }
+        let tools: Vec<_> = self
+            .tools
+            .list_all()
+            .into_iter()
+            .filter_map(|tool| {
+                let (scope, page) = tools::access(&tool.name)?;
+                caller.has(scope).then_some((tool, page))
+            })
+            .collect();
+        let mut pages: Vec<Page> = tools.iter().map(|(_, page)| *page).collect();
+        pages.sort_unstable_by_key(|page| *page as u8);
+        let allowed = allowed(&caller, pages)
+            .await
+            .map_err(|message| ErrorData::internal_error(message, None))?;
 
-        Ok(ListToolsResult::with_all_items(tools))
+        Ok(ListToolsResult::with_all_items(
+            tools
+                .into_iter()
+                .filter(|(_, page)| allowed.contains(page))
+                .map(|(tool, _)| tool)
+                .collect(),
+        ))
     }
 
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        context: RequestContext<RoleServer>,
+        mut context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let caller = caller(&context)?;
         let Some((scope, page)) = tools::access(&request.name) else {
@@ -235,13 +260,24 @@ impl ServerHandler for McpServer {
                 None,
             ));
         }
-        let refusal = match allowed(&caller, page).await {
-            Ok(true) => None,
-            Ok(false) => Some(REFUSED.to_owned()),
+        let refusal = match allowed(&caller, vec![page]).await {
+            Ok(allowed) if allowed.is_empty() => Some(REFUSED.to_owned()),
+            Ok(_) => None,
             Err(message) => Some(message),
         };
         if let Some(refusal) = refusal {
+            // NOTE: ASVS 5.0 16.3.2: the call answers as a tool result, so the refusal is logged here;
+            // the name is a tool's, as `tools::access` knows it.
+            tracing::warn!(grant = %caller.grant(), tool = %request.name, "an MCP tool call was refused");
             return Ok(CallToolResult::error(vec![ContentBlock::text(refusal)]).into());
+        }
+        let arguments = writes::arguments_hash(request.arguments.as_ref().unwrap_or(&JsonObject::new()));
+        if let Some(caller) = context
+            .extensions
+            .get_mut::<http::request::Parts>()
+            .and_then(|parts| parts.extensions.get_mut::<Caller>())
+        {
+            caller.arguments = Some(arguments);
         }
 
         self.tools.call(ToolCallContext::new(self, request, context)).await

@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 
 use app::mcp::Scopes;
+use app::mcp::tools::writes;
 use app::models::{
     AuditAction, AuditRecord, BankLine, Begroting, Boekjaar, BtwPlicht, BtwStatus, Concept, Declaratie,
     DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, McpGrant, Relatie, RelatieId,
@@ -15,6 +16,7 @@ use app::models::{
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::TestResponse;
@@ -328,6 +330,100 @@ async fn a_posted_booking_names_the_client_and_its_grant_and_posts_once(app: App
     assert!(reused.contains("usedByAnotherTool"), "{reused}");
     let empty = error(&write(&app, &token, "post_booking", "", &arguments).await);
     assert!(empty.contains("idempotency_key"), "{empty}");
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 2.3.3: a key reused for other arguments is refused and books nothing, never
+// answered with the first call's result; the same arguments in another order answer it.
+#[laravel::test]
+async fn a_key_reused_with_other_arguments_is_refused(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let (token, _) = connect(a, &cast.pen, scopes(ALL)).await?;
+    let booking = memoriaal(a, "Via de client", 1_250).await?;
+    let first = content(
+        &write(
+            &app,
+            &token,
+            "post_booking",
+            "boeking-1",
+            &json!({ "booking": booking }),
+        )
+        .await,
+    );
+    let before = counts(a).await?;
+
+    let mut other = booking.clone();
+    other["lines"][0]["debit"] = json!(2_500);
+    other["lines"][1]["credit"] = json!(2_500);
+    let refused = error(&write(&app, &token, "post_booking", "boeking-1", &json!({ "booking": other })).await);
+    assert!(refused.contains("usedWithOtherArguments"), "{refused}");
+    assert_eq!(counts(a).await?, before);
+
+    // The same arguments, their members in another order and an absent option sent as null.
+    let reordered: serde_json::Map<String, Value> = booking
+        .as_object()
+        .expect("an object")
+        .iter()
+        .rev()
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    let again = content(
+        &write(
+            &app,
+            &token,
+            "post_booking",
+            "boeking-1",
+            &json!({ "override_reason": null, "booking": reordered }),
+        )
+        .await,
+    );
+    assert_eq!(again, first);
+    assert_eq!(counts(a).await?, before);
+
+    // The key itself is kept as its SHA-256 only.
+    let stored = a
+        .scope(async || {
+            db::query!("SELECT key_hash FROM mcp_writes")
+                .select_as::<Vec<u8>>()
+                .await
+        })
+        .await?;
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].len(), 32);
+    assert_ne!(stored[0], b"boeking-1".to_vec());
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.15: a grant lives 90 days at most, so a write older than that can
+// no longer be retried and goes.
+#[laravel::test]
+async fn writes_older_than_a_grant_lives_are_pruned(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let (token, _) = connect(a, &cast.pen, scopes(ALL)).await?;
+    let booking = json!({ "booking": memoriaal(a, "Via de client", 1_250).await? });
+    content(&write(&app, &token, "post_booking", "oud", &booking).await);
+    content(&write(&app, &token, "post_booking", "nieuw", &booking).await);
+    a.scope(async || {
+        db::query!(
+            "UPDATE mcp_writes SET created_at = now() - interval '91 days' WHERE id = (SELECT min(id) FROM mcp_writes)"
+        )
+        .statement()
+        .await
+    })
+    .await?;
+
+    writes::prune().await?;
+
+    let left = a
+        .scope(async || db::query!("SELECT count(*) FROM mcp_writes").scalar::<i64>().await)
+        .await?;
+    assert_eq!(left, Some(1));
+    app.command("schedule:list -v")
+        .await
+        .assert_successful()
+        .assert_output_contains("mcp-writes-prune");
     Ok(())
 }
 

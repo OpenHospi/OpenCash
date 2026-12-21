@@ -26,3 +26,7 @@ Under **Sessions** you see where you are signed in: for each session the device 
 ![The sessions under My account](/screenshots/en/sessies.webp)
 
 Choose **End other sessions** when you do not recognise a session or lost a device, and sign in again with your passkey first. Without a passkey, when you sign in through your association, choose **Continue** first and sign in there again. You stay signed in here; every other device must sign in again. To sign out here too, choose **Sign out everywhere** in the menu under your name.
+
+## Connected apps
+
+Under **Connected apps** you see the AI assistants you connected with the [MCP connection](./mcp-connection.md), and revoke one.

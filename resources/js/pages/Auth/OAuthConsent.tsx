@@ -6,6 +6,7 @@ import { CircleAlertIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AuthFrame } from '@/components/auth-frame';
+import { Hint } from '@/components/hint';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -130,9 +131,12 @@ function Consent({
                     </Alert>
                 )}
                 <section aria-labelledby="oauth-scopes" className="flex flex-col gap-2">
-                    <h2 id="oauth-scopes" className="font-medium">
-                        {o.may}
-                    </h2>
+                    <div className="flex items-center gap-1">
+                        <h2 id="oauth-scopes" className="font-medium">
+                            {o.may}
+                        </h2>
+                        <Hint text={o.hint} href={t.koppelingen.mcp.manualUrl} />
+                    </div>
                     <ul className="list-disc space-y-1 pl-5">
                         {scopes.map((scope) => (
                             <li key={scope}>{o.scopes[scope]}</li>
