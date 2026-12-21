@@ -450,7 +450,7 @@ async fn every_ledger_role_reads_the_alv_overzicht_and_a_member_none(app: Applic
 
 /// Reads the PDF in the response.
 fn parsed(pdf: &TestResponse) -> PdfDocument {
-    PdfDocument::parse(&pdf.bytes(), &PdfParseOptions::default(), &mut Vec::new()).expect("a PDF")
+    PdfDocument::parse(pdf.bytes(), &PdfParseOptions::default(), &mut Vec::new()).expect("a PDF")
 }
 
 // NOTE: BW 2:48 lid 1 and the owner decision on #1377 (2026-12-21): the bestuurders sign on a page

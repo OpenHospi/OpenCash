@@ -342,8 +342,31 @@ impl Table {
             let kinds = amount_columns(columns.len(), rows);
             write(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, heading);
             y -= 2.0 * LINE;
-            let header: Vec<Cow<'_, str>> = columns.iter().map(|column| Cow::Borrowed(column.as_str())).collect();
-            row(&mut ops, y, &header, &kinds, true);
+            // A heading wider than its column wraps at the words, its lines under each other.
+            let lines: Vec<Vec<String>> = columns
+                .iter()
+                .zip(&kinds)
+                .enumerate()
+                .map(|(index, (column, &is_amount))| {
+                    let room = match (is_amount, index) {
+                        (true, _) => (AMOUNT / COURIER) as usize - 1,
+                        (false, 0) => fits(2.0 * share),
+                        (false, _) => fits(share),
+                    };
+                    wrapped(column, room)
+                })
+                .collect();
+            let depth = lines.iter().map(Vec::len).max().unwrap_or(1);
+            for line in 0..depth {
+                let header: Vec<Cow<'_, str>> = lines
+                    .iter()
+                    .map(|column| Cow::Borrowed(column.get(line).map_or("", String::as_str)))
+                    .collect();
+                row(&mut ops, y, &header, &kinds, true);
+                if line + 1 < depth {
+                    y -= LINE;
+                }
+            }
             for cells in rows {
                 y -= LINE;
                 if y < MARGIN {
