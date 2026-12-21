@@ -15,7 +15,7 @@ use crate::http::handlers::home;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
 use crate::models::ONE_FACTOR;
-use crate::models::{SecondFactor, User, UserId, Vereniging};
+use crate::models::{Challenge, SecondFactor, User, UserId, Vereniging};
 
 const CEREMONY: &str = "second_factor";
 
@@ -34,7 +34,7 @@ pub async fn show(
         return Ok(redirect!(home::show).into_response());
     }
     let (options, state) = SecondFactor::start(&webauthn, &user).await?;
-    session.put(CEREMONY, state);
+    session.put(CEREMONY, Challenge::new(state));
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
 
     Ok(inertia::render(
@@ -59,7 +59,7 @@ pub async fn store(
     request_id: RequestId,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let ceremony = session.pull::<PasskeyAuthentication>(CEREMONY);
+    let ceremony = session.pull::<Challenge<PasskeyAuthentication>>(CEREMONY);
     let (true, Some(answer), Some(state)) = (
         one_factor(&session, &user),
         answer::<PublicKeyCredential>(&request),
@@ -67,6 +67,8 @@ pub async fn store(
     ) else {
         laravel::validation::invalid!(credential => "passkey");
     };
+
+    let state = state.fresh()?;
 
     match SecondFactor::finish(&webauthn, &user, &answer, &state).await {
         Ok(due) => {

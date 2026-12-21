@@ -13,7 +13,7 @@ use webauthn_rs::prelude::{DiscoverableAuthentication, PublicKeyCredential, Requ
 use crate::http::handlers::{home, sign_in_verenigingen};
 use crate::http::middleware::SignedIn;
 use crate::models::{
-    DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, SignInAccess, User, Vereniging, VerenigingId,
+    Challenge, DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, SignInAccess, User, Vereniging, VerenigingId,
 };
 
 const CEREMONY: &str = "passkey_sign_in";
@@ -25,7 +25,7 @@ pub(crate) const VERENIGING: &str = "passkey_sign_in_vereniging";
 #[derive(Serialize, Deserialize)]
 struct Ceremony {
     vereniging: Option<VerenigingId>,
-    state: DiscoverableAuthentication,
+    state: Challenge<DiscoverableAuthentication>,
 }
 
 /// Shows the passkey prompt with a new challenge, for the vereniging the sign-in screen found the
@@ -54,7 +54,13 @@ pub(crate) fn challenge(
     vereniging: Option<VerenigingId>,
 ) -> laravel::Result<RequestChallengeResponse> {
     let (options, state) = Passkey::start_sign_in(webauthn)?;
-    session.put(CEREMONY, Ceremony { vereniging, state });
+    session.put(
+        CEREMONY,
+        Ceremony {
+            vereniging,
+            state: Challenge::new(state),
+        },
+    );
 
     Ok(options)
 }
@@ -76,7 +82,7 @@ pub async fn store(
     };
 
     let vereniging = ceremony.vereniging;
-    let outcome = Passkey::sign_in(&webauthn, &answer, ceremony.state, vereniging).await;
+    let outcome = Passkey::sign_in(&webauthn, &answer, ceremony.state.fresh()?, vereniging).await;
 
     finish(outcome, vereniging, &auth, &session, &request, &request_id).await
 }

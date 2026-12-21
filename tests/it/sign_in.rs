@@ -23,6 +23,8 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::log::capture;
+
 /// User present (WebAuthn Level 3, 6.1).
 pub(crate) const UP: u8 = 0x01;
 /// User verified.
@@ -597,6 +599,76 @@ async fn passkey_sign_in_refuses_a_replayed_challenge_and_a_counter_that_did_not
     signed_in(&app, "/sign-in/passkey", &passkey, UP | UV)
         .await
         .assert_authenticated();
+
+    Ok(())
+}
+
+// NOTE: WebAuthn Level 3, 13.4.3 and 15.1: a challenge holds for the upper limit of the
+// recommended ceremony timeout, 10 minutes.
+#[laravel::test]
+async fn a_challenge_older_than_ten_minutes_is_refused_as_expired(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica").await?;
+    let prompt = app.get(&link).await;
+    let options = prompt.assert_inertia().prop("options").cloned().expect("options");
+    app.travel(10.minutes());
+    app.post("/passkeys")
+        .with_cookies_from(&prompt)
+        .json(Authenticator::new().create(&options, UP | UV))
+        .await
+        .assert_invalid_messages(&[("credential", "passkeyExpired")]);
+    let (_, mut passkey) = enrolled(&app, &link).await;
+
+    passkey.counter = 2;
+    let page = app.get("/sign-in/passkey").await;
+    let options = page.assert_inertia().prop("options").cloned().expect("options");
+    app.travel(9.minutes());
+    let answer = passkey.get(&options, UP | UV);
+    app.post("/sign-in/passkey")
+        .with_cookies_from(&page)
+        .json(answer)
+        .await
+        .assert_authenticated();
+
+    passkey.counter = 3;
+    let page = app.get("/sign-in/passkey").await;
+    let options = page.assert_inertia().prop("options").cloned().expect("options");
+    app.travel(10.minutes());
+    app.post("/sign-in/passkey")
+        .with_cookies_from(&page)
+        .json(passkey.get(&options, UP | UV))
+        .await
+        .assert_invalid_messages(&[("credential", "passkeyExpired")])
+        .assert_guest();
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 16.3.1: a refused sign-in is logged with the check that failed, never a value of
+// the answer.
+#[laravel::test]
+async fn a_refused_passkey_logs_the_check_that_failed(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica").await?;
+    let (_, mut passkey) = enrolled(&app, &link).await;
+
+    passkey.counter = 2;
+    let page = app.get("/sign-in/passkey").await;
+    let options = page.assert_inertia().prop("options").cloned().expect("options");
+    let answer = passkey.get(&options, UP);
+    let (written, response) = capture(
+        app.post("/sign-in/passkey")
+            .with_cookies_from(&page)
+            .json(answer.clone()),
+    )
+    .await;
+    response.assert_invalid_messages(&[("credential", "passkey")]);
+
+    let line = written
+        .lines()
+        .find(|line| line.contains("WebAuthn refused a passkey answer"))
+        .expect("the refusal is logged");
+    assert!(line.contains("reason=The user verified bit is not set"), "{line}");
+    let id = answer["id"].as_str().expect("a credential id");
+    assert!(!line.contains(id) && !line.contains("pen@example.test"), "{line}");
 
     Ok(())
 }

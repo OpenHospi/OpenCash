@@ -10,9 +10,10 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, Webauthn};
 
-use crate::http::handlers::account_passkeys::{CHALLENGE_LIFETIME, refusal, refused};
+use crate::http::handlers::account_passkeys::{refusal, refused};
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
+use crate::models::CHALLENGE_LIFETIME;
 use crate::models::{Passkey, User};
 
 const CEREMONY: &str = "recovery_code_sets";
