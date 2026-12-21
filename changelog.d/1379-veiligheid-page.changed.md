@@ -1,0 +1,1 @@
+- The Veiligheid page answers where the data is, what is encrypted, whether the OpenCash team can read along, sign-in, roles, backups, the audit log, leaving and the post-quantum connection, each with a link to the manual; every deploy and a daily check now require X25519MLKEM768 at opencash.nl and app.opencash.nl.

@@ -5,10 +5,15 @@ import { Link } from '@inertiajs/react';
 import {
     ArrowRightIcon,
     CodeXmlIcon,
+    DatabaseBackupIcon,
     EyeOffIcon,
     FingerprintIcon,
     LockKeyholeIcon,
-    ServerIcon,
+    LogOutIcon,
+    MapPinIcon,
+    ScrollTextIcon,
+    ShieldCheckIcon,
+    UsersIcon,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -21,12 +26,18 @@ import { useMessages } from '@/lang';
 export default function Security({ publisher, signupsOpen }: { publisher: Publisher; signupsOpen: boolean }) {
     const t = useMessages().site;
     const items = t.securityPage.items;
-    const safeguards: { icon: LucideIcon; text: string[]; code?: boolean }[] = [
-        { icon: LockKeyholeIcon, text: items.encryption },
-        { icon: EyeOffIcon, text: items.access },
-        { icon: ServerIcon, text: items.hosting },
-        { icon: FingerprintIcon, text: items.signIn },
-        { icon: CodeXmlIcon, text: items.openSource, code: true },
+    const manual = (section: string) => `${t.securityPage.manual}#${section}`;
+    const answers: { icon: LucideIcon; text: string[]; href: string }[] = [
+        { icon: MapPinIcon, text: items.hosting, href: manual('hosting') },
+        { icon: LockKeyholeIcon, text: items.encryption, href: manual('encryption') },
+        { icon: EyeOffIcon, text: items.access, href: manual('team-access') },
+        { icon: FingerprintIcon, text: items.signIn, href: manual('sign-in') },
+        { icon: UsersIcon, text: items.roles, href: manual('roles') },
+        { icon: DatabaseBackupIcon, text: items.backups, href: manual('backups') },
+        { icon: ScrollTextIcon, text: items.audit, href: manual('audit-log') },
+        { icon: LogOutIcon, text: items.leaving, href: manual('leaving') },
+        { icon: ShieldCheckIcon, text: items.connection, href: manual('connection') },
+        { icon: CodeXmlIcon, text: items.openSource, href: repository },
     ];
     const read = [
         { href: '/juridisch/privacyverklaring', label: t.pages.privacy },
@@ -42,7 +53,7 @@ export default function Security({ publisher, signupsOpen }: { publisher: Publis
             <PageTitle title={t.pages.security} lead={t.securityPage.lead} />
             <div className="mx-auto flex max-w-6xl flex-col gap-16 px-6 py-16 lg:py-24">
                 <ul className="grid gap-4 md:grid-cols-2">
-                    {safeguards.map(({ icon, text: [title, body], code }) => (
+                    {answers.map(({ icon, text: [title, body], href }) => (
                         <Item key={title} variant="outline" className="items-start bg-card p-5" render={<li />}>
                             <ItemMedia>
                                 <IconTile icon={icon} />
@@ -52,14 +63,19 @@ export default function Security({ publisher, signupsOpen }: { publisher: Publis
                                     <h2>{title}</h2>
                                 </ItemTitle>
                                 <ItemDescription className="line-clamp-none text-base">{body}</ItemDescription>
-                                {code && (
-                                    <a
-                                        href={repository}
-                                        className="self-start text-sm font-semibold text-primary underline underline-offset-4"
-                                    >
-                                        {t.openSource.github}
-                                    </a>
-                                )}
+                                <a
+                                    href={href}
+                                    className="self-start text-sm font-semibold text-primary underline underline-offset-4"
+                                >
+                                    {href === repository ? (
+                                        t.openSource.github
+                                    ) : (
+                                        <>
+                                            {t.securityPage.readMore}
+                                            <span className="sr-only">: {title}</span>
+                                        </>
+                                    )}
+                                </a>
                             </ItemContent>
                         </Item>
                     ))}

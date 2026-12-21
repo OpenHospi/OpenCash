@@ -11,7 +11,10 @@
 # migrates, swaps the release and restarts the units. The action then fetches
 # https://app.opencash.nl/api/version from the runner and requires the deployed
 # version there, and the last step requires the landing page's motto in the
-# server-rendered HTML. Run it by hand with an earlier version to go back to it; the
+# server-rendered HTML. The post-quantum job then requires X25519MLKEM768 in
+# the TLS 1.3 handshake to opencash.nl and app.opencash.nl; it runs on
+# ubuntu-26.04, whose OpenSSL 3.5 knows the group, and like the SSR step it
+# fails the run but leaves the release in place. Run it by hand with an earlier version to go back to it; the
 # script refuses one older than a migration the database ran.
 # No specification governs this: our own design, on the inputs of
 # Vernum-Projecten/hetzner-deploy-action v1.1.0 (docs/specs/hetzner-deploy-action/).
@@ -82,3 +85,17 @@ jobs:
             echo "::error::https://opencash.nl/ has no server-rendered body; check opencash-ssr.service on the server"
             exit 1
           fi
+
+  post-quantum:
+    name: post-quantum
+    needs: deploy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the script
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require X25519MLKEM768 at opencash.nl and app.opencash.nl
+        run: scripts/checks/production-tls.sh opencash.nl app.opencash.nl
