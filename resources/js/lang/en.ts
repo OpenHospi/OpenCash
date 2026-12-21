@@ -171,13 +171,18 @@ const en: Messages = {
                 },
                 koppelingen: {
                     title: 'Integrations',
-                    body: 'Congressus, Mollie, Ponto and Recommand, each with a card of its own under Koppelingen.',
+                    body: 'Congressus, Mollie, Ponto, Recommand and MCP, each with a card of its own under Koppelingen.',
                     points: [
                         'Congressus: sign-in, members and invoices',
                         'Mollie: payments arrive in Te verwerken, or are booked by themselves when you turn that on',
                         'Ponto: your bank accounts read four times a day; your association signs up with Ponto and pays it itself',
                         'Recommand: e-invoices over Peppol straight into Te verwerken; your association signs up with Recommand and pays it itself',
                     ],
+                    mcp: {
+                        text: 'MCP: connect Claude or another MCP client, within your own rights; off until the penningmeester switches it on.',
+                        manual: 'Manual',
+                        manualUrl: 'https://docs.opencash.nl/en/manual/mcp-connection',
+                    },
                     image: 'The Koppelingen page with a card per integration',
                 },
             },

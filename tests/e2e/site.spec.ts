@@ -131,6 +131,24 @@ test('planned work is marked as coming, never as built', async ({ page }, testIn
     await screenshot(page, testInfo, 'site-functies-loaded');
 });
 
+test('the Koppelingen section names the MCP connection and links its manual in each language', async ({ page }) => {
+    await page.goto('/functies');
+    const nl = page.getByRole('region', { name: 'Koppelingen' });
+    await expect(nl).toContainText('staat uit tot de penningmeester hem aanzet');
+    await expect(nl.getByRole('link', { name: 'Handleiding' })).toHaveAttribute(
+        'href',
+        'https://docs.opencash.nl/handleiding/mcp-koppeling',
+    );
+
+    await chooseLanguage(page, 'English');
+    const en = page.getByRole('region', { name: 'Integrations' });
+    await expect(en).toContainText('off until the penningmeester switches it on');
+    await expect(en.getByRole('link', { name: 'Manual' })).toHaveAttribute(
+        'href',
+        'https://docs.opencash.nl/en/manual/mcp-connection',
+    );
+});
+
 test('a legal text points its relative links at the repository and names its language', async ({ page }) => {
     await page.goto('/juridisch/privacyverklaring');
     await expect(page.getByRole('link', { name: 'belangenafweging' })).toHaveAttribute(

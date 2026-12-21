@@ -65,6 +65,23 @@ export default function Features({ publisher, signupsOpen }: { publisher: Publis
                                             {point}
                                         </li>
                                     ))}
+                                    {'mcp' in group && (
+                                        <li className="flex gap-2.5">
+                                            <CheckIcon
+                                                className="mt-0.5 size-5 shrink-0 text-primary"
+                                                aria-hidden="true"
+                                            />
+                                            <span>
+                                                {group.mcp.text}{' '}
+                                                <a
+                                                    href={group.mcp.manualUrl}
+                                                    className="font-semibold text-primary underline underline-offset-4"
+                                                >
+                                                    {group.mcp.manual}
+                                                </a>
+                                            </span>
+                                        </li>
+                                    )}
                                 </ul>
                             </div>
                             <ShotPanel shot={shot} alt={group.image} tone={tones[index % tones.length]} />
