@@ -3549,6 +3549,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "lopdf"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e32d92ba4102ffe82657c3a174078dac23c6ba3190357ff0dd4e8c10585a3328"
+dependencies = [
+ "aes",
+ "bitflags",
+ "brotli-decompressor 5.0.3",
+ "cbc",
+ "ecb",
+ "encoding_rs",
+ "flate2",
+ "getrandom 0.4.4",
+ "indexmap 2.15.0",
+ "itoa",
+ "log",
+ "md-5",
+ "nom 8.0.0",
+ "rangemap",
+ "sha2",
+ "stringprep",
+ "thiserror 2.0.21",
+ "weezl",
+]
+
+[[package]]
 name = "lru-slab"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4047,7 +4073,7 @@ dependencies = [
  "jiff 1.1.1",
  "laravel-rust",
  "lettre",
- "lopdf",
+ "lopdf 0.48.0",
  "mimalloc",
  "opencash-bank",
  "opencash-money",
@@ -4118,7 +4144,7 @@ dependencies = [
  "cms",
  "der 0.7.10",
  "jiff 1.1.1",
- "lopdf",
+ "lopdf 0.48.0",
  "quick-xml",
  "rcgen",
  "thiserror 2.0.21",
@@ -4706,7 +4732,7 @@ dependencies = [
  "flate2",
  "getrandom 0.4.4",
  "glyph-names",
- "lopdf",
+ "lopdf 0.47.0",
  "serde",
  "serde_derive",
  "serde_json",
