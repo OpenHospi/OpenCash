@@ -142,6 +142,8 @@ pub struct RateAccount {
 
 /// The kostenplaats of a write-off.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct WriteOff {
     pub kostenplaats: Option<KostenplaatsId>,

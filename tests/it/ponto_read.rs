@@ -64,7 +64,7 @@ fn reading(transactions: Vec<Value>) -> client::HttpFake {
 }
 
 /// A vereniging whose bank account on IBAN 1 is linked to Ponto from the boekjaar's first day.
-async fn linked(app: &Application, name: &str) -> laravel::Result<(VerenigingId, User)> {
+pub(crate) async fn linked(app: &Application, name: &str) -> laravel::Result<(VerenigingId, User)> {
     let (a, pen) = vereniging(app, name).await?;
     register(app, a, &pen, 1).await.assert_redirect();
     let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
@@ -458,7 +458,7 @@ const CORRECTED: &str = "00000000-0000-4000-8000-0000000071c1";
 
 /// The transaction `CORRECTED` as the bank first gave it, and as it corrected it: another day,
 /// amount, counterparty and text.
-fn corrected(first: bool) -> Value {
+pub(crate) fn corrected(first: bool) -> Value {
     if first {
         return transaction(CORRECTED, "125", "2026-10-05T08:35:24.000Z");
     }
@@ -468,7 +468,7 @@ fn corrected(first: bool) -> Value {
     changed
 }
 
-async fn read_with(vereniging: VerenigingId, transactions: Vec<Value>) -> laravel::Result<()> {
+pub(crate) async fn read_with(vereniging: VerenigingId, transactions: Vec<Value>) -> laravel::Result<()> {
     let _http = reading(transactions);
     PontoConnection::read(vereniging, None).await
 }
@@ -703,7 +703,7 @@ async fn a_read_takes_amounts_exactly_and_shows_pontos_balance(app: Application)
 }
 
 /// A transaction of `amount` dollars with the counterparty Synthetic Vendor.
-fn dollars(id: &str, amount: &str) -> Value {
+pub(crate) fn dollars(id: &str, amount: &str) -> Value {
     let mut line = transaction(id, amount, "2026-10-05T08:35:24.000Z");
     line["attributes"]["currency"] = json!("USD");
     line["attributes"]["counterpartName"] = json!("Synthetic Vendor");

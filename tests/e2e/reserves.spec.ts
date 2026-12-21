@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester records the purpose and decision of a reserve', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -21,7 +21,9 @@ test('the penningmeester records the purpose and decision of a reserve', async (
     await dialog.getByRole('textbox', { name: 'Doel' }).fill('Het lustrum in 2028');
     await dialog.getByRole('radio', { name: 'ALV' }).check();
     await expectNoAxeViolations(page);
+    const saved = answered(page, '/rapporten/reserves');
     await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await saved;
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText(/^Besloten door ALV op /)).toBeVisible();
 

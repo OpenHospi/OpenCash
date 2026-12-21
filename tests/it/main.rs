@@ -80,6 +80,7 @@ mod mcp_connections;
 mod mcp_oauth;
 mod mcp_read_tools;
 mod mcp_server;
+mod mcp_te_verwerken_writes;
 mod mcp_write_tools;
 mod mollie;
 mod mollie_automatic;

@@ -15,8 +15,9 @@ use super::caller;
 use super::writes::{once, reminded};
 use crate::mcp::server::McpServer;
 use crate::models::{
-    Approval, BankLine, BankLineId, CongressusInvoice, CongressusInvoiceId, Declaratie, DeclaratieId, DeclaratieStatus,
-    Duplicate, InvoiceBooking, JournalEntryId, Processing, Rejection, Skipping,
+    Approval, BankLine, BankLineId, CongressusCollection, CongressusInvoice, CongressusInvoiceId, Declaratie,
+    DeclaratieId, DeclaratieStatus, Duplicate, ForeignLine, ForeignLineId, ForeignProcessing, InvoiceBooking,
+    JournalEntryId, Processing, Rejection, Skipping, WriteOff,
 };
 
 /// The arguments of `book_bank_line`.
@@ -98,6 +99,65 @@ pub struct SkipCongressusInvoicesArguments {
     /// key answers what the first did and changes nothing.
     idempotency_key: String,
     skipping: Skipping,
+}
+
+/// The arguments of `book_foreign_line`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct BookForeignLineArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    /// The line in another currency of `foreignLines` in `list_te_verwerken`.
+    line: ForeignLineId,
+    /// The account against the bank and the euro amount the bank booked; OpenCash converts nothing.
+    booking: ForeignProcessing,
+}
+
+/// The arguments of `mark_bank_changes_seen`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct MarkBankChangesArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    /// The booked line of `changedByBank` in `list_te_verwerken`.
+    line: BankLineId,
+}
+
+/// The arguments of `book_congressus_collection`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct BookCongressusCollectionArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    /// The bank line whose `congressus` proposal in `list_te_verwerken` has a `difference` of 0.
+    line: BankLineId,
+}
+
+/// The arguments of `write_off_congressus_invoice`.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct WriteOffCongressusInvoiceArguments {
+    /// A key the client makes up for this write, 1 to 100 characters; a call again with the same
+    /// key answers what the first did and changes nothing.
+    idempotency_key: String,
+    /// The uncollectible invoice of `congressusInvoices` in `list_te_verwerken` with a `writeOff`.
+    invoice: CongressusInvoiceId,
+    /// The kostenplaats of the write-off.
+    write_off: WriteOff,
+}
+
+/// A booked line whose changes by the bank were seen.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct SeenOutput {
+    line: BankLineId,
 }
 
 /// The Congressus invoices that left Te verwerken without an entry.
@@ -223,6 +283,139 @@ impl McpServer {
                 booking.validate().await?;
                 Ok(
                     CongressusInvoice::book(&user, "MCP book_congressus_invoice", invoice, booking)
+                        .await?
+                        .into(),
+                )
+            },
+        )
+        .await
+    }
+
+    /// Books a bank line in another currency of Te verwerken as a memoriaal on its date, at the
+    /// euro amount given, against the account given.
+    #[tool(
+        title = "Valutaregel boeken",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn book_foreign_line(
+        &self,
+        Parameters(arguments): Parameters<BookForeignLineArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<EntryOutput>, String> {
+        let BookForeignLineArguments {
+            idempotency_key,
+            line,
+            booking,
+        } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "book_foreign_line",
+            move |user| async move {
+                booking.validate().await?;
+                Ok(ForeignLine::process(&user, "MCP book_foreign_line", line, booking)
+                    .await?
+                    .into())
+            },
+        )
+        .await
+    }
+
+    /// Marks what the bank changed in a booked line as seen, which takes the warning off Te
+    /// verwerken; the entry stays as it was booked, and a correction is a new entry.
+    #[tool(
+        title = "Bankwijziging gezien",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn mark_bank_changes_seen(
+        &self,
+        Parameters(arguments): Parameters<MarkBankChangesArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<SeenOutput>, String> {
+        let MarkBankChangesArguments { idempotency_key, line } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "mark_bank_changes_seen",
+            move |user| async move {
+                BankLine::see_bank_changes(&user, "MCP mark_bank_changes_seen", line).await?;
+                Ok(SeenOutput { line })
+            },
+        )
+        .await
+    }
+
+    /// Books a bank line of Te verwerken as the direct debit or storno of the Congressus invoices
+    /// its proposal names, against each invoice's receivable.
+    #[tool(
+        title = "Incasso boeken",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn book_congressus_collection(
+        &self,
+        Parameters(arguments): Parameters<BookCongressusCollectionArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<EntryOutput>, String> {
+        let BookCongressusCollectionArguments { idempotency_key, line } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "book_congressus_collection",
+            move |user| async move {
+                Ok(
+                    CongressusCollection::collect(&user, "MCP book_congressus_collection", line)
+                        .await?
+                        .into(),
+                )
+            },
+        )
+        .await
+    }
+
+    /// Writes off what an uncollectible Congressus invoice still has open: Oninbare contributie
+    /// against the receivable, today.
+    #[tool(
+        title = "Congressus-factuur afboeken",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn write_off_congressus_invoice(
+        &self,
+        Parameters(arguments): Parameters<WriteOffCongressusInvoiceArguments>,
+        Extension(parts): Extension<http::request::Parts>,
+    ) -> Result<Json<EntryOutput>, String> {
+        let WriteOffCongressusInvoiceArguments {
+            idempotency_key,
+            invoice,
+            write_off,
+        } = arguments;
+        once(
+            caller(&parts)?,
+            idempotency_key,
+            "write_off_congressus_invoice",
+            move |user| async move {
+                write_off.validate().await?;
+                Ok(
+                    CongressusInvoice::write_off(&user, "MCP write_off_congressus_invoice", invoice, write_off)
                         .await?
                         .into(),
                 )
