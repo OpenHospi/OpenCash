@@ -6,18 +6,11 @@ import { NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
 
 import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
+import { type PageOf, PageLinks } from '@/components/page-links';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import {
-    Pagination,
-    PaginationContent,
-    PaginationItem,
-    PaginationLink,
-    PaginationNext,
-    PaginationPrevious,
-} from '@/components/ui/pagination';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 import { Form } from '@/lib/form';
@@ -43,7 +36,7 @@ interface Props {
     entries: Entry[];
     /** What the list searched the descriptions and numbers of the boekjaar for. */
     search: string | null;
-    page: { current: number; last: number; total: number };
+    page: PageOf;
 }
 
 const BOEKINGEN = '/boekingen';
@@ -181,29 +174,7 @@ export default function Index({ canBook, beginbalans, entries, search, page }: P
                     </div>
                     <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
                         <p className="text-sm text-muted-foreground">{t.boekingen.count(page.total)}</p>
-                        {page.last > 1 && (
-                            <Pagination className="mx-0 w-auto">
-                                <PaginationContent>
-                                    {page.current > 1 && (
-                                        <PaginationItem>
-                                            <PaginationPrevious href={href(page.current - 1)} />
-                                        </PaginationItem>
-                                    )}
-                                    {Array.from({ length: page.last }, (_, i) => i + 1).map((number) => (
-                                        <PaginationItem key={number}>
-                                            <PaginationLink href={href(number)} isActive={number === page.current}>
-                                                {number}
-                                            </PaginationLink>
-                                        </PaginationItem>
-                                    ))}
-                                    {page.current < page.last && (
-                                        <PaginationItem>
-                                            <PaginationNext href={href(page.current + 1)} />
-                                        </PaginationItem>
-                                    )}
-                                </PaginationContent>
-                            </Pagination>
-                        )}
+                        <PageLinks page={page} href={href} />
                     </div>
                 </div>
             )}

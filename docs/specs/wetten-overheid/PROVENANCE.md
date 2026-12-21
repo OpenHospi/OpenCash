@@ -12,9 +12,9 @@ here: change its `BWB ...` row in docs/VERSIONS.md and re-run the script.
   one row per text in the "Dutch fiscal and legal corpora" table of
   docs/VERSIONS.md; every file was also checked against the sha512 the
   publisher's `manifest.xml` records for that toestand
-- Fetched: 2026-12-19
-- Files: 31
-- Tree digest: `71da330109ee63f1f9587244210ee4e805ef6fd57460fdafd05f693d519cad73`
+- Fetched: 2026-12-20
+- Files: 32
+- Tree digest: `f7a3109575941acf237f115117997edac24b7d565477192fd19f56f3afc89274`
 - Licence: none is needed. Auteurswet art. 11 (BWBR0001886, vendored
   here), read on 2026-12-14: "Er bestaat geen auteursrecht op wetten,
   besluiten en verordeningen, door de openbare macht uitgevaardigd, noch op
@@ -38,6 +38,8 @@ here: change its `BWB ...` row in docs/VERSIONS.md and re-run the script.
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0044485/2026-08-25_0/xml/BWBR0044485_2026-08-25_0.xml>
 - Wet op de vennootschapsbelasting 1969, BWBR0002672: `BWBR0002672_2026-01-01_0.xml` sha256 `fd356a624ac95ed29cd21dd2326f50ccbac7577c15791e3dab18c8a936b1aea1` (1400633 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002672/2026-01-01_0/xml/BWBR0002672_2026-01-01_0.xml>
+- Wet inkomstenbelasting 2001, BWBR0011353: `BWBR0011353_2026-02-21_0.xml` sha256 `5508c2f52d2a073b8a6f1334df8ebce8b971025a4f004a038647fc5f3d1d9a50` (3913931 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
+  <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0011353/2026-02-21_0/xml/BWBR0011353_2026-02-21_0.xml>
 - Algemene wet inzake rijksbelastingen, BWBR0002320: `BWBR0002320_2026-10-01_0.xml` sha256 `b9b8ea867dd6a4c0b69d3d15f5395db0317f7d11af38588bc0d15987e4a8fa28` (959213 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002320/2026-10-01_0/xml/BWBR0002320_2026-10-01_0.xml>
 - Uitvoeringsregeling Algemene wet inzake rijksbelastingen 1994, BWBR0006736: `BWBR0006736_2026-01-01_0.xml` sha256 `12ede4d579cbf32247d14479f5e06c536ab7ae6ed177b9bcb3af52fa17b8a930` (467835 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)

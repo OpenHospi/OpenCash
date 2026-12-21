@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link } from '@inertiajs/react';
 import { ContactIcon, PlusIcon } from 'lucide-react';
 
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { type FacetFilter, narrowed, type TableState } from '@/components/data-table/state';
 import { Page } from '@/components/page';
 import { type RelatieKind, RelatieDialog } from '@/components/relatie-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableCell, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 
 /** What a relatie owes the vereniging and what the vereniging owes it, in cents. */
@@ -27,18 +29,81 @@ interface Listed extends Open {
 }
 
 interface Props {
-    relaties: Listed[];
-    /** The open items of the lines without a relatie, when any. */
+    rows: Listed[];
+    /** The open items of the lines without a relatie, on the last page of the whole list. */
     overig: Open | null;
+    table: TableState;
     canConfigure: boolean;
 }
 
+const RELATIES = '/relaties';
+const KINDS: RelatieKind[] = ['lid', 'leverancier', 'sponsor', 'overig'];
+const AMOUNT = 'text-right tabular-nums';
+
 /** Lists the members, suppliers and sponsors with what each owes and is owed today (#973). */
-export default function Index({ relaties, overig, canConfigure }: Props) {
+export default function Index({ rows, overig, table, canConfigure }: Props) {
     const t = useMessages();
     const r = t.relaties;
     const { money } = useFormat();
     const amount = (cents: number) => (cents === 0 ? '' : money(cents));
+    const filters: FacetFilter[] = [
+        { name: 'soort', title: r.kind, options: KINDS.map((kind) => ({ value: kind, label: r.kinds[kind] })) },
+        {
+            name: 'openstaand',
+            title: r.open,
+            options: (['te-ontvangen', 'te-betalen'] as const).map((value) => ({
+                value,
+                label: r.openstaand[value],
+            })),
+        },
+        {
+            name: 'status',
+            title: r.status,
+            options: (['actief', 'inactief'] as const).map((value) => ({ value, label: r.statuses[value] })),
+            defaults: ['actief'],
+        },
+    ];
+    const columns: DataTableColumn<Listed>[] = [
+        {
+            id: 'naam',
+            accessorKey: 'name',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={r.name} />,
+            cell: ({ row }) => (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                    {row.original.name}
+                    {row.original.inactive && <Badge variant="outline">{r.inactive}</Badge>}
+                </span>
+            ),
+        },
+        {
+            id: 'soort',
+            accessorKey: 'kind',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={r.kind} />,
+            cell: ({ row }) => r.kinds[row.original.kind],
+            meta: { className: 'hidden sm:table-cell' },
+        },
+        {
+            id: 'te-ontvangen',
+            accessorKey: 'receivable',
+            header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={r.receivable} className="justify-end" />
+            ),
+            cell: ({ row }) => amount(row.original.receivable),
+            meta: { className: AMOUNT },
+        },
+        {
+            id: 'te-betalen',
+            accessorKey: 'payable',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={r.payable} className="justify-end" />,
+            cell: ({ row }) => amount(row.original.payable),
+            meta: { className: AMOUNT },
+        },
+    ];
+    // Without a search or a facet, the status counts hold every relatie, inactive ones too.
+    const empty =
+        overig === null &&
+        !narrowed(table, filters) &&
+        Object.values(table.facets.status?.counts ?? {}).every((count) => count === 0);
 
     return (
         <Page
@@ -56,7 +121,7 @@ export default function Index({ relaties, overig, canConfigure }: Props) {
                 )
             }
         >
-            {relaties.length === 0 && overig === null ? (
+            {empty ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
@@ -66,57 +131,28 @@ export default function Index({ relaties, overig, canConfigure }: Props) {
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{t.navigation.relaties}</TableCaption>
-                        <TableHeader className="bg-muted">
+                <DataTable
+                    href={RELATIES}
+                    state={table}
+                    data={rows}
+                    columns={columns}
+                    defaultSort="naam"
+                    filters={filters}
+                    search={{ placeholder: r.search, label: r.searchLabel }}
+                    caption={t.navigation.relaties}
+                    count={r.count}
+                    rowHref={(relatie) => `${RELATIES}/${relatie.id}`}
+                    after={
+                        overig && (
                             <TableRow>
-                                <TableHead scope="col">{r.name}</TableHead>
-                                <TableHead scope="col" className="hidden sm:table-cell">
-                                    {r.kind}
-                                </TableHead>
-                                <TableHead scope="col" className="text-right">
-                                    {r.receivable}
-                                </TableHead>
-                                <TableHead scope="col" className="text-right">
-                                    {r.payable}
-                                </TableHead>
+                                <TableCell className="text-muted-foreground">{r.overig}</TableCell>
+                                <TableCell className="hidden sm:table-cell" />
+                                <TableCell className={AMOUNT}>{amount(overig.receivable)}</TableCell>
+                                <TableCell className={AMOUNT}>{amount(overig.payable)}</TableCell>
                             </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {relaties.map((relatie) => (
-                                <TableRow key={relatie.id}>
-                                    <TableCell className="whitespace-normal">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <Link
-                                                href={`/relaties/${relatie.id}`}
-                                                className="font-medium underline-offset-4 hover:underline"
-                                            >
-                                                {relatie.name}
-                                            </Link>
-                                            {relatie.inactive && <Badge variant="outline">{r.inactive}</Badge>}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="hidden sm:table-cell">{r.kinds[relatie.kind]}</TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {amount(relatie.receivable)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">{amount(relatie.payable)}</TableCell>
-                                </TableRow>
-                            ))}
-                            {overig && (
-                                <TableRow>
-                                    <TableCell className="text-muted-foreground">{r.overig}</TableCell>
-                                    <TableCell className="hidden sm:table-cell" />
-                                    <TableCell className="text-right tabular-nums">
-                                        {amount(overig.receivable)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">{amount(overig.payable)}</TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </div>
+                        )
+                    }
+                />
             )}
         </Page>
     );

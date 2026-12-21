@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CircleAlertIcon } from 'lucide-react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import mark from '../../../../assets/brand/opencash-mark.svg';
+import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
 import { useHosts } from '@/components/host-link';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
@@ -31,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Hint } from '@/components/hint';
 import { useMessages, validationMessage } from '@/lang';
+import { formatCents } from '@/money';
 import { type CreationOptions, createPasskey } from '@/passkey';
 import { Form, useForm } from '@/lib/form';
 
@@ -50,6 +52,8 @@ interface SignupVereniging {
     role_address: string;
     about: string | null;
     link: string | null;
+    /** The activeringsgrens in cents, when the applicant gave one. */
+    activeringsgrens: number | null;
 }
 
 /** What the KvK source listed for the number of step 1. */
@@ -291,6 +295,7 @@ function InUseStep() {
 function VerenigingStep({ found, vereniging }: { found: Found | null; vereniging: SignupVereniging | null }) {
     const t = useMessages();
     const s = t.signup;
+    const { locale } = usePage().props;
     const kinds = KINDS.map((kind) => ({ value: kind, label: s.kinds[kind] }));
     const [kind, setKind] = useState<Kind | null>(vereniging?.kind ?? null);
     const [btw, setBtw] = useState<string>(vereniging === null ? '' : String(vereniging.btw_plichtig));
@@ -420,6 +425,19 @@ function VerenigingStep({ found, vereniging }: { found: Found | null; vereniging
                                     {errors.btw_plichtig && validationMessage(t, errors.btw_plichtig)}
                                 </FieldError>
                             </FieldSet>
+                            <AmountInput
+                                name="activeringsgrens"
+                                label={
+                                    <span className="flex items-center gap-1">
+                                        {s.threshold}
+                                        <Hint text={s.thresholdHint} />
+                                    </span>
+                                }
+                                placeholder={formatCents(45000, locale)}
+                                defaultCents={vereniging?.activeringsgrens ?? undefined}
+                                required={false}
+                                error={errors.activeringsgrens && validationMessage(t, errors.activeringsgrens)}
+                            />
                             <TextField
                                 id="address"
                                 label={

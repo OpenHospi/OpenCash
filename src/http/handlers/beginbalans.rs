@@ -55,8 +55,11 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
                 .count()
                 .await?;
             let (name, name_en) = account.names().await?;
+            let (plichtig, btw) = Asset::btw_of_line(vereniging, line.id).await?;
             asset_lines.push(json!({
                 "line": line.id,
+                "plichtig": plichtig,
+                "btw": btw,
                 "account": format!("{} {}", account.number, if english { name_en } else { name }),
                 "date": entry.booked_on,
                 "cost": line.amount,

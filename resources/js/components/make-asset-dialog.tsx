@@ -19,6 +19,12 @@ export interface AssetLine {
     date: string;
     cost: number;
     kostenplaats?: string | null;
+    /** The name the dialog proposes: the description of the line's entry. */
+    name?: string;
+    /** Whether the vereniging was btw-plichtig on the line's date, which asks the btw for the herziening. */
+    plichtig?: boolean;
+    /** The voorbelasting the entry booked when the line is its only purchase; otherwise none, to type. */
+    btw?: number | null;
 }
 
 /** Reads the fields of the form around `ref` as the strings a post sends, leaving out empty ones. */
@@ -86,67 +92,97 @@ export function MakeAssetDialog({
                         {error('line')}
                     </p>
                 )}
-                <Field data-invalid={errors.name ? true : undefined}>
-                    <FieldLabel htmlFor="asset-name">{t.common.name}</FieldLabel>
-                    <Input id="asset-name" name="name" maxLength={200} required />
-                    <FieldError>{error('name')}</FieldError>
-                </Field>
-                <Field>
-                    <FieldLabel htmlFor="asset-kind">{v.kind}</FieldLabel>
-                    <Select name="kind" items={items} defaultValue="roerende_zaak">
-                        <SelectTrigger id="asset-kind">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {items.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
+                <div className="grid gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:items-start">
+                    <Field data-invalid={errors.name ? true : undefined}>
+                        <FieldLabel htmlFor="asset-name">{t.common.name}</FieldLabel>
+                        <Input id="asset-name" name="name" maxLength={200} defaultValue={line.name} required />
+                        <FieldError>{error('name')}</FieldError>
+                    </Field>
+                    <Field>
+                        <FieldLabel htmlFor="asset-kind">{v.kind}</FieldLabel>
+                        <Select name="kind" items={items} defaultValue="roerende_zaak">
+                            <SelectTrigger id="asset-kind">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {items.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </Field>
+                </div>
                 {opening && (
                     <>
                         <DatePicker name="purchased" label={v.purchased} error={error('purchased')} />
-                        <AmountInput name="cost" label={v.cost} error={error('cost')} required />
-                        <AmountInput
-                            name="depreciated"
-                            label={v.depreciatedSoFar}
-                            defaultCents={0}
-                            error={error('depreciated')}
-                            required
-                        />
+                        <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+                            <AmountInput name="cost" label={v.cost} error={error('cost')} required />
+                            <AmountInput
+                                name="depreciated"
+                                label={v.depreciatedSoFar}
+                                defaultCents={0}
+                                error={error('depreciated')}
+                                required
+                            />
+                        </div>
                     </>
                 )}
-                <NumberedSelect
-                    id="asset-kostenplaats"
-                    name="kostenplaats"
-                    label={t.common.kostenplaats}
-                    items={kostenplaatsen}
-                    defaultValue={line.kostenplaats ?? kostenplaatsen[0]?.value ?? null}
-                />
-                <Field data-invalid={errors.life ? true : undefined}>
-                    <FieldLabel htmlFor="asset-life">{v.life}</FieldLabel>
-                    <Input
-                        id="asset-life"
-                        name="life"
-                        type="number"
-                        min={1}
-                        max={50}
-                        inputMode="numeric"
-                        className="max-w-24"
-                        defaultValue={life ?? undefined}
+                <div>
+                    <NumberedSelect
+                        id="asset-kostenplaats"
+                        name="kostenplaats"
+                        label={t.common.kostenplaats}
+                        items={kostenplaatsen}
+                        defaultValue={line.kostenplaats ?? null}
+                    />
+                    <FieldError>{error('kostenplaats')}</FieldError>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+                    <Field data-invalid={errors.life ? true : undefined}>
+                        <FieldLabel htmlFor="asset-life">{v.life}</FieldLabel>
+                        <Input
+                            id="asset-life"
+                            name="life"
+                            type="number"
+                            min={1}
+                            max={50}
+                            inputMode="numeric"
+                            defaultValue={life ?? undefined}
+                            required
+                        />
+                        <FieldDescription>
+                            {v.method}: {v.linear}
+                        </FieldDescription>
+                        <FieldError>{error('life')}</FieldError>
+                    </Field>
+                    <AmountInput
+                        name="residual"
+                        label={v.residual}
+                        defaultCents={0}
+                        error={error('residual')}
                         required
                     />
-                    <FieldDescription>
-                        {v.method}: {v.linear}
-                    </FieldDescription>
-                    <FieldError>{error('life')}</FieldError>
-                </Field>
-                <AmountInput name="residual" label={v.residual} defaultCents={0} error={error('residual')} required />
-                <AmountInput name="btw" label={v.btw} defaultCents={0} error={error('btw')} />
-                <AmountInput name="btw_deducted" label={v.btwDeducted} defaultCents={0} error={error('btw_deducted')} />
+                </div>
+                {line.plichtig && (
+                    <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+                        <AmountInput
+                            name="btw"
+                            label={v.btw}
+                            defaultCents={line.btw ?? undefined}
+                            error={error('btw')}
+                            required
+                        />
+                        <AmountInput
+                            name="btw_deducted"
+                            label={v.btwDeducted}
+                            defaultCents={line.btw ?? undefined}
+                            error={error('btw_deducted')}
+                            required
+                        />
+                    </div>
+                )}
             </div>
         </FormDialog>
     );

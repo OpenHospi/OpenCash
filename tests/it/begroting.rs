@@ -959,10 +959,16 @@ async fn the_approval_of_a_declaratie_gets_the_budget_room_of_its_boekjaar(app: 
 
     let shown = get(&app, &page, a, &pen).await;
     assert_eq!(
-        prop(&shown, &format!("review.budgets.{}", books.algemeen)),
+        prop(&shown, &format!("review.assessment.budgets.{}", books.algemeen)),
         json!({ "near": 8_000, "over": 10_000 })
     );
-    assert_eq!(prop(&shown, &format!("review.budgets.{}", books.borrel)), Value::Null);
-    assert_eq!(prop(&shown, "review.tarieven"), json!({ "hoog": 21, "laag": 9 }));
+    assert_eq!(
+        prop(&shown, &format!("review.assessment.budgets.{}", books.borrel)),
+        Value::Null
+    );
+    assert_eq!(
+        prop(&shown, "review.assessment.tarieven"),
+        json!({ "hoog": 21, "laag": 9 })
+    );
     Ok(())
 }

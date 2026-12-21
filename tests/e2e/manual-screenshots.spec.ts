@@ -35,7 +35,11 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'kas', path: '/_fixtures/kas' },
     { name: 'declaraties-indienen', path: '/_fixtures/declaraties?role=declaratieIndiener', sizes: ['phone'] },
     { name: 'declaraties-beoordelen', path: '/_fixtures/declaraties/beoordelen' },
+    { name: 'declaraties-goedkeuren', path: '/_fixtures/declaraties/beoordelen?state=goedkeuren' },
+    { name: 'declaraties-afwijzen', path: '/_fixtures/declaraties/beoordelen?state=afwijzen' },
     { name: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
+    { name: 'relaties', path: '/_fixtures/relaties?openstaand[]=te-ontvangen' },
+    { name: 'relatie', path: '/_fixtures/relaties/1?boekjaar=3' },
     { name: 'vaste-activa', path: '/_fixtures/vaste-activa' },
     { name: 'beginbalans', path: '/_fixtures/beginbalans?state=invoer' },
     { name: 'kostenplaatsen', path: '/_fixtures/instellingen/kostenplaatsen' },
@@ -73,9 +77,6 @@ const languages = [
         create: 'Passkey aanmaken',
         download: 'Downloaden',
         next: 'Verder naar OpenCash',
-        addRelation: 'Relatie toevoegen',
-        relationName: 'Naam',
-        relationKind: 'Soort',
     },
     {
         code: 'en',
@@ -84,9 +85,6 @@ const languages = [
         create: 'Create passkey',
         download: 'Download',
         next: 'Continue to OpenCash',
-        addRelation: 'Add relation',
-        relationName: 'Name',
-        relationKind: 'Kind',
     },
 ] as const;
 
@@ -179,16 +177,5 @@ for (const language of languages) {
         await downloading;
         await page.getByRole('button', { name: language.next }).click();
         await expect(page).toHaveURL(/\/home$/);
-
-        await page.goto('/relaties');
-        await page.getByRole('button', { name: language.addRelation }).click();
-        const dialog = page.getByRole('dialog');
-        await dialog.getByRole('textbox', { name: language.relationName }).fill('Sponsor Fietsenmaker');
-        await dialog.getByRole('combobox', { name: language.relationKind }).click();
-        await page.getByRole('option', { name: 'Sponsor' }).click();
-        await dialog.getByRole('button', { name: language.addRelation }).click();
-        await expect(page.getByRole('heading', { level: 1, name: 'Sponsor Fietsenmaker' })).toBeVisible();
-        await page.goto('/relaties');
-        await save('relaties');
     });
 }

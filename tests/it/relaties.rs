@@ -3,12 +3,16 @@
 
 //! Relaties and their open items (#973), and the Openstaande posten report of them (#963).
 
+use app::congressus::members::Member;
 use app::models::relatie::{holds_open_items, open_items};
 use app::models::report;
 use app::models::{
-    AuditAction, AuditRecord, Boekjaren, Grant, JournalEntry, JournalLine, NewEntry, NewLine, Open, PostingError,
-    REDACTED, Relatie, RelatieId, RelatieKind, Role, User, VerenigingId,
+    AuditAction, AuditRecord, Boekjaar, Boekjaren, Document, Grant, JournalEntry, JournalLine, Leaving, Length,
+    NewEntry, NewLine, Open, PostingError, REDACTED, Relatie, RelatieForm, RelatieId, RelatieKind, Role, User,
+    VerenigingId, typed_iban,
 };
+use laravel::http::client::Attachment;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use opencash_money::{Cents, Side};
@@ -16,7 +20,7 @@ use serde_json::{Value, json};
 
 use super::bank_import::{iban, number};
 use super::database::check_now;
-use super::documents::session;
+use super::documents::{photo, session};
 use super::verenigingen::{give_role, member, vereniging};
 
 /// A memoriaal of 2026-10-05 with `lines`.
@@ -239,8 +243,8 @@ async fn open_items_add_up_per_relatie_and_a_settlement_nets_them_out(app: Appli
         .assert_ok()
         .assert_inertia()
         .component("Relaties/Index")
-        .equals("relaties.0.name", "Drukkerij De Letter")
-        .equals("relaties.0.payable", 30_000)
+        .equals("rows.0.name", "Drukkerij De Letter")
+        .equals("rows.0.payable", 30_000)
         .equals("overig.receivable", 1_500);
     app.get(format!("/relaties/{sponsor}"))
         .acting_as(&pen)
@@ -413,7 +417,7 @@ async fn every_ledger_role_reads_the_relaties_and_only_the_penningmeester_change
         .with_session(session(b))
         .await
         .assert_inertia()
-        .equals("relaties", json!([]));
+        .equals("rows", json!([]));
     let relatie = a.scope(async || Relatie::of(&pen, id).await).await?;
     assert_eq!(
         a.scope(async || relatie.decrypt_name().await).await?,
@@ -681,6 +685,394 @@ async fn every_ledger_role_reads_the_openstaande_posten_and_a_member_none(app: A
         .assert_inertia()
         .equals("lines", json!([]))
         .equals("total", json!({ "receivable": 0, "payable": 0 }));
+
+    Ok(())
+}
+
+/// The names of the relaties `/relaties<query>` lists for `user` of `vereniging`.
+async fn listed(app: &Application, user: &User, vereniging: VerenigingId, query: &str) -> Vec<String> {
+    let response = app
+        .get(format!("/relaties{query}"))
+        .acting_as(user)
+        .with_session(session(vereniging))
+        .await;
+    response.assert_ok();
+    let page = response.assert_inertia();
+    page.component("Relaties/Index");
+    page.prop("rows")
+        .and_then(Value::as_array)
+        .expect("the page lists relaties")
+        .iter()
+        .map(|relatie| relatie["name"].as_str().expect("a name").to_owned())
+        .collect()
+}
+
+/// Keeps Congressus member `id` with `number` as the member sync does.
+async fn synced(vereniging: VerenigingId, id: i64, name: &str, number: &str) -> laravel::Result<Relatie> {
+    let member = Member {
+        id,
+        name: name.to_owned(),
+        username: Some(number.to_owned()),
+        email: None,
+        iban: None,
+        status: None,
+        deleted: false,
+    };
+    vereniging
+        .scope(async || Relatie::keep_member(vereniging, &member, None).await)
+        .await
+}
+
+/// A vereniging with a sponsor that owes 500 euros and has an IBAN, a supplier, a member with a
+/// member number, a former member, and a member with an account in OpenCash.
+async fn many(app: &Application) -> laravel::Result<(VerenigingId, User, RelatieId)> {
+    let (a, pen) = vereniging(app, "A").await?;
+    let sponsor = a
+        .scope(async || {
+            let iban = typed_iban(&iban(7)).expect("a synthetic IBAN");
+            let form = |name, kind, iban| RelatieForm { name, kind, iban };
+            Relatie::add(&pen, form("Drukkerij De Letter", RelatieKind::Leverancier, None)).await?;
+            Ok(
+                Relatie::add(&pen, form("Sponsor Fietsenmaker", RelatieKind::Sponsor, Some(&iban)))
+                    .await?
+                    .id,
+            )
+        })
+        .await?;
+    synced(a, 41, "Anna de Vries", "L-1042").await?;
+    let former = synced(a, 42, "Bram Oud", "L-1043").await?;
+    a.scope(async || {
+        let index = former.congressus_member_index.clone().expect("a synced member");
+        Relatie::leave_members(a, Leaving::Only(&index)).await?;
+        let eva = member("eva").await?;
+        Relatie::for_user(&pen, &eva).await?;
+        Ok(())
+    })
+    .await?;
+    let (debiteuren, sponsoring) = (number(a, "1200").await?, number(a, "8200").await?);
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(memoriaal(
+            "Sponsorcontract",
+            json!([
+                { "account": debiteuren, "debit": "50000", "relatie": sponsor.to_string() },
+                { "account": sponsoring, "credit": "50000" },
+            ]),
+        ))
+        .await
+        .assert_redirect_to("/boekingen");
+
+    Ok((a, pen, sponsor))
+}
+
+// NOTE: #1285 (owner, 2026-12-20): the names and member numbers are encrypted, so the search
+// decrypts them; an exact IBAN or e-mail address matches its blind index.
+#[laravel::test]
+async fn the_relaties_are_found_by_name_member_number_iban_and_e_mail(app: Application) -> laravel::Result<()> {
+    let (a, pen, _) = many(&app).await?;
+
+    assert_eq!(listed(&app, &pen, a, "?zoek=FIETS").await, ["Sponsor Fietsenmaker"]);
+    assert_eq!(listed(&app, &pen, a, "?zoek=l-1042").await, ["Anna de Vries"]);
+    let typed = iban(7).to_lowercase();
+    let spaced: String = typed
+        .chars()
+        .enumerate()
+        .flat_map(|(place, c)| (place > 0 && place % 4 == 0).then_some(' ').into_iter().chain([c]))
+        .collect();
+    assert_eq!(
+        listed(&app, &pen, a, &format!("?zoek={}", spaced.replace(' ', "+"))).await,
+        ["Sponsor Fietsenmaker"]
+    );
+    assert_eq!(listed(&app, &pen, a, "?zoek=EVA%40example.test").await, ["eva"]);
+    assert_eq!(listed(&app, &pen, a, "?zoek=example.test").await, Vec::<String>::new());
+    assert!(listed(&app, &pen, a, "?zoek=Niemand").await.is_empty());
+
+    Ok(())
+}
+
+// NOTE: #1285 (owner, 2026-12-20): the facets Soort, Openstaand and Status, the active relaties by
+// default, each counted over the rows the search and the other facets keep.
+#[laravel::test]
+async fn the_relaties_filter_on_kind_open_and_status_and_count_each_facet(app: Application) -> laravel::Result<()> {
+    let (a, pen, _) = many(&app).await?;
+
+    assert_eq!(
+        listed(&app, &pen, a, "").await,
+        ["Anna de Vries", "Drukkerij De Letter", "eva", "Sponsor Fietsenmaker"]
+    );
+    assert_eq!(
+        listed(&app, &pen, a, "?status[]=actief&status[]=inactief").await,
+        [
+            "Anna de Vries",
+            "Bram Oud",
+            "Drukkerij De Letter",
+            "eva",
+            "Sponsor Fietsenmaker"
+        ]
+    );
+    assert_eq!(listed(&app, &pen, a, "?status[]=inactief").await, ["Bram Oud"]);
+    assert_eq!(
+        listed(&app, &pen, a, "?openstaand[]=te-ontvangen").await,
+        ["Sponsor Fietsenmaker"]
+    );
+    assert!(listed(&app, &pen, a, "?openstaand[]=te-betalen").await.is_empty());
+    assert_eq!(listed(&app, &pen, a, "?soort[]=lid").await, ["Anna de Vries", "eva"]);
+    assert_eq!(
+        listed(&app, &pen, a, "?soort[]=lid&status[]=actief&status[]=inactief").await,
+        ["Anna de Vries", "Bram Oud", "eva"]
+    );
+    assert_eq!(
+        listed(&app, &pen, a, "?soort[]=leverancier&soort[]=sponsor").await,
+        ["Drukkerij De Letter", "Sponsor Fietsenmaker"]
+    );
+    app.get("/relaties?soort[]=lid")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("table.facets.soort.picked", json!(["lid"]))
+        .equals(
+            "table.facets.soort.counts",
+            json!({ "lid": 2, "leverancier": 1, "sponsor": 1, "overig": 0 }),
+        )
+        .equals(
+            "table.facets.openstaand.counts",
+            json!({ "te-ontvangen": 0, "te-betalen": 0 }),
+        )
+        .equals("table.facets.status.picked", json!(["actief"]))
+        .equals("table.facets.status.counts", json!({ "actief": 2, "inactief": 1 }));
+    app.get("/relaties?openstaand[]=te-ontvangen&zoek=Fiets")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("table.query.zoek", "Fiets")
+        .equals("table.facets.openstaand.picked", json!(["te-ontvangen"]))
+        .equals("table.facets.soort.counts.sponsor", 1)
+        .equals("table.facets.soort.counts.lid", 0)
+        .equals("rows.0.receivable", 50_000);
+
+    Ok(())
+}
+
+// NOTE: #1285 (owner, 2026-12-20): a click on a column header sorts on it, up or down; rows with the
+// same amount keep the order of their names.
+#[laravel::test]
+async fn the_relaties_sort_on_each_column_both_ways(app: Application) -> laravel::Result<()> {
+    let (a, pen, _) = many(&app).await?;
+
+    assert_eq!(
+        listed(&app, &pen, a, "?dir=desc").await,
+        ["Sponsor Fietsenmaker", "eva", "Drukkerij De Letter", "Anna de Vries"]
+    );
+    assert_eq!(
+        listed(&app, &pen, a, "?sort=te-ontvangen&dir=desc").await,
+        ["Sponsor Fietsenmaker", "Anna de Vries", "Drukkerij De Letter", "eva"]
+    );
+    assert_eq!(
+        listed(&app, &pen, a, "?sort=te-ontvangen").await[3],
+        "Sponsor Fietsenmaker"
+    );
+    assert_eq!(
+        listed(&app, &pen, a, "?sort=soort").await,
+        ["Anna de Vries", "eva", "Drukkerij De Letter", "Sponsor Fietsenmaker"]
+    );
+    app.get("/relaties?sort=te-betalen&dir=desc")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals(
+            "table.query",
+            json!({ "zoek": null, "sort": "te-betalen", "dir": "desc" }),
+        );
+
+    Ok(())
+}
+
+// NOTE: laravel-rust 0.4 requests.md, "Query string input": a bad parameter of a bookmark falls back
+// to its default instead of failing the page.
+#[laravel::test]
+async fn a_bad_query_shows_the_whole_list(app: Application) -> laravel::Result<()> {
+    let (a, pen, _) = many(&app).await?;
+    let all = listed(&app, &pen, a, "").await;
+
+    let long = "x".repeat(201);
+    for query in [
+        "?soort[]=klant&openstaand[]=alles&status[]=misschien&sort=bedrag&dir=omhoog&page=abc".to_owned(),
+        "?page=0&per_page=5000".to_owned(),
+        format!("?zoek={long}"),
+    ] {
+        assert_eq!(listed(&app, &pen, a, &query).await, all, "{query}");
+    }
+    app.get("/relaties?sort=bedrag&per_page=1")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("table.query.sort", "naam")
+        .equals("table.query.dir", "asc")
+        .equals("table.page.perPage", 50)
+        .equals("table.facets.soort.picked", json!([]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_relaties_are_listed_fifty_a_page(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || {
+        for number in 1..=55 {
+            let name = format!("Leverancier {number:02}");
+            let form = RelatieForm {
+                name: &name,
+                kind: RelatieKind::Leverancier,
+                iban: None,
+            };
+            Relatie::add(&pen, form).await?;
+        }
+        Ok(())
+    })
+    .await?;
+
+    let first = listed(&app, &pen, a, "").await;
+    assert_eq!((first.len(), first[0].as_str()), (50, "Leverancier 01"));
+    assert_eq!(
+        listed(&app, &pen, a, "?page=2").await,
+        (51..=55).map(|n| format!("Leverancier {n}")).collect::<Vec<_>>()
+    );
+    app.get("/relaties?page=2&zoek=leverancier")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals(
+            "table.page",
+            json!({ "current": 2, "last": 2, "total": 55, "perPage": 50 }),
+        );
+    assert!(listed(&app, &pen, a, "?page=3").await.is_empty());
+    assert_eq!(listed(&app, &pen, a, "?per_page=25&page=3").await.len(), 5);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_vereniging_never_finds_a_relatie(app: Application) -> laravel::Result<()> {
+    let (_, _, sponsor) = many(&app).await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+
+    for (place, query) in [
+        "",
+        "?zoek=Fiets",
+        &format!("?zoek={}", iban(7)),
+        "?zoek=l-1042",
+        "?status[]=inactief",
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert!(listed(&app, &pen_b, b, query).await.is_empty(), "query {place}");
+    }
+    app.get(format!("/relaties/{sponsor}"))
+        .acting_as(&pen_b)
+        .with_session(session(b))
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+// NOTE: #1285 (owner, 2026-12-20): the relatie page shows everything booked on the relatie, per
+// boekjaar or all, with the saldo after each line and the documents of its entry.
+#[laravel::test]
+async fn the_relatie_shows_its_lines_per_boekjaar_with_saldo_documents_and_totals(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen, sponsor) = many(&app).await?;
+    let (b, _) = vereniging(&app, "B").await?;
+    let next = a
+        .scope(async || Boekjaar::open_next(&pen, Length::TwelveMonths).await)
+        .await?;
+    let first = a
+        .scope(async || Ok(Boekjaren::all(a).await?.into_iter().last().expect("a boekjaar").id))
+        .await?;
+    let other = b
+        .scope(async || Ok(Boekjaren::all(b).await?.into_iter().last().expect("a boekjaar").id))
+        .await?;
+    let (debiteuren, bank) = (number(a, "1200").await?, number(a, "1100").await?);
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(
+            json!({ "kind": "memoriaal", "date": "2027-10-05", "description": "Tweede termijn", "lines": [
+            { "account": bank, "debit": "20000" },
+            { "account": debiteuren, "credit": "20000", "relatie": sponsor.to_string() },
+        ] }),
+        )
+        .await
+        .assert_redirect_to("/boekingen");
+    let contract = a
+        .scope(async || {
+            JournalEntry::query()
+                .filter(JournalEntry::number.eq(1))
+                .first_or_fail()
+                .await
+        })
+        .await?;
+    app.post(format!("/boekingen/{}/documenten", contract.id))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files", Attachment::from_data(photo(), "contract.png"))
+        .await
+        .assert_redirect();
+    let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    a.scope(check_now).await?;
+
+    let show = |query: String| {
+        app.get(format!("/relaties/{sponsor}{query}"))
+            .acting_as(&pen)
+            .with_session(session(a))
+    };
+    show(String::new())
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Relaties/Show")
+        .equals("open.receivable", 50_000)
+        .has_count("lines", 2)
+        .equals("lines.0.description", "Sponsorcontract")
+        .equals("lines.0.number", "2026-0001")
+        .equals("lines.0.saldo", 50_000)
+        .equals(
+            "lines.0.documents",
+            json!([{ "id": document.id, "name": "contract.png" }]),
+        )
+        .equals("lines.1.saldo", 30_000)
+        .equals("lines.1.documents", json!([]))
+        .equals("totals", json!({ "debit": 50_000, "credit": 20_000, "net": 30_000 }))
+        .equals(
+            "years",
+            json!([
+                { "id": next.id, "label": "2027-2028" },
+                { "id": first, "label": "2026-2027" },
+            ]),
+        );
+    show(format!("?boekjaar={}", next.id))
+        .await
+        .assert_inertia()
+        .has_count("lines", 1)
+        .equals("lines.0.description", "Tweede termijn")
+        .equals("lines.0.saldo", 30_000)
+        .equals("totals", json!({ "debit": 0, "credit": 20_000, "net": -20_000 }))
+        .equals("query.boekjaar", next.id);
+    show("?zoek=CONTRACT".to_owned())
+        .await
+        .assert_inertia()
+        .has_count("lines", 1)
+        .equals("lines.0.description", "Sponsorcontract");
+    show(format!("?boekjaar={other}")).await.assert_not_found();
 
     Ok(())
 }

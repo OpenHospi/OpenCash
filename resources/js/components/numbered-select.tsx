@@ -12,7 +12,7 @@ import {
     ComboboxItem,
     ComboboxList,
 } from '@/components/ui/combobox';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useMessages } from '@/lang';
 
 /** A kostenplaats or subkostenplaats as the server sends it for a select: only the active ones. */
@@ -38,6 +38,8 @@ interface Props {
     /** Shows at most this many matches, for a list of thousands such as the RGS codes. */
     limit?: number;
     placeholder?: string;
+    /** The message of a refused value, shown under the field. */
+    error?: string;
 }
 
 const ACTION = '';
@@ -60,6 +62,7 @@ export function NumberedSelect({
     action,
     limit,
     placeholder,
+    error,
 }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
@@ -69,7 +72,7 @@ export function NumberedSelect({
     const numberWidth = { width: `${Math.max(...items.map((item) => item.number.length), 0)}ch` };
 
     return (
-        <Field>
+        <Field data-invalid={error ? true : undefined}>
             <FieldLabel htmlFor={id} className={labelClassName}>
                 {label}
             </FieldLabel>
@@ -105,6 +108,7 @@ export function NumberedSelect({
                     placeholder={placeholder ?? t.numbered.placeholder}
                     className="w-full"
                     showClear={optional}
+                    aria-invalid={error ? true : undefined}
                 />
                 <ComboboxContent>
                     <ComboboxEmpty>{t.numbered.empty}</ComboboxEmpty>
@@ -122,6 +126,7 @@ export function NumberedSelect({
                     </ComboboxList>
                 </ComboboxContent>
             </Combobox>
+            <FieldError>{error}</FieldError>
         </Field>
     );
 }
