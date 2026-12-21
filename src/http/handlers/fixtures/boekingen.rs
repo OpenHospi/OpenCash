@@ -241,7 +241,14 @@ pub async fn index(
         ("soort".to_owned(), soort.json()),
         ("correctie".to_owned(), correctie.json()),
     ]);
-    let (rows, state) = table.page(rows, &sorted, facets)?;
+    let (mut rows, state) = table.page(rows, &sorted, facets)?;
+    // The facets read these; the page's rows carry only what the real list sends.
+    for row in &mut rows {
+        if let Some(row) = row.as_object_mut() {
+            row.remove("kostenplaatsen");
+            row.remove("kind");
+        }
+    }
     let labels: serde_json::Map<String, Value> = KOSTENPLAATSEN
         .iter()
         .map(|&(number, name)| (number.to_owned(), json!(numbered(name))))
