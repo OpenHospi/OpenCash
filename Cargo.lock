@@ -4078,7 +4078,7 @@ dependencies = [
  "url",
  "webauthn-rs",
  "webauthn-rs-proto",
- "x509-cert 0.2.5",
+ "x509-cert 0.3.1",
  "x509-tsp",
  "zip",
  "zune-heic",
@@ -4122,7 +4122,7 @@ dependencies = [
  "quick-xml",
  "rcgen",
  "thiserror 2.0.21",
- "x509-cert 0.2.5",
+ "x509-cert 0.3.1",
  "x509-tsp",
 ]
 

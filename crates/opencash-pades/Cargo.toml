@@ -19,7 +19,7 @@ jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 lopdf = { version = "0.47.0", default-features = false }
 quick-xml = "0.42.0"
 thiserror = "2"
-x509-cert = { version = "0.2.5", default-features = false }
+x509-cert = { version = "0.3.1", default-features = false }
 x509-tsp = "0.1.0"
 
 # The verifier reads untrusted files: no wrap and no panic.
