@@ -16,6 +16,7 @@ use serde_json::json;
 
 use crate::bank_import::iban;
 use crate::declaraties::{account, last, photo, submit};
+use crate::log::capture;
 use crate::mcp_read_tools::{book, content, use_tool};
 use crate::mcp_server::{CLIENT, REDIRECT, VERIFIER, connect, scopes};
 use crate::mcp_write_tools::{ALL, error, write};
@@ -198,6 +199,38 @@ async fn the_database_refuses_a_new_row_of_a_vereniging_that_reads_only(app: App
             .await
             .expect_err("an entry of a vereniging that reads only");
         assert_eq!(constraint(&entry), Some("vereniging_reads_only"), "{state:?} {entry}");
+        let declaratie = a
+            .scope(async || {
+                db::query!(
+                    "INSERT INTO declaraties (submitted_by, spent_on, cents, description, new_iban)
+                     VALUES ({posted_by}, '2026-10-05', 1200, '\\x00', false)"
+                )
+                .statement()
+                .await
+            })
+            .await
+            .expect_err("a declaratie of a vereniging that reads only");
+        assert_eq!(
+            constraint(&declaratie),
+            Some("vereniging_reads_only"),
+            "{state:?} {declaratie}"
+        );
+        let document = a
+            .scope(async || {
+                db::query!(
+                    "INSERT INTO documents (uploaded_by, name, pages, file_pages, stored_bytes)
+                     VALUES ({posted_by}, '\\x00', 1, 1, 1)"
+                )
+                .statement()
+                .await
+            })
+            .await
+            .expect_err("a document of a vereniging that reads only");
+        assert_eq!(
+            constraint(&document),
+            Some("vereniging_reads_only"),
+            "{state:?} {document}"
+        );
         a.scope(async || {
             db::query!(
                 "UPDATE verenigingen SET status = 'active', suspended_from = NULL, leaves_on = NULL WHERE id = {a}"
@@ -208,5 +241,69 @@ async fn the_database_refuses_a_new_row_of_a_vereniging_that_reads_only(app: App
         })
         .await?;
     }
+    Ok(())
+}
+
+// NOTE: row-level security hides another vereniging's row from the guard, so a write it cannot see
+// open is refused (#1349); before, the guard let it through to the policy.
+#[laravel::test]
+async fn the_database_refuses_a_row_whose_vereniging_the_guard_cannot_see(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    connect(a, &cast.pen, scopes(ALL)).await?;
+    let grant = a
+        .scope(async || Ok(McpGrant::query().first_or_fail().await?.id))
+        .await?;
+
+    let refused = db::query!(
+        "INSERT INTO mcp_writes (vereniging_id, grant_id, key_hash, tool, arguments_hash)
+         VALUES ({a}, {grant}, sha256('buiten'::bytea), 'post_booking', sha256('x'::bytea))"
+    )
+    .statement()
+    .await
+    .expect_err("a write outside the vereniging's scope");
+    assert_eq!(constraint(&refused), Some("vereniging_reads_only"), "{refused}");
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 16.3.2 and reliability.md, "Observability": a tool call the role refuses leaves one
+// warning with the grant and the tool, and nothing the client wrote.
+#[laravel::test]
+async fn a_refused_tool_call_logs_the_grant_and_tool_and_no_client_text(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    // A lid's token that holds the writing scope still meets the lid's role.
+    let (lid, _) = connect(a, &cast.lid, scopes(ALL)).await?;
+    let grant = a
+        .scope(async || Ok(McpGrant::query().first_or_fail().await?.id))
+        .await?;
+    let (bank, food) = (account(a, "1100").await?, account(a, "4010").await?);
+    let booking = json!({ "booking": {
+        "kind": "memoriaal", "date": "2026-10-05", "description": "Geheime omschrijving van de client",
+        "lines": [{ "account": food, "debit": 1_000 }, { "account": bank, "credit": 1_000 }],
+    } });
+
+    let (log, response) = capture(write(&app, &lid, "post_booking", "sleutel-van-de-client", &booking)).await;
+
+    error(&response);
+    let refusals: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains("an MCP tool call was refused"))
+        .collect();
+    assert_eq!(refusals.len(), 1, "{log}");
+    assert!(refusals[0].contains("WARN"), "{log}");
+    assert!(refusals[0].contains(&format!("grant={grant}")), "{log}");
+    assert!(refusals[0].contains("tool=post_booking"), "{log}");
+    // NOTE: LOG_LEVEL=info in .env.example: rmcp's own trace of a request is below what is kept.
+    for line in log
+        .lines()
+        .filter(|line| !line.contains(" TRACE ") && !line.contains(" DEBUG "))
+    {
+        for client_text in ["Geheime omschrijving", "sleutel-van-de-client"] {
+            assert!(!line.contains(client_text), "{client_text}: {line}");
+        }
+    }
+
     Ok(())
 }

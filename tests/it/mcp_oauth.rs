@@ -474,6 +474,46 @@ async fn a_bad_request_is_refused_on_the_redirect_with_state_and_iss(app: Applic
     Ok(())
 }
 
+// NOTE: ASVS 5.0 2.4.1 (#1349): the answer fetches a metadata document that is not cached, as the page
+// does, so both share the 20 a minute per user.
+#[laravel::test]
+async fn the_answer_to_the_consent_page_is_throttled_before_any_fetch(app: Application) -> laravel::Result<()> {
+    let openbao = laravel::config()
+        .section::<OpenBao>()
+        .address
+        .trim_end_matches('/')
+        .to_owned();
+    let fetches = std::sync::Arc::new(AtomicU32::new(0));
+    let counted = std::sync::Arc::clone(&fetches);
+    let _http = client::fake().allow_stray_requests([format!("{openbao}/*")]).with(
+        "down.example.test/*",
+        move |_: &client::Request| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            client::response().status(500)
+        },
+    );
+    let cast = Cast::new(&app, "A").await?;
+    switch_on(cast.id).await?;
+    let mut params = request();
+    params.insert("client_id", "https://down.example.test/metadata.json".to_owned());
+    let post = || {
+        as_user(
+            app.post(authorize(&params)).form([("approve", "0")]),
+            cast.id,
+            &cast.pen,
+        )
+    };
+
+    for _ in 0..20 {
+        assert_ne!(post().await.status(), 429);
+    }
+    assert_eq!(fetches.load(Ordering::SeqCst), 20);
+    post().await.assert_status(429);
+    assert_eq!(fetches.load(Ordering::SeqCst), 20);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_denial_goes_back_as_access_denied_and_grants_nothing(app: Application) -> laravel::Result<()> {
     let _http = clients();
