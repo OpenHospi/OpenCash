@@ -1,0 +1,1 @@
+- Blanking a page of a kept PDF now refuses a file whose internal streams unpack to more than 16 MB, and runs within the same time and slot limits as reading an upload, so a small crafted PDF cannot tie up the server.
