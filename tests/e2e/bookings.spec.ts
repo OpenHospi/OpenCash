@@ -283,7 +283,7 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await expect(page.getByRole('heading', { level: 1, name: 'Btw' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'rapporten-btw');
-    await page.getByRole('link', { name: /€ 21,05, Regels van rubriek 5b openen/ }).click();
+    await page.getByRole('link', { name: /€ 22 exact € 21,05 ?, Regels van rubriek 5b openen/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Regels van rubriek 5b' })).toBeVisible();
     // Each line names its booking by description, with the entry number under it.
     const drillLines = page.getByRole('table', { name: 'Regels van rubriek 5b' });
