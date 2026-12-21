@@ -9,14 +9,14 @@ here: change the pin in docs/VERSIONS.md and re-run the script.
 - Source: <https://github.com/openbao/openbao>, published at <https://openbao.org/docs/>
 - Pin: tag `v2.7.3`, commit `0439ef5812538733afb277b4445a54706edc1db7` (committed 2026-11-19T19:06:41Z), the release
   OpenCash runs
-- Fetched: 2026-12-17
+- Fetched: 2026-12-21
 - Licence: Mozilla Public License 2.0, the repository's `LICENSE`,
   vendored beside this file ("Copyright (c) 2015 HashiCorp, Inc.",
   "Mozilla Public License, version 2.0"). The files are unmodified.
 - Layout: the upstream paths, unchanged
-- Files: 11
+- Files: 12
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `8a287909ae83f896c0d53b0744f87c47c526b773922b1d12deed7a98952a6cf9`
+  `PROVENANCE.md` excluded): `144116bf77cb0a9af2ff221b9cf5e1b5eed12e48371cc26c408713f6af0f2e78`
 
 ## What is here
 
@@ -24,6 +24,7 @@ The pages `docs/ARCHITECTURE.md` 4.1, `docs/operations/openbao.md` and
 `docs/research/tenant-data-protection.md` cite:
 
 - `LICENSE`
+- `website/content/docs/api/secret/transit.mdx`
 - `website/content/docs/audit/index.mdx`
 - `website/content/docs/audit/file.mdx`
 - `website/content/docs/commands/operator/generate-root.mdx`
