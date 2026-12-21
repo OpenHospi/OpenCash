@@ -5,7 +5,7 @@ import { type RowData, type SortingState, useTable } from '@tanstack/react-table
 import { type ReactNode, useState } from 'react';
 import { cn } from 'cn';
 
-import { type DataTableColumn, features } from '@/components/data-table/data-table';
+import { type DataTableColumn, features, render } from '@/components/data-table/data-table';
 import {
     Table,
     TableBody,
@@ -110,7 +110,9 @@ export function ClientDataTable<TData extends RowData>({
                                     }
                                     className={header.column.columnDef.meta?.className}
                                 >
-                                    {header.isPlaceholder ? null : <table.FlexRender header={header} />}
+                                    {header.isPlaceholder
+                                        ? null
+                                        : render(header.column.columnDef.header, header.getContext())}
                                 </TableHead>
                             ))}
                         </TableRow>
@@ -135,11 +137,11 @@ export function ClientDataTable<TData extends RowData>({
                                             scope="row"
                                             className={cn('font-normal whitespace-normal', meta.className)}
                                         >
-                                            <table.FlexRender cell={cell} />
+                                            {render(cell.column.columnDef.cell, cell.getContext())}
                                         </TableHead>
                                     ) : (
                                         <TableCell key={cell.id} className={cn('whitespace-normal', meta?.className)}>
-                                            <table.FlexRender cell={cell} />
+                                            {render(cell.column.columnDef.cell, cell.getContext())}
                                         </TableCell>
                                     );
                                 })}

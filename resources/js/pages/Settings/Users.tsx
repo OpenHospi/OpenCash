@@ -256,8 +256,10 @@ export default function Users({ people, invites, me, can, startSkipped, list, to
         },
         {
             id: 'mag-boeken',
-            accessorFn: (person) => (person.mayBook ? 0 : 1),
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t.leden.mayBook} />,
+            // A sort menu would widen the column past a phone; the label wraps instead.
+            header: () => t.leden.mayBook,
+            enableSorting: false,
+            meta: { className: 'whitespace-normal' },
             cell: ({ row }) => {
                 const person = row.original;
                 return person.role === 'penningmeester' || person.role === 'bestuur' ? (
