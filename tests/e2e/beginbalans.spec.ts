@@ -18,6 +18,9 @@ test('the penningmeester enters the beginbalans once and reads it back', async (
 
     // Boeken waits until debet and credit are equal.
     const book = page.getByRole('button', { name: 'Boeken' });
+    // With nothing filled in there is no difference to show yet.
+    await expect(book).toBeDisabled();
+    await expect(page.getByText(/^Verschil /)).toHaveCount(0);
     await page.getByRole('textbox', { name: /Beginsaldo 1100 / }).fill('1.250,00');
     await page.getByRole('textbox', { name: /Beginsaldo 0500 / }).fill('1.000');
     await expect(page.getByText('Verschil € 250,00')).toBeVisible();

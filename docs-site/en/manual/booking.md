@@ -11,9 +11,11 @@ Open **Entries** and choose **New entry**. At the top, choose the kind of entry.
 
 For an expense: a receipt, an invoice or a payment.
 
-1. Under **Paid from**, choose the cash or bank account.
-2. On each line, enter the **Category** (the expense account), the **Cost centre** and the **Amount**. With **Add line** you split a receipt over more categories or cost centres.
-3. Enter the **Date** and the **Description** and choose **Book**.
+1. Enter the **Date** and, under **Paid from**, choose the cash or bank account.
+2. On each line, enter the **Category** (the expense account), the **Cost centre**, optionally the **Sub cost centre**, and the **Amount incl. btw**. With **Add line** you split a receipt over more categories or cost centres.
+3. Enter the **Description** and choose **Book**.
+
+![A new Money out entry split over two lines with 9% and 21% btw](/screenshots/en/nieuwe-boeking.webp)
 
 When you choose an asset account as the category, such as Inventaris, the booking also makes the fixed asset. Under the line you then see **Asset name**, with the description as the name, and **Years**, from the fixed asset settings. The line needs a cost centre. See [Fixed assets](./fixed-assets.md).
 
@@ -41,9 +43,9 @@ The treasurer sets the btw status under **Settings**, **Btw and vpb** (see [Btw 
 
 ## Add a receipt or invoice
 
-Under **Document**, choose **Choose a file or take a photo**. That works on every kind of entry. When you uploaded the receipt already, book from the document. See [Documents](./documents.md).
+Under **Document**, choose **Choose a file or take a photo**. That works on every kind of entry. When you uploaded the receipt already, book from the document: the receipt then shows beside the form. See [Documents](./documents.md).
 
-![A new Money out entry with the receipt in two lines, 9% and 21% btw](/screenshots/en/nieuwe-boeking.webp)
+![An entry booked from an uploaded receipt, with the receipt beside the form](/screenshots/en/boeken-vanuit-document.webp)
 
 ## Drafts
 

@@ -40,7 +40,7 @@ Wie mag boeken, kan **Mag boeken** aanzetten bij een bestuurslid dat mee boekt, 
 
 ## Een rol wijzigen of intrekken
 
-Alleen de penningmeester wijzigt of trekt een rol in, via het menu **...** van de rij. Wie geen rol meer heeft, blijft lid en kan declaraties indienen. De laatste penningmeester en je eigen rol als penningmeester kun je niet intrekken; draag je account over aan je opvolger.
+Alleen de penningmeester wijzigt of trekt een rol in, via het menu **...** van de rij. Een lid zonder rol geef je daar een rol met **Rol geven**. Wie geen rol meer heeft, blijft lid en kan declaraties indienen. De laatste penningmeester en je eigen rol als penningmeester kun je niet intrekken; draag je account over aan je opvolger.
 
 Wie een andere rol krijgt, wordt overal uitgelogd en logt in met de nieuwe rol.
 

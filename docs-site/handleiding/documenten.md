@@ -15,20 +15,20 @@ Een document is een PDF of een foto (JPEG, PNG, WebP of HEIC) van hoogstens 10 M
 2. Vul eventueel **Bedrag, datum en tegenpartij** in zoals ze op het document staan. Dan stelt OpenCash een bankregel voor.
 3. Het document staat onder **Nog te koppelen**.
 
-Daarna kun je:
+Daarna kies je in het menu **⋯** van het document:
 
 - **Boeken vanuit document:** een nieuwe boeking die begint met de datum en het bedrag die je typte, met het document erbij. Het formulier toont of de regels kloppen met het document.
-- **Koppelen** aan een bestaande boeking.
+- **Gegevens:** vul het bedrag, de datum en de tegenpartij later in of pas ze aan.
 
-Een document bij een boeking toevoegen kan ook op de boeking zelf, met **Document toevoegen**, of bij een nieuwe boeking met **Bestand kiezen of foto maken**.
+Hoort het document bij een bestaande boeking, open dan die boeking en kies **Document toevoegen**. Bij een nieuwe boeking kies je **Bestand kiezen of foto maken**.
 
 ## Koppelen aan een bankregel
 
-Heeft het document een bedrag, dan zoekt OpenCash in [Te verwerken](./te-verwerken.md) de bankregel met dat bedrag die het dichtst bij de datum ligt, en toont hem als **Voorstel**. De penningmeester kiest **Koppelen**: dat boekt de bankregel en voegt het document toe in één stap.
+Heeft het document een bedrag, dan zoekt OpenCash in [Te verwerken](./te-verwerken.md) de bankregel met dat bedrag die het dichtst bij de datum ligt, en toont hem als **Voorstel**. De penningmeester kiest in het menu **⋯** **Koppelen aan bankregel** en dan **Koppelen**: dat boekt de bankregel en voegt het document toe in één stap.
 
 ## Archief
 
-Gekoppelde documenten staan in het **Archief**. Met **Filteren** zoek je op tegenpartij, status, datum en bedrag. Open een document om de pagina's te zien, of kies **Downloaden**.
+Gekoppelde documenten staan in het **Archief**. Met **Filteren** zoek je op tekst, tegenpartij, kostenplaats, status, datum en bedrag. Open een document om de pagina's te zien, of kies **Downloaden**.
 
 ## Bewaren
 

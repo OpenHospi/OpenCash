@@ -887,9 +887,6 @@ const en: Messages = {
     beginbalans: {
         line: 'One opening balance per balance sheet account.',
         start: 'Opening balance',
-        lastYear: 'Closing balance last year',
-        matches: 'Matches',
-        differs: 'Differs',
         caption: (year: string) => `Opening balance ${year}`,
         import: 'Read XAF',
         none: 'No opening balance yet.',
@@ -955,7 +952,6 @@ const en: Messages = {
         grondslagenEdit: 'Edit accounting policies',
         grondslagenEmpty: 'Leave empty for the default text.',
         months: 'Months after the financial year under the statutes',
-        extend: 'Record an extension',
         extendTitle: 'Extension by the ALV',
         until: 'Extended until',
         alvOn: 'Date of the ALV',
@@ -2044,7 +2040,7 @@ const en: Messages = {
                 declaraties: 'Expense claims',
                 rekeningschema: 'Chart of accounts',
                 boekjaren: 'Financial years',
-                rekeningen: 'Bank and cash accounts',
+                rekeningen: 'Bank accounts',
                 btw: 'Btw and vpb',
                 inloggen: 'Sign-in',
                 koppelingen: 'Integrations',
@@ -2261,7 +2257,7 @@ const en: Messages = {
     },
     bankrekeningen: {
         add: 'Add account',
-        caption: 'Bank and cash accounts',
+        caption: 'Bank accounts',
         ledger: 'Ledger account',
         lastStatement: 'Last statement',
         iban: 'IBAN',
@@ -2391,7 +2387,7 @@ const en: Messages = {
         lines: {
             mollie: 'Payments and settlements of your Mollie account.',
             ponto: 'Bank transactions straight from the bank.',
-            congressus: 'Sale invoices and payments from Congressus.',
+            congressus: 'Members and sales invoices from Congressus.',
             recommand: 'E-invoices over Peppol, straight into Te verwerken.',
             mcp: 'Let Claude or another AI assistant work within the rights of its user.',
         },
@@ -2403,7 +2399,7 @@ const en: Messages = {
         apiKeyHelp: {
             label: 'Where do I make the key?',
             href: 'https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api',
-            rights: 'In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view: Leden and the sales invoices.',
+            rights: 'In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view Leden and the sales invoices and has full access to Webhooks.',
         },
         connected: 'Connected',
         notConnected: 'Not connected',
@@ -2421,7 +2417,8 @@ const en: Messages = {
             count === 1
                 ? 'Congressus sent 1 invoice in a form OpenCash refuses:'
                 : `Congressus sent ${count} invoices in a form OpenCash refuses:`,
-        syncRefusedInvoice: (id: number | null, field: string) => `Invoice ${id ?? 'without id'}: ${field}`,
+        syncRefusedInvoice: (id: number | null, field: string) =>
+            `Invoice ${id ?? 'without id'}: the field ${field} is missing or wrong`,
         members: {
             title: 'Members',
             signIn: 'Members may sign in and submit expense claims',

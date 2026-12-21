@@ -246,15 +246,21 @@ export default function Show({
                                             )}
                                         >
                                             {balanced ? (
-                                                <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                                                <>
+                                                    <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                                                    {t.newBooking.balanced}
+                                                </>
                                             ) : (
-                                                <CircleAlertIcon aria-hidden className="size-4" />
+                                                // Nothing filled in yet is no difference to point at.
+                                                total.debit + total.credit > 0 && (
+                                                    <>
+                                                        <CircleAlertIcon aria-hidden className="size-4" />
+                                                        {t.newBooking.differenceOf(
+                                                            money(Math.abs(total.debit - total.credit)),
+                                                        )}
+                                                    </>
+                                                )
                                             )}
-                                            {balanced
-                                                ? t.newBooking.balanced
-                                                : t.newBooking.differenceOf(
-                                                      money(Math.abs(total.debit - total.credit)),
-                                                  )}
                                         </p>
                                         {error('saldi') && <p className="text-sm text-destructive">{error('saldi')}</p>}
                                     </div>

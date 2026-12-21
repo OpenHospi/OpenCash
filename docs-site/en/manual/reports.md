@@ -13,11 +13,11 @@ Everyone with a role reads the reports under **Reports**. Each report shows the 
 - **Open items:** who still owes the association money and whom it still has to pay, per [relation](./relations.md), on the date you choose under **On date**.
 - **Reserves:** every reserve with its purpose, who decided it and when, and its movement per year. See [Year end](./year-end.md#reserves).
 - **Income and expenditure:** the income, the expenses and the result of the year.
-- **Cost centres:** income, expenses and balance per cost centre, beside the [budget](./budget.md). Click a cost centre for its sub cost centres, with a line **Without sub cost centre** so the figures add up.
+- **Cost centres:** income, expenses and balance per cost centre, beside the [budget](./budget.md). Click a cost centre for its booking lines; the arrow › in front of it shows its sub cost centres, with a line **Without sub cost centre** so the figures add up.
 - **Btw** and **VAT adjustment:** only for an association that is or was liable for btw. See [Btw and vpb](./vat.md).
 
 ## Export
 
-On a report, choose **Export** and then **Excel**, **CSV** or **PDF**. Your browser downloads the file with the figures you see on the page. Everything of a year in one file comes with the [full export](./export-and-leaving.md).
+On a report (except Reserves and VAT adjustment), choose **Export** and then **Excel**, **CSV** or **PDF**. Your browser downloads the file with the figures you see on the page. Everything of a year in one file comes with the [full export](./export-and-leaving.md).
 
 OpenCash files nothing with the Belastingdienst; the figures are for your own report and tax return.
