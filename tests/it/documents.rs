@@ -189,6 +189,72 @@ pub(crate) fn assemble(objects: &[Vec<u8>], trailer: &str) -> Vec<u8> {
     out
 }
 
+/// A one-page PDF 1.5 whose catalog, page tree and page sit in a compressed object stream, found
+/// through a cross-reference stream (ISO 32000-1 7.5.7, 7.5.8), with `padding` spaces after them
+/// that compress to almost nothing.
+pub(crate) fn object_stream_pdf(padding: usize) -> Vec<u8> {
+    let objects = [
+        "<< /Type /Catalog /Pages 3 0 R >>",
+        "<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] >>",
+    ];
+    let mut header = String::new();
+    let mut body = String::new();
+    for (number, object) in (2..).zip(objects) {
+        header.push_str(&format!("{number} {} ", body.len()));
+        body.push_str(object);
+        body.push(' ');
+    }
+    let mut content = format!("{header}{body}").into_bytes();
+    content.resize(content.len() + padding, b' ');
+    let mut packed = lopdf::Stream::new(lopdf::Dictionary::new(), content);
+    packed.compress().expect("the object stream compresses");
+
+    let mut pdf = b"%PDF-1.5\n".to_vec();
+    let stream_at = pdf.len();
+    pdf.extend(
+        format!(
+            "1 0 obj\n<< /Type /ObjStm /N 3 /First {} /Filter /FlateDecode /Length {} >>\nstream\n",
+            header.len(),
+            packed.content.len()
+        )
+        .bytes(),
+    );
+    pdf.extend(&packed.content);
+    pdf.extend(b"\nendstream\nendobj\n");
+    let xref_at = pdf.len();
+    let mut rows = vec![0u8, 0, 0, 0, 0, 0xff, 0xff];
+    for (kind, field, index) in [(1u8, stream_at, 0u16), (2, 1, 0), (2, 1, 1), (2, 1, 2), (1, xref_at, 0)] {
+        rows.push(kind);
+        rows.extend(u32::try_from(field).expect("a small offset").to_be_bytes());
+        rows.extend(index.to_be_bytes());
+    }
+    pdf.extend(
+        format!(
+            "5 0 obj\n<< /Type /XRef /Size 6 /W [1 4 2] /Root 2 0 R /Length {} >>\nstream\n",
+            rows.len()
+        )
+        .bytes(),
+    );
+    pdf.extend(rows);
+    pdf.extend(format!("\nendstream\nendobj\nstartxref\n{xref_at}\n%%EOF\n").bytes());
+    pdf
+}
+
+/// A synthetic one-page PDF whose content stream is `spaces` spaces packed with Flate: 200 MiB of
+/// them, a byte more than OpenCash unpacks of one stream, take some hundred kilobytes.
+fn content_stream_pdf(spaces: usize) -> Vec<u8> {
+    let mut packed = lopdf::Stream::new(lopdf::Dictionary::new(), vec![b' '; spaces]);
+    packed.compress().expect("the content stream compresses");
+    let objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R >>".to_vec(),
+        stream("/Filter /FlateDecode", &packed.content),
+    ];
+    assemble(&objects, "")
+}
+
 /// Every file on the disk, as bytes.
 pub(crate) async fn stored(disk: &FakeDisk) -> laravel::Result<Vec<Vec<u8>>> {
     let paths: Vec<String> = disk.all_files("").try_collect().await?;
@@ -887,6 +953,58 @@ async fn a_file_over_10_mb_is_refused(app: Application) -> laravel::Result<()> {
         .assert_invalid_messages(&[("files", "documentSize")]);
     assert!(stored(&disk).await?.is_empty());
     Ok(())
+}
+
+// NOTE: OWASP ASVS 5.0 5.2.3 and 15.2.2: a PDF is checked against a maximum uncompressed size of
+// each stream before hayro, which sets none, reads it.
+#[laravel::test]
+async fn a_pdf_with_a_stream_that_unpacks_beyond_the_cap_is_refused(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    for (bomb, name) in [
+        (object_stream_pdf(64 * 1024 * 1024), "objecten.pdf"),
+        (content_stream_pdf(200 * 1024 * 1024 + 1), "inhoud.pdf"),
+    ] {
+        assert!(
+            bomb.len() < 1024 * 1024,
+            "{name} is small on disk: {} bytes",
+            bomb.len()
+        );
+        app.post("/documenten")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .attach("files[]", Attachment::from_data(bomb, name))
+            .await
+            .assert_invalid_messages(&[("files", "documentUnreadable")]);
+    }
+    assert!(stored(&disk).await?.is_empty());
+    a.scope(async || {
+        assert_eq!(Document::query().count().await?, 0);
+        Ok(())
+    })
+    .await?;
+
+    for (twin, name) in [
+        (object_stream_pdf(0), "objecten.pdf"),
+        (content_stream_pdf(1024), "inhoud.pdf"),
+    ] {
+        app.post("/documenten")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .attach("files[]", Attachment::from_data(twin, name))
+            .await
+            .assert_valid(&[]);
+    }
+    a.scope(async || {
+        assert_eq!(
+            Document::query().count().await?,
+            2,
+            "the same PDFs within the cap are kept"
+        );
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]

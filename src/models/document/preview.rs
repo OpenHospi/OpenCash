@@ -39,13 +39,18 @@ const MAX_DECODED_SIDE: u32 = 12_000;
 /// The most memory the pixels of one decoded photo may take: a 48-megapixel phone photo with an
 /// alpha channel (8064 by 6048 pixels, 4 bytes each) fits, a larger canvas is refused.
 const MAX_DECODED_BYTES: u64 = 200 * 1024 * 1024;
-/// The most bytes one object stream or cross-reference stream of a kept PDF may decompress to while
-/// it loads to have a page blanked; page content and images stay compressed, so this bounds the load.
+/// The most bytes one object stream or cross-reference stream of a PDF may decompress to while it
+/// loads, at upload and to have a page blanked; page content and images stay compressed then.
 // NOTE: OWASP ASVS 5.0 5.2.3: an upload is checked against a maximum uncompressed size before it
 // is expanded. An upload is at most 10 MB; a PDF writer puts some hundred objects in one object
 // stream, a few kilobytes, and a cross-reference stream takes under 20 bytes an object, so the
 // structure of any real document of that size fits many times over.
 const MAX_DECOMPRESSED: usize = 16 * 1024 * 1024;
+/// The most bytes any one stream of an uploaded PDF may unpack to: as much as the pixels of one
+/// decoded photo ([`MAX_DECODED_BYTES`]), so a page scanned at 600 dpi in colour (A4, about 100 MB
+/// of pixels) fits, and a stream that would take more is refused before hayro reads the file.
+// NOTE: OWASP ASVS 5.0 5.2.3 and 15.2.2: hayro 0.10 unpacks a stream with no limit (#571).
+const MAX_UNPACKED_STREAM: usize = 200 * 1024 * 1024;
 
 /// What OpenCash keeps of an upload.
 pub struct Kept {
@@ -190,12 +195,14 @@ pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
 ///
 /// # Errors
 ///
-/// Returns [`Unreadable::Pdf`] for a file that does not open, [`Unreadable::Locked`] for one
-/// locked with a password, [`Unreadable::NoPages`] for one without pages, and
-/// [`Unreadable::Slow`] when a page is still to draw at `deadline`.
+/// Returns [`Unreadable::Pdf`] for a file that does not open, [`Unreadable::PdfTooLarge`] for one
+/// with a stream that unpacks beyond [`MAX_DECOMPRESSED`] or [`MAX_UNPACKED_STREAM`],
+/// [`Unreadable::Locked`] for one locked with a password, [`Unreadable::NoPages`] for one without
+/// pages, and [`Unreadable::Slow`] when a stream is still to check or a page to draw at `deadline`.
 // NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: the kept document must be a "juiste en volledige
 // weergave", so a PDF is stored byte for byte; a page is drawn only to show it.
 pub fn pdf(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
+    unpacks_within_limits(&bytes, deadline)?;
     let pdf = open(bytes)?;
     let pages = pdf.pages();
     if pages.is_empty() {
@@ -228,6 +235,39 @@ pub fn page(bytes: Vec<u8>, number: usize, deadline: Instant) -> Result<Vec<u8>,
         .ok_or(Unreadable::NoPages)?;
 
     draw(page, &RenderCache::new(), deadline)
+}
+
+/// Unpacks every stream of `pdf` that a general filter (ISO 32000-1 7.4) compresses, up to
+/// [`MAX_UNPACKED_STREAM`] each, so hayro, which sets no limit, never meets a larger one. A PDF
+/// that does not load here is refused, because a page of it could not be blanked either.
+fn unpacks_within_limits(pdf: &[u8], deadline: Instant) -> Result<(), Unreadable> {
+    let document = load(pdf)?;
+    for object in document.objects.values() {
+        if Instant::now() >= deadline {
+            return Err(Unreadable::Slow);
+        }
+        // An image filter such as DCTDecode is not unpacked here, and a stream that does not decode
+        // is left to hayro, which refuses or skips it.
+        if let lopdf::Object::Stream(stream) = object
+            && let Err(lopdf::Error::Decompress(
+                lopdf::DecompressError::MemoryLimitExceeded { .. } | lopdf::DecompressError::TooManyFilters { .. },
+            )) = stream.decompressed_content_with_limit(MAX_UNPACKED_STREAM)
+        {
+            return Err(Unreadable::PdfTooLarge);
+        }
+    }
+
+    Ok(())
+}
+
+/// Loads `pdf` with lopdf, each object stream and cross-reference stream unpacked to at most
+/// [`MAX_DECOMPRESSED`].
+fn load(pdf: &[u8]) -> Result<lopdf::Document, Unreadable> {
+    let options = lopdf::LoadOptions::with_max_decompressed_size(MAX_DECOMPRESSED);
+    lopdf::Document::load_mem_with_options(pdf, options).map_err(|error| match error {
+        lopdf::Error::Decompress(lopdf::DecompressError::MemoryLimitExceeded { .. }) => Unreadable::PdfTooLarge,
+        _ => Unreadable::Pdf,
+    })
 }
 
 fn open(bytes: Vec<u8>) -> Result<Pdf, Unreadable> {
@@ -370,11 +410,7 @@ pub fn blank(page: &[u8]) -> Result<Vec<u8>, Unreadable> {
 // /ActualText), the outline (12.3.3), the embedded files and scripts of the name tree (7.7.4,
 // 7.11.4, 12.6.4.16) and the metadata (14.3), which go from the whole file.
 pub fn blank_pdf_page(pdf: &[u8], number: u32) -> Result<Vec<u8>, Unreadable> {
-    let options = lopdf::LoadOptions::with_max_decompressed_size(MAX_DECOMPRESSED);
-    let mut document = lopdf::Document::load_mem_with_options(pdf, options).map_err(|error| match error {
-        lopdf::Error::Decompress(lopdf::DecompressError::MemoryLimitExceeded { .. }) => Unreadable::PdfTooLarge,
-        _ => Unreadable::Pdf,
-    })?;
+    let mut document = load(pdf)?;
     let page = *document.get_pages().get(&number).ok_or(Unreadable::NoPages)?;
     let content = document
         .try_add_object(lopdf::Stream::new(lopdf::Dictionary::new(), Vec::new()))
