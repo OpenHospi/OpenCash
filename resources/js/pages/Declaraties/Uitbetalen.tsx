@@ -167,7 +167,7 @@ export default function Uitbetalen({ banks, declaraties, canPay }: Props) {
                 </Alert>
             )}
             {canPay && banks.length === 0 && (
-                <Alert>
+                <Alert variant="attention">
                     <InfoIcon />
                     <AlertDescription>
                         <Link href="/settings/bankrekeningen" className="underline underline-offset-4">

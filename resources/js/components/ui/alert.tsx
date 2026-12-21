@@ -8,6 +8,8 @@ const alertVariants = cva(
         variants: {
             variant: {
                 default: 'bg-card text-card-foreground',
+                // Asks the reader to act: the tint of a checked option card, from the primary only.
+                attention: 'border-primary/30 bg-primary/5 text-card-foreground *:[svg]:text-primary',
                 destructive:
                     'bg-card text-destructive *:data-[slot=alert-description]:text-destructive *:[svg]:text-current',
             },

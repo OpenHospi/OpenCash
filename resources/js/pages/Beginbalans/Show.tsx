@@ -128,7 +128,7 @@ export default function Show({
             }
         >
             {canImportXaf && !xaf && (
-                <Alert className="max-w-4xl">
+                <Alert variant="attention" className="max-w-4xl">
                     <ArrowRightLeftIcon />
                     <AlertTitle>{t.aanDeSlag.items.overstap}</AlertTitle>
                     <AlertDescription>{t.aanDeSlag.hints.overstap}</AlertDescription>

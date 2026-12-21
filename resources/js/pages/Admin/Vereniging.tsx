@@ -107,7 +107,7 @@ export default function Vereniging({ base, admin, pendingCount, logoCount, veren
                 </Alert>
             )}
             {vereniging.duplicate_of !== null && vereniging.duplicate_on && vereniging.duplicate_name && (
-                <Alert>
+                <Alert variant="attention">
                     <CopyIcon />
                     <AlertTitle>{a.duplicate}</AlertTitle>
                     <AlertDescription>

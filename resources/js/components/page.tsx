@@ -18,7 +18,7 @@ import type { Shell } from '@/components/app-sidebar';
 import { BoekjaarMenu, BoekjaarNotice } from '@/components/boekjaar-menu';
 import { HintBadge } from '@/components/hint';
 import { ReviewAnswer } from '@/components/review-answer';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -78,6 +78,8 @@ export function Page({ title, crumbs = [], here = title, action, line, filters, 
         banner?.kind === 'suspended' ||
         banner?.kind === 'rejected' ||
         banner?.kind === 'objection';
+    const answering = question && !question.answered && question.canAnswer ? question : null;
+    const extract = banner?.kind === 'pending' && banner.extract;
 
     return (
         <>
@@ -111,7 +113,7 @@ export function Page({ title, crumbs = [], here = title, action, line, filters, 
             <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 *:min-w-0 md:p-6">
                 {boekjaar && <BoekjaarNotice choice={boekjaar} />}
                 {banner && (
-                    <Alert>
+                    <Alert variant={answering || extract || exporting ? 'attention' : 'default'}>
                         <InfoIcon />
                         <AlertDescription>
                             {bannerText}
@@ -132,30 +134,26 @@ export function Page({ title, crumbs = [], here = title, action, line, filters, 
                                 </span>
                             )}
                         </AlertDescription>
-                        {question && !question.answered && question.canAnswer && (
-                            <div className="col-start-2 mt-2">
-                                <ReviewAnswer question={question} />
-                            </div>
-                        )}
-                        {banner.kind === 'pending' && banner.extract && (
-                            <div className="col-start-2 mt-2">
-                                <Link
-                                    href="/home#kvk-uittreksel"
-                                    className={buttonVariants({ size: 'sm', variant: 'outline' })}
-                                >
-                                    {t.banner.extract}
-                                </Link>
-                            </div>
-                        )}
-                        {exporting && (
-                            <div className="col-start-2 mt-2">
-                                <Link
-                                    href="/settings/export"
-                                    className={buttonVariants({ size: 'sm', variant: 'outline' })}
-                                >
-                                    {t.banner.export}
-                                </Link>
-                            </div>
+                        {(answering || extract || exporting) && (
+                            <AlertAction className="flex flex-wrap gap-2">
+                                {answering && <ReviewAnswer question={answering} />}
+                                {extract && (
+                                    <Link
+                                        href="/home#kvk-uittreksel"
+                                        className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                                    >
+                                        {t.banner.extract}
+                                    </Link>
+                                )}
+                                {exporting && (
+                                    <Link
+                                        href="/settings/export"
+                                        className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                                    >
+                                        {t.banner.export}
+                                    </Link>
+                                )}
+                            </AlertAction>
                         )}
                     </Alert>
                 )}
