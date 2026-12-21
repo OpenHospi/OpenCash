@@ -50,8 +50,8 @@ export interface CatalogueEntry extends Integration {
     href: string;
 }
 
-/** A card of the catalogue: the name, one line, the status and a link to the page, or Koppelen. */
-export function IntegrationCard({ integration, canEdit }: { integration: CatalogueEntry; canEdit: boolean }) {
+/** A card of the catalogue: the name, one line and the status; the whole card opens its page. */
+export function IntegrationCard({ integration }: { integration: CatalogueEntry }) {
     const k = useMessages().koppelingen;
     const connected = integration.status !== 'notConnected';
 
@@ -65,17 +65,9 @@ export function IntegrationCard({ integration, canEdit }: { integration: Catalog
                     </Link>
                 </CardTitle>
                 <CardDescription>{describe(k, integration, connected)}</CardDescription>
-                <CardAction className="relative flex items-center gap-2">
-                    {connected || integration.connect === 'switch' ? (
-                        <>
-                            <StatusBadge integration={integration} />
-                            <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
-                        </>
-                    ) : (
-                        canEdit &&
-                        integration.available &&
-                        integration.eligible && <Connect integration={integration} size="sm" />
-                    )}
+                <CardAction className="flex items-center gap-2">
+                    <StatusBadge integration={integration} />
+                    <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
                 </CardAction>
             </CardHeader>
         </Card>

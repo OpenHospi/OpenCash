@@ -3,7 +3,7 @@
 
 # Gegevens van de vereniging
 
-Kies **Instellingen**, **Vereniging**. Je ziet de naam van de vereniging, het algemene e-mailadres van de vereniging en het KvK-nummer.
+Kies **Instellingen**, **Algemeen**. Je ziet de naam van de vereniging, het algemene e-mailadres van de vereniging, het KvK-nummer en het logo.
 
 ![De gegevens van de vereniging in de instellingen](/screenshots/nl/vereniging.webp)
 
@@ -29,4 +29,4 @@ Heeft jullie vereniging zich zonder KvK-nummer aangemeld, dan voegen de penningm
 
 Een nummer dat de KVK niet kent, of dat een andere administratie in OpenCash al heeft, kun je niet aanvragen. Heeft niemand van jullie nog toegang tot die administratie, dan vraag je een [overname](https://app.opencash.nl/overname) aan.
 
-Wijst het team de aanvraag af, dan zie je de reden onder **Instellingen**, **Vereniging** en vraag je een ander nummer aan. Een [gewaarmerkt KvK-uittreksel](./aanmelden.md#sneller-goedgekeurd-met-een-kvk-uittreksel) van het aangevraagde nummer zet de aanvraag vooraan in de wachtrij; upload het via de kaart op het overzicht.
+Wijst het team de aanvraag af, dan zie je de reden onder **Instellingen**, **Algemeen** en vraag je een ander nummer aan. Een [gewaarmerkt KvK-uittreksel](./aanmelden.md#sneller-goedgekeurd-met-een-kvk-uittreksel) van het aangevraagde nummer zet de aanvraag vooraan in de wachtrij; upload het via de kaart op het overzicht.

@@ -11,17 +11,18 @@ An association is liable for btw, uses the small business scheme (KOR) or is not
 
 ![Btw and vpb in the settings](/screenshots/en/btw-instellingen.webp)
 
-1. Choose a **Start date**.
-2. Choose **Liable for btw**, **KOR** or **Not liable for btw**.
-3. Choose **Record status**.
+1. Choose **Change** at **Btw status**.
+2. Choose a **Start date**.
+3. Choose **Liable for btw**, **KOR** or **Not liable for btw**.
+4. Choose **Record status**.
 
-An earlier status keeps applying to entries before the start date. The table under **Btw status** shows the history. Only with the status liable for btw does an entry ask for a btw rate (see [Booking](./booking.md#btw)).
+An earlier status keeps applying to entries before the start date. When the association has had more than one status, a table under **Btw status** shows the history. Only with the status liable for btw does an entry ask for a btw rate (see [Booking](./booking.md#btw)).
 
-Under **Btw-id** and **Omzetbelastingnummer** you enter the Belastingdienst's numbers. OpenCash checks the btw-id with VIES, the EU's system. When VIES does not know it, OpenCash saves it anyway, with a warning.
+When the association is liable for btw or uses the KOR, you enter the Belastingdienst's **Btw-id** and **Omzetbelastingnummer** under **Btw numbers** and choose **Save**. A field you leave empty removes that number. OpenCash checks the btw-id with VIES, the EU's system. When VIES does not know it, OpenCash saves it anyway, with a warning.
 
 ## Vpb, stock and book sales
 
-Under **Accounts** you switch on what applies to your association:
+Under **Extra accounts** you switch on what applies to your association. An association that is not liable for btw sees only **Liable for vpb**.
 
 - **Liable for vpb:** only when the association runs a business. The accounts for corporate income tax then show.
 - **Stock** and **Book sales:** the accounts for them then show.
@@ -36,7 +37,7 @@ Under **Reports**, **Btw** you choose the **Return period**. You see the boxes (
 
 ## Mark a return period as filed
 
-When you have filed the return, go to **Settings**, **Btw and vpb** and choose **Mark** at the period under **Returns**, enter the date under **Filed on** and choose **Filed**. A filed period takes no new entries with btw. A correction goes into the next return or a supplementary return. **Remove the mark** undoes it.
+When you have filed the return, open the period under **Reports**, **Btw** and choose **Mark as filed**. Enter the date under **Filed on** and choose **Filed**. The period then shows **Filed on** with the date. A filed period takes no new entries with btw. A correction goes into the next return or a supplementary return. **Remove the mark** undoes it.
 
 When your association switched from another package, the periods before the switch show as **Filed elsewhere, date unknown**.
 

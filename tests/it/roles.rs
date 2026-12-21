@@ -124,17 +124,11 @@ async fn the_settings_show_users_and_roles_to_the_bestuur_and_the_aspirant(app: 
     as_user(app.get(USERS), cast.id, &cast.pen)
         .await
         .assert_inertia()
-        .equals(
-            "can",
-            json!({ "change": true, "propose": true, "book": true, "configure": true }),
-        );
+        .equals("can", json!({ "change": true, "propose": true, "book": true }));
     as_user(app.get(USERS), cast.id, &cast.aspirant)
         .await
         .assert_inertia()
-        .equals(
-            "can",
-            json!({ "change": false, "propose": false, "book": false, "configure": false }),
-        );
+        .equals("can", json!({ "change": false, "propose": false, "book": false }));
     for user in [&cast.kascommissie, &cast.lid] {
         as_user(app.get(USERS), cast.id, user).await.assert_forbidden();
     }

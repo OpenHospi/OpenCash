@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The settings section Inloggen: how members sign in, the vereniging's OIDC issuer and the mail
-//! domains that route to a generic one (docs/ARCHITECTURE.md 4.4).
+//! The settings section Inloggen: how members sign in, the vereniging's OIDC issuer, the mail
+//! domains that route to a generic one (docs/ARCHITECTURE.md 4.4) and the hardware-key requirement.
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::container::Inject;
@@ -16,8 +16,8 @@ use webauthn_rs::prelude::Webauthn;
 
 use crate::http::handlers::{account_passkeys, issuer_sign_in};
 use crate::models::{
-    Admission, CongressusKey, Connection, GOOGLE, IntegrationPolicy, Issuer, IssuerError, IssuerKind, MICROSOFT,
-    RolePolicy, SignInDomain, User,
+    Admission, CongressusKey, Connection, GOOGLE, IntegrationPolicy, Issuer, IssuerError, IssuerKind, LedgerPolicy,
+    MICROSOFT, RolePolicy, SignInDomain, User, Vereniging,
 };
 use crate::oidc::{self, OidcError};
 
@@ -93,6 +93,8 @@ pub async fn index(
             canEdit => can_edit,
             linked => user.issuer_subject_index.is_some(),
             test => test,
+            hardwareKey => Vereniging::hardware_key_required(vereniging).await?,
+            canRequireHardwareKey => user.can(LedgerPolicy::configure, ()).await?,
         },
     ))
 }

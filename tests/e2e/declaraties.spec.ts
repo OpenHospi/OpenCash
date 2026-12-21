@@ -119,7 +119,7 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await pen.getByRole('button', { name: 'Opslaan' }).first().click();
     await saved;
     await pen.goto('/settings/declaraties');
-    await expect(pen.getByLabel('Termijn voor indienen')).toHaveValue('60');
+    await expect(pen.getByLabel('Dagen na de uitgave')).toHaveValue('60');
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'settings-declaraties');
 

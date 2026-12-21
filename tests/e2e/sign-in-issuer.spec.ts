@@ -212,7 +212,7 @@ test('the penningmeester switches the IBAN prefill and a member finds the IBAN i
         members: { key: true, signIn: true, users: 12 },
     });
     await page.goto('/settings/sign-in');
-    const prefill = page.getByRole('switch', { name: 'IBAN uit Congressus invullen' });
+    const prefill = page.getByRole('switch', { name: 'IBAN invullen bij declaraties' });
     await expect(prefill).not.toBeChecked();
     await expect(
         page.getByText('Zet eerst in je Congressus-app de scope bank aan bij Maximum access scope.'),

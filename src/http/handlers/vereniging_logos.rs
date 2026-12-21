@@ -1,20 +1,18 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The settings section Logo: the bestuur uploads the vereniging's logo, its members see it at
-//! once, and the sign-in list shows it once the OpenCash team approves it.
+//! The vereniging's logo: the bestuur uploads it on Algemeen, its members see it at once, and the
+//! sign-in list shows it once the OpenCash team approves it.
 
-use laravel::auth::{Authenticated, Authorizable};
+use laravel::auth::Authenticated;
 use laravel::http::{RequestId, UploadedFile};
-use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::task;
 use laravel::validation::invalid;
-use serde_json::json;
 
 use crate::http::handlers::document_pages::HEADERS;
 use crate::models::{
-    Decoding, DocumentError, LogoPolicy, MAX_READ_TIME, RolePolicy, User, VerenigingId, VerenigingLogo, vereniging_logo,
+    Decoding, DocumentError, LogoPolicy, MAX_READ_TIME, User, VerenigingId, VerenigingLogo, vereniging_logo,
 };
 
 /// A PNG, JPEG or WebP image of at most 2 MB; never an SVG, which can carry script.
@@ -29,26 +27,6 @@ pub struct Upload {
         max_kilobytes(2048).message("logoSize")
     )]
     pub file: UploadedFile,
-}
-
-/// Shows the newest logo with the team's decision on it, and the upload to whoever may replace it.
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    user.authorize(RolePolicy::view, ()).await?;
-    let logo = VerenigingLogo::newest(user.vereniging_id).await?.map(|logo| {
-        json!({
-            "url": format!("/settings/logo/{}", logo.id),
-            "decision": logo.decision,
-            "reason": logo.reason,
-        })
-    });
-
-    Ok(inertia::render(
-        "Settings/Logo",
-        props! {
-            logo,
-            canUpload => user.can(LogoPolicy::upload, ()).await?,
-        },
-    ))
 }
 
 /// Encodes the upload again and keeps it as the vereniging's newest logo, which waits for the team.

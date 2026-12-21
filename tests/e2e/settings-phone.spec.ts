@@ -124,7 +124,7 @@ test('every settings page fits a phone, with each row action in reach', async ({
     await page.getByRole('combobox', { name: 'Onderdelen' }).click();
     await page.getByRole('option', { name: 'Btw en vpb' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Btw en vpb' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Vanaf het begin' })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Niet btw-plichtig' })).toBeChecked();
+    await expect(page.getByText('Vanaf het begin')).toBeVisible();
+    await expect(page.getByText('Niet btw-plichtig', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
 });

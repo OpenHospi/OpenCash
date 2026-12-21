@@ -7,7 +7,7 @@ Ontvangt je vereniging betalingen van leden via Mollie, bijvoorbeeld voor contri
 
 ## Koppelen
 
-1. Open **Instellingen**, **Koppelingen** en kies bij Mollie **Koppelen**.
+1. Open **Instellingen**, **Koppelingen**, kies de kaart van Mollie en kies **Koppelen**.
 2. Log in bij Mollie en geef OpenCash alle gevraagde rechten.
 3. Heeft je rekeningschema meer dan één rekening voor het Mollie-saldo, kies dan met **Rekening kiezen** de **Rekening Mollie-saldo**: de rekening die het geld bij Mollie bijhoudt.
 4. Kijk bij **Ingelezen vanaf** de dag na. OpenCash leest het Mollie-saldo vanaf die dag; het stelt de eerste dag van het huidige boekjaar voor. Met **Wijzigen** pas je hem aan, tot er iets van Mollie geboekt is. Een latere dag vraagt een reden, want betalingen van daarvoor tellen dan niet mee.

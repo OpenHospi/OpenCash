@@ -77,7 +77,6 @@ async fn the_catalogue_lists_every_integration_and_each_card_opens_its_page(app:
             .as_str()
             .is_some_and(|action| action.ends_with("/integrations/congressus"))
     );
-    assert_eq!(catalogue.assert_inertia().prop("canEdit"), Some(&json!(true)));
     Ok(())
 }
 
@@ -104,8 +103,11 @@ async fn the_kascommissie_and_a_member_reach_neither_the_catalogue_nor_a_page(ap
         }
     }
     for viewer in [&cast.bestuurslid, &cast.aspirant] {
-        let catalogue = as_user(app.get(CATALOGUE), cast.id, viewer).await;
-        assert_eq!(catalogue.assert_inertia().prop("canEdit"), Some(&json!(false)));
+        as_user(app.get(CATALOGUE), cast.id, viewer)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .component("Settings/Koppelingen");
     }
     Ok(())
 }

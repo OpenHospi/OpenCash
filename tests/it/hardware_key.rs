@@ -86,7 +86,7 @@ async fn the_penningmeester_switches_the_requirement_with_a_notice_to_the_bestuu
     let cast = Cast::new(&app, "Synthetica").await?;
 
     as_user(
-        app.put("/settings/users/hardware-key").json(json!({ "on": true })),
+        app.put("/settings/sign-in/hardware-key").json(json!({ "on": true })),
         cast.id,
         &cast.pen,
     )
@@ -112,10 +112,10 @@ async fn the_penningmeester_switches_the_requirement_with_a_notice_to_the_bestuu
         .assert_succeeded();
     mail.assert_sent_where::<HardwareKeyMail>(|sent| sent.text().unwrap_or_default().contains("Synthetica"));
 
-    let users = as_user(app.get("/settings/users"), cast.id, &cast.pen).await;
-    let props = json!(users.assert_inertia().page().props.clone());
+    let page = as_user(app.get("/settings/sign-in"), cast.id, &cast.pen).await;
+    let props = json!(page.assert_inertia().page().props.clone());
     assert_eq!(props["hardwareKey"], true);
-    assert_eq!(props["can"]["configure"], true);
+    assert_eq!(props["canRequireHardwareKey"], true);
 
     Ok(())
 }
@@ -127,7 +127,7 @@ async fn no_other_role_switches_the_requirement(app: Application) -> laravel::Re
 
     for user in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
         as_user(
-            app.put("/settings/users/hardware-key").json(json!({ "on": true })),
+            app.put("/settings/sign-in/hardware-key").json(json!({ "on": true })),
             cast.id,
             user,
         )

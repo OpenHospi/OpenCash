@@ -67,4 +67,4 @@ Is iemand zijn passkeys en herstelcodes kwijt, dan kiest de penningmeester **Pas
 
 ## Hardwaresleutel voor elke rol
 
-Zet de penningmeester **Hardwaresleutel voor elke rol** aan, dan logt elke rol in met een hardwaresleutel of een andere passkey zonder back-up. Wie er nog geen heeft, voegt er een toe voordat hij verder kan. Het bestuur krijgt een e-mail.
+Zet de penningmeester bij **Instellingen**, **Inloggen**, onder **Hardwaresleutel** de schakelaar **Verplicht voor elke rol** aan, dan logt elke rol in met een hardwaresleutel of een andere passkey zonder back-up. Wie er nog geen heeft, voegt er een toe voordat hij verder kan. Het bestuur krijgt een e-mail.

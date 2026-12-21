@@ -6,7 +6,7 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    booking_rights, hardware_key, invitation_lists, passkey_resets, penningmeester_proposals, penningmeesters, roles,
+    booking_rights, invitation_lists, passkey_resets, penningmeester_proposals, penningmeesters, roles,
     user_invitations, users,
 };
 
@@ -15,7 +15,6 @@ pub fn routes(route: &mut Router) {
     route.get("/settings/users", users::index);
     route.post("/settings/users", users::store);
     route.post("/settings/users/list", invitation_lists::store);
-    route.put("/settings/users/hardware-key", hardware_key::update);
     route.post("/settings/users/{user}/invitation", user_invitations::store);
     route.put("/settings/users/{user}/role", roles::update);
     route.delete("/settings/users/{user}/role", roles::destroy);

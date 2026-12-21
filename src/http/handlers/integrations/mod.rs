@@ -61,13 +61,7 @@ pub async fn index(
         }));
     }
 
-    Ok(inertia::render(
-        "Settings/Koppelingen",
-        props! {
-            integrations,
-            canEdit => user.can(IntegrationPolicy::connect, ()).await?,
-        },
-    ))
+    Ok(inertia::render("Settings/Koppelingen", props! { integrations }))
 }
 
 /// Shows the page of one integration: its status, settings and Ontkoppelen, or Koppelen while it

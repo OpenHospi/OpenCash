@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { screenshot, signInAsPenningmeester } from './session';
 
-test('the penningmeester starts connecting Mollie from its card and lands at Mollie with the scopes', async ({
+test('the penningmeester opens Mollie from its card, connects and lands at Mollie with the scopes', async ({
     page,
 }, testInfo) => {
     test.setTimeout(120_000);
@@ -19,7 +19,7 @@ test('the penningmeester starts connecting Mollie from its card and lands at Mol
     // The journeys run without a Ponto client certificate, so the bank link is not offered.
     const ponto = page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'Ponto' }) });
     await expect(ponto.getByText('Niet ingesteld op deze server.')).toBeVisible();
-    await expect(ponto.getByRole('button', { name: 'Koppelen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Koppelen' })).toHaveCount(0);
     await expectNoAxeViolations(page);
 
     // Mollie's own page is out of reach of the journey: the browser stops at its address.
@@ -28,7 +28,9 @@ test('the penningmeester starts connecting Mollie from its card and lands at Mol
         authorize = new URL(route.request().url());
         await route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Mollie</title>' });
     });
-    await mollie.getByRole('button', { name: 'Koppelen' }).click();
+    await mollie.getByRole('link', { name: 'Mollie' }).click();
+    await expect(page).toHaveURL(/\/settings\/koppelingen\/mollie$/);
+    await page.getByRole('button', { name: 'Koppelen' }).click();
     await expect(page).toHaveTitle('Mollie');
     expect(authorize?.pathname).toBe('/oauth2/authorize');
     expect(authorize?.searchParams.get('client_id')).toBe('app_SyntheticE2e');
@@ -51,8 +53,9 @@ test('Congressus connects through a dialog that refuses a key with a space befor
     await page.goto('/settings/koppelingen');
 
     const congressus = page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'Congressus' }) });
-    await expect(congressus.getByLabel('API-sleutel')).toHaveCount(0);
-    await congressus.getByRole('button', { name: 'Koppelen' }).click();
+    await congressus.getByRole('link', { name: 'Congressus' }).click();
+    await expect(page.getByLabel('API-sleutel')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Koppelen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Koppelen met Congressus' });
     const key = dialog.getByLabel('API-sleutel');
     await expect(key).toHaveAttribute('type', 'password');
@@ -72,13 +75,11 @@ test('the catalogue shows one card per integration with its status, and each car
     page,
 }, testInfo) => {
     await page.goto('/_fixtures/instellingen/koppelingen');
-    for (const group of ['Betalingen', 'Bank', 'Leden']) {
-        await expect(page.getByRole('heading', { name: group })).toBeVisible();
-    }
     const card = (name: string) => page.locator('[data-slot="card"]', { has: page.getByRole('link', { name }) });
     await expect(card('Mollie').getByText('Gekoppeld')).toBeVisible();
     await expect(card('Ponto').getByText('Actie nodig')).toBeVisible();
-    await expect(card('Congressus').getByRole('button', { name: 'Koppelen' })).toBeVisible();
+    await expect(card('Congressus').getByText('Niet gekoppeld')).toBeVisible();
+    await expect(card('Congressus').getByRole('button')).toHaveCount(0);
     // OpenCash reads members and sales invoices from Congressus, never payments.
     await expect(card('Congressus')).toContainText('Leden en verkoopfacturen uit Congressus.');
     await expectNoAxeViolations(page);

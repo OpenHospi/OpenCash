@@ -33,7 +33,6 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(5).bucket("kvk-number"));
     route.delete("/settings/vereniging/kvk-nummer", kvk_number_lookups::destroy);
     route.post("/settings/vereniging/kvk-nummer/aanvraag", kvk_number_requests::store);
-    route.get("/settings/logo", vereniging_logos::index);
     // One logo of at most 2 MB, with room for the form around it, three a minute per user.
     // NOTE: OWASP ASVS 5.0 5.2.1: each upload is decoded, so their size and rate are bounded.
     route
