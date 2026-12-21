@@ -33,7 +33,7 @@ pub use email_change::{EmailConfirmation, EmailConfirmationMail};
 pub use invitation::{InvitationMail, SendInvitation};
 pub use known_device::{UnknownDeviceMail, UnknownDeviceNotice};
 pub use kvk_extract::{TeamKvkExtractMail, TeamKvkExtractNotice};
-pub use leaving::{DeletionConfirmedMail, LeavingMail, LeavingNotice};
+pub use leaving::{DeletionConfirmedMail, LeavingMail, LeavingNotice, LeavingWithdrawnMail, LeavingWithdrawnNotice};
 pub use mcp::{McpSwitchNotice, McpSwitchedMail};
 pub use notice::{NoticeMail, NoticeMailingJob};
 pub use passkey::{HardwareKeyMail, HardwareKeyNotice, PasskeyChangedMail, PasskeyNotice, RecoveryCodeMail};

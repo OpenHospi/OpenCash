@@ -6,8 +6,9 @@
 
 use app::mail::{
     DeclaratieMail, DeclaratieNotice, FailedSecondFactorMail, FailedSecondFactorNotice, HardwareKeyMail,
-    HardwareKeyNotice, InvitationMail, LeavingMail, LeavingNotice, PasskeyChangedMail, PasskeyNotice, RecoveryCodeMail,
-    ReopenedMail, ReopenedNotice, SendInvitation, SignupCodeMail, UnknownDeviceMail, UnknownDeviceNotice,
+    HardwareKeyNotice, InvitationMail, LeavingMail, LeavingNotice, LeavingWithdrawnMail, LeavingWithdrawnNotice,
+    PasskeyChangedMail, PasskeyNotice, RecoveryCodeMail, ReopenedMail, ReopenedNotice, SendInvitation, SignupCodeMail,
+    UnknownDeviceMail, UnknownDeviceNotice,
 };
 use app::mail::{DormancyMail, DormancyMailing};
 use app::mail::{KeptMail, RetentionMail, RetentionMailing};
@@ -153,6 +154,12 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
     })
     .await
     .assert_succeeded();
+    app.job(LeavingWithdrawnNotice {
+        vereniging: a,
+        by: pen.id,
+    })
+    .await
+    .assert_succeeded();
     app.job(FailedSecondFactorNotice {
         vereniging: a,
         user: lid.id,
@@ -182,6 +189,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         RetentionMail => 1, [VERENIGING, "2026-09-01", "2027-08-31", "2035-09-01", "/settings/export"];
         DormancyMail => 1, [VERENIGING, "2027-01-15"];
         LeavingMail => 1, [VERENIGING, "2027-06-30", "/settings/export"];
+        LeavingWithdrawnMail => 1, [VERENIGING, "Pen", "/settings/export"];
     );
     assert!(
         mail.sent::<InvitationMail>()[0].subject().contains(VERENIGING),

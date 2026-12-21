@@ -1,0 +1,1 @@
+- Withdrawing the notice to leave OpenCash, before the end date or during the read-only days, now mails the bestuur and the vereniging's general e-mail address, in Dutch or English, with who withdrew it and that the vereniging stays active.
