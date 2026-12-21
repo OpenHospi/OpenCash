@@ -33,7 +33,7 @@ hayro = "0.10.0"
 hickory-resolver = "0.26.4"
 http = "1.6.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
-infer = "0.19.0"
+infer = "0.22.0"
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 laravel-rust = { version = "0.4", features = ["database-postgres", "opentelemetry", "redis"] }
 lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
