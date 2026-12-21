@@ -2015,6 +2015,9 @@ const en: Messages = {
             5: 'Input btw and final total',
         },
         totalBtw: 'Total to pay or reclaim',
+        aangifteHint:
+            "Large: the amount for the return, rounded to whole euros in the association's favour. Small: the exact amount.",
+        exact: 'exact',
         tijdvak: 'Return period',
         reportOnly: 'OpenCash only shows the figures and files nothing.',
         rubriekLines: (rubriek: string) => `Lines of rubriek ${rubriek}`,

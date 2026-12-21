@@ -255,3 +255,10 @@ pub static FORMS: &[BtwForm] = &[
         ],
     },
 ];
+
+/// The page that lets the aangifte round every amount to whole euros in the vereniging's favour,
+/// with its sha256.
+pub const ROUNDING_SOURCE: (&str, &str) = (
+    "pages/sv-invullen-rubrieken.html",
+    "c5e61cb644137097c310cad45ba208bbcd3ea9b63e842f5a872bf4284f0af003",
+);

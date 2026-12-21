@@ -1,0 +1,1 @@
+- The btw overview shows each rubriek in the whole euros the aangifte asks for, rounded in the vereniging's favour (omzet and btw owed down, voorbelasting up), with the exact amount beneath it where the rounding changed it. The total te betalen or terug te vragen follows from the rounded rubrieken, and the export carries both.

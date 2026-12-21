@@ -1275,6 +1275,17 @@ async fn the_balans_warns_when_the_algemene_reserve_falls_below_its_floor(app: A
     Ok(())
 }
 
+/// The rows of the btw overview's `sections`, by rubriek.
+fn btw_rows(page: &TestResponse) -> BTreeMap<String, Value> {
+    prop(page, "sections")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|section| section["rows"].as_array().cloned().unwrap_or_default())
+        .map(|row| (row["rubriek"].as_str().unwrap_or_default().to_owned(), row))
+        .collect()
+}
+
 /// A line with a btw-code.
 async fn btw_line(number: &str, side: Side, cents: i64, code: &str) -> laravel::Result<NewLine> {
     let mut line = line(number, side, cents, None, None).await?;
@@ -1352,13 +1363,7 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
         prop(&page, "tijdvak"),
         json!({ "from": "2026-09-01", "to": "2026-11-30" })
     );
-    let rows: BTreeMap<String, Value> = prop(&page, "sections")
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|section| section["rows"].as_array().cloned().unwrap_or_default())
-        .map(|row| (row["rubriek"].as_str().unwrap_or_default().to_owned(), row))
-        .collect();
+    let rows = btw_rows(&page);
     assert_eq!(
         (&rows["1a"]["base"], &rows["1a"]["btw"]),
         (&json!(10_000), &json!(2_100))
@@ -1369,6 +1374,7 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
     assert_eq!(rows["1b"]["href"], Value::Null);
     assert_eq!(rows["1a"]["href"], "/rapporten/btw?tijdvak=2026-09-01&rubriek=1a");
     assert_eq!(prop(&page, "total"), json!(1_890));
+    assert_eq!(prop(&page, "aangifteTotal"), json!(1_800));
     assert_eq!(prop(&page, "drill"), Value::Null);
 
     let drill = get(&app, "/rapporten/btw?tijdvak=2026-09-01&rubriek=1a", a, &pen).await;
@@ -1393,9 +1399,9 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
     let csv = get(&app, "/rapporten/btw?tijdvak=2026-09-01&formaat=csv", a, &pen).await;
     csv.assert_ok()
         .assert_download("Btw-overzicht 2026-09-01 – 2026-11-30.csv");
-    assert!(csv.text().contains("\nBtw-id NL123456789B01,,\n"), "{}", csv.text());
+    assert!(csv.text().contains("\nBtw-id NL123456789B01,,,,\n"), "{}", csv.text());
     assert!(
-        csv.text().ends_with("Te betalen of terug te vragen,,18.90\n"),
+        csv.text().ends_with("Te betalen of terug te vragen,,18.90,,18.00\n"),
         "{}",
         csv.text()
     );
@@ -1412,6 +1418,86 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.12: a btw-code comes from the table of codes, never free text.
+// NOTE: Belastingdienst, "Invullen rubrieken": "rond je alle bedragen af op hele euro's. Dit mag
+// je in het voordeel van de stichting of vereniging doen." 5a sums the rounded rubrieken.
+#[laravel::test]
+async fn the_btw_overview_shows_the_whole_euros_of_the_aangifte(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    a.scope(async || {
+        BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+        let (d, c) = (Side::Debit, Side::Credit);
+        let entries = [
+            (
+                "Advertentie",
+                vec![
+                    line("1100", d, 12_199, None, None).await?,
+                    btw_line("8000", c, 10_049, "1a").await?,
+                    btw_line("1600", c, 2_150, "1a").await?,
+                ],
+            ),
+            (
+                "Kaartverkoop",
+                vec![
+                    line("1100", d, 1_089, None, None).await?,
+                    btw_line("8000", c, 999, "1b").await?,
+                    btw_line("1600", c, 90, "1b").await?,
+                ],
+            ),
+            (
+                "Creditnota",
+                vec![
+                    btw_line("8000", d, 1_050, "1c").await?,
+                    btw_line("1600", d, 220, "1c").await?,
+                    line("1100", c, 1_270, None, None).await?,
+                ],
+            ),
+            (
+                "Drukwerk",
+                vec![
+                    btw_line("4300", d, 1_000, "5b").await?,
+                    btw_line("1610", d, 201, "5b").await?,
+                    line("1100", c, 1_201, None, None).await?,
+                ],
+            ),
+        ];
+        for (description, lines) in entries {
+            post(&pen, date(2026, 10, 3), description, lines).await?;
+        }
+        Ok(())
+    })
+    .await?;
+
+    let page = get(&app, "/rapporten/btw?tijdvak=2026-09-01", a, &pen).await;
+    let rows = btw_rows(&page);
+    let figures = |code: &str| {
+        let row = &rows[code];
+        [&row["base"], &row["aangifteBase"], &row["btw"], &row["aangifteBtw"]].map(Value::clone)
+    };
+    assert_eq!(
+        figures("1a"),
+        [json!(10_049), json!(10_000), json!(2_150), json!(2_100)]
+    );
+    assert_eq!(figures("1b"), [json!(999), json!(900), json!(90), json!(0)]);
+    assert_eq!(figures("1c"), [json!(-1_050), json!(-1_100), json!(-220), json!(-300)]);
+    assert_eq!(figures("1e"), [json!(0), json!(0), Value::Null, Value::Null]);
+    assert_eq!(figures("5a"), [Value::Null, Value::Null, json!(2_020), json!(1_800)]);
+    assert_eq!(figures("5b"), [Value::Null, Value::Null, json!(201), json!(300)]);
+    assert_eq!(prop(&page, "total"), json!(1_819));
+    assert_eq!(prop(&page, "aangifteTotal"), json!(1_500));
+
+    let csv = get(&app, "/rapporten/btw?tijdvak=2026-09-01&formaat=csv", a, &pen).await;
+    assert!(csv.text().contains(",100.49,21.50,100.00,21.00\n"), "{}", csv.text());
+    assert!(csv.text().contains(",,2.01,,3.00\n"), "{}", csv.text());
+    assert!(
+        csv.text().ends_with("Te betalen of terug te vragen,,18.19,,15.00\n"),
+        "{}",
+        csv.text()
+    );
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_database_refuses_a_btw_code_it_does_not_know(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;

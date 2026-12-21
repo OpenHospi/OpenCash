@@ -513,7 +513,8 @@ test('the btw report reads like the aangifte and opens the lines behind a figure
     }
     await expect(page.getByRole('row', { name: /^1c / })).toContainText('0');
     await expect(page.getByText('OpenCash toont alleen de cijfers en dient niets in.')).toBeVisible();
-    await page.getByRole('link', { name: '€ 124,50, Regels van rubriek 5b openen' }).click();
+    // The aangifte takes the voorbelasting in whole euros, rounded up in the vereniging's favour.
+    await page.getByRole('link', { name: /^€ 125 exact € 124,50 ?, Regels van rubriek 5b openen$/ }).click();
     await expect(page.getByRole('heading', { name: 'Regels van rubriek 5b' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Regels van rubriek 5b' }).getByRole('row')).toHaveCount(4);
     await page.goto('/_fixtures/rapporten/btw?tijdvak=2026-10-01');
