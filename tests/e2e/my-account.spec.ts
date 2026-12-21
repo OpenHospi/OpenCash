@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('a penningmeester changes the name and asks a new e-mail address', async ({ page }, testInfo) => {
     await signInAsPenningmeester(page, testInfo);
@@ -15,12 +15,12 @@ test('a penningmeester changes the name and asks a new e-mail address', async ({
 
     const name = page.getByLabel('Naam');
     await name.fill('Sam Synthetisch');
-    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Opslaan' }));
     await expect(page.getByRole('status').filter({ hasText: 'Opgeslagen.' })).toBeVisible();
     await expect(name).toHaveValue('Sam Synthetisch');
 
     await page.getByLabel('Nieuw e-mailadres').fill('nieuw@example.test');
-    await page.getByRole('button', { name: 'Bevestigingslink sturen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Bevestigingslink sturen' }));
     await expect(page.getByText('We stuurden een link naar nieuw@example.test.', { exact: false })).toBeVisible();
     await expectNoAxeViolations(page);
 });
@@ -60,7 +60,7 @@ test('a penningmeester makes new recovery codes after a fresh sign-in', async ({
     const dialog = page.getByRole('alertdialog', { name: 'Nieuwe herstelcodes maken?' });
     await expect(dialog).toBeVisible();
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Nieuwe codes maken' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Nieuwe codes maken' }));
     await expect(page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem')).toHaveCount(10);
 });
 
@@ -76,7 +76,7 @@ test('a penningmeester sees this session and picks the language and theme', asyn
     await page.goto('/account/weergave');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'account-weergave');
-    await page.getByRole('radio', { name: 'English' }).click();
+    await clickThrough(page.getByRole('radio', { name: 'English' }));
     await expect(page.getByRole('heading', { level: 2, name: 'Appearance' })).toBeVisible();
     await page.getByRole('radio', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);

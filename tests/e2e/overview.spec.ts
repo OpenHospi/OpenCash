@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, screenshot, seedCast, signInAsPenningmeester } from './session';
+import { authenticator, clickThrough, screenshot, seedCast, signInAsPenningmeester } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -20,7 +20,7 @@ test('the overview shows the figures, the commissies and the last entries the se
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link', { name: 'Kostenplaatsen' }).click();
     await page.getByRole('button', { name: 'Acties voor Algemeen' }).click();
-    await page.getByRole('menuitem', { name: 'Markeren als commissie' }).click();
+    await clickThrough(page.getByRole('menuitem', { name: 'Markeren als commissie' }));
     await expect(page.getByRole('rowheader', { name: 'Algemeen Commissie' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
@@ -35,10 +35,10 @@ test('the overview shows the figures, the commissies and the last entries the se
         .first()
         .fill('34,95');
     await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Overzicht' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     await expect(page.locator('header').getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Saldo bank en kas openen' })).toHaveAttribute(
@@ -52,7 +52,7 @@ test('the overview shows the figures, the commissies and the last entries the se
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'overzicht');
 
-    await page.getByRole('link', { name: 'Algemeen openen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Algemeen openen' }));
     await expect(page.getByRole('heading', { level: 1, name: '100 Algemeen' })).toBeVisible();
 });
 
@@ -73,7 +73,7 @@ test('each role reads the overview it may: the kascommissie its own view, and on
         const downloading = page.waitForEvent('download');
         await page.getByRole('button', { name: 'Downloaden' }).click();
         await downloading;
-        await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
         await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
         if (role === 'lid') {
@@ -92,9 +92,9 @@ test('each role reads the overview it may: the kascommissie its own view, and on
                 .first()
                 .fill('34,95');
             await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
-            await page.getByRole('button', { name: 'Boeken' }).click();
+            await clickThrough(page.getByRole('button', { name: 'Boeken' }));
             await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
-            await page.getByRole('link', { name: 'Overzicht' }).click();
+            await clickThrough(page.getByRole('link', { name: 'Overzicht' }));
             await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toBeVisible();
         } else if (role === 'kascommissie') {
             await expect(page.getByRole('heading', { level: 2, name: 'Saldibalans' })).toBeVisible();

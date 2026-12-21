@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester opens every report under Rapporten', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -18,7 +18,7 @@ test('the penningmeester opens every report under Rapporten', async ({ page }, t
         ['Staat van baten en lasten', 'staat-van-baten-en-lasten'],
         ['Kostenplaatsen', 'kostenplaatsen'],
     ] as const) {
-        await page.getByRole('link', { name: link, exact: true }).click();
+        await clickThrough(page.getByRole('link', { name: link, exact: true }));
         await expect(page.getByRole('heading', { level: 1, name: link })).toBeVisible();
         await expect(page.locator('header').getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })).toBeVisible();
         if (name === 'grootboek' || name === 'saldibalans') {
@@ -36,7 +36,7 @@ test('the penningmeester opens every report under Rapporten', async ({ page }, t
     expect((await downloading).suggestedFilename()).toMatch(/^Kostenplaatsen \d{4}-\d{4}\.csv$/);
     await page.keyboard.press('Escape');
 
-    await page.getByRole('link', { name: '100 Algemeen' }).click();
+    await clickThrough(page.getByRole('link', { name: '100 Algemeen' }));
     await expect(page.getByRole('heading', { level: 1, name: '100 Algemeen' })).toBeVisible();
     await expect(page.getByText('Geen boekingen in dit boekjaar.')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -64,18 +64,18 @@ test('the receivable card opens the saldibalans of the debiteuren', async ({ pag
     await page.getByRole('textbox', { name: /Beginsaldo 1100 / }).fill('1.000');
     await page.getByRole('textbox', { name: /Beginsaldo 1200 / }).fill('450');
     await page.getByRole('textbox', { name: /Beginsaldo 0500 / }).fill('1.450');
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
 
     await page.getByRole('link', { name: 'Overzicht' }).click();
-    await page.getByRole('link', { name: 'Te ontvangen openen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Te ontvangen openen' }));
     await expect(page).toHaveURL(/saldibalans\?boekjaar=\d+&rekeningen=debiteuren$/);
     await expect(page.getByRole('link', { name: /Rekening 1200 Debiteuren openen/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Rekening 1100/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'rapporten-saldibalans-debiteuren');
 
-    await page.getByRole('link', { name: 'Filter Debiteuren weghalen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Filter Debiteuren weghalen' }));
     await expect(page).toHaveURL(/saldibalans\?boekjaar=\d+$/);
     await expect(page.getByRole('link', { name: /Rekening 1100/ })).toBeVisible();
 });

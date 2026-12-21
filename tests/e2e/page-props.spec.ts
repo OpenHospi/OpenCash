@@ -8,7 +8,7 @@ import path from 'node:path';
 import { expect, test, type Page, type Response } from '@playwright/test';
 
 import { screens } from './screens';
-import { authenticator, seedCast } from './session';
+import { authenticator, clickThrough, seedCast } from './session';
 
 /** An Inertia page object as the server sent it, with the address that asked for it. */
 type Seen = { url: string; component: string; props: Record<string, unknown> };
@@ -51,7 +51,7 @@ test('every page receives only the props its TypeScript type declares', async ({
         const downloading = page.waitForEvent('download');
         await page.getByRole('button', { name: 'Downloaden' }).click();
         await downloading;
-        await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
         await expect(page).toHaveURL(/\/home$/);
         await walk(page, signedInPaths);
 

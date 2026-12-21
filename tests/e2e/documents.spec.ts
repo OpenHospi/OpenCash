@@ -13,7 +13,7 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
-    await clickThrough(page, page.getByRole('link', { name: /^Documenten/ }));
+    await clickThrough(page.getByRole('link', { name: /^Documenten/ }));
     await expect(page.getByRole('heading', { level: 1, name: 'Documenten' })).toBeVisible();
     await expect(page.getByText('Alles is gekoppeld.')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -41,7 +41,7 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
     await expect(view).toBeHidden();
 
     await page.getByRole('button', { name: 'Acties voor factuur-zaalhuur.pdf' }).click();
-    await clickThrough(page, page.getByRole('menuitem', { name: 'Boeken vanuit document' }));
+    await clickThrough(page.getByRole('menuitem', { name: 'Boeken vanuit document' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toBeVisible();
     await expectNoAxeViolations(page);
@@ -55,16 +55,16 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
         .first()
         .fill('600');
     await page.getByLabel('Omschrijving').fill('Zaalhuur');
-    await clickThrough(page, page.getByRole('button', { name: 'Boeken' }));
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
-    await clickThrough(page, page.getByRole('link', { name: /Zaalhuur|0001/ }).first());
+    await clickThrough(page.getByRole('link', { name: /Zaalhuur|0001/ }).first());
     await expect(page.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boeking-met-document');
 
     // The archive says until when the invoice is kept; a contract still running stays longer.
-    await clickThrough(page, page.getByRole('link', { name: /^Documenten/ }));
+    await clickThrough(page.getByRole('link', { name: /^Documenten/ }));
     await page.getByRole('tab', { name: 'Archief' }).click();
     const row = page.getByRole('row', { name: /factuur-zaalhuur\.pdf/ });
     // The entry's date and the date it is kept until.
@@ -76,7 +76,7 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
     await expect(dialog.getByLabel('Actueel tot en met')).toBeDisabled();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'document-actueel-tot');
-    await clickThrough(page, dialog.getByRole('button', { name: 'Opslaan' }));
+    await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
     await expect(row.getByRole('cell').filter({ hasText: /^Lopend$/ })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'document-nog-lopend');
@@ -88,7 +88,7 @@ test('a booking from a document starts on its typed date and amount and says whe
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
-    await page.getByRole('link', { name: /^Documenten/ }).click();
+    await clickThrough(page.getByRole('link', { name: /^Documenten/ }));
     await expect(page.getByRole('heading', { level: 1, name: 'Documenten' })).toBeVisible();
     await page.getByRole('button', { name: 'Uploaden' }).click();
     const upload = page.getByRole('dialog');
@@ -97,11 +97,11 @@ test('a booking from a document starts on its typed date and amount and says whe
         .setInputFiles({ name: 'bon-supermarkt.pdf', mimeType: 'application/pdf', buffer: invoice('Bon 34,95') });
     await upload.getByRole('textbox', { name: 'Bedrag' }).fill('34,95');
     await upload.getByLabel('Datum').fill('2026-10-04');
-    await upload.getByRole('button', { name: 'Uploaden' }).click();
+    await clickThrough(upload.getByRole('button', { name: 'Uploaden' }));
     await expect(upload).toBeHidden();
 
     await page.getByRole('button', { name: 'Acties voor bon-supermarkt.pdf' }).click();
-    await page.getByRole('menuitem', { name: 'Boeken vanuit document' }).click();
+    await clickThrough(page.getByRole('menuitem', { name: 'Boeken vanuit document' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Datum', exact: true })).toHaveText('4 oktober 2026');
     const amounts = page.getByRole('textbox', { name: /Bedrag/ });

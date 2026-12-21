@@ -9,8 +9,8 @@ import { expectNoAxeViolations } from './axe';
 import { chooseLanguage } from './language-menu';
 import {
     answered,
-    clickThrough,
     authenticator,
+    clickThrough,
     invite,
     recordUnknownSignals,
     screenshot,
@@ -56,7 +56,7 @@ async function signOutAndStay(
     const refused = (await mediations()).filter((m) => m === 'conditional refused').length;
     await key.verifies(false);
     await page.getByRole('button', { name: /Sam Proef/ }).click();
-    await page.getByRole('menuitem', { name: menuitem, exact: true }).click();
+    await clickThrough(page.getByRole('menuitem', { name: menuitem, exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
     await expect
         .poll(async () => (await mediations()).filter((m) => m === 'conditional refused').length)
@@ -76,7 +76,7 @@ test('an invited penningmeester enrols a passkey, keeps the codes and signs in a
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '1-passkey-aanmaken');
 
-    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Passkey aanmaken' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Bewaar je herstelcodes' })).toBeVisible();
     const codes = page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem');
     await expect(codes).toHaveCount(10);
@@ -105,7 +105,7 @@ test('an invited penningmeester enrols a passkey, keeps the codes and signs in a
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '2-herstelcodes-gedownload');
 
-    await next.click();
+    await clickThrough(next);
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     await expect(page.getByText('Nog geen boekingen')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -124,15 +124,15 @@ test('an invited penningmeester enrols a passkey, keeps the codes and signs in a
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '5-inloggen-e-mail');
     // The button asks for the passkey in the browser's own prompt.
-    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Inloggen met passkey' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     // Verder leads to the choice of a passkey or the vereniging's own sign-in.
     await signOutAndStay(page, key, mediations, 'Overal uitloggen');
     await page.getByLabel('E-mailadres').fill(email);
-    await page.getByRole('button', { name: 'Verder' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder' }));
     await expect(page).toHaveURL(/\/sign-in\/methods$/);
-    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Inloggen met passkey' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
@@ -147,7 +147,7 @@ test('a passkey the server no longer knows is signalled to the browser', async (
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     // The authenticator now holds only a passkey of the same account that OpenCash never stored,
@@ -159,7 +159,7 @@ test('a passkey the server no longer knows is signalled to the browser', async (
         .filter({ hasText: 'OpenCash kent deze passkey niet. Kies een andere passkey.' });
     await key.holdsOnly(stale);
     await page.getByRole('button', { name: /Sam Proef/ }).click();
-    await page.getByRole('menuitem', { name: 'Overal uitloggen', exact: true }).click();
+    await clickThrough(page.getByRole('menuitem', { name: 'Overal uitloggen', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
     await expect(refused).toBeVisible();
     await expect.poll(signals.last).toBe(unknown);
@@ -184,7 +184,7 @@ test('a hardware security key enrols and signs in', async ({ page }, testInfo) =
     await authenticator(page, { transport: 'usb' });
 
     await page.goto(link);
-    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Passkey aanmaken' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Bewaar je herstelcodes' })).toBeVisible();
     const next = page.getByRole('button', { name: 'Verder naar OpenCash' });
     await expect(next).toBeDisabled();
@@ -198,7 +198,7 @@ test('a hardware security key enrols and signs in', async ({ page }, testInfo) =
     await next.click();
     // Chrome offers no security key in the autofill, so the e-mail page waits for the address.
     await page.getByRole('button', { name: /Sam Proef/ }).click();
-    await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
+    await clickThrough(page.getByRole('menuitem', { name: 'Uitloggen', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
     await page.goto('/sign-in/passkey');
@@ -232,7 +232,7 @@ test('a passkey prompt that fails offers to try again', async ({ page }, testInf
     await screenshot(page, testInfo, '4-opnieuw-proberen-en');
 
     await key.verifies(true);
-    await page.getByRole('button', { name: 'Try again' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Try again' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 });
 
@@ -244,14 +244,14 @@ test('a phone as the key (hybrid) enrols and signs in', async ({ page }, testInf
     await authenticator(page, { transport: 'cable' });
 
     await page.goto(link);
-    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Passkey aanmaken' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Bewaar je herstelcodes' })).toBeVisible();
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.getByRole('button', { name: /Sam Proef/ }).click();
-    await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
+    await clickThrough(page.getByRole('menuitem', { name: 'Uitloggen', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
     await page.goto('/sign-in/passkey');
@@ -270,10 +270,10 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await downloading;
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await page.getByRole('button', { name: /Sam Proef/ }).click();
-    await clickThrough(page, page.getByRole('menuitem', { name: 'Mijn account' }));
+    await clickThrough(page.getByRole('menuitem', { name: 'Mijn account' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Mijn account' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Profiel' })).toBeVisible();
-    await clickThrough(page, page.getByRole('link', { name: 'Passkeys' }));
+    await clickThrough(page.getByRole('link', { name: 'Passkeys' }));
     const passkeys = page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
     await expect(passkeys).toHaveCount(1);
     await expect(passkeys.first()).toContainText('Nog niet gebruikt');
@@ -300,17 +300,17 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await expect(naming.getByLabel('Naam')).not.toHaveValue('');
     await expectNoAxeViolations(page);
     await naming.getByLabel('Naam').fill('Telefoon');
-    await clickThrough(page, naming.getByRole('button', { name: 'Verder' }));
+    await clickThrough(naming.getByRole('button', { name: 'Verder' }));
     await expect(passkeys).toHaveCount(2);
     await expect(passkeys.nth(1)).toContainText('Telefoon');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '6-passkeys-toegevoegd');
 
     // The change points to Sessies, where this browser is the only session.
-    await clickThrough(page, page.getByRole('link', { name: 'Andere sessies beëindigen' }));
+    await clickThrough(page.getByRole('link', { name: 'Andere sessies beëindigen' }));
     await expect(page.getByText('Je bent alleen hier ingelogd.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Andere sessies beëindigen' })).toBeHidden();
-    await clickThrough(page, page.getByRole('link', { name: 'Passkeys' }));
+    await clickThrough(page.getByRole('link', { name: 'Passkeys' }));
     await expect(passkeys).toHaveCount(2);
 
     await passkeys.nth(1).getByRole('button').click();
@@ -325,13 +325,13 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
     await expect(page.getByRole('alertdialog')).toContainText('Passkey verwijderen?');
     await expectNoAxeViolations(page);
-    await clickThrough(page, page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }));
+    await clickThrough(page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }));
     await expect(passkeys).toHaveCount(1);
 
     // The last one stays.
     await passkeys.first().getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
-    await clickThrough(page, page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }));
+    await clickThrough(page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }));
     await expect(page.getByRole('alert')).toContainText('Je enige passkey kun je niet verwijderen.');
     await expect(passkeys).toHaveCount(1);
     await expectNoAxeViolations(page);
@@ -388,7 +388,7 @@ test('the sign-in screen answers every address alike and searches the vereniging
     for (const email of [`niemand.${second.tag}@example.test`, first.email]) {
         await page.goto('/sign-in');
         await page.getByLabel('E-mailadres').fill(email);
-        await page.getByRole('button', { name: 'Verder' }).click();
+        await clickThrough(page.getByRole('button', { name: 'Verder' }));
         await expect(page).toHaveURL(/\/sign-in\/methods$/);
         await expect(page.getByText('Studievereniging Eerste')).toHaveCount(0);
         await expect(page.getByText('Studievereniging Tweede')).toHaveCount(0);
@@ -414,7 +414,7 @@ test('the sign-in screen answers every address alike and searches the vereniging
     await page.keyboard.press('Escape');
 
     await key.verifies(true);
-    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Inloggen met passkey' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
@@ -423,7 +423,7 @@ async function enrol(page: Page, link: string) {
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await page.getByRole('button', { name: 'Downloaden' }).click();
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 }
 
@@ -447,12 +447,12 @@ test('one address at two verenigingen switches between them in the sidebar', asy
     // The first switch asks Écht's own passkey, which the browser answers. The screenshots resize
     // the page, which closes the menu.
     if (!(await page.getByRole('menu').isVisible())) await switcher.click();
-    await page.getByRole('menuitem', { name: /Studentenvereniging Écht/ }).click();
+    await clickThrough(page.getByRole('menuitem', { name: /Studentenvereniging Écht/ }));
     await expect(page.getByRole('button', { name: /^Studentenvereniging Écht.*Vereniging wisselen$/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     // Back to Proef, which this session signed in to already.
     await page.getByRole('button', { name: /^Studentenvereniging Écht.*Vereniging wisselen$/ }).click();
-    await page.getByRole('menuitem', { name: /Studievereniging Proef/ }).click();
+    await clickThrough(page.getByRole('menuitem', { name: /Studievereniging Proef/ }));
     await expect(switcher).toBeVisible();
 });

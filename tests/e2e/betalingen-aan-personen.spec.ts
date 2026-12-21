@@ -4,7 +4,7 @@
 import { type Browser, type Page, type TestInfo, expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, screenshot, seedCast, signInAsPenningmeester } from './session';
+import { authenticator, clickThrough, screenshot, seedCast, signInAsPenningmeester } from './session';
 
 test('the penningmeester records a payment to a member, sees the warning at the monthly limit and removes it', async ({
     page,
@@ -51,7 +51,7 @@ test('the penningmeester records a payment to a member, sees the warning at the 
     await expectNoAxeViolations(page);
 
     await page.getByRole('tab', { name: 'Jaaroverzicht' }).click();
-    await person.getByRole('link', { name: 'Sam Proef' }).click();
+    await clickThrough(person.getByRole('link', { name: 'Sam Proef' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Sam Proef' })).toBeVisible();
     await expect(page.getByText('Boven de maandgrens in september.')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Boven een grens kan de hele vergoeding loon zijn/ })).toBeVisible();
@@ -63,7 +63,7 @@ test('the penningmeester records a payment to a member, sees the warning at the 
     await page.getByRole('tab', { name: 'Register' }).click();
     await register.getByRole('button', { name: 'Acties voor Sam Proef' }).click();
     await page.getByRole('menuitem', { name: 'Betaling verwijderen' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Betaling verwijderen' }).click();
+    await clickThrough(page.getByRole('dialog').getByRole('button', { name: 'Betaling verwijderen' }));
     await expect(register.getByText('Nog geen betalingen in dit jaar.')).toBeVisible();
 });
 
@@ -80,7 +80,7 @@ async function enrol(browser: Browser, testInfo: TestInfo, link: string): Promis
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     return page;
 }
@@ -101,11 +101,11 @@ test('a bestuurslid who may book reads the register and gets no write action', a
     await dialog.getByLabel('Datum').fill('2026-10-01');
     await dialog.getByRole('textbox', { name: 'Bedrag' }).fill('50');
     await dialog.getByLabel('Eerste maand').fill('2026-09');
-    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
     await expect(dialog).toBeHidden();
     await pen.goto('/settings/users');
     const mayBook = pen.getByRole('switch', { name: 'Bo Bestuur mag boeken' });
-    await mayBook.click();
+    await clickThrough(mayBook);
     await expect(mayBook).toBeChecked();
 
     await bo.goto('/betalingen-aan-personen?jaar=2026');
@@ -124,7 +124,7 @@ test('a bestuurslid who may book reads the register and gets no write action', a
     await expectNoAxeViolations(bo);
 
     await bo.getByRole('tab', { name: 'Jaaroverzicht' }).click();
-    await person.getByRole('link', { name: 'Lou Lid' }).click();
+    await clickThrough(person.getByRole('link', { name: 'Lou Lid' }));
     await expect(bo.getByRole('heading', { level: 1, name: 'Lou Lid' })).toBeVisible();
     await expect(bo.getByRole('checkbox', { name: '21 of ouder in 2026' })).toBeDisabled();
     await expectNoAxeViolations(bo);

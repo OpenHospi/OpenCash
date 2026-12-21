@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester opens Mollie from its card, connects and lands at Mollie with the scopes', async ({
     page,
@@ -64,7 +64,7 @@ test('Congressus connects through a dialog that refuses a key with a space befor
         /support\.congressus\.nl/,
     );
     await key.fill('two parts');
-    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
     await expect(dialog.getByText('Plak de API-sleutel uit Congressus Manager, zonder spaties.')).toBeVisible();
     await expect(key).toHaveAttribute('aria-invalid', 'true');
     await expectNoAxeViolations(page);
@@ -85,7 +85,7 @@ test('the catalogue shows one card per integration with its status, and each car
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'koppelingen-catalogus');
 
-    await card('Ponto').getByRole('link', { name: 'Ponto' }).click();
+    await clickThrough(card('Ponto').getByRole('link', { name: 'Ponto' }));
     await expect(page).toHaveURL(/\/_fixtures\/instellingen\/ponto$/);
     await expect(page.getByRole('list', { name: 'Rekeningen' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ontkoppelen' })).toBeVisible();
@@ -177,12 +177,12 @@ test('the penningmeester switches the MCP-koppeling on, sees no apps yet and swi
 
     const mcp = page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'MCP-koppeling' }) });
     await expect(mcp.getByText('Uit')).toBeVisible();
-    await mcp.getByRole('link', { name: 'MCP-koppeling' }).click();
+    await clickThrough(mcp.getByRole('link', { name: 'MCP-koppeling' }));
     await expect(page).toHaveURL(/\/settings\/koppelingen\/mcp$/);
 
     const toggle = page.getByRole('switch', { name: 'MCP-koppeling' });
     await expect(toggle).not.toBeChecked();
-    await toggle.click();
+    await clickThrough(toggle);
     await expect(toggle).toBeChecked();
     await expect(page.getByText('Nog geen gekoppelde apps.')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -191,7 +191,7 @@ test('the penningmeester switches the MCP-koppeling on, sees no apps yet and swi
     const confirm = page.getByRole('alertdialog', { name: 'MCP-koppeling uitzetten?' });
     await expect(confirm).toBeVisible();
     await expectNoAxeViolations(page);
-    await confirm.getByRole('button', { name: 'Uitzetten' }).click();
+    await clickThrough(confirm.getByRole('button', { name: 'Uitzetten' }));
     await expect(toggle).not.toBeChecked();
     await expect(page.getByText('Nog geen gekoppelde apps.')).toHaveCount(0);
 

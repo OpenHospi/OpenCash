@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot } from './session';
+import { clickThrough, screenshot } from './session';
 
 test('a new bestuur starts a takeover request from the page for a number in use', async ({ page }, testInfo) => {
     await page.goto('/overname');
@@ -20,7 +20,7 @@ test('a new bestuur starts a takeover request from the page for a number in use'
     await page.getByLabel('E-mailadres').fill('nieuw@example.test');
     await page.getByLabel('Jouw rol in het bestuur').click();
     await page.getByRole('option', { name: 'Voorzitter' }).click();
-    await page.getByRole('button', { name: 'Volgende' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Volgende' }));
     await expect(page.getByText('Geen vereniging met dit KvK-nummer gebruikt OpenCash.')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'overname-aanvraag');

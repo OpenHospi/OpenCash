@@ -253,8 +253,8 @@ export function answered(page: Page, path?: string | RegExp) {
 }
 
 /** Clicks `target` and waits for the server's answer to the visit the click starts. */
-export async function clickThrough(page: Page, target: Locator) {
-    const answer = answered(page);
+export async function clickThrough(target: Locator) {
+    const answer = answered(target.page());
     await target.click();
     await answer;
 }

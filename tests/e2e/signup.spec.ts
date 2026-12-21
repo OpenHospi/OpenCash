@@ -9,7 +9,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, mailLogEnd, screenshot } from './session';
+import { authenticator, clickThrough, mailLogEnd, screenshot } from './session';
 
 const mailLog = path.join(tmpdir(), `opencash-e2e-mail-${process.env.E2E_PORT ?? 8123}.log`);
 
@@ -46,7 +46,7 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await expect(progress(1)).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-kvk');
-    await page.getByRole('button', { name: 'Verder zonder KvK-nummer' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder zonder KvK-nummer' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Over jullie vereniging' })).toBeVisible();
     await expect(page).toHaveURL(/\/aanmelden\/vereniging$/);
@@ -83,7 +83,7 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await expect(linkError).toBeHidden();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-vereniging');
-    await page.getByRole('button', { name: 'Volgende' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Volgende' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Jouw account' })).toBeVisible();
     await expect(progress(3)).toBeVisible();
@@ -114,28 +114,28 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-account');
     const since = mailLogEnd();
-    await page.getByRole('button', { name: 'Volgende' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Volgende' }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Code invullen' })).toBeVisible();
     const code = await queuedSignupCode(email, since);
     await page.getByLabel('Code uit de e-mail').fill(code === '000000' ? '111111' : '000000');
-    await page.getByRole('button', { name: 'Volgende' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Volgende' }));
     await expect(page.getByText('Deze code klopt niet.')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-code');
     await page.getByLabel('Code uit de e-mail').fill(code);
-    await page.getByRole('button', { name: 'Volgende' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Volgende' }));
 
     await expect(page.getByRole('button', { name: 'Passkey aanmaken' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-passkey');
-    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Passkey aanmaken' }));
 
     await expect(page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem')).toHaveCount(10);
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     await expect(page.getByText(/Jullie aanmelding wordt gecontroleerd/)).toBeVisible();
     await expectNoAxeViolations(page);
@@ -148,7 +148,7 @@ test('a KvK number that is no number stays on step 1', async ({ page }) => {
     await field.fill('1234');
     // The browser's own check stops a short number first; the server's check is the one under test.
     await field.evaluate((input) => input.closest('form')?.setAttribute('novalidate', ''));
-    await page.getByRole('button', { name: 'Zoeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Zoeken' }));
     await expect(page.getByText('Vul een KvK-nummer van 8 cijfers in.')).toBeVisible();
     await expect(page).toHaveURL(/\/aanmelden$/);
     await expectNoAxeViolations(page);

@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, screenshot, signInAsPenningmeester } from './session';
 
 /** Returns the CRC-32 of a PNG chunk's type and data. */
 function crc32(bytes: Buffer) {
@@ -57,12 +57,16 @@ test('the penningmeester uploads a logo under Algemeen that waits for the team a
 
     // A chosen file uploads at once.
     const field = page.getByLabel('Kies een PNG, JPEG of WebP van hoogstens 2 MB');
+    const uploaded = answered(page);
     await field.setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
+    await uploaded;
     await expect(page.getByText('Kies een PNG, JPEG of WebP. Een SVG neemt OpenCash niet aan.')).toBeVisible();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expectNoAxeViolations(page);
 
+    const replaced = answered(page);
     await field.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png() });
+    await replaced;
     await expect(page.getByText('Wacht op goedkeuring')).toBeVisible();
     const kept = page.getByRole('img', { name: 'Huidig logo' });
     await expect(kept).toHaveJSProperty('naturalWidth', 256);

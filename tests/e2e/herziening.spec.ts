@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { expectPopoverClosed } from './popover';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester sets the deduction ratio of the herziening with a reason', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -46,7 +46,7 @@ test('the penningmeester sets the deduction ratio of the herziening with a reaso
     await dialog.getByRole('spinbutton', { name: 'Levensduur in jaren' }).fill('5');
     await dialog.getByRole('textbox', { name: 'Btw op de aankoop' }).fill('315');
     await dialog.getByRole('textbox', { name: 'Waarvan afgetrokken' }).fill('315');
-    await dialog.getByRole('button', { name: 'Activum maken' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Activum maken' }));
     await expect(page.getByText('1 activum')).toBeVisible();
 
     await page.goto('/rapporten/herziening');
@@ -57,11 +57,11 @@ test('the penningmeester sets the deduction ratio of the herziening with a reaso
     await page.getByRole('button', { name: 'Pro rata op de omzet vaststellen' }).click();
     const ratio = page.getByRole('dialog');
     await ratio.getByRole('spinbutton', { name: 'Aftrekrecht (%)' }).fill('80');
-    await ratio.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(ratio.getByRole('button', { name: 'Opslaan' }));
     await expect(ratio.getByText('Geef een reden: het percentage wijkt af van het voorstel.')).toBeVisible();
     await expectNoAxeViolations(page);
     await ratio.getByRole('textbox', { name: 'Reden' }).fill('Een vijfde van de omzet is vrijgesteld.');
-    await ratio.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(ratio.getByRole('button', { name: 'Opslaan' }));
     await expect(ratio).toHaveCount(0);
     await expect(page.getByText('Vastgesteld: 80%')).toBeVisible();
     await expect(page.getByText('Een vijfde van de omzet is vrijgesteld.')).toBeVisible();

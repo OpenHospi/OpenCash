@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester adds a sponsor and books what it owes on its name', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -19,7 +19,7 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await dialog.getByRole('combobox', { name: 'Soort' }).click();
     await page.getByRole('option', { name: 'Sponsor' }).click();
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Relatie toevoegen' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Relatie toevoegen' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Sponsor Fietsenmaker' })).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -40,7 +40,7 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await page.getByLabel('Omschrijving').fill('Sponsorcontract');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'relatie-boeken');
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByRole('cell', { name: /Sponsorcontract/ })).toBeVisible();
 
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -49,7 +49,7 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await search.fill('fiets');
     await expect(page).toHaveURL(/zoek=fiets/);
     await page.getByRole('button', { name: 'Openstaand' }).click();
-    await page.getByRole('option', { name: /Te ontvangen/ }).click();
+    await clickThrough(page.getByRole('option', { name: /Te ontvangen/ }));
     await expect(page).toHaveURL(/openstaand%5B%5D=te-ontvangen/);
     await page.keyboard.press('Escape');
     await page.reload();
@@ -60,31 +60,37 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'relaties');
     await page.getByRole('button', { name: 'Soort', exact: true }).click();
-    await page.getByRole('option', { name: /Lid/ }).click();
+    await clickThrough(page.getByRole('option', { name: /Lid/ }));
     await expect(page.getByText('Geen resultaten')).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Wis filters' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Wis filters' }));
     await expect(page).toHaveURL(/\/relaties$/);
     await page.getByRole('button', { name: 'Sorteren op te ontvangen' }).click();
-    await page.getByRole('menuitem', { name: 'Aflopend' }).click();
+    await clickThrough(page.getByRole('menuitem', { name: 'Aflopend' }));
     await expect(page).toHaveURL(/sort=te-ontvangen&dir=desc/);
     await expect(row).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoAxeViolations(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await row.getByRole('link', { name: 'Sponsor Fietsenmaker' }).focus();
+    const answer6 = answered(page);
     await page.keyboard.press('Enter');
+    await answer6;
     await expect(page.getByRole('link', { name: 'Sponsorcontract' })).toBeVisible();
     await page.goBack();
     // A click beside the name, on the amounts, opens the relatie too.
     const box = await row.boundingBox();
+    const answer7 = answered(row.page());
     await row.click({ position: { x: (box?.width ?? 0) - 20, y: (box?.height ?? 0) / 2 } });
+    await answer7;
     await expect(page.getByRole('heading', { level: 1, name: 'Sponsor Fietsenmaker' })).toBeVisible();
     await expect(page.getByRole('row', { name: /Totaal/ })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Boekjaar', exact: true }).click();
+    const filtered = answered(page);
     await page.getByRole('option', { name: /^20/ }).first().click();
     await page.keyboard.press('Escape');
+    await filtered;
     await expect(page).toHaveURL(/boekjaar%5B%5D=/);
     await expect(page.getByRole('link', { name: 'Sponsorcontract' })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });

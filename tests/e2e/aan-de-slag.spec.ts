@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester skips an item of Aan de slag and shows it again', async ({ page }, testInfo) => {
     await signInAsPenningmeester(page, testInfo);
@@ -25,14 +25,14 @@ test('the penningmeester skips an item of Aan de slag and shows it again', async
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aan-de-slag');
 
-    await page.getByRole('button', { name: 'Eerste bankafschrift uploaden overslaan' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Eerste bankafschrift uploaden overslaan' }));
     await expect(page.getByText('Overgeslagen')).toBeVisible();
     await page.reload();
     await expect(page.getByText('Overgeslagen')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Eerste bankafschrift uploaden overslaan' })).toHaveCount(0);
 
     await page.goto('/settings/users');
-    await page.getByRole('button', { name: 'Opnieuw tonen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Opnieuw tonen' }));
     await expect(page.getByRole('button', { name: 'Opnieuw tonen' })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await page.goto('/home');

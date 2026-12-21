@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { expectPopoverClosed } from './popover';
 import { euroCents, euroInput } from './money';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester makes an asset of the beginbalans and sees its depreciation', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
@@ -16,7 +16,7 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     await page.getByRole('link', { name: 'Beginbalans', exact: true }).click();
     await page.getByRole('textbox', { name: /Beginsaldo 0100 / }).fill('1.500');
     await page.getByRole('textbox', { name: /Beginsaldo 0500 / }).fill('1.500');
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByText('0 activa')).toBeVisible();
 
     await page.getByRole('button', { name: /^Activum maken van / }).click();
@@ -37,10 +37,10 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     await page.getByRole('option', { name: /^100 Algemeen/ }).click();
     await dialog.getByRole('spinbutton', { name: 'Levensduur in jaren' }).fill('5');
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Activum maken' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Activum maken' }));
     await expect(page.getByText('1 activum')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Vaste activa' }).first().click();
+    await clickThrough(page.getByRole('link', { name: 'Vaste activa' }).first());
     await expect(page.getByRole('heading', { level: 1, name: 'Vaste activa' })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: 'Tapinstallatie Roerende zaak' })).toBeVisible();
     await expect(page.getByText('Sluit aan op de balans')).toBeVisible();
@@ -55,14 +55,14 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
             .getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })
             .getAttribute('aria-label')) ?? '';
     for (const number of ['0110', '0100']) {
-        await page.getByRole('link', { name: new RegExp(`Rekening ${number} openen$`) }).click();
+        await clickThrough(page.getByRole('link', { name: new RegExp(`Rekening ${number} openen$`) }));
         await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${number} `) })).toBeVisible();
         await expect(page.locator('header').getByRole('button', { name: boekjaar })).toBeVisible();
         await page.goBack();
         await expect(page.getByRole('heading', { level: 1, name: 'Vaste activa' })).toBeVisible();
     }
 
-    await page.getByRole('button', { name: 'Afschrijving boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Afschrijving boeken' }));
     await expect(page.getByText(/^Geboekt als \d{4}-0002\.$/)).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -74,13 +74,13 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     const disposal = page.getByRole('dialog', { name: /^Tapinstallatie afvoeren/ });
     await disposal.getByRole('button', { name: 'Datum', exact: true }).click();
     await page.locator('[data-today] button').click();
-    await disposal.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await clickThrough(disposal.getByRole('button', { name: 'Verschil berekenen' }));
     await expect(disposal.getByRole('status')).toHaveText(/^Boekverlies €\s[\d.]+,\d{2}$/);
     const loss = euroCents((await disposal.getByRole('status').textContent()) ?? '');
     expect(loss).toBeGreaterThan(0);
     expect(loss).toBeLessThanOrEqual(150_000);
     await disposal.getByLabel('Opbrengst').fill(euroInput(loss + 10_000));
-    await disposal.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await clickThrough(disposal.getByRole('button', { name: 'Verschil berekenen' }));
     await expect(disposal.getByRole('status')).toHaveText('Boekwinst € 100,00');
     await expectNoAxeViolations(page);
 });

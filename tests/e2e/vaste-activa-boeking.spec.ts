@@ -4,7 +4,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './session';
+import { clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 /** Checks the page with axe on a desktop and on a phone. */
 async function axeWide(page: Page) {
@@ -38,7 +38,7 @@ test('the penningmeester makes a fixed asset with the booking that buys it', asy
     const settings = page.getByRole('dialog');
     await settings.getByRole('textbox', { name: 'Activeringsgrens' }).fill('450');
     await settings.getByRole('spinbutton', { name: /Standaard levensduur/ }).fill('5');
-    await settings.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(settings.getByRole('button', { name: 'Opslaan' }));
     await expect(page.getByText('Activeren vanaf € 450,00')).toBeVisible();
 
     // Geld uit on 0100 above the grens: the line makes the asset, its name from the description.
@@ -48,7 +48,7 @@ test('the penningmeester makes a fixed asset with the booking that buys it', asy
     await expect(page.getByRole('spinbutton', { name: 'Jaren' })).toHaveValue('5');
     await axeWide(page);
     await screenshot(page, testInfo, 'activum-in-de-boeking');
-    await page.getByRole('button', { name: 'Boeken', exact: true }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
     await page.goto('/vaste-activa');
     await expect(page.getByRole('rowheader', { name: /^Geluidsinstallatie / })).toBeVisible();
@@ -72,7 +72,7 @@ test('the penningmeester makes a fixed asset with the booking that buys it', asy
 
     // People decide: 200 on 0100 books, and waits under Nog geen activum with its way to the costs.
     await geldUit(page, '0100', '200', 'Statafels');
-    await page.getByRole('button', { name: 'Boeken', exact: true }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
     await page.goto('/vaste-activa');
     await expect(page.getByRole('heading', { level: 2, name: /Nog geen activum/ })).toBeVisible();
@@ -80,7 +80,7 @@ test('the penningmeester makes a fixed asset with the booking that buys it', asy
     await expect(page.getByRole('link', { name: 'Naar kosten' })).toBeVisible();
     await axeWide(page);
     await screenshot(page, testInfo, 'activum-nog-geen');
-    await page.getByRole('link', { name: 'Naar kosten' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Naar kosten' }));
     await expect(page.getByRole('heading', { level: 1, name: /^Boeking \d{4}-\d{4} corrigeren$/ })).toBeVisible();
 });
 
@@ -103,7 +103,7 @@ test('a line booked without its asset gets one from the register', async ({ page
         .nth(1)
         .fill('1.200');
     await page.getByLabel('Omschrijving').fill('Geluidsinstallatie');
-    await page.getByRole('button', { name: 'Boeken', exact: true }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken', exact: true }));
     await expect(page.getByRole('cell', { name: /Geluidsinstallatie/ })).toBeVisible();
 
     await page.goto('/vaste-activa');
@@ -119,7 +119,7 @@ test('a line booked without its asset gets one from the register', async ({ page
     await dialog.getByRole('combobox', { name: 'Kostenplaats' }).fill('100');
     await page.getByRole('option', { name: /^100 Algemeen/ }).click();
     await dialog.getByRole('spinbutton', { name: 'Levensduur in jaren' }).fill('5');
-    await dialog.getByRole('button', { name: 'Activum maken' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Activum maken' }));
     await expect(page.getByRole('rowheader', { name: /^Geluidsinstallatie / })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: /Nog geen activum/ })).toHaveCount(0);
 });
