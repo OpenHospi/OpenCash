@@ -201,7 +201,7 @@ async fn voorblad(
     lines.push(format!("{} {}", strings.text("alv.made")?, day(today()?)?));
 
     Ok(Note {
-        title: format!("{} {}", strings.text("alvOverzicht")?, boekjaar.label()),
+        title: strings.text("alvOverzicht")?,
         text: lines.join("\n"),
         logo: VerenigingLogo::newest(vereniging).await?.map(|logo| logo.image),
     })

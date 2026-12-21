@@ -210,11 +210,14 @@ export default function Show({
             <Card className="max-w-2xl">
                 <CardHeader>
                     <CardTitle>
-                        <h2>{t.navigation.jaarstukken}</h2>
+                        <h2>{t.navigation.alvOverzicht}</h2>
                     </CardTitle>
                     <CardDescription>{s.sign}</CardDescription>
                     <CardAction>
-                        <ExportMenu href={`/jaarafsluiting/jaarstukken?boekjaar=${boekjaar.id}`} />
+                        <ExportMenu
+                            href={`/rapporten/alv-overzicht?boekjaar=${boekjaar.id}`}
+                            formats={['pdf', 'xlsx']}
+                        />
                     </CardAction>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-2">

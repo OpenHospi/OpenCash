@@ -79,3 +79,22 @@ test('the receivable card opens the saldibalans of the debiteuren', async ({ pag
     await expect(page).toHaveURL(/saldibalans\?boekjaar=\d+$/);
     await expect(page.getByRole('link', { name: /Rekening 1100/ })).toBeVisible();
 });
+
+test('the penningmeester downloads the ALV-overzicht as one PDF', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await clickThrough(page.getByRole('link', { name: 'ALV-overzicht', exact: true }));
+    await expect(page.getByRole('heading', { level: 1, name: 'ALV-overzicht' })).toBeVisible();
+    await expect(page.getByText('Concept', { exact: true })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Een pagina om te tekenen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'rapporten-alv-overzicht');
+
+    // The menu offers only the PDF and the workbook.
+    await page.getByRole('button', { name: 'Exporteren' }).click();
+    await expect(page.getByRole('menuitem', { name: 'CSV' })).toHaveCount(0);
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'PDF' }).click();
+    expect((await downloading).suggestedFilename()).toMatch(/^ALV-overzicht \d{4}-\d{4}\.pdf$/);
+});

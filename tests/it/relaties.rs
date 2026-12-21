@@ -603,7 +603,7 @@ async fn openstaande_posten_list_each_relatie_with_overig_last_and_add_up_to_the
     Ok(())
 }
 
-// NOTE: #963: the toelichting of the jaarstukken lists the open items at the balansdatum.
+// NOTE: #963: the toelichting of the ALV-overzicht lists the open items at the balansdatum.
 #[laravel::test]
 async fn the_toelichting_lists_the_open_items_at_the_balansdatum(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
@@ -613,7 +613,7 @@ async fn the_toelichting_lists_the_open_items_at_the_balansdatum(app: Applicatio
         .await?;
 
     let response = app
-        .get("/jaarafsluiting/jaarstukken?formaat=csv")
+        .get("/rapporten/alv-overzicht?formaat=csv")
         .acting_as(&pen)
         .with_session(session(a))
         .await;

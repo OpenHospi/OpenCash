@@ -1,20 +1,23 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The jaarstukken as one download: the balans, the staat van baten en lasten, the grondslagen and
-//! the movement of the eigen vermogen, and of the vaste activa when the vereniging has any.
+//! The ALV-overzicht as one download: the voorblad, the balans, the staat van baten en lasten, the
+//! begroting against the realisatie per kostenplaats, the toelichting and the page to sign.
 
+use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Grant, JournalEntry, NewEntry, NewLine, User, VerenigingId,
+    Account, AuditAction, AuditRecord, Begroting, Boekjaar, BoekjaarId, Grant, JournalEntry, Kostenplaats, Length,
+    NewEntry, NewLine, Relatie, RelatieForm, RelatieKind, User, VerenigingId, VerenigingLogo,
 };
 use laravel::db;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use opencash_money::{Amount, Side, Signed};
+use printpdf::{PdfDocument, PdfParseOptions};
 use serde_json::{Value, json};
 use zip::ZipArchive;
 
@@ -30,7 +33,7 @@ fn session(vereniging: VerenigingId) -> Value {
 }
 
 async fn get(app: &Application, vereniging: VerenigingId, user: &User, query: &str) -> TestResponse {
-    app.get(format!("/jaarafsluiting/jaarstukken?{query}"))
+    app.get(format!("/rapporten/alv-overzicht?{query}"))
         .acting_as(user)
         .with_session(session(vereniging))
         .await
@@ -68,7 +71,7 @@ async fn books(pen: &User, vereniging: VerenigingId) -> laravel::Result<Boekjaar
                     posted.push(line(number, side, cents).await?);
                 }
                 let entry = NewEntry::new(date(2026, 10, 1), description.to_owned(), posted)?;
-                JournalEntry::post(pen, "jaarstukken-test", entry).await?;
+                JournalEntry::post(pen, "alv-test", entry).await?;
             }
 
             Ok(Boekjaar::query().first_or_fail().await?.id)
@@ -89,63 +92,322 @@ fn unzipped(response: &TestResponse) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Reads the file of the ZIP whose name starts with `name`.
+fn file(files: &[(String, String)], name: &str) -> String {
+    files
+        .iter()
+        .find(|(file, _)| file.starts_with(name))
+        .map(|(_, text)| text.clone())
+        .unwrap_or_else(|| panic!("no {name} in {:?}", files.iter().map(|(n, _)| n).collect::<Vec<_>>()))
+}
+
 // NOTE: BW 2:48 lid 1 and 2:378 lid 1: the balans and the staat with the movement of each post
 // of the eigen vermogen; RFC 4180 keeps one table per CSV file.
 #[laravel::test]
-async fn the_jaarstukken_hold_the_balans_the_staat_and_the_movement_of_equity(app: Application) -> laravel::Result<()> {
+async fn the_alv_overzicht_holds_every_part_in_order(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let year = books(&pen, a).await?;
 
     let csv = get(&app, a, &pen, &format!("boekjaar={year}&formaat=csv")).await;
-    csv.assert_ok().assert_download("Jaarstukken 2026-2027.zip");
+    csv.assert_ok().assert_download("ALV-overzicht 2026-2027.zip");
     let files = unzipped(&csv);
     let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
-    // Without vaste activa the jaarstukken show no overview of them.
+    // Without vaste activa, open posten or a next begroting those parts stay out.
     assert_eq!(
         names,
         [
+            "ALV-overzicht 2026-2027.txt",
             "Balans 2026-2027.csv",
             "Staat van baten en lasten 2026-2027.csv",
+            "Kostenplaatsen 2026-2027.csv",
             "Grondslagen 2026-2027.txt",
             "Verloop eigen vermogen 2026-2027.csv",
         ]
     );
-    assert_eq!(files[2].1, format!("{DEFAULT}\n"));
+    let voorblad = &files[0].1;
+    assert!(
+        voorblad.starts_with("A\nBoekjaar 2026-2027: 1 september 2026 tot en met 31 augustus 2027\n"),
+        "{voorblad}"
+    );
+    assert!(voorblad.contains("Concept: het boekjaar is nog open."), "{voorblad}");
+    assert_eq!(files[4].1, format!("{DEFAULT}\n"));
     assert_eq!(
-        files[3].1,
+        files[5].1,
         "Rekening,Beginsaldo,Toevoegingen,Onttrekkingen,Overboekingen tussen reserves,Eindsaldo\n\
          0510 Bestemmingsreserve lustrum,0.00,1000.00,0.00,0.00,1000.00\n\
          Resultaat boekjaar,0.00,350.00,0.00,0.00,350.00\n\
          Totaal,0.00,1350.00,0.00,0.00,1350.00\n"
     );
-    assert!(files[1].1.ends_with("Resultaat,,350.00,\n"), "{}", files[1].1);
+    assert!(files[2].1.ends_with("Resultaat,,350.00,\n"), "{}", files[2].1);
 
     let xlsx = get(&app, a, &pen, &format!("boekjaar={year}&formaat=xlsx")).await;
-    xlsx.assert_ok().assert_download("Jaarstukken 2026-2027.xlsx");
+    xlsx.assert_ok().assert_download("ALV-overzicht 2026-2027.xlsx");
     let sheets = unzipped(&xlsx)
         .into_iter()
         .filter(|(name, _)| name.starts_with("xl/worksheets/sheet"))
         .count();
-    assert_eq!(sheets, 4, "one sheet per part");
+    assert_eq!(sheets, 6, "one sheet per part");
     let pdf = get(&app, a, &pen, &format!("boekjaar={year}&formaat=pdf")).await;
-    pdf.assert_ok().assert_download("Jaarstukken 2026-2027.pdf");
+    pdf.assert_ok().assert_download("ALV-overzicht 2026-2027.pdf");
     assert!(pdf.bytes().starts_with(b"%PDF"));
     // In English, by the language of the session.
     let mut english = session(a);
     english["locale"] = json!("en");
-    app.get(format!("/jaarafsluiting/jaarstukken?boekjaar={year}&formaat=csv"))
+    let english = app
+        .get(format!("/rapporten/alv-overzicht?boekjaar={year}&formaat=csv"))
         .acting_as(&pen)
         .with_session(english)
-        .await
+        .await;
+    english
         .assert_ok()
-        .assert_download("Annual accounts 2026-2027.zip");
+        .assert_download("General meeting overview 2026-2027.zip");
+    assert!(file(&unzipped(&english), "General meeting overview").contains("Draft: the financial year is still open."));
 
     Ok(())
 }
 
-// NOTE: decision on #108 (2026-12-19): every role that reads the books reads the jaarstukken.
+/// A vereniging over two boekjaren with kostenplaatsen, begrotingen and open items:
+///
+/// - 2026-2027: contributie 500,00 on 100 Algemeen, a borrel 150,00 on 210 Borrel, a lid who owes
+///   25,00, a lid with a declaratie of 30,00 to pay and a leverancier owed 40,00; an adopted
+///   begroting.
+/// - 2027-2028: contributie 600,00 on 100 Algemeen; a voorlopig begroting.
+struct TwoYears {
+    first: BoekjaarId,
+    second: BoekjaarId,
+}
+
+async fn two_years(pen: &User, vereniging: VerenigingId) -> laravel::Result<TwoYears> {
+    vereniging
+        .scope(async || {
+            let algemeen = Kostenplaats::query()
+                .filter(Kostenplaats::standard.eq(true))
+                .first_or_fail()
+                .await?
+                .id;
+            let borrel = Kostenplaats::seed(vereniging, 210, "Borrel").await?.id;
+            let form = |name, kind| RelatieForm { name, kind, iban: None };
+            let anna = Relatie::add(pen, form("Anna Synthetisch", RelatieKind::Lid)).await?.id;
+            let bram = Relatie::add(pen, form("Bram Synthetisch", RelatieKind::Lid)).await?.id;
+            let drukker = Relatie::add(pen, form("Drukkerij Synthetisch", RelatieKind::Leverancier))
+                .await?
+                .id;
+            let (d, c) = (Side::Debit, Side::Credit);
+            let on = |mut line: NewLine, kostenplaats, relatie| {
+                line.kostenplaats = kostenplaats;
+                line.relatie = relatie;
+                line
+            };
+            let first_year = [
+                (
+                    "Contributie",
+                    vec![
+                        on(line("1100", d, 50_000).await?, None, None),
+                        on(line("8000", c, 50_000).await?, Some(algemeen), None),
+                    ],
+                ),
+                (
+                    "Borrel",
+                    vec![
+                        on(line("4010", d, 15_000).await?, Some(borrel), None),
+                        on(line("1100", c, 15_000).await?, None, None),
+                    ],
+                ),
+                (
+                    "Contributie Anna",
+                    vec![
+                        on(line("1210", d, 2_500).await?, None, Some(anna)),
+                        on(line("8000", c, 2_500).await?, Some(algemeen), None),
+                    ],
+                ),
+                (
+                    "Declaratie Bram",
+                    vec![
+                        on(line("4010", d, 3_000).await?, Some(borrel), None),
+                        on(line("1410", c, 3_000).await?, None, Some(bram)),
+                    ],
+                ),
+                (
+                    "Drukwerk",
+                    vec![
+                        on(line("4300", d, 4_000).await?, Some(algemeen), None),
+                        on(line("1400", c, 4_000).await?, None, Some(drukker)),
+                    ],
+                ),
+            ];
+            for (description, lines) in first_year {
+                let entry = NewEntry::new(date(2026, 10, 1), description.to_owned(), lines)?;
+                JournalEntry::post(pen, "alv-test", entry).await?;
+            }
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            let cents = |cents| Amount::new(cents).expect("a positive amount");
+            let mut begroting = Begroting::add(pen, first, "Begroting 2026-2027", None).await?;
+            let budget = HashMap::from([
+                (algemeen, (cents(60_000), cents(10_000))),
+                (borrel, (cents(0), cents(12_000))),
+            ]);
+            begroting.set(pen, &budget, &HashMap::new(), cents(5_000)).await?;
+            begroting.adopt(pen, date(2026, 9, 20)).await?;
+            let second = Boekjaar::open_next(pen, Length::TwelveMonths).await?.id;
+            let mut next = Begroting::add(pen, second, "Begroting 2027-2028", None).await?;
+            let budget = HashMap::from([(algemeen, (cents(65_000), cents(0)))]);
+            next.set(pen, &budget, &HashMap::new(), cents(0)).await?;
+            let entry = NewEntry::new(
+                date(2027, 10, 1),
+                "Contributie".to_owned(),
+                vec![
+                    on(line("1100", d, 60_000).await?, None, None),
+                    on(line("8000", c, 60_000).await?, Some(algemeen), None),
+                ],
+            )?;
+            JournalEntry::post(pen, "alv-test", entry).await?;
+
+            Ok(TwoYears { first, second })
+        })
+        .await
+}
+
+/// Reads the CSV of `path` for the boekjaar `year`.
+async fn report(app: &Application, vereniging: VerenigingId, user: &User, path: &str, year: BoekjaarId) -> String {
+    let response = app
+        .get(format!("{path}?boekjaar={year}&formaat=csv"))
+        .acting_as(user)
+        .with_session(session(vereniging))
+        .await;
+    response.assert_ok();
+    response.text()
+}
+
+// NOTE: decision on #1377 (2026-12-21): the ALV-overzicht uses the functions of the reports, so
+// every figure equals its report to the cent, the prior year beside each kostenplaats included.
 #[laravel::test]
-async fn every_ledger_role_reads_the_jaarstukken_and_a_member_none(app: Application) -> laravel::Result<()> {
+async fn every_figure_equals_its_report_to_the_cent(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let years = two_years(&pen, a).await?;
+
+    let files = unzipped(&get(&app, a, &pen, &format!("boekjaar={}&formaat=csv", years.second)).await);
+    for (name, path) in [
+        ("Balans", "/rapporten/balans"),
+        ("Staat van baten en lasten", "/rapporten/staat-van-baten-en-lasten"),
+    ] {
+        assert_eq!(
+            file(&files, name),
+            report(&app, a, &pen, path, years.second).await,
+            "{name}"
+        );
+    }
+    // The kostenplaatsen as their report shows them, with the saldo of 2026-2027 beside each.
+    let own = report(&app, a, &pen, "/rapporten/kostenplaatsen", years.second).await;
+    let alv = file(&files, "Kostenplaatsen");
+    let prior = app
+        .get(format!("/rapporten/kostenplaatsen?boekjaar={}", years.first))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    let page = prior.assert_inertia();
+    let saldo = |number: &str| -> String {
+        let rows = page.prop("kostenplaatsen").and_then(Value::as_array).expect("the rows");
+        let row = rows
+            .iter()
+            .find(|row| row["number"] == json!(number))
+            .expect("the kostenplaats");
+        let cents = row["saldo"].as_i64().expect("a saldo");
+        format!("{}.{:02}", cents / 100, (cents % 100).abs())
+    };
+    let total = page
+        .prop("total")
+        .and_then(|total| total["saldo"].as_i64())
+        .expect("the total saldo");
+    let expected: Vec<String> = own
+        .lines()
+        .enumerate()
+        .map(|(index, row)| match row.split(',').next() {
+            _ if index == 0 => format!("{row},Saldo 2026-2027"),
+            Some("Totaal") => format!("{row},{}.{:02}", total / 100, total % 100),
+            Some("Onvoorzien") => format!("{row},"),
+            Some(label) => format!("{row},{}", saldo(&label[..3])),
+            None => unreachable!("a CSV row has a field"),
+        })
+        .collect();
+    assert_eq!(alv.lines().collect::<Vec<_>>(), expected);
+    // 2026-2027: Algemeen 525,00 less 40,00, Borrel 180,00 of lasten; 2027-2028: 600,00.
+    assert_eq!(
+        alv,
+        "Kostenplaats,Begroting 2027-2028 Baten,Begroting 2027-2028 Lasten,Realisatie Baten,Realisatie Lasten,Verschil t.o.v. begroting,Saldo 2026-2027\n\
+         Totaal,650.00,0.00,600.00,0.00,-50.00,305.00\n\
+         100 Algemeen,650.00,0.00,600.00,0.00,-50.00,485.00\n\
+         210 Borrel,0.00,0.00,0.00,0.00,0.00,-180.00\n\
+         Onvoorzien,0.00,0.00,0.00,0.00,0.00,\n"
+    );
+
+    // 2026-2027 holds the begroting of 2027-2028 and the open items at its balansdatum.
+    let files = unzipped(&get(&app, a, &pen, &format!("boekjaar={}&formaat=csv", years.first)).await);
+    let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names[3..5], ["Kostenplaatsen 2026-2027.csv", "Begroting 2027-2028.csv"]);
+    assert_eq!(
+        file(&files, "Begroting 2027-2028"),
+        "Kostenplaats,Baten,Lasten,Saldo\n\
+         100 Algemeen,650.00,0.00,650.00\n\
+         Onvoorzien,0.00,0.00,0.00\n\
+         Totaal,650.00,0.00,650.00\n"
+    );
+    assert!(
+        file(&files, "ALV-overzicht")
+            .contains("Begroting: Begroting 2026-2027, Vastgesteld op de ALV van 20 september 2026"),
+        "{}",
+        file(&files, "ALV-overzicht")
+    );
+    // NOTE: owner decision on #1377 (2026-12-21): leden as one line without names, declaraties to
+    // pay among them; leveranciers by name; the total equals the Openstaande posten report.
+    let open = file(&files, "Openstaande posten");
+    assert_eq!(
+        open,
+        "Relatie,Te ontvangen,Te betalen\n\
+         Leden (2),25.00,30.00\n\
+         Drukkerij Synthetisch,0.00,40.00\n\
+         Totaal,25.00,70.00\n"
+    );
+    assert!(!open.contains("Anna") && !open.contains("Bram"));
+    let listed = app
+        .get("/rapporten/openstaande-posten?datum=2027-08-31")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    assert_eq!(
+        listed.assert_inertia().prop("total"),
+        Some(&json!({ "receivable": 2_500, "payable": 7_000 }))
+    );
+
+    Ok(())
+}
+
+// NOTE: decision on #1377 (2026-12-21): the vereniging's own logo heads the voorblad of the PDF.
+#[laravel::test]
+async fn the_pdf_carries_the_logo_of_the_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let year = books(&pen, a).await?;
+    let query = format!("boekjaar={year}&formaat=pdf");
+    // The image XObject's dictionary stays uncompressed in the file (ISO 32000-1 8.9.5).
+    let image = |pdf: &TestResponse| pdf.bytes().windows(14).any(|part| part == b"/Subtype/Image");
+
+    assert!(!image(&get(&app, a, &pen, &query).await), "no logo, no image");
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(40, 20, image::Rgba([24, 56, 240, 255]))
+        .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
+        .expect("a PNG");
+    let webp = app::models::vereniging_logo::reencode(&png).expect("a logo");
+    a.scope(async || VerenigingLogo::store(&pen, webp, "alv-test").await)
+        .await?;
+    let pdf = get(&app, a, &pen, &query).await;
+    pdf.assert_ok();
+    assert!(image(&pdf), "the voorblad draws the logo");
+
+    Ok(())
+}
+
+// NOTE: decision on #108 (2026-12-19): every role that reads the books reads the ALV-overzicht.
+#[laravel::test]
+async fn every_ledger_role_reads_the_alv_overzicht_and_a_member_none(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let year = books(&pen, a).await?;
     let (readers, lid) = a
@@ -168,22 +430,58 @@ async fn every_ledger_role_reads_the_jaarstukken_and_a_member_none(app: Applicat
             Ok((readers, member("lid").await?))
         })
         .await?;
-    let query = format!("boekjaar={year}&formaat=pdf");
 
-    for reader in &readers {
-        get(&app, a, reader, &query).await.assert_ok();
+    for reader in readers.iter().chain([&pen]) {
+        get(&app, a, reader, &format!("boekjaar={year}&formaat=pdf"))
+            .await
+            .assert_ok();
+        let page = get(&app, a, reader, &format!("boekjaar={year}")).await;
+        let page = page.assert_inertia();
+        page.component("Rapporten/AlvOverzicht");
+        assert_eq!(page.prop("state"), Some(&json!("open")));
     }
-    get(&app, a, &lid, &query).await.assert_forbidden();
-    // A file of an unknown kind is refused.
-    get(&app, a, &pen, &format!("boekjaar={year}&formaat=docx"))
+    get(&app, a, &lid, &format!("boekjaar={year}&formaat=pdf"))
         .await
-        .assert_client_error();
+        .assert_forbidden();
+    get(&app, a, &lid, &format!("boekjaar={year}")).await.assert_forbidden();
+
+    Ok(())
+}
+
+/// Reads the PDF in the response.
+fn parsed(pdf: &TestResponse) -> PdfDocument {
+    PdfDocument::parse(&pdf.bytes(), &PdfParseOptions::default(), &mut Vec::new()).expect("a PDF")
+}
+
+// NOTE: BW 2:48 lid 1 and the owner decision on #1377 (2026-12-21): the bestuurders sign on a page
+// of their own with eight blank lines, since OpenCash does not know who sits on the bestuur, and a
+// missing signature is explained.
+#[laravel::test]
+async fn the_last_page_has_blank_lines_for_the_bestuurders(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let year = books(&pen, a).await?;
+
+    let pdf = parsed(&get(&app, a, &pen, &format!("boekjaar={year}&formaat=pdf")).await);
+    let text = pdf.extract_text();
+    let last = text.last().map(|page| page.join(" ")).expect("a page");
+    assert!(last.starts_with("Ondertekend door de bestuurders"), "{last}");
+    assert_eq!(last.matches("Handtekening").count(), 8, "{last}");
+    assert_eq!(last.matches("Functie").count(), 8, "{last}");
+    assert!(last.contains("Reden als een bestuurder niet tekent:"), "{last}");
+    assert!(!last.contains("Pen"), "no name from the app: {last}");
+    assert_eq!(
+        text.iter()
+            .filter(|page| page.iter().any(|line| line.contains("Handtekening")))
+            .count(),
+        1,
+        "only the last page is signed"
+    );
 
     Ok(())
 }
 
 #[laravel::test]
-async fn another_vereniging_reaches_no_jaarstukken(app: Application) -> laravel::Result<()> {
+async fn another_vereniging_reaches_no_alv_overzicht(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let year = books(&pen, a).await?;
     let (b, other) = vereniging(&app, "B").await?;
@@ -191,19 +489,19 @@ async fn another_vereniging_reaches_no_jaarstukken(app: Application) -> laravel:
     get(&app, b, &other, &format!("boekjaar={year}&formaat=csv"))
         .await
         .assert_not_found();
-    // Its own jaarstukken hold nothing of A.
+    get(&app, b, &other, &format!("boekjaar={year}"))
+        .await
+        .assert_not_found();
+    // Its own overview holds nothing of A.
     let own = get(&app, b, &other, "formaat=csv").await;
     own.assert_ok();
-    let equity = unzipped(&own)
-        .into_iter()
-        .find(|(name, _)| name.starts_with("Verloop eigen vermogen"))
-        .map(|(_, text)| text)
-        .expect("the movement of equity");
+    let files = unzipped(&own);
     assert_eq!(
-        equity,
+        file(&files, "Verloop eigen vermogen"),
         "Rekening,Beginsaldo,Toevoegingen,Onttrekkingen,Overboekingen tussen reserves,Eindsaldo\n\
          Totaal,0.00,0.00,0.00,0.00,0.00\n"
     );
+    assert!(file(&files, "ALV-overzicht").starts_with("B\n"));
 
     Ok(())
 }
