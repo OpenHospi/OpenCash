@@ -308,8 +308,8 @@ pub struct Tokens {
 /// What the issuer answered to a refresh token.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Standing {
-    /// The issuer still admits the user.
-    Admitted,
+    /// The issuer still admits the user, with the new refresh token when it rotated the old one.
+    Admitted(Option<String>),
     /// The issuer refused the grant: it was revoked, or the user is no longer admitted.
     Revoked,
 }
@@ -351,14 +351,15 @@ pub async fn exchange(
 }
 
 /// Asks the issuer for a new access token with a refresh token, to learn whether it still admits
-/// the user; the new token itself is not used.
+/// the user; the new access token itself is not used.
 ///
 /// # Errors
 ///
 /// Returns [`OidcError::Unreachable`] when the issuer does not answer, or answers anything but a
 /// token or `invalid_grant`.
 // NOTE: RFC 6749 sections 6 and 5.2: `invalid_grant` means the refresh token is invalid, expired or
-// revoked; Congressus answers it once the member is no longer active (kennisbank 2743284).
+// revoked; Congressus answers it once the member is no longer active (kennisbank 2743284). Section 6:
+// a new refresh token in the answer replaces the old one.
 pub async fn refresh(
     token_endpoint: &str,
     client_id: &str,
@@ -368,11 +369,12 @@ pub async fn refresh(
     let request = token_request(token_endpoint, client_id, secret)?
         .form([("grant_type", "refresh_token"), ("refresh_token", refresh_token)]);
     let (status, body) = fetch::answer(request).await?;
+    let answer = serde_json::from_slice::<Value>(&body).unwrap_or_default();
     if (200..300).contains(&status) {
-        return Ok(Standing::Admitted);
+        let rotated = answer["refresh_token"].as_str().map(str::to_owned);
+        return Ok(Standing::Admitted(rotated));
     }
-    let error = serde_json::from_slice::<Value>(&body).unwrap_or_default();
-    if matches!(status, 400 | 401) && error["error"] == "invalid_grant" {
+    if matches!(status, 400 | 401) && answer["error"] == "invalid_grant" {
         return Ok(Standing::Revoked);
     }
     tracing::info!(status, "an issuer answered a refresh with an error");

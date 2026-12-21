@@ -27,8 +27,8 @@ REVOKE ALL ON FUNCTION verenigingen_with_due_issuer_grants(timestamptz) FROM PUB
 GRANT EXECUTE ON FUNCTION verenigingen_with_due_issuer_grants(timestamptz) TO opencash;
 ";
 
-// The refresh token of a sign-in through the vereniging's issuer, kept while the sign-in may last so
-// OpenCash learns when the issuer stops admitting the member (#477).
+// The refresh token of a sign-in through the vereniging's issuer, kept while the sign-in or an MCP grant of
+// the user may last, so OpenCash learns when the issuer stops admitting the member (#477).
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("issuer_grants", |table| {
