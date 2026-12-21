@@ -3,6 +3,8 @@
 
 //! The vereniging's settings and the signed-in person's own.
 
+use std::collections::{BTreeMap, HashMap};
+
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
@@ -795,6 +797,14 @@ fn integration(slug: &str, connect: &str, status: &str) -> Value {
 /// The real Rekeningschema with a move to a later RGS release waiting: a split code and a code
 /// without a mapping, both open, or chosen with `?state=bevestigd`.
 pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    // code, parent, level, D/C, omslagcode, bookable, description (which may hold commas).
+    let sheet: Vec<Vec<&str>> = include_str!("../../../../database/rgs/rgs-3.9.csv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .map(|line| line.splitn(7, ',').collect())
+        .collect();
+    let described: HashMap<&str, (&str, &str)> = sheet.iter().map(|f| (f[0], (f[1], f[6]))).collect();
+    let code = |code: &str| json!({ "code": code, "description": described[code].1 });
     let accounts: Vec<Value> = chart()?
         .into_iter()
         .enumerate()
@@ -807,14 +817,28 @@ pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<P
             };
             json!({
                 "id": id + 1, "number": row.number, "name": name, "nameNl": name, "nameEn": name,
-                "rgs": rgs, "kind": row.kind(), "enabled": enabled, "vrijgesteld": false, "fitsSide": true,
+                "rgs": rgs, "rgsDescription": described[rgs].1, "kind": row.kind(), "enabled": enabled,
+                "vrijgesteld": false, "fitsSide": true,
             })
         })
         .collect();
-    let rubriek: Vec<&str> = include_str!("../../../../database/rgs/rgs-3.9.csv")
-        .lines()
-        .filter(|line| line.starts_with("WBed") && line.ends_with(",t"))
-        .filter_map(|line| line.split(',').next())
+    // The bookable codes of rubriek WBed under their parent, as Account::rgs_codes heads them.
+    let mut groups: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
+    for f in sheet.iter().filter(|f| f[0].starts_with("WBed") && f[5] == "t") {
+        groups.entry(f[1]).or_default().push(code(f[0]));
+    }
+    let rubriek: Vec<Value> = groups.values().flatten().cloned().collect();
+    let rgs_codes: Vec<Value> = groups
+        .into_iter()
+        .map(|(parent, codes)| {
+            let (above, description) = described[parent];
+            let description = if parent.len() > 7 {
+                format!("{} · {description}", described[above].1)
+            } else {
+                description.to_owned()
+            };
+            json!({ "code": parent, "description": description, "codes": codes })
+        })
         .collect();
     let confirmed = variant.state == "bevestigd";
     let rgs_move = json!({
@@ -822,7 +846,7 @@ pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<P
         "confirmed": confirmed,
         "choices": [
             { "id": 46, "number": "4200", "name": "Huur verenigingsruimte", "rgs": "WBedHuiBeh",
-              "options": ["WBedHuiBeh", "WBedHuiLee"], "chosen": confirmed.then_some("WBedHuiBeh") },
+              "options": [code("WBedHuiBeh"), code("WBedHuiLee")], "chosen": confirmed.then_some("WBedHuiBeh") },
             { "id": 47, "number": "4290", "name": "Overige huisvestingskosten", "rgs": "WBedHuiOhvOhv",
               "options": rubriek, "chosen": confirmed.then_some("WBedHuiOnt") },
         ],
@@ -834,7 +858,7 @@ pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<P
             shell => shell(&variant),
             accounts,
             numberLength => 4,
-            rgsCodes => inertia::optional(async move || rubriek.clone()),
+            rgsCodes => inertia::optional(async move || rgs_codes.clone()),
             rgsMove => rgs_move,
             canEdit => writes(&variant.role),
         },

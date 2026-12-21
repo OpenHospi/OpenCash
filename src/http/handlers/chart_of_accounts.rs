@@ -28,6 +28,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
                 "nameNl": account.name,
                 "nameEn": account.name_en,
                 "rgs": account.rgs_code,
+                "rgsDescription": account.rgs_description,
                 "kind": account.kind,
                 "enabled": account.enabled,
                 "vrijgesteld": account.vrijgesteld,
@@ -60,7 +61,7 @@ async fn proposal_props(proposal: RgsMove, english: bool) -> laravel::Result<Val
         let options = if choice.targets.is_empty() {
             Account::rubriek_codes(&proposal.version, &choice.rgs_code).await?
         } else {
-            choice.targets
+            Account::rgs_described(&proposal.version, &choice.targets).await?
         };
         choices.push(json!({
             "id": choice.id,

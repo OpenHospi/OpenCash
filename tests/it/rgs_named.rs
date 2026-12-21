@@ -109,7 +109,7 @@ async fn a_release_without_a_code_opencash_names_is_refused(_app: Application) -
 
     let (codes, mapping) = copy_of_3_9(
         |line| match line.split(',').next() {
-            Some("BSchOvsLed") => Some(line.replace(",t", ",f")),
+            Some("BSchOvsLed") => Some(line.replacen(",t,", ",f,", 1)),
             _ => Some(line.to_owned()),
         },
         Some("WOvbSgbBvlBvx"),

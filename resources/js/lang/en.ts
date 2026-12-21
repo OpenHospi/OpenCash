@@ -2217,7 +2217,7 @@ const en: Messages = {
         mollieSettings: 'Open the Mollie settings',
         confirmSide: 'Use this number anyway',
         loading: 'Loading RGS codes…',
-        searchCode: 'Search by RGS code',
+        searchCode: 'Search by description or code',
         numberLength: 'Length of the account numbers',
         digits: (length: number) => `${length} digits`,
         lengthen: 'Make longer',

@@ -35,8 +35,6 @@ interface Props {
     onValue?: (value: string) => void;
     /** An item at the end of the list that runs `onSelect` instead of being chosen, such as "Nieuwe subkostenplaats…". */
     action?: { label: string; onSelect: () => void };
-    /** Shows at most this many matches, for a list of thousands such as the RGS codes. */
-    limit?: number;
     placeholder?: string;
     /** The message of a refused value, shown under the field. */
     error?: string;
@@ -60,7 +58,6 @@ export function NumberedSelect({
     labelledBy,
     onValue,
     action,
-    limit,
     placeholder,
     error,
 }: Props) {
@@ -82,7 +79,6 @@ export function NumberedSelect({
                 locale={locale}
                 required={!optional}
                 modal
-                limit={limit}
                 value={value}
                 onValueChange={(item: Numbered | null) => {
                     if (action && item?.value === ACTION) {

@@ -2207,7 +2207,7 @@ const nl = {
         mollieSettings: 'Naar de Mollie-instellingen',
         confirmSide: 'Toch dit nummer gebruiken',
         loading: 'RGS-codes laden…',
-        searchCode: 'Zoek op RGS-code',
+        searchCode: 'Zoek op omschrijving of code',
         numberLength: 'Lengte van de rekeningnummers',
         digits: (length: number) => `${length} cijfers`,
         lengthen: 'Langer maken',

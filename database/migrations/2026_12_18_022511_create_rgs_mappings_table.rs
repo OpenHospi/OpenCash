@@ -16,8 +16,9 @@ BEGIN
     ALTER TABLE rgs_codes NO FORCE ROW LEVEL SECURITY;
     ALTER TABLE rgs_mappings NO FORCE ROW LEVEL SECURITY;
     INSERT INTO rgs_codes
-    SELECT release, f[1], nullif(f[2], ''), f[3]::smallint, nullif(f[4], ''), nullif(f[5], ''), f[6]::boolean
-      FROM regexp_split_to_table(codes, E'\\n') AS line, string_to_array(line, ',') AS f
+    SELECT release, f[1], nullif(f[2], ''), f[3]::smallint, nullif(f[4], ''), nullif(f[5], ''), f[6]::boolean, f[7]
+      FROM regexp_split_to_table(codes, E'\\n') AS line,
+           regexp_match(line, '^([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),(.*)$') AS f
      WHERE line <> '' AND line NOT LIKE '#%';
     INSERT INTO rgs_mappings
     SELECT previous, f[1], release, f[2]

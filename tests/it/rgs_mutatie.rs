@@ -182,7 +182,7 @@ async fn a_reversal_keeps_the_rgs_version_after_the_account_moves_on(app: Applic
             "SET LOCAL ROLE opencash_owner;
              ALTER TABLE rgs_codes NO FORCE ROW LEVEL SECURITY;
              INSERT INTO rgs_codes
-             SELECT '3.10', code, parent, level, debit_credit, omslagcode, bookable FROM rgs_codes WHERE version = '3.9';
+             SELECT '3.10', code, parent, level, debit_credit, omslagcode, bookable, description FROM rgs_codes WHERE version = '3.9';
              SET LOCAL ROLE opencash"
         )
         .unprepared()

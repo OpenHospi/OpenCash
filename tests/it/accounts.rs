@@ -158,6 +158,15 @@ async fn the_full_rgs_sheet_is_loaded_and_read_only(_app: Application) -> larave
             .await?;
         assert_eq!(found.as_deref(), Some(omslag), "{code}");
     }
+    // Every code carries the workbook's Omschrijving, whole when it holds a comma.
+    let undescribed = db::query!("SELECT count(*) FROM rgs_codes WHERE description = ''")
+        .scalar::<i64>()
+        .await?;
+    assert_eq!(undescribed, Some(0));
+    let description = db::query!("SELECT description FROM rgs_codes WHERE code = 'WBedHuiGwe'")
+        .scalar::<String>()
+        .await?;
+    assert_eq!(description.as_deref(), Some("Gas,water en elektra (algemeen)"));
     let parent = db::query!("SELECT parent FROM rgs_codes WHERE code = 'BLimBanRbaBg10'")
         .scalar::<String>()
         .await?;

@@ -59,6 +59,15 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?
     { name: 'begroting', path: '/_fixtures/instellingen/begroting' },
     { name: 'begroting-rapport', path: '/_fixtures/rapporten/kostenplaatsen' },
     { name: 'rekeningschema', path: '/_fixtures/rekeningschema' },
+    {
+        name: 'rekening-toevoegen',
+        path: '/_fixtures/rekeningschema',
+        act: async (page) => {
+            await page.getByRole('button', { name: /^(Rekening toevoegen|Add account)$/ }).click();
+            await page.getByRole('dialog').getByRole('combobox', { name: /^RGS/ }).fill('huur');
+            await expect(page.getByRole('option').first()).toBeVisible();
+        },
+    },
     { name: 'boekjaren', path: '/_fixtures/instellingen/boekjaren' },
     { name: 'btw-instellingen', path: '/_fixtures/instellingen/btw' },
     { name: 'btw-overzicht', path: '/_fixtures/rapporten/btw' },
