@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use app::http::middleware::SignedIn;
-use app::models::report::{self, Selection};
+use app::models::report;
 use app::models::{
     AuditAction, AuditRecord, Boekjaar, Document, Grant, JournalEntry, JournalLine, Length, NewEntry, PostingError,
     Role, User, VerenigingId,
@@ -19,7 +19,6 @@ use super::database::check_now;
 use super::documents::pdf;
 use super::journal::{SOURCE, account, line};
 use super::verenigingen::{give_role, member, vereniging};
-use opencash_money::Cents;
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -123,10 +122,10 @@ async fn the_penningmeester_posts_the_beginbalans_as_one_opening_entry(app: Appl
         // The Grootboek opens each account with its beginbalans, not with a line of the boekjaar.
         let boekjaar = Boekjaar::query().first_or_fail().await?;
         let lustrum = account("0510").await?;
-        let whole = Selection::whole(&boekjaar);
-        assert_eq!(report::opening(&boekjaar, lustrum, &whole).await?.get(), -300_000);
+        let opening = report::opening(&boekjaar, lustrum, boekjaar.starts_on).await?;
+        assert_eq!(opening.of(|_, _| true)?.get(), -300_000);
         assert!(
-            report::account_lines(&boekjaar, lustrum, &whole, Cents::new(-300_000)?)
+            report::account_lines(&boekjaar, lustrum, boekjaar.starts_on, boekjaar.ends_on)
                 .await?
                 .is_empty()
         );
@@ -603,18 +602,14 @@ async fn a_correction_of_the_beginbalans_keeps_beg_and_the_beginsaldo(app: Appli
 
         let boekjaar = Boekjaar::query().first_or_fail().await?;
         let reserve = account("0500").await?;
-        let whole = Selection::whole(&boekjaar);
-        assert_eq!(report::opening(&boekjaar, reserve, &whole).await?.get(), -2_500);
+        let opening = report::opening(&boekjaar, reserve, boekjaar.starts_on).await?;
+        assert_eq!(opening.of(|_, _| true)?.get(), -2_500);
         assert!(
-            report::account_lines(&boekjaar, reserve, &whole, Cents::new(-2_500)?)
+            report::account_lines(&boekjaar, reserve, boekjaar.starts_on, boekjaar.ends_on)
                 .await?
                 .is_empty()
         );
-        let shown = Selection {
-            hide_corrected: true,
-            ..whole
-        };
-        assert_eq!(report::opening(&boekjaar, reserve, &shown).await?.get(), -2_500);
+        assert_eq!(opening.of(|_, corrected| !corrected)?.get(), -2_500);
 
         Ok(())
     })

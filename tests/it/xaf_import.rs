@@ -638,7 +638,7 @@ async fn a_switch_in_the_middle_of_the_boekjaar_reports_as_if_everything_was_boo
     let grootboek = a
         .scope(async || Ok(format!("/rapporten/grootboek/{}", account("8100").await?)))
         .await?;
-    let lines = prop(&get(&app, &grootboek, a, &pen).await, "lines");
+    let lines = prop(&get(&app, &grootboek, a, &pen).await, "rows");
     assert_eq!(lines[0]["number"], "XAF 11");
     assert_eq!(lines[0]["id"], Value::Null);
     assert_eq!(lines[0]["description"], "Advertentie almanak");

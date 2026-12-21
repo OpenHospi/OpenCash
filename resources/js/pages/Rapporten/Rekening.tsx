@@ -1,27 +1,19 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 
 import { KindBadge, type AccountKind } from '@/components/account-link';
-import { ExportMenu } from '@/components/export-menu';
 import { useBoekjaar } from '@/components/boekjaar-menu';
-import { Page } from '@/components/page';
+import { DataTableColumnHeader } from '@/components/data-table/column-header';
+import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { type DateRange, DataTableDateFilter } from '@/components/data-table/popover-filter';
+import { type FacetFilter, type TableState, tableHref } from '@/components/data-table/state';
+import { ExportMenu } from '@/components/export-menu';
 import type { Numbered } from '@/components/numbered-select';
+import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
-import {
-    Table,
-    TableBody,
-    TableCaption,
-    TableCell,
-    TableFooter,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import { TableCell, TableHead, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 
 interface Line {
@@ -33,80 +25,65 @@ interface Line {
     kostenplaats: string | null;
     debit: number;
     credit: number;
+    /** The saldo after the line, over the lines the filters keep. */
     saldo: number;
     /** The entry reverses another, or another reverses it. */
     corrected: boolean;
 }
 
-interface Props {
-    account: { id: number; number: string; name: string; kind: AccountKind };
-    begin: { date: string; saldo: number };
-    end: { date: string; saldo: number };
-    lines: Line[];
-    /** The months of the boekjaar, as `2026-09`. */
-    periods: string[];
-    kostenplaatsen: Numbered[];
-    /** What the lines are narrowed to; the saldi follow the selection. */
-    filters: { period: string | null; kostenplaats: number | null; hideCorrected: boolean };
+/** The saldo at one edge of the page; `first` or `last` when it is the edge of the selection. */
+interface Edge {
+    date: string;
+    saldo: number;
+    first?: boolean;
+    last?: boolean;
 }
 
-const ALL = 'all';
+interface Props {
+    account: { id: number; number: string; name: string; kind: AccountKind };
+    /** The saldo before the page's first line. */
+    begin: Edge;
+    /** The saldo after the page's last line. */
+    end: Edge;
+    rows: Line[];
+    table: TableState;
+    range: DateRange;
+    kostenplaatsen: Numbered[];
+}
 
-/** Shows one account in the boekjaar: beginsaldo, every line with the saldo the server computed, and eindsaldo. */
-export default function Rekening({ account, begin, end, lines, periods, kostenplaatsen, filters }: Props) {
+const SORT = { sort: 'datum', dir: 'asc' } as const;
+
+/** Shows one account in the boekjaar as a data table, each line with the saldo the server computed (#1300). */
+export default function Rekening({ account, begin, end, rows, table, range, kostenplaatsen }: Props) {
     const chosen = useBoekjaar();
     const t = useMessages();
     const r = t.rekening;
+    const b = t.boekingen;
     const { date, money } = useFormat();
-    const { locale } = usePage<{ locale: string }>().props;
-    const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const href = `/rapporten/grootboek/${account.id}`;
-    const query = {
-        boekjaar: chosen.id,
-        ...(filters.period ? { periode: filters.period } : {}),
-        ...(filters.kostenplaats ? { kostenplaats: filters.kostenplaats } : {}),
-        ...(filters.hideCorrected ? { verberg: true } : {}),
+    const at = (next: DateRange) => {
+        const params = new URLSearchParams({ boekjaar: String(chosen.id) });
+        if (next.van) params.set('van', next.van);
+        if (next.tot) params.set('tot', next.tot);
+        return `${href}?${params}`;
     };
-    const narrow = (change: Record<string, string | boolean | undefined>) =>
-        router.get(href, { ...query, ...change }, { preserveScroll: true });
-    const periodItems = [
-        { value: ALL, label: r.periods.all },
-        ...periods.map((value) => ({ value, label: month.format(new Date(`${value}-01T00:00:00Z`)) })),
+    const filters: FacetFilter[] = [
+        {
+            name: 'kostenplaats',
+            title: t.common.kostenplaats,
+            // The server's value for a line without a kostenplaats is 0.
+            options: [
+                ...kostenplaatsen.map(({ value, number, name }) => ({ value, label: `${number} ${name}` })),
+                { value: '0', label: b.withoutKostenplaats },
+            ],
+        },
+        {
+            name: 'correctie',
+            title: b.correction,
+            options: (['ja', 'nee'] as const).map((value) => ({ value, label: b.corrections[value] })),
+        },
     ];
-    const kostenplaatsItems = [
-        { value: ALL, label: r.allKostenplaatsen },
-        ...kostenplaatsen.map(({ value, number, name }) => ({ value, label: `${number} ${name}` })),
-    ];
-    const filter = (
-        label: string,
-        id: string,
-        value: string,
-        items: { value: string; label: string }[],
-        onChange: (value: string | undefined) => void,
-    ) => (
-        <Field className="w-auto">
-            <FieldLabel htmlFor={id} className="sr-only">
-                {label}
-            </FieldLabel>
-            <Select
-                value={value}
-                items={items}
-                onValueChange={(chosen: string | null) => chosen && onChange(chosen === ALL ? undefined : chosen)}
-            >
-                <SelectTrigger id={id} className="w-full sm:w-44">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    {items.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-        </Field>
-    );
-    const year = chosen.label;
+    const current = tableHref(at(range), table, filters, SORT, {});
     const title = `${account.number} ${account.name}`;
     const entry = (line: Line) =>
         line.id === null ? (
@@ -120,6 +97,84 @@ export default function Rekening({ account, begin, end, lines, periods, kostenpl
                 {line.number}
             </Link>
         );
+    const columns: DataTableColumn<Line>[] = [
+        {
+            id: 'datum',
+            accessorKey: 'date',
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t.common.date} />,
+            cell: ({ row }) => date(row.original.date),
+            meta: { className: 'hidden whitespace-nowrap tabular-nums sm:table-cell' },
+        },
+        {
+            id: 'boeking',
+            header: r.entry,
+            enableSorting: false,
+            cell: ({ row }) => entry(row.original),
+            meta: { className: 'hidden tabular-nums sm:table-cell' },
+        },
+        {
+            id: 'omschrijving',
+            header: t.common.description,
+            enableSorting: false,
+            cell: ({ row }) => (
+                <>
+                    <div className="text-muted-foreground tabular-nums sm:hidden">
+                        {entry(row.original)} · {date(row.original.date)}
+                    </div>
+                    {row.original.description}
+                    {row.original.corrected && (
+                        <Badge variant="outline" className="ml-2 font-normal">
+                            {r.corrected}
+                        </Badge>
+                    )}
+                </>
+            ),
+            meta: { className: 'hyphens-auto max-sm:wrap-anywhere sm:max-w-64' },
+        },
+        {
+            id: 'kostenplaats',
+            header: t.common.kostenplaats,
+            enableSorting: false,
+            cell: ({ row }) => row.original.kostenplaats ?? '',
+            meta: { className: 'hidden lg:table-cell' },
+        },
+        {
+            id: 'debet',
+            header: t.rapporten.debit,
+            enableSorting: false,
+            cell: ({ row }) => (row.original.debit ? money(row.original.debit) : ''),
+            meta: { className: 'text-right tabular-nums max-sm:px-1' },
+        },
+        {
+            id: 'credit',
+            header: t.rapporten.credit,
+            enableSorting: false,
+            cell: ({ row }) => (row.original.credit ? money(row.original.credit) : ''),
+            meta: { className: 'text-right tabular-nums max-sm:px-1' },
+        },
+        {
+            id: 'saldo',
+            header: r.saldo,
+            enableSorting: false,
+            cell: ({ row }) => money(row.original.saldo),
+            meta: { className: 'text-right tabular-nums max-sm:px-1' },
+        },
+    ];
+    // Newest first, the page reads from the saldo after it down to the saldo before it.
+    const [top, bottom] = table.query.dir === 'desc' ? [end, begin] : [begin, end];
+    const edge = (at: Edge, muted: boolean) => (
+        <TableRow className={muted ? 'bg-muted/50' : 'border-t-2 font-medium'}>
+            <TableCell className="hidden tabular-nums sm:table-cell">{date(at.date)}</TableCell>
+            <TableCell className="hidden sm:table-cell" />
+            <TableHead scope="row">
+                {at.first ? r.begin : at.last ? r.end : at === begin ? r.before : r.after}
+            </TableHead>
+            <TableCell className="hidden lg:table-cell" />
+            <TableCell />
+            <TableCell />
+            <TableCell className="text-right font-medium tabular-nums max-sm:px-1">{money(at.saldo)}</TableCell>
+        </TableRow>
+    );
 
     return (
         <Page
@@ -129,114 +184,33 @@ export default function Rekening({ account, begin, end, lines, periods, kostenpl
                 { label: t.navigation.grootboek, href: `/rapporten/grootboek?boekjaar=${chosen.id}` },
             ]}
             line={<KindBadge kind={account.kind} />}
-            action={
-                <ExportMenu
-                    href={`${href}?${new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]))}`}
-                />
-            }
+            action={<ExportMenu href={current} />}
         >
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                {filter(r.period, 'period', filters.period ?? ALL, periodItems, (periode) => narrow({ periode }))}
-                {filter(
-                    t.common.kostenplaats,
-                    'kostenplaats',
-                    filters.kostenplaats ? String(filters.kostenplaats) : ALL,
-                    kostenplaatsItems,
-                    (kostenplaats) => narrow({ kostenplaats }),
-                )}
-                <Field orientation="horizontal" className="w-auto sm:ml-auto">
-                    <Switch
-                        id="hide-corrected"
-                        checked={filters.hideCorrected}
-                        onCheckedChange={(checked) => narrow({ verberg: checked || undefined })}
+            <DataTable
+                href={at(range)}
+                resetHref={at({ van: null, tot: null })}
+                state={table}
+                data={rows}
+                columns={columns}
+                defaultSort={SORT}
+                filters={filters}
+                search={{ placeholder: r.search, label: r.search }}
+                caption={r.caption(title, chosen.label)}
+                count={r.count}
+                rowClassName={(line) => (line.corrected ? 'text-muted-foreground' : undefined)}
+                before={edge(top, true)}
+                after={edge(bottom, false)}
+                controlsActive={range.van !== null || range.tot !== null}
+                controls={
+                    <DataTableDateFilter
+                        title={t.common.date}
+                        range={range}
+                        onChange={(next) =>
+                            router.get(tableHref(at(next), table, filters, SORT, {}), {}, { preserveScroll: true })
+                        }
                     />
-                    <FieldLabel htmlFor="hide-corrected" className="font-normal">
-                        {r.showCorrected}
-                    </FieldLabel>
-                </Field>
-            </div>
-            <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                    <TableCaption className="sr-only">{r.caption(title, year)}</TableCaption>
-                    <TableHeader className="bg-muted">
-                        <TableRow>
-                            <TableHead scope="col" className="hidden sm:table-cell">
-                                {t.common.date}
-                            </TableHead>
-                            <TableHead scope="col" className="hidden sm:table-cell">
-                                {r.entry}
-                            </TableHead>
-                            <TableHead scope="col">{t.common.description}</TableHead>
-                            <TableHead scope="col" className="hidden lg:table-cell">
-                                {t.common.kostenplaats}
-                            </TableHead>
-                            <TableHead scope="col" className="text-right max-sm:px-1">
-                                {t.rapporten.debit}
-                            </TableHead>
-                            <TableHead scope="col" className="text-right max-sm:px-1">
-                                {t.rapporten.credit}
-                            </TableHead>
-                            <TableHead scope="col" className="text-right max-sm:px-1">
-                                {r.saldo}
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        <TableRow className="bg-muted/50">
-                            <TableCell className="hidden tabular-nums sm:table-cell">{date(begin.date)}</TableCell>
-                            <TableCell className="hidden sm:table-cell" />
-                            <TableHead scope="row">{r.begin}</TableHead>
-                            <TableCell className="hidden lg:table-cell" />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell className="text-right font-medium tabular-nums max-sm:px-1">
-                                {money(begin.saldo)}
-                            </TableCell>
-                        </TableRow>
-                        {lines.map((line, index) => (
-                            <TableRow
-                                key={`${line.id}-${index}`}
-                                className={line.corrected ? 'text-muted-foreground' : undefined}
-                            >
-                                <TableCell className="hidden tabular-nums sm:table-cell">{date(line.date)}</TableCell>
-                                <TableCell className="hidden tabular-nums sm:table-cell">{entry(line)}</TableCell>
-                                <TableCell className="whitespace-normal hyphens-auto max-sm:wrap-anywhere sm:max-w-64">
-                                    <div className="text-muted-foreground tabular-nums sm:hidden">
-                                        {entry(line)} · {date(line.date)}
-                                    </div>
-                                    {line.description}
-                                    {line.corrected && (
-                                        <Badge variant="outline" className="ml-2 font-normal">
-                                            {r.corrected}
-                                        </Badge>
-                                    )}
-                                </TableCell>
-                                <TableCell className="hidden lg:table-cell">{line.kostenplaats ?? ''}</TableCell>
-                                <TableCell className="text-right tabular-nums max-sm:px-1">
-                                    {line.debit ? money(line.debit) : ''}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums max-sm:px-1">
-                                    {line.credit ? money(line.credit) : ''}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums max-sm:px-1">
-                                    {money(line.saldo)}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                    <TableFooter>
-                        <TableRow>
-                            <TableCell className="hidden tabular-nums sm:table-cell">{date(end.date)}</TableCell>
-                            <TableCell className="hidden sm:table-cell" />
-                            <TableHead scope="row">{r.end}</TableHead>
-                            <TableCell className="hidden lg:table-cell" />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell className="text-right tabular-nums max-sm:px-1">{money(end.saldo)}</TableCell>
-                        </TableRow>
-                    </TableFooter>
-                </Table>
-            </div>
+                }
+            />
         </Page>
     );
 }

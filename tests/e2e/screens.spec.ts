@@ -225,9 +225,10 @@ test('a kostenplaats in the report opens to its subkostenplaatsen', async ({ pag
     await page.getByRole('button', { name: 'Subkostenplaatsen van Activiteitencommissie' }).click();
     await expect(page.getByRole('link', { name: 'Zonder subkostenplaats' })).toBeVisible();
     await gala.click();
-    await expect(page).toHaveURL(/kostenplaatsen\/3\?subkostenplaats=Gala$/);
+    await expect(page).toHaveURL(/kostenplaatsen\/3\?subkostenplaats(\[\]|%5B%5D)=3$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('310 Activiteitencommissie');
-    await expect(page.getByRole('heading', { name: 'Regels van Gala' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Subkostenplaats/ })).toContainText('310.01 Gala');
+    await expect(page.getByText('2 regels', { exact: true })).toBeVisible();
 });
 
 test('the subkostenplaats of a line follows its kostenplaats and leaves out inactive ones', async ({ page }) => {
