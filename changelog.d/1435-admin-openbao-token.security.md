@@ -1,0 +1,1 @@
+- Admin requests now use their own OpenBao token, which opens an applicant's contact and reaches no vereniging's key; the hourly audit-anchor check accepts a vereniging gone through the exit flow only when its key is gone from OpenBao too, and lists the verenigingen as the admin's database user only.

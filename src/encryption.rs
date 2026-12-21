@@ -40,6 +40,20 @@ const MAX_BYTES: usize = 64 * 1024;
 /// How long OpenCash waits for a whole answer of OpenBao.
 const ANSWER_TIME: Duration = Duration::from_secs(5);
 
+tokio::task_local! {
+    /// Set while an admin request runs, whose Transit calls then go out with the admin token.
+    static ADMIN_REQUEST: ();
+}
+
+/// Runs `request` with the admin token for every Transit call in it, whose policy opens a
+/// signup's contact and refuses every key of a vereniging.
+// NOTE: OWASP ASVS 5.0 13.2.2 and docs/ARCHITECTURE.md 4.1: an admin request holds no right on a
+// vereniging's key. A task-local value stays in the request's own task, so a job the request
+// queues runs with the app's token in the worker.
+pub async fn as_admin<F: Future>(request: F) -> F::Output {
+    ADMIN_REQUEST.scope((), request).await
+}
+
 /// Why a value could not be encrypted or decrypted.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum KeyError {
@@ -459,6 +473,29 @@ pub async fn delete_key(vereniging: VerenigingId) -> laravel::Result<()> {
     }
 }
 
+/// Returns whether OpenBao still holds the Transit key of a vereniging.
+///
+/// # Errors
+///
+/// Returns [`KeyError::Refused`] when OpenBao answers neither the key nor its absence, and
+/// [`KeyError::Unreachable`] when it cannot be reached.
+// NOTE: OpenBao 2.7 Transit API, "Read key": GET /transit/keys/:name answers the key's type and the
+// creation time of each version, never the key material; a missing key answers 404.
+pub async fn key_exists(vereniging: VerenigingId) -> laravel::Result<bool> {
+    let config = laravel::config();
+    let bao = config.section::<OpenBao>();
+    let key = format!("{}/v1/transit/keys/vereniging-{vereniging}", bao.address);
+    let response = outbound::read(client::get(key).token(&bao.token), MAX_BYTES, ANSWER_TIME)
+        .await
+        .map_err(KeyError::from)?;
+
+    match response.status {
+        StatusCode::OK => Ok(true),
+        StatusCode::NOT_FOUND => Ok(false),
+        status => Err(KeyError::Refused(status.as_u16()).into()),
+    }
+}
+
 /// Renews a periodic OpenBao token at `address`, which expires once a whole period passes without a
 /// renewal.
 ///
@@ -490,8 +527,13 @@ pub async fn renew_token(address: &str, token: &str) -> laravel::Result<()> {
 async fn transit(path: &str, body: serde_json::Value) -> Result<Answer, KeyError> {
     let config = laravel::config();
     let bao = config.section::<OpenBao>();
+    let token = if ADMIN_REQUEST.try_with(|()| ()).is_ok() {
+        &bao.admin_token
+    } else {
+        &bao.token
+    };
     let request = client::post(format!("{}/v1/transit/{path}", bao.address))
-        .token(&bao.token)
+        .token(token)
         .json(body);
     let response = outbound::read(request, MAX_BYTES, ANSWER_TIME).await?;
 

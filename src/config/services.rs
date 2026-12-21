@@ -22,6 +22,10 @@ pub struct OpenBao {
     /// The token of the app, whose policy allows creating Transit keys, wrapping and unwrapping.
     #[env("OPENBAO_TOKEN", required)]
     pub token: String,
+    /// The token of every admin request, whose policy opens a signup's sealed contact and nothing
+    /// else, so no admin handler can reach a vereniging's key.
+    #[env("OPENBAO_ADMIN_TOKEN", required)]
+    pub admin_token: String,
     /// The token that deletes a vereniging's Transit key, set only for `vereniging:delete-departed`,
     /// which its own system user runs; the app's token cannot delete a key.
     #[env("OPENBAO_DELETION_TOKEN")]

@@ -1,5 +1,7 @@
+# `read` answers a key's metadata, never the key itself (OpenBao Transit API, "Read key"): the hourly
+# audit-anchors run checks that a departed vereniging's key is gone.
 path "transit/keys/vereniging-*" {
-  capabilities = ["update"]
+  capabilities = ["read", "update"]
   allowed_parameters = {
     "type" = ["aes256-gcm96"]
   }
@@ -34,7 +36,8 @@ path "transit/hmac/sign-in-lookup" {
     "input" = []
   }
 }
-# The applicant's contact for the review, sealed under one platform key (#1394).
+# The applicant's contact for the review, sealed under one platform key (#1394); only the admin's
+# token (opencash-admin.hcl) opens it.
 path "transit/keys/signup-contacts" {
   capabilities = ["update"]
   allowed_parameters = {
@@ -45,12 +48,6 @@ path "transit/encrypt/signup-contacts" {
   capabilities = ["update"]
   allowed_parameters = {
     "plaintext" = []
-  }
-}
-path "transit/decrypt/signup-contacts" {
-  capabilities = ["update"]
-  allowed_parameters = {
-    "ciphertext" = []
   }
 }
 path "auth/token/renew-self" {

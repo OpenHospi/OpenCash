@@ -5,7 +5,7 @@
 # scripts/vendor/openbao-docs.sh
 #
 # Vendors the OpenBao documentation pages the key-service design cites (the
-# audit devices, generate-root, token create, policies, the seal concepts, the
+# Transit API, the audit devices, generate-root, token create, policies, the seal concepts, the
 # seal configuration with its static and PKCS#11 seals, and the post-quantum
 # RFC)
 # into docs/specs/openbao-docs/, verbatim from the
@@ -36,6 +36,7 @@ cd "$root"
 dest="docs/specs/openbao-docs"
 paths=(
   LICENSE
+  website/content/docs/api/secret/transit.mdx
   website/content/docs/audit/index.mdx
   website/content/docs/audit/file.mdx
   website/content/docs/commands/operator/generate-root.mdx

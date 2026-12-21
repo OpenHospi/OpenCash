@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 use app::audit_anchors::{self, AnchorError, Chain};
+use app::config::database::{ADMIN_CONNECTION, MIGRATIONS_CONNECTION};
 use app::config::services::OpenBao;
+use app::encryption;
 use app::models::{AuditAction, AuditRecord, Grant, Invitation, Role, TENANT_TABLES, UserId, Vereniging, VerenigingId};
 use laravel::db;
 use laravel::http::client;
@@ -10,7 +12,7 @@ use laravel::task;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use super::database::with_own_database;
+use super::database::{unique_id, with_own_database};
 use super::deletion::liquidated;
 use super::encryption::{bao, periodic_token, server_policy};
 use super::verenigingen::{give_role, member, vereniging};
@@ -317,35 +319,81 @@ async fn an_anchor_is_added_only_when_the_head_moved(app: Application) -> larave
     Ok(())
 }
 
-// NOTE: OWASP ASVS 5.0 16.4.2: the admin chain is anchored the same way.
+/// Runs `sql` in one transaction as the owner of the tables, on its own connection.
+async fn as_owner(sql: String) -> laravel::Result<()> {
+    db::using_connection(MIGRATIONS_CONNECTION, async {
+        db::transaction(async |tx| tx.query(db::AssertSqlSafe(sql.as_str())).unprepared().await.map(drop)).await
+    })
+    .await
+}
+
+/// Appends a record to the admin chain, as the admin area does.
+async fn admin_record(action: &str) -> laravel::Result<()> {
+    db::using_connection(ADMIN_CONNECTION, async {
+        db::query!(
+            "INSERT INTO admin_audit_records (actor, role, action)
+             VALUES ('synthetic-sub', 'support', {action})"
+        )
+        .statement()
+        .await
+        .map(drop)
+    })
+    .await
+}
+
+// NOTE: OWASP ASVS 5.0 16.4.2: the admin chain is anchored the same way. The check runs as the
+// admin's user, so the records it reads are committed in a database of the test's own.
 #[laravel::test]
-async fn a_removed_tail_of_the_admin_chain_fails_against_its_anchor(_app: Application) -> laravel::Result<()> {
-    // The admin user writes the chain over a connection of its own, outside this test's
-    // transaction, so the owner writes these records with the chain's trigger.
-    let as_owner = async |sql: &'static str| -> laravel::Result<()> {
-        run("SET LOCAL ROLE opencash_owner").await?;
-        run("ALTER TABLE admin_audit_records NO FORCE ROW LEVEL SECURITY").await?;
-        run(sql).await?;
-        run("ALTER TABLE admin_audit_records FORCE ROW LEVEL SECURITY").await?;
-        run("SET LOCAL ROLE opencash").await
-    };
-    as_owner(
-        "INSERT INTO admin_audit_records (actor, role, action)
-         SELECT 'synthetic-sub', 'support', 'signed_in' FROM generate_series(1, 3)",
-    )
-    .await?;
-    let anchored = audit_anchors::anchor(Chain::Admin).await?;
-    assert_eq!(anchored.broken, None);
-    let head = anchored.head_seq.expect("a head");
+async fn a_removed_tail_of_the_admin_chain_fails_against_its_anchor(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "a_removed_tail_of_the_admin_chain", 4, &[], async |_| {
+        for _ in 0..3 {
+            admin_record("signed_in").await?;
+        }
+        let anchored = audit_anchors::anchor(Chain::Admin).await?;
+        assert_eq!(anchored.broken, None);
+        let head = anchored.head_seq.expect("a head");
 
-    as_owner(
-        "ALTER TABLE admin_audit_records DISABLE TRIGGER append_only;
-         DELETE FROM admin_audit_records WHERE seq = (SELECT max(seq) FROM admin_audit_records);
-         ALTER TABLE admin_audit_records ENABLE TRIGGER append_only",
-    )
-    .await?;
+        as_owner(
+            "ALTER TABLE admin_audit_records NO FORCE ROW LEVEL SECURITY;
+             ALTER TABLE admin_audit_records DISABLE TRIGGER append_only;
+             DELETE FROM admin_audit_records WHERE seq = (SELECT max(seq) FROM admin_audit_records);
+             ALTER TABLE admin_audit_records ENABLE TRIGGER append_only;
+             ALTER TABLE admin_audit_records FORCE ROW LEVEL SECURITY"
+                .to_owned(),
+        )
+        .await?;
 
-    assert_eq!(audit_anchors::check(Chain::Admin).await?.broken, Some(head));
+        assert_eq!(audit_anchors::check(Chain::Admin).await?.broken, Some(head));
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: OWASP ASVS 5.0 13.2.2 (#1435): only the admin's user lists the verenigingen and reads the
+// admin chain; a tenant request runs as the app's user.
+#[laravel::test]
+async fn only_the_admin_user_runs_the_platform_wide_checks(_app: Application) -> laravel::Result<()> {
+    for (function, sql) in [
+        ("audited_verenigingen()", "SELECT audited_verenigingen()"),
+        (
+            "admin_audit_chain_check(jsonb)",
+            "SELECT * FROM admin_audit_chain_check('[]')",
+        ),
+        (
+            "departed_verenigingen(jsonb)",
+            "SELECT * FROM departed_verenigingen('[]')",
+        ),
+    ] {
+        let refused = db::transaction(async |tx| tx.query(db::AssertSqlSafe(sql)).unprepared().await.map(drop))
+            .await
+            .unwrap_err();
+        assert!(refused.to_string().contains("permission denied"), "{sql}: {refused}");
+        let admin = db::query!("SELECT has_function_privilege('opencash_admin', {function}, 'EXECUTE')")
+            .scalar::<bool>()
+            .await?;
+        assert_eq!(admin, Some(true), "{function}");
+    }
 
     Ok(())
 }
@@ -427,46 +475,69 @@ async fn concurrent_writers_of_a_vereniging_make_one_chain(app: Application) -> 
 
 /// Removes every row of `vereniging` as the owner of the tables could, outside the exit flow.
 async fn remove_directly(vereniging: VerenigingId) -> laravel::Result<()> {
-    // The deferred checks of the vereniging's own creation run first, or no table may change.
-    let mut sql = String::from("SET CONSTRAINTS ALL IMMEDIATE; SET LOCAL ROLE opencash_owner;");
-    for table in TENANT_TABLES.iter().chain(&["verenigingen"]) {
-        sql += &format!("ALTER TABLE {table} DISABLE TRIGGER USER;");
+    let tables: Vec<&str> = TENANT_TABLES.iter().copied().chain(["verenigingen"]).collect();
+    let mut sql = String::new();
+    for table in &tables {
+        sql += &format!("ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY; ALTER TABLE {table} DISABLE TRIGGER USER;");
     }
     for table in TENANT_TABLES {
         sql += &format!("DELETE FROM {table} WHERE vereniging_id = {vereniging};");
     }
+    // The deferred checks of the deletes run before a table may change again.
     sql += &format!("DELETE FROM verenigingen WHERE id = {vereniging}; SET CONSTRAINTS ALL IMMEDIATE;");
-    for table in TENANT_TABLES.iter().chain(&["verenigingen"]) {
-        sql += &format!("ALTER TABLE {table} ENABLE TRIGGER USER;");
+    for table in &tables {
+        sql += &format!("ALTER TABLE {table} ENABLE TRIGGER USER; ALTER TABLE {table} FORCE ROW LEVEL SECURITY;");
     }
-    sql += "SET LOCAL ROLE opencash;";
 
-    vereniging
-        .scope(async || {
-            db::transaction(async |tx| tx.query(db::AssertSqlSafe(sql.as_str())).unprepared().await.map(drop)).await
-        })
-        .await
+    as_owner(sql).await
 }
 
-// NOTE: OWASP ASVS 5.0 16.4.2: a vereniging leaves only through the exit or rejection deletion; one
-// whose rows went another way leaves anchors that the run finds without its key_deleted record.
+// NOTE: OWASP ASVS 5.0 16.4.2 (#1428, #1435): a vereniging leaves only through the exit or rejection
+// deletion. One whose rows went another way fails the run, also when the owner of the tables adds a
+// key_deleted record to the admin chain, as long as its Transit key is still in OpenBao.
 #[laravel::test]
 async fn an_anchored_vereniging_removed_outside_the_exit_flow_fails_the_run(app: Application) -> laravel::Result<()> {
-    random_vereniging_id().await?;
-    let (id, pen) = vereniging(&app, "Removed").await?;
-    id.scope(async || give_role(&pen, member("one").await?.id, Grant::Bestuur).await.map(drop))
+    with_own_database(&app, "an_anchored_vereniging_removed_outside", 4, &[], async |own| {
+        let start = unique_id();
+        db::query!("SELECT setval('verenigingen_id_seq', {start})")
+            .statement()
+            .await?;
+        own.command_args(["vereniging:create", "Weg", "Pen", "weg@example.test", "2026-09-01"])
+            .await
+            .assert_successful();
+        let id: VerenigingId = db::query!("SELECT last_value FROM verenigingen_id_seq")
+            .scalar::<VerenigingId>()
+            .await?
+            .expect("a vereniging");
+        assert!(audit_anchors::anchor(Chain::Vereniging(id)).await?.records > 0);
+        assert!(!audit_anchors::vanished().await?.contains(&id), "it still exists");
+
+        remove_directly(id).await?;
+        assert!(id.scope(async || Vereniging::find(id).await).await?.is_none());
+        // The hourly run fails with AnchorError::Vanished for each id this lists; the run itself
+        // would anchor every vereniging of the database, whose ids other tests share.
+        assert!(audit_anchors::vanished().await?.contains(&id));
+
+        // Only the exit deletion's definer function writes this record; the owner of the tables
+        // can write the same, chained by the table's own trigger.
+        as_owner(format!(
+            "ALTER TABLE admin_audit_records NO FORCE ROW LEVEL SECURITY;
+             INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+             VALUES ('exit.delete', 'schedule', 'key_deleted', {id});
+             ALTER TABLE admin_audit_records FORCE ROW LEVEL SECURITY"
+        ))
         .await?;
-    assert_eq!(audit_anchors::anchor(Chain::Vereniging(id)).await?.broken, None);
-    assert!(!audit_anchors::vanished().await?.contains(&id), "it still exists");
+        assert!(
+            audit_anchors::vanished().await?.contains(&id),
+            "its key is still in OpenBao"
+        );
 
-    remove_directly(id).await?;
+        encryption::delete_key(id).await?;
+        assert!(!audit_anchors::vanished().await?.contains(&id));
 
-    assert!(id.scope(async || Vereniging::find(id).await).await?.is_none());
-    // The hourly run fails with AnchorError::Vanished for each id this lists; the run itself would
-    // anchor the seeded verenigingen, whose ids every test database copy shares.
-    assert!(audit_anchors::vanished().await?.contains(&id));
-
-    Ok(())
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]

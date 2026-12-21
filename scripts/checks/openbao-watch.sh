@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
 # Runs opencash-bao-watch from deploy/hetzner/openbao/root/ on synthetic OpenBao
-# audit lines: the app's and the backup's own requests pass; a refusal, a
+# audit lines: the app's, the admin's and the backup's own requests pass; a refusal, a
 # deleted key, a root or unknown token, generate-root and any other sys/ path
 # fail the run.
 # It also checks that a second run reports nothing new, that a line written
@@ -65,6 +65,7 @@ expect() {
 }
 
 app='["opencash-app"]'
+admin='["opencash-admin"]'
 backup='["opencash-backup"]'
 deletion='["opencash-key-delete"]'
 denied=$'1 error occurred:\n\t* permission denied\n\n'
@@ -82,9 +83,17 @@ denied=$'1 error occurred:\n\t* permission denied\n\n'
 } >"$AUDIT_LOG"
 expect "the app and the backup" 0
 
-both "$app" update transit/keys/sign-in-lookup >>"$AUDIT_LOG"
-both "$deletion" update auth/token/renew-self >>"$AUDIT_LOG"
-expect "the sign-in-lookup key and the deletion token's renewal" 0
+{
+  both "$app" update transit/keys/sign-in-lookup
+  both "$deletion" update auth/token/renew-self
+  both "$admin" update transit/decrypt/signup-contacts
+  both "$admin" update auth/token/renew-self
+  both "$app" read transit/keys/vereniging-7
+} >>"$AUDIT_LOG"
+expect "the sign-in-lookup key, the deletion and the admin token, a key's metadata" 0
+
+both "$admin" update transit/decrypt/vereniging-7 "$denied" >>"$AUDIT_LOG"
+expect "the admin token on a vereniging's key" 1 "refused: transit/decrypt/vereniging-7 [opencash-admin]"
 
 {
   both "$app" read transit/keys/vereniging-7 "$denied"

@@ -60,9 +60,12 @@ PostgreSQL, OpenBao and the database. ClamAV scans every upload; point
   export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN=<the root token>
   bao secrets enable transit
   bao secrets enable -path=audit-anchors -version=1 kv
+  bao policy write opencash-admin deploy/hetzner/openbao/root/etc/opencash/openbao/opencash-admin.hcl
+  bao token create -policy=opencash-admin -no-default-policy -orphan -period=768h -field=token
   ```
 
-  Put the same address and token in `OPENBAO_ADDR` and `OPENBAO_TOKEN`.
+  Put the same address and token in `OPENBAO_ADDR` and `OPENBAO_TOKEN`, and
+  the last token in `OPENBAO_ADMIN_TOKEN`, which admin requests use.
 - **`APP_ENV` and the session driver.** `.env.example` sets `APP_ENV=local`
   and `SESSION_DRIVER=database`; the app refuses the framework's default
   cookie session driver. A shell that does not load your environment file,

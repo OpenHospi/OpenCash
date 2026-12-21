@@ -7,7 +7,7 @@
 # token is random per job and lives only in this job's environment.
 #
 # Usage: VERSION=<x.y.z> SHA256=<of the linux_amd64 tarball> start.sh
-# Writes OPENBAO_ADDR and OPENBAO_TOKEN to $GITHUB_ENV.
+# Writes OPENBAO_ADDR, OPENBAO_TOKEN, OPENBAO_ADMIN_TOKEN and OPENBAO_THROWAWAY_ADDR to $GITHUB_ENV.
 set -euo pipefail
 
 : "${VERSION:?VERSION names the OpenBao release}"
@@ -28,10 +28,15 @@ export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN="$token"
 timeout 60 bash -c 'until ./bao status >/dev/null 2>&1; do sleep 1; done'
 ./bao secrets enable transit
 ./bao secrets enable -path=audit-anchors -version=1 kv
+# Admin requests use a token of the server's own admin policy, as on the server (opencash-bao-init).
+./bao policy write opencash-admin "${GITHUB_WORKSPACE:?}/deploy/hetzner/openbao/root/etc/opencash/openbao/opencash-admin.hcl"
+admin_token="$(./bao token create -policy=opencash-admin -no-default-policy -orphan -period=768h -field=token)"
+echo "::add-mask::$admin_token"
 
 {
   echo "OPENBAO_ADDR=$BAO_ADDR"
   echo "OPENBAO_TOKEN=$token"
+  echo "OPENBAO_ADMIN_TOKEN=$admin_token"
   # The tests run only against an OpenBao named as thrown away after the run (src/testing.rs).
   echo "OPENBAO_THROWAWAY_ADDR=$BAO_ADDR"
 } >>"${GITHUB_ENV:?}"
