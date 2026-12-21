@@ -66,7 +66,7 @@ async function signedIn(browser: Browser, testInfo: TestInfo, link: string): Pro
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Downloaden' }).click();
     await downloading;
-    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await clickThrough(page, page.getByRole('button', { name: 'Verder naar OpenCash' }));
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     return page;
 }

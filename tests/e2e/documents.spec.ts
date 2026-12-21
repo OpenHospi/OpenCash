@@ -13,7 +13,7 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
-    await page.getByRole('link', { name: /^Documenten/ }).click();
+    await clickThrough(page, page.getByRole('link', { name: /^Documenten/ }));
     await expect(page.getByRole('heading', { level: 1, name: 'Documenten' })).toBeVisible();
     await expect(page.getByText('Alles is gekoppeld.')).toBeVisible();
     await expectNoAxeViolations(page);
