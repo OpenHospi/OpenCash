@@ -65,12 +65,26 @@ async function signOutAndStay(
 }
 
 test('the server-rendered sign-in screen enables the passkey button once it hydrates', async ({ page }) => {
+    test.skip(!process.env.E2E_SSR, 'needs the SSR server, E2E_SSR=1');
     // The server renders without a browser, so it cannot know the browser's passkey support.
     const html = await (await page.request.get('/sign-in')).text();
     expect(html).toContain('Inloggen met passkey');
 
     await page.goto('/sign-in');
     await expect(page.getByRole('button', { name: 'Inloggen met passkey' })).toBeEnabled();
+});
+
+test('a browser without the WebAuthn JSON helpers sees why it cannot sign in with a passkey', async ({ page }) => {
+    // Safari before 18.4 lacks them (WebAuthn Level 3, 5.1.9).
+    await page.addInitScript(() => {
+        Reflect.deleteProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON');
+    });
+    await page.goto('/sign-in');
+    await expect(page.getByRole('button', { name: 'Inloggen met passkey' })).toBeDisabled();
+    const why = page.getByRole('button', { name: 'Deze browser kan geen passkeys gebruiken.' });
+    await why.hover();
+    await expect(page.locator('[data-slot=tooltip-content]')).toContainText('Open deze pagina in een recente browser.');
+    await expectNoAxeViolations(page);
 });
 
 test('an invited penningmeester enrols a passkey, keeps the codes and signs in again', async ({ page }, testInfo) => {

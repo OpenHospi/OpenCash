@@ -378,8 +378,13 @@ jobs:
             tests: --grep-invert=(screens|feedback|page-props)\.spec\.ts --shard=1/2
           - name: journeys 2
             tests: --grep-invert=(screens|feedback|page-props)\.spec\.ts --shard=2/2
+          # The journeys that need the first page rendered on the server, as in production.
+          - name: server-rendered
+            tests: --grep=server-rendered
+            ssr: '1'
     env:
       TESTS: ${{ matrix.tests }}
+      E2E_SSR: ${{ matrix.ssr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
