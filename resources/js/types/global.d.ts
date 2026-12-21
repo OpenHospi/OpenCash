@@ -12,6 +12,8 @@ declare module '@inertiajs/core' {
             sessionEndsIn: number | null;
             /** Where links to the public site and to the app start: empty on its own host. */
             hosts: { site: string; app: string };
+            /** The response's Content-Security-Policy nonce, for an inline script rendered on the server. */
+            cspNonce: string | null;
             /** The verenigingen where the signed-in address has an account that can sign in. */
             memberships?: Membership[];
         };

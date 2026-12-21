@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { answered, clickThrough } from './session';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 import { expectNoAxeViolations } from './axe';
 import { site } from './hosts';

@@ -61,6 +61,14 @@ async fn the_landing_page_and_the_sign_in_page_carry_a_policy_with_a_fresh_nonce
     assert_eq!(landing.header("reporting-endpoints"), Some("csp=\"/api/csp-report\""));
 }
 
+/// The SSR server renders Base UI's inline scripts from the page, so the page names the policy's nonce.
+#[laravel::test(app = enforced)]
+async fn the_page_carries_the_nonce_of_its_policy(app: Application) {
+    let landing = app.get("/").await;
+    let nonce = nonce_of(&landing);
+    landing.assert_inertia().equals("cspNonce", nonce);
+}
+
 #[laravel::test(app = enforced)]
 async fn a_page_of_the_app_carries_the_policy(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;

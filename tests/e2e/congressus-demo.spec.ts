@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './test';
 
 import { expectNoAxeViolations } from './axe';
 import { authenticator, invite } from './session';

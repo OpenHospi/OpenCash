@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, test } from './test';
 
 import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
