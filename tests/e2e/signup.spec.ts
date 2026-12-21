@@ -68,7 +68,7 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     // The activeringsgrens has no default: € 450 is only the placeholder, and the field may stay empty.
     await expect(page.getByRole('textbox', { name: /Vanaf welk bedrag activeren jullie/ })).toHaveValue('');
     // The server names each field to fix; fixing one clears only its own error.
-    await page.getByRole('button', { name: 'Volgende' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Volgende' }));
     const kindError = page.getByText('Kies de soort vereniging.');
     const linkError = page.getByText('Vul een openbare link in die met https:// begint.');
     await expect(kindError).toBeVisible();
@@ -104,7 +104,7 @@ test('a new vereniging signs up through the wizard and waits for the review', as
     await page.getByLabel('E-mailadres').fill(email);
     await page.getByRole('combobox', { name: 'Jouw rol in het bestuur' }).click();
     await page.getByRole('option', { name: 'Penningmeester' }).click();
-    await page.getByRole('button', { name: 'Volgende' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Volgende' }));
     const acceptError = page.getByText('Bevestig dat je bevoegd bent');
     await expect(acceptError).toBeVisible();
     const accept = page.getByRole('checkbox', { name: /Ik ben bevoegd de vereniging hierin te vertegenwoordigen/ });

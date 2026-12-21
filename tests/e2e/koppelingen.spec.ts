@@ -12,7 +12,7 @@ test('the penningmeester opens Mollie from its card, connects and lands at Molli
     test.setTimeout(120_000);
     await signInAsPenningmeester(page, testInfo);
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('link', { name: 'Koppelingen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Koppelingen' }));
 
     const mollie = page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'Mollie' }) });
     await expect(mollie.getByText('Betalingen en uitbetalingen van jullie Mollie-account.')).toBeVisible();

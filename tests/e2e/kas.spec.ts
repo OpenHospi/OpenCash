@@ -29,7 +29,7 @@ test('the penningmeester counts the kas and books the difference with a reason',
     await expectNoAxeViolations(page);
 
     await page.getByRole('textbox', { name: 'Reden van het verschil' }).fill('Fooi borrel niet geboekt');
-    await page.getByRole('button', { name: 'Kasopname boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Kasopname boeken' }));
     const row = page.getByRole('row', { name: /Fooi borrel niet geboekt/ });
     await expect(row).toContainText('12,50');
     await clickThrough(row.getByRole('link'));

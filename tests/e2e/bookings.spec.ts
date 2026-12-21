@@ -238,7 +238,7 @@ test('a booking dated in a closed boekjaar says so under Datum', async ({ page }
         .first()
         .fill('12,50');
     await page.getByLabel('Omschrijving').fill('Taart');
-    await page.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Boeken' }));
 
     const message = 'Deze datum valt niet in een open boekjaar.';
     const date = page.getByRole('button', { name: 'Datum', exact: true });
@@ -260,12 +260,12 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     // Today lies in the test vereniging's first boekjaar, so the status holds for today's booking.
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Status vastleggen' }));
     // Exact: "Niet btw-plichtig" also holds the words.
     await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
     await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Boekingen' }));
     // Text on the Btw page may name "nieuwe boekingen" as well, so the click waits for the list and
     // matches the button's name exactly.
     await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();

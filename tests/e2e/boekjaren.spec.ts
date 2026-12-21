@@ -11,7 +11,7 @@ test('the penningmeester opens the next boekjaar, closes and reopens one', async
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('link', { name: 'Boekjaren' }).click();
+    await clickThrough(page.getByRole('link', { name: 'Boekjaren' }));
     const rows = page.getByRole('table', { name: 'Boekjaren' }).locator('tbody tr');
     await expect(rows).toHaveCount(1);
     await expectNoAxeViolations(page);

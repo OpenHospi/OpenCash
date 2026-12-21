@@ -54,7 +54,7 @@ test('the penningmeester adds, edits and switches accounts and makes the numbers
     await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
     await dialog.getByLabel('Nummer').fill('1990');
     await dialog.getByLabel('Naam', { exact: true }).fill('Kosten kascommissie');
-    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await clickThrough(dialog.getByRole('button', { name: 'Opslaan' }));
     // A first digit off the side of the code warns, and the penningmeester may keep it.
     await expect(dialog.getByText('Het eerste cijfer past niet bij de RGS-code')).toBeVisible();
     await expectNoAxeViolations(page);

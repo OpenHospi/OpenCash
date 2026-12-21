@@ -17,7 +17,7 @@ test('the penningmeester sets the deduction ratio of the herziening with a reaso
     await page.getByRole('button', { name: 'Ingangsdatum' }).click();
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page.getByRole('button', { name: 'Status vastleggen' }));
     // Exact: before the save, the history's "Niet btw-plichtig" also holds the words.
     await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
     await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
