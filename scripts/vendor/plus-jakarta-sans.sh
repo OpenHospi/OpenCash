@@ -80,7 +80,9 @@ cp "$tmp"/*.ttf "$tmp/OFL.txt" "$dest/"
 fetched="$(corpus_fetched)"
 
 cat > "$dest/PROVENANCE.md" << PROV
-<!-- This file describes third-party material; it keeps its upstream licence. -->
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: MIT -->
+<!-- This file describes third-party material; the fonts keep the SIL Open Font License 1.1. -->
 
 # Provenance: Plus Jakarta Sans
 

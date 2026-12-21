@@ -111,13 +111,14 @@ self_test() {
   fresh() {
     copy="$work/tree"
     rm -rf "$copy"
-    mkdir -p "$copy/docs" "$copy/scripts" "$copy/resources/css" "$copy/resources/images" "$copy/docs-site"
+    mkdir -p "$copy/docs" "$copy/scripts" "$copy/resources/css" "$copy/resources/images" "$copy/docs-site" "$copy/assets/brand"
     cp -R "$root/scripts/vendor" "$root/scripts/checks" "$copy/scripts/"
     cp "$root/package.json" "$copy/package.json"
     cp "$root/docs-site/package.json" "$copy/docs-site/package.json"
     cp -R "$root/docs/specs" "$copy/docs/"
     cp -R "$root/resources/css/vendor" "$copy/resources/css/"
     cp -R "$root/resources/images/vendor" "$copy/resources/images/"
+    cp -R "$root/assets/brand/fonts" "$copy/assets/brand/"
     cp "$root/$matrix" "$copy/$matrix"
     git -C "$copy" init -q
     git -C "$copy" add -A
