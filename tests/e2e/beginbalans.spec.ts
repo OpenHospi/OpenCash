@@ -223,6 +223,7 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await signInAsPenningmeester(page, testInfo);
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('link', { name: 'Btw en vpb' }).click();
+    await page.getByRole('button', { name: 'Wijzigen' }).click();
     await page.getByRole('button', { name: 'Ingangsdatum' }).click();
     // Btw-plichtig from the first day of the boekjaar, so the tijdvak before the switch never depends on today.
     const firstDay = page.locator('[data-day="2026-09-01"]');
@@ -230,7 +231,8 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await firstDay.getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
     await page.getByRole('button', { name: 'Status vastleggen' }).click();
-    await expect(page.getByRole('heading', { level: 3, name: 'Aangiften' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
+    await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
 
     await page.goto('/beginbalans');
     await page.getByRole('button', { name: 'XAF inlezen' }).click();
@@ -250,8 +252,9 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }).click();
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
 
-    await page.goto('/settings/btw');
-    await expect(page.getByRole('cell', { name: 'Elders ingediend, datum onbekend' })).toBeVisible();
+    // The quarter before the switch shows its mark beside its figures.
+    await page.goto('/rapporten/btw?tijdvak=2026-09-01');
+    await expect(page.getByText('Elders ingediend, datum onbekend')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'btw-elders-ingediend');
 });

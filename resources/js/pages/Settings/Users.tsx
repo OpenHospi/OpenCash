@@ -5,7 +5,6 @@ import { router, usePage } from '@inertiajs/react';
 import {
     ArrowRightLeftIcon,
     CircleAlertIcon,
-    InfoIcon,
     KeyRoundIcon,
     MailIcon,
     Undo2Icon,
@@ -43,7 +42,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
@@ -78,9 +76,8 @@ type Props = {
     /** The roles the signed-in user may invite into; `declaratieIndiener` is no role. */
     invites: Role[];
     me: number;
-    can: { change: boolean; propose: boolean; book: boolean; configure: boolean };
+    can: { change: boolean; propose: boolean; book: boolean };
     /** Every role needs a passkey that cannot be backed up. */
-    hardwareKey: boolean;
     /** Whether the penningmeester skipped an item of Aan de slag, which this page shows again. */
     startSkipped: boolean;
     /** Whether the user may invite a pasted list of addresses: only without an issuer. */
@@ -106,7 +103,7 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({ people, invites, me, can, hardwareKey, startSkipped, list, tooFew, errors }: Props) {
+export default function Users({ people, invites, me, can, startSkipped, list, tooFew, errors }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -244,25 +241,6 @@ export default function Users({ people, invites, me, can, hardwareKey, startSkip
                     <AlertDescription>{validationMessage(t, errors.role)}</AlertDescription>
                 </Alert>
             )}
-            <div className="flex items-center gap-3">
-                <Switch
-                    checked={hardwareKey}
-                    onCheckedChange={(on) => router.put(`${users}/hardware-key`, { on }, options)}
-                    disabled={!can.configure}
-                    aria-labelledby="hardware-key"
-                />
-                <h3 id="hardware-key" className="font-medium">
-                    {t.leden.hardwareKey}
-                </h3>
-                <Tooltip>
-                    <TooltipTrigger
-                        render={<Button variant="ghost" size="icon-sm" aria-label={t.leden.hardwareKeyWhy} />}
-                    >
-                        <InfoIcon />
-                    </TooltipTrigger>
-                    <TooltipContent>{t.leden.hardwareKeyWhy}</TooltipContent>
-                </Tooltip>
-            </div>
             {startSkipped && (
                 <div className="flex items-center gap-3">
                     <h3 className="font-medium">{t.aanDeSlag.title}</h3>
@@ -315,7 +293,9 @@ export default function Users({ people, invites, me, can, hardwareKey, startSkip
                                         {person.invited && <Badge variant="outline">{t.leden.invited}</Badge>}
                                     </div>
                                     {person.appointedOn && (
-                                        <div className="text-muted-foreground">{format.date(person.appointedOn)}</div>
+                                        <div className="text-muted-foreground">
+                                            {t.leden.since(format.date(person.appointedOn))}
+                                        </div>
                                     )}
                                 </>
                             );

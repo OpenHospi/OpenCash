@@ -46,26 +46,23 @@ function png() {
     ]);
 }
 
-test('the penningmeester uploads a logo that waits for the team and shows in the sidebar', async ({
+test('the penningmeester uploads a logo under Algemeen that waits for the team and shows in the sidebar', async ({
     page,
 }, testInfo) => {
     await signInAsPenningmeester(page, testInfo);
-    await page.goto('/settings/logo');
-    await expect(page.getByRole('heading', { level: 2, name: 'Huidig logo' })).toBeVisible();
-    await expect(page.getByText('Nog geen logo.')).toBeVisible();
-    const upload = page.getByRole('button', { name: 'Logo uploaden' });
-    await expect(upload).toBeDisabled();
+    await page.goto('/settings/vereniging');
+    await expect(page.getByRole('heading', { level: 3, name: 'Logo' })).toBeVisible();
+    await expect(page.getByText('Nog geen logo.')).toBeAttached();
     await expectNoAxeViolations(page);
 
+    // A chosen file uploads at once.
     const field = page.getByLabel('Kies een PNG, JPEG of WebP van hoogstens 2 MB');
     await field.setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
-    await upload.click();
     await expect(page.getByText('Kies een PNG, JPEG of WebP. Een SVG neemt OpenCash niet aan.')).toBeVisible();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expectNoAxeViolations(page);
 
     await field.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png() });
-    await upload.click();
     await expect(page.getByText('Wacht op goedkeuring')).toBeVisible();
     const kept = page.getByRole('img', { name: 'Huidig logo' });
     await expect(kept).toHaveJSProperty('naturalWidth', 256);

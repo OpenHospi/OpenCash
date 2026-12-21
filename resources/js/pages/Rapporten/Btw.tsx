@@ -2,10 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, router } from '@inertiajs/react';
+import { CircleCheckIcon, CircleDashedIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { DatePicker } from '@/components/DatePicker';
+import { FormDialog } from '@/components/form-dialog';
+import { Hint } from '@/components/hint';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
 
 import { ExportMenu } from '@/components/export-menu';
 import { Page } from '@/components/page';
-import { buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,7 +26,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { useFormat, useMessages } from '@/lang';
+import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
 type Rubriek = keyof Messages['rapporten']['rubrieken'];
@@ -37,12 +44,24 @@ interface BtwRow {
     href: string | null;
 }
 
+/** The mark that a tijdvak is aangegeven; `on` is null for one filed elsewhere on an unknown date. */
+interface Mark {
+    id: number;
+    on: string | null;
+    elsewhere: boolean;
+}
+
 interface Props {
     tijdvak: Tijdvak;
     tijdvakken: Tijdvak[];
     sections: { section: `${keyof Messages['rapporten']['sections']}`; rows: BtwRow[] }[];
     total: number;
     btwId: string | null;
+    /** The tijdvak's aangegeven mark; null for a tijdvak the vereniging was not btw-plichtig in. */
+    aangifte: { from: string; mark: Mark | null } | null;
+    /** Only the penningmeester marks a tijdvak. */
+    canMark: boolean;
+    errors: Partial<Record<'tijdvak' | 'aangegeven_on', string>>;
     drill: {
         rubriek: Rubriek;
         back: string;
@@ -59,17 +78,15 @@ interface Props {
 }
 
 /** The omzet and the btw of one tijdvak per rubriek of the aangifte, laid out like the form; a figure opens its lines. */
-export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, drill }: Props) {
+export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, aangifte, canMark, errors, drill }: Props) {
     const t = useMessages();
     const r = t.rapporten;
     const { money, date } = useFormat();
     const label = (period: Tijdvak) => `${date(period.from)} – ${date(period.to)}`;
     const shown = label(tijdvak);
-    // The form shows 0 in an empty rubriek; a field the form does not have stays blank.
+    // A field the form does not have stays blank; every other figure is an amount, € 0,00 included.
     const figure = (row: BtwRow, cents: number | null) =>
-        cents === null ? null : cents === 0 ? (
-            '0'
-        ) : row.href ? (
+        cents === null ? null : cents !== 0 && row.href ? (
             <Link
                 href={row.href}
                 aria-label={`${money(cents)}, ${r.openRubriek(row.rubriek)}`}
@@ -87,7 +104,14 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, drill
             title={t.navigation.btw}
             crumbs={[{ label: t.navigation.rapporten }]}
             line={btwId ? `${t.btw.btwIdShown(btwId)} · ${r.reportOnly}` : r.reportOnly}
-            action={<ExportMenu href={`/rapporten/btw?tijdvak=${tijdvak.from}`} />}
+            action={
+                <>
+                    {aangifte && canMark && (
+                        <Marking from={aangifte.from} label={shown} mark={aangifte.mark} errors={errors} />
+                    )}
+                    <ExportMenu href={`/rapporten/btw?tijdvak=${tijdvak.from}`} />
+                </>
+            }
             filters={
                 <Field orientation="horizontal" className="w-auto">
                     <FieldLabel htmlFor="tijdvak" className="flex-none">
@@ -114,6 +138,8 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, drill
                 </Field>
             }
         >
+            {aangifte && <MarkStatus mark={aangifte.mark} />}
+            {errors.tijdvak && <p className="text-sm text-destructive">{validationMessage(t, errors.tijdvak)}</p>}
             <div className="flex flex-col gap-6">
                 <Card>
                     <CardContent>
@@ -179,7 +205,7 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, drill
                                     </TableHead>
                                     <TableCell />
                                     <TableCell className="text-right font-medium tabular-nums">
-                                        {total === 0 ? '0' : money(total)}
+                                        {money(total)}
                                     </TableCell>
                                 </TableRow>
                             </TableFooter>
@@ -250,5 +276,87 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, drill
                 )}
             </div>
         </Page>
+    );
+}
+
+const AANGIFTEN = '/rapporten/btw/aangiften';
+
+/** Whether the tijdvak is aangegeven, and when. */
+function MarkStatus({ mark }: { mark: Mark | null }) {
+    const t = useMessages();
+    const { date } = useFormat();
+    const text =
+        mark === null
+            ? t.btw.notAangegeven
+            : mark.on === null
+              ? t.btw.elsewhereUnknown
+              : mark.elsewhere
+                ? t.btw.elsewhere(date(mark.on))
+                : t.btw.aangegevenOnDate(date(mark.on));
+
+    return (
+        <div className="flex items-center gap-1">
+            <Badge variant={mark ? 'secondary' : 'outline'}>
+                {mark ? <CircleCheckIcon /> : <CircleDashedIcon />}
+                {text}
+            </Badge>
+            <Hint text={t.btw.aangiftenWhy} />
+        </div>
+    );
+}
+
+/** Marks the tijdvak as aangegeven on a date the penningmeester picks, or takes the mark away. */
+function Marking({
+    from,
+    label,
+    mark,
+    errors,
+}: {
+    /** The first day of the aangifte tijdvak. */
+    from: string;
+    label: string;
+    mark: Mark | null;
+    errors: Props['errors'];
+}) {
+    const t = useMessages();
+    const fields = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(false);
+
+    if (mark) {
+        return (
+            <Button
+                variant="outline"
+                aria-label={t.btw.unmarkFor(label)}
+                onClick={() => router.delete(`${AANGIFTEN}/${mark.id}`, { preserveScroll: true })}
+            >
+                {t.btw.unmark}
+            </Button>
+        );
+    }
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={setOpen}
+            trigger={<Button>{t.btw.markShort}</Button>}
+            title={t.btw.markFor(label)}
+            submit={t.btw.mark}
+            onSubmit={() => {
+                const on = fields.current?.querySelector<HTMLInputElement>('input[name="aangegeven_on"]')?.value;
+                router.post(
+                    AANGIFTEN,
+                    { tijdvak: from, aangegeven_on: on ?? '' },
+                    { preserveScroll: true, onSuccess: () => setOpen(false) },
+                );
+            }}
+        >
+            <div ref={fields}>
+                <DatePicker
+                    name="aangegeven_on"
+                    label={t.btw.aangegevenOn}
+                    error={errors.aangegeven_on && validationMessage(t, errors.aangegeven_on)}
+                />
+            </div>
+        </FormDialog>
     );
 }

@@ -306,6 +306,9 @@ pub async fn show(
         }
         "btw" => {
             let mut data = btw(&query)?;
+            // The earlier quarter is aangegeven; the latest waits for its aangifte.
+            let mark = (data["tijdvak"]["from"] == TIJDVAKKEN[1].0)
+                .then(|| json!({ "id": 1, "on": "2026-10-28", "elsewhere": false }));
             inertia::render(
                 "Rapporten/Btw",
                 props! {
@@ -316,6 +319,8 @@ pub async fn show(
                     total => data["total"].take(),
                     drill => data["drill"].take(),
                     btwId => "NL000099998B57",
+                    aangifte => json!({ "from": data["tijdvak"]["from"].clone(), "mark": mark }),
+                    canMark => super::writes(&variant.role),
                 },
             )
         }

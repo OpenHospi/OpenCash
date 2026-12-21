@@ -186,12 +186,14 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
 
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('link', { name: 'Btw en vpb' }).click();
+    await page.getByRole('button', { name: 'Wijzigen' }).click();
     await page.getByRole('button', { name: 'Ingangsdatum' }).click();
     // Today lies in the test vereniging's first boekjaar, and the statement's lines are of today.
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
     await page.getByRole('button', { name: 'Status vastleggen' }).click();
-    await expect(page.getByRole('cell', { name: 'Btw-plichtig', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Btw-status' })).toBeHidden();
+    await expect(page.getByText('Btw-plichtig', { exact: true })).toBeVisible();
 
     await page.goto('/settings/bankrekeningen');
     await page.getByRole('button', { name: 'Rekening toevoegen' }).click();

@@ -5,13 +5,12 @@
 
 use laravel::prelude::*;
 
-use crate::http::handlers::{begrotingen, budget_warning, buffer_floor};
+use crate::http::handlers::{begrotingen, budget_warnings};
 
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
     route.get("/settings/begroting", begrotingen::index);
-    route.put("/settings/begroting/drempel", budget_warning::update);
-    route.put("/settings/begroting/buffer", buffer_floor::update);
+    route.put("/settings/begroting/waarschuwingen", budget_warnings::update);
     route.post("/begrotingen", begrotingen::store);
     route.put("/begrotingen/{begroting}", begrotingen::update);
     route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);

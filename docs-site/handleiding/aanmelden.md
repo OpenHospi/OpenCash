@@ -43,4 +43,4 @@ Alle huidige rolhouders krijgen een e-mail en hebben 14 dagen om in OpenCash **B
 
 ## Logo
 
-Een bestuurslid uploadt het logo bij **Instellingen**, **Logo**: een PNG, JPEG of WebP van hoogstens 2 MB. Je leden zien het meteen. In de lijst van verenigingen op het inlogscherm staat het pas als het OpenCash-team het heeft goedgekeurd.
+Een bestuurslid kiest het logo bij **Instellingen**, **Algemeen**, onder **Logo**: een PNG, JPEG of WebP van hoogstens 2 MB. OpenCash uploadt het meteen. Je leden zien het meteen. In de lijst van verenigingen op het inlogscherm staat het pas als het OpenCash-team het heeft goedgekeurd.

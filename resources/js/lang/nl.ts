@@ -1727,6 +1727,7 @@ const nl = {
         empty: 'Niets gevonden.',
     },
     begroting: {
+        warningSettings: 'Waarschuwingen',
         caption: (year: string) => `Begroting ${year}`,
         budget: 'Begroot',
         booked: 'Geboekt',
@@ -1952,6 +1953,7 @@ const nl = {
             `Meer dan ${days} dagen na de uitgave, of in een afgesloten boekjaar. Geef de reden; de penningmeester beslist.`,
         lateReason: 'Reden van te laat indienen',
         deadline: 'Termijn voor indienen',
+        deadlineDays: 'Dagen na de uitgave',
         deadlineHint:
             'Dagen na de datum van de uitgave. Een latere declaratie vraagt een reden en krijgt een waarschuwing.',
         days: 'dagen',
@@ -2022,8 +2024,9 @@ const nl = {
     settings: {
         vereniging: {
             title: 'Instellingen',
+            groups: { vereniging: 'Vereniging', boekhouding: 'Boekhouding', toegang: 'Toegang en koppelingen' },
             sections: {
-                vereniging: 'Vereniging',
+                vereniging: 'Algemeen',
                 gebruikers: 'Gebruikers en rollen',
                 kostenplaatsen: 'Kostenplaatsen',
                 begroting: 'Begroting',
@@ -2035,7 +2038,6 @@ const nl = {
                 inloggen: 'Inloggen',
                 koppelingen: 'Koppelingen',
                 export: 'Export en opzeggen',
-                logo: 'Logo',
             },
         },
         myAccount: {
@@ -2052,6 +2054,7 @@ const nl = {
         sectionsLabel: 'Onderdelen',
     },
     logo: {
+        title: 'Logo',
         current: 'Huidig logo',
         none: 'Nog geen logo.',
         decisions: {
@@ -2062,9 +2065,9 @@ const nl = {
         reason: 'Reden',
         public: 'Het OpenCash-team keurt een logo goed voordat het op de inlogpagina staat. Je eigen leden zien het meteen.',
         pick: 'Kies een PNG, JPEG of WebP van hoogstens 2 MB',
-        upload: 'Logo uploaden',
     },
     vereniging: {
+        details: 'Gegevens',
         name: 'Naam',
         kvk: 'KvK-nummer',
         noKvk: 'Geen KvK-nummer',
@@ -2086,6 +2089,7 @@ const nl = {
         saved: 'Opgeslagen.',
     },
     leden: {
+        since: (on: string) => `sinds ${on}`,
         inviteList: 'Lijst uitnodigen',
         inviteListButton: 'Lijst of CSV',
         inviteListSubmit: 'Uitnodigingen sturen',
@@ -2094,9 +2098,6 @@ const nl = {
             'Eén persoon per regel, met of zonder naam, of een CSV-bestand. Ieder krijgt een uitnodiging zonder rol; wie al een rol of passkey heeft, slaan we over.',
         csvFile: 'Of kies een CSV-bestand',
         listSent: (count: number) => (count === 1 ? '1 uitnodiging verstuurd.' : `${count} uitnodigingen verstuurd.`),
-        hardwareKey: 'Hardwaresleutel voor elke rol',
-        hardwareKeyWhy:
-            'Elke rol logt dan in met een hardwaresleutel of een andere passkey zonder back-up. Het bestuur krijgt een e-mail.',
         invite: 'Uitnodigen',
         inviteTitle: 'Iemand uitnodigen',
         caption: 'Gebruikers en rollen',
@@ -2148,6 +2149,11 @@ const nl = {
         tooFew: 'Geef minstens twee mensen toegang, bijvoorbeeld de penningmeester en de voorzitter.',
     },
     rekeningschema: {
+        search: 'Zoek op nummer, naam of RGS-code',
+        searchLabel: 'Rekeningen zoeken',
+        show: 'Tonen',
+        shows: { alle: 'Alle', aan: 'Aan', uit: 'Uit' },
+        noneFound: 'Geen rekening gevonden',
         vrijgesteld: 'Vrijgesteld',
         vrijgesteldOmzet: 'Omzet vrijgesteld van btw',
         add: 'Rekening toevoegen',
@@ -2208,6 +2214,9 @@ const nl = {
         rgs: (version: string) => `RGS ${version}`,
     },
     btw: {
+        since: (on: string) => `Sinds ${on}`,
+        numbers: 'Btw-nummers',
+        changeShort: 'Wijzigen',
         period: 'Aangifteperiode',
         status: 'Btw-status',
         statuses: { btw_plichtig: 'Btw-plichtig', kor: 'KOR', niet_btw_plichtig: 'Niet btw-plichtig' },
@@ -2217,28 +2226,25 @@ const nl = {
         fromStart: 'Vanaf het begin',
         none: 'Niet btw-plichtig',
         change: 'Status vastleggen',
-        switches: 'Rekeningen',
+        switches: 'Extra rekeningen',
         vpbPlichtig: 'Vpb-plichtig',
         vpbWhy: 'Alleen als de vereniging een onderneming drijft (Wet Vpb 1969 art. 2 lid 8).',
         voorraad: 'Voorraad',
         boekverkoop: 'Boekverkoop',
-        aangiften: 'Aangiften',
         aangiftenWhy:
             'Een aangegeven tijdvak neemt geen nieuwe boekingen met btw meer aan. Een correctie gaat in de volgende aangifte of een suppletie.',
-        tijdvak: 'Tijdvak',
         aangegevenOn: 'Aangegeven op',
         notAangegeven: 'Niet aangegeven',
         elsewhere: (on: string) => `Elders ingediend op ${on}`,
         elsewhereUnknown: 'Elders ingediend, datum onbekend',
         mark: 'Aangegeven',
-        markShort: 'Markeren',
+        markShort: 'Markeren als aangegeven',
+        aangegevenOnDate: (on: string) => `Aangegeven op ${on}`,
         markFor: (tijdvak: string) => `${tijdvak} markeren als aangegeven`,
         unmark: 'Markering weghalen',
         unmarkFor: (tijdvak: string) => `Markering weghalen van ${tijdvak}`,
         btwId: 'Btw-id',
-        btwIdSave: 'Btw-id opslaan',
         omzetbelastingnummer: 'Omzetbelastingnummer',
-        omzetbelastingnummerSave: 'Omzetbelastingnummer opslaan',
         vies: {
             invalid: 'VIES kent dit btw-id niet. Het is wel opgeslagen; controleer het nummer.',
             unreachable: 'VIES is niet bereikbaar. Het btw-id is opgeslagen.',
@@ -2259,6 +2265,12 @@ const nl = {
         viaPonto: 'Via Ponto',
     },
     inloggen: {
+        hardwareKey: 'Hardwaresleutel',
+        hardwareKeyWhy:
+            'Elke rol logt dan in met een hardwaresleutel of een andere passkey zonder back-up. Het bestuur krijgt een e-mail.',
+        issuerSection: 'Inlogdienst',
+        hardwareKeyRequired: 'Verplicht voor elke rol',
+        prefillIbanOn: 'IBAN invullen bij declaraties',
         model: 'Hoe loggen leden in?',
         models: {
             passkey: { title: 'Alleen passkeys', note: 'Je nodigt iedereen zelf uit.' },
@@ -2366,13 +2378,6 @@ const nl = {
             congressus: 'Congressus',
             recommand: 'Recommand (Peppol)',
             mcp: 'MCP-koppeling',
-        },
-        kinds: {
-            betalingen: 'Betalingen',
-            bank: 'Bank',
-            leden: 'Leden',
-            facturen: 'Facturen',
-            assistenten: 'AI-assistenten',
         },
         lines: {
             mollie: 'Betalingen en uitbetalingen van jullie Mollie-account.',

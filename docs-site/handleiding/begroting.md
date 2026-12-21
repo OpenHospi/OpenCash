@@ -32,6 +32,11 @@ Een budget blokkeert nooit: je kunt altijd boeken, ook boven het budget. Wel waa
 
 ## Waarschuwingen en reserves
 
+Onder **Waarschuwingen** stelt de penningmeester twee grenzen in en kiest **Opslaan**:
+
 - **Waarschuwen vanaf:** het deel van de begrote lasten waarboven een kostenplaats het teken **Bijna op** krijgt, standaard 80%. Boven 100% is ze **Over budget**.
-- **Ondergrens algemene reserve:** komt de algemene reserve daaronder, dan waarschuwt de [Balans](./rapporten.md).
+- **Ondergrens algemene reserve:** komt de algemene reserve daaronder, dan waarschuwt de [Balans](./rapporten.md). Leeg laten betekent geen ondergrens.
+
+In de begroting zelf:
+
 - **Reserveringen:** per versie plan je per bestemmingsreserve een toevoeging of onttrekking. De algemene reserve krijgt wat overblijft. Het rapport Kostenplaatsen zet ze naast wat de resultaatbestemming boekte.

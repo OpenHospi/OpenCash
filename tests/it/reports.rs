@@ -1241,10 +1241,10 @@ async fn the_balans_warns_when_the_algemene_reserve_falls_below_its_floor(app: A
         .await?;
     let now = laravel::now().timestamp();
     let set = |user: &User, cents: Value| {
-        app.put("/settings/begroting/buffer")
+        app.put("/settings/begroting/waarschuwingen")
             .acting_as(user)
             .with_session(json!({ "signed_in": SignedIn { vereniging: a, at: now, seen: now } }))
-            .json(json!({ "cents": cents }))
+            .json(json!({ "percent": 80, "cents": cents }))
     };
     let path = format!("/rapporten/balans?boekjaar={}", books.first);
     assert_eq!(prop(&get(&app, &path, a, &pen).await, "floor"), Value::Null);
