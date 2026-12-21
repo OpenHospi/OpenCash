@@ -35,6 +35,8 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'kas', path: '/_fixtures/kas' },
     { name: 'declaraties-indienen', path: '/_fixtures/declaraties?role=declaratieIndiener', sizes: ['phone'] },
     { name: 'declaraties-beoordelen', path: '/_fixtures/declaraties/beoordelen' },
+    { name: 'declaraties-goedkeuren', path: '/_fixtures/declaraties/beoordelen?state=goedkeuren' },
+    { name: 'declaraties-afwijzen', path: '/_fixtures/declaraties/beoordelen?state=afwijzen' },
     { name: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
     { name: 'relaties', path: '/_fixtures/relaties?openstaand[]=te-ontvangen' },
     { name: 'relatie', path: '/_fixtures/relaties/1?boekjaar=3' },

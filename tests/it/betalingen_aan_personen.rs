@@ -434,7 +434,7 @@ async fn own_costs_from_a_declaratie_count_beside_an_allowance(app: Application)
         a,
         &cast.pen,
         &format!("/declaraties/{}/goedkeuring", declaratie.id),
-        json!({ "account": cost, "kind": "eigen_kosten" }),
+        json!({ "account": cost, "kind": "eigen_kosten", "kostenplaats": super::declaraties::algemeen(a).await? }),
     )
     .await
     .assert_redirect();

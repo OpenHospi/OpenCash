@@ -7,6 +7,9 @@ import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
 import { screenshot } from './session';
 
+// Each test opens its own fixture page, so Playwright may spread them over workers and shards.
+test.describe.configure({ mode: 'parallel' });
+
 for (const { slug, path } of screens) {
     test(`the ${slug} screen has one h1 and passes the axe scan`, async ({ page }) => {
         await page.goto(path);
@@ -395,19 +398,49 @@ test('without subkostenplaatsen the lines have no subkostenplaats', async ({ pag
 
 test('the penningmeester sets the account and kostenplaats when approving', async ({ page }) => {
     await page.goto('/_fixtures/declaraties/19');
-    await page.getByRole('button', { name: 'Goedkeuren' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('combobox', { name: 'Categorie' })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveCount(0);
-    await dialog.getByRole('combobox', { name: 'Kostenplaats', exact: true }).fill('310');
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    const approve = page.getByRole('form', { name: 'Goedkeuren en boeken' });
+    await expect(approve.getByRole('combobox', { name: 'Rekening' })).toBeVisible();
+    await expect(approve.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toBeVisible();
+    await expect(approve.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveCount(0);
+    await approve.getByRole('combobox', { name: 'Kostenplaats', exact: true }).fill('310');
     await page.getByRole('option', { name: '310 Activiteitencommissie' }).click();
-    await expect(dialog.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveValue('');
+    await expect(approve.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveValue('');
     await page.goto('/_fixtures/declaraties');
     await page.getByRole('button', { name: 'Nieuwe declaratie' }).click();
     const form = page.getByRole('dialog');
     await expect(form.getByLabel('Naam rekeninghouder')).toBeVisible();
     await expect(form.getByRole('combobox')).toHaveCount(0);
+});
+
+test('the queue decides first, leaves every choice empty and the own declaratie alone', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/_fixtures/declaraties/beoordelen');
+    await expect(page.getByRole('form')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    const form = page.getByRole('form', { name: 'Goedkeuren en boeken' });
+    await expect(form.getByRole('combobox', { name: 'Rekening' })).toHaveValue('');
+    await expect(form.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toHaveValue('');
+    await expect(form.getByRole('radio', { name: 'Aankoop voor de vereniging' })).not.toBeChecked();
+    await expect(form.getByRole('combobox', { name: 'Btw op de bon' })).toHaveValue('');
+    // Boeken with nothing chosen names every field that is still empty.
+    await form.getByRole('button', { name: 'Boeken' }).click();
+    await expect(form.getByText('Vul dit veld in.')).toHaveCount(4);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'declaraties-goedkeuren-fout');
+    await page.getByRole('button', { name: 'Afwijzen', exact: true }).click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Reden' })).toBeFocused();
+
+    // A declaratie from before the vereniging was btw-plichtig asks no btw.
+    await page.getByRole('button', { name: /Prijzen pubquiz/ }).click();
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    await expect(form.getByRole('combobox', { name: 'Rekening' })).toBeVisible();
+    await expect(form.getByRole('combobox', { name: 'Btw op de bon' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: /Postzegels uitnodigingen/ }).click();
+    await expect(page.getByText('Een eigen declaratie keurt een tweede persoon goed.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Goedkeuren', exact: true })).toHaveCount(0);
 });
 
 test('only the penningmeester manages the kostenplaatsen', async ({ page }) => {
