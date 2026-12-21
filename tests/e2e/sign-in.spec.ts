@@ -338,9 +338,13 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await screenshot(page, testInfo, '6-passkeys-laatste');
 
     await page.getByRole('button', { name: /Sam Proef/ }).click();
+    const signedOut = answered(page, '/sign-in');
     await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
+    await signedOut;
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    const home = answered(page, '/home');
     await page.goto('/sign-in/passkey');
+    await home;
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 

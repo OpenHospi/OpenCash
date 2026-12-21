@@ -49,9 +49,7 @@ async function uploadStatement(page: Page, xml: string) {
     await page
         .getByLabel('Bestand')
         .setInputFiles({ name: 'afschrift.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
-    const imported = page.waitForResponse(
-        (response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/te-verwerken',
-    );
+    const imported = answered(page, '/te-verwerken');
     await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
     await imported;
 }
