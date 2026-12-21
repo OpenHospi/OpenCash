@@ -72,11 +72,11 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, aangifteTota
     const { money, whole, date } = useFormat();
     const label = (period: Tijdvak) => `${date(period.from)} – ${date(period.to)}`;
     const shown = label(tijdvak);
-    // The form shows 0 in an empty rubriek; a field the form does not have stays blank. The exact
-    // amount shows under the aangifte's whole euros where the rounding changed it.
+    // A field the form does not have stays blank. The exact amount shows under the aangifte's whole
+    // euros where the rounding changed it.
     const amount = (aangifte: number, exact: number) => (
         <>
-            {aangifte === 0 ? '0' : whole(aangifte)}
+            {whole(aangifte)}
             {aangifte !== exact && (
                 <span className="block text-xs text-muted-foreground">
                     <span className="sr-only">{r.exact} </span>
