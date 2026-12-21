@@ -1997,6 +1997,9 @@ const nl = {
         rubrieken,
         sections,
         totalBtw: 'Totaal te betalen/terug te vragen',
+        aangifteHint:
+            "Groot: het bedrag voor de aangifte, op hele euro's afgerond in het voordeel van de vereniging. Klein: het exacte bedrag.",
+        exact: 'exact',
         tijdvak: 'Tijdvak',
         reportOnly: 'OpenCash toont alleen de cijfers en dient niets in.',
         rubriekLines: (rubriek: string) => `Regels van rubriek ${rubriek}`,

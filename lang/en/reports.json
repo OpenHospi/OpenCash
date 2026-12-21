@@ -32,6 +32,8 @@
     "rubriek": "Box",
     "omzet": "Turnover",
     "btwAmount": "VAT",
+    "aangifteOmzet": "Turnover in the return",
+    "aangifteBtw": "VAT in the return",
     "btwId": "VAT ID",
     "totalBtw": "To pay or to reclaim",
     "previous": "Prior year",

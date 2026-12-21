@@ -3,7 +3,7 @@
 
 import { usePage } from '@inertiajs/react';
 
-import { euros } from '@/lib/money';
+import { euros, wholeEuros } from '@/lib/money';
 
 import type { Messages } from './nl';
 
@@ -67,6 +67,8 @@ export function useFormat() {
     return {
         money: (cents: number) => euros(locale, cents),
         signed: (cents: number) => euros(locale, cents, true),
+        /** Cents the server rounded to whole euros, shown without cents. */
+        whole: (cents: number) => wholeEuros(locale, cents),
         /** An exact decimal amount in another currency, as its ISO 4217 code shows it. */
         currency: (amount: string, currency: string) =>
             new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 20 }).format(

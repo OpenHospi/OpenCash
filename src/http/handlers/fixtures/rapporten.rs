@@ -7,6 +7,7 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::civil::date;
+use opencash_money::Cents;
 use serde_json::{Value, json};
 
 use crate::rules::{BtwForm, BtwRubriek};
@@ -166,16 +167,35 @@ fn btw(query: &ReportQuery) -> laravel::Result<Value> {
             .collect::<laravel::Result<Vec<_>>>()?,
     )?;
     let voorbelasting = sum("5b", |line| line.6)?;
+    let whole = |round: &dyn Fn(Cents) -> Result<Cents, opencash_money::Overflow>,
+                 cents: i64|
+     -> laravel::Result<i64> { Ok(round(Cents::new(cents)?)?.get()) };
+    let aangifte_btw =
+        |rubriek: &BtwRubriek| whole(&|cents| rubriek.aangifte_btw(cents), sum(rubriek.code, |line| line.6)?);
+    let aangifte_owed = total(
+        form.rubrieken()
+            .filter(|rubriek| rubriek.btw.is_some() && !rubriek.code.starts_with('5'))
+            .map(aangifte_btw)
+            .collect::<laravel::Result<Vec<_>>>()?,
+    )?;
+    let five_b = form.rubrieken().find(|rubriek| rubriek.code == "5b").or_abort(404)?;
+    let aangifte_voorbelasting = aangifte_btw(five_b)?;
     let row = |rubriek: &BtwRubriek| -> laravel::Result<Value> {
-        let (omzet, btw) = match rubriek.code {
-            "5a" => (0, owed),
-            code => (sum(code, |line| line.5)?, sum(code, |line| line.6)?),
+        let (omzet, btw, aangifte_omzet, aangifte) = match rubriek.code {
+            "5a" => (0, owed, 0, aangifte_owed),
+            code => {
+                let omzet = sum(code, |line| line.5)?;
+                let omzet_whole = whole(&|cents| rubriek.aangifte_omzet(cents), omzet)?;
+                (omzet, sum(code, |line| line.6)?, omzet_whole, aangifte_btw(rubriek)?)
+            }
         };
         let used = lines.iter().any(|line| line.0 == rubriek.code);
         Ok(json!({
             "rubriek": rubriek.code,
             "base": rubriek.omzet.map(|_| omzet),
             "btw": rubriek.btw.map(|_| btw),
+            "aangifteBase": rubriek.omzet.map(|_| aangifte_omzet),
+            "aangifteBtw": rubriek.btw.map(|_| aangifte),
             "href": used.then(|| href(rubriek.code)),
         }))
     };
@@ -200,6 +220,7 @@ fn btw(query: &ReportQuery) -> laravel::Result<Value> {
         "tijdvakken": TIJDVAKKEN.map(|(from, to)| json!({ "from": from, "to": to })),
         "sections": sections,
         "total": minus(owed, voorbelasting)?,
+        "aangifteTotal": minus(aangifte_owed, aangifte_voorbelasting)?,
         "drill": drill,
     }))
 }
@@ -314,6 +335,7 @@ pub async fn show(
                     tijdvakken => data["tijdvakken"].take(),
                     sections => data["sections"].take(),
                     total => data["total"].take(),
+                    aangifteTotal => data["aangifteTotal"].take(),
                     drill => data["drill"].take(),
                     btwId => "NL000099998B57",
                 },

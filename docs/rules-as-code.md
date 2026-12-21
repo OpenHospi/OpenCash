@@ -23,7 +23,7 @@ marker. Python's standard library only; run each with `python3 -I`.
 
 | Generator | Reads | Writes |
 |---|---|---|
-| `btw-rubrieken.py` | every ODB package `belastingdienst/odb/Omzetbelasting-Aangifte-<year>-*`: the Berichtpresentatie (sheet "OB A&S"), each element checked against the package's gegevensspecificatie (GSP CSV) | `src/rules/btw_rubrieken.rs`, one form per package; `resources/js/lib/btw-rubrieken.ts`, the Dutch labels the UI shows |
+| `btw-rubrieken.py` | every ODB package `belastingdienst/odb/Omzetbelasting-Aangifte-<year>-*`: the Berichtpresentatie (sheet "OB A&S"), each element checked against the package's gegevensspecificatie (GSP CSV); the Belastingdienst page `sv-invullen-rubrieken.html` for the rounding to whole euros in the vereniging's favour | `src/rules/btw_rubrieken.rs`, one form per package and `ROUNDING_SOURCE`; `resources/js/lib/btw-rubrieken.ts`, the Dutch labels the UI shows |
 | `btw-tarieven.py` | every toestand of the Wet OB 1968 (`BWBR0002629`) for art. 9 lid 1 and lid 2 onder a; the Uitvoeringsbesluit OB 1968 (`BWBR0002633`) art. 5a for the rounding to whole cents | `src/rules/btw_tarieven.rs` |
 | `herziening.py` | every toestand of the Uitvoeringsbeschikking OB 1968 (`BWBR0002634`) art. 13 (years, shares, the least vergoeding of an investeringsdienst, the tolerance and the KOR floor of lid 4); Wet OB 1968 art. 34a for the bewaartermijn of an onroerende zaak | `src/rules/herziening.rs` |
 | `vrijwilligersregeling.py` | every toestand of the Wet LB 1964 (`BWBR0002471`) art. 2 lid 6; the Belastingdienst pages `sv-vrijwilligersregeling*.html` for the hourly norms, which no law states, checked against the law's limits | `src/rules/vrijwilligersregeling.rs`, per calendar year from 2024 |
