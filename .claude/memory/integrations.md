@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: Integrations: Mollie (own payments), Congressus (sign-in, members and invoices only, through few polite requests; contributie and SEPA direct debit which Congressus makes, optional API key; no roles from groups, no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging; e-invoices received over Peppol through the vereniging's own service provider, never an own Access Point (owner 2026-12-14, 2026-12-16, 2026-12-19, 2026-12-20)
+description: Integrations: Mollie (own payments), Congressus (sign-in, members and invoices only, through few polite requests; contributie and SEPA direct debit which Congressus makes, optional API key; no roles from groups, no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging; e-invoices received over Peppol through the vereniging's own service provider, never an own Access Point; no Conscribo koppeling (owner 2026-12-14, 2026-12-16, 2026-12-19, 2026-12-20, 2026-12-21)
 metadata:
   type: project
 ---
@@ -82,3 +82,8 @@ e-invoicing law passes. Recommand is built against first
 ([[rules-as-code]], `.claude/rules/vendored-inputs.md`); webhooks are
 idempotent and verified by fetching from the provider
 (`.claude/rules/reliability.md`). Changing the PSD2 provider is the owner's call. Related: [[kvk-check-provider]].
+
+**No Conscribo koppeling (owner, 2026-12-21).** Conscribo is a full bookkeeping package itself, so a vereniging that pays for it already keeps its books there; a koppeling would serve only the rare vereniging that keeps its members in Conscribo and books elsewhere (#1373, closed with the API research).
+
+**Why:** least code for the few it would serve, and a stored username and password of another package for a sync.
+**How to apply:** do not propose or build a Conscribo integration unless the owner reopens #1373.
