@@ -49,6 +49,13 @@ entry in `Cargo.lock`. Commit with `git commit -s`, open the pull request
 `release: vX.Y.Z` with the `no-changelog` and `no-issue` labels, arm
 auto-merge, and wait for the merge queue to land it.
 
+The `release/*` branches are protected: once the pull request is queued the
+branch takes no push, never a force push and never a merge commit. If a
+pull request with a changelog fragment merges after the cut and before the
+release pull request, close it and cut again from `origin/main` on a new
+branch (`release/vX.Y.Z-cut`), so the changelog names everything the tag
+ships.
+
 ## 4. The tag
 
 On the squashed release commit on `main`:

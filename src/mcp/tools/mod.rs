@@ -14,10 +14,11 @@ mod decisions;
 mod declaraties;
 mod documents;
 mod ledger;
+mod mollie;
 mod records;
 mod reports;
 mod te_verwerken;
-mod writes;
+pub mod writes;
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::schemars::JsonSchema;
@@ -72,6 +73,14 @@ pub fn access(name: &str) -> Option<(Scope, Page)> {
         | "decide_duplicate"
         | "book_congressus_invoice"
         | "skip_congressus_invoices"
+        | "book_foreign_line"
+        | "mark_bank_changes_seen"
+        | "book_congressus_collection"
+        | "write_off_congressus_invoice"
+        | "book_mollie_day"
+        | "book_mollie_settlement"
+        | "book_mollie_invoice"
+        | "mark_mollie_movement_handled"
         | "create_relatie"
         | "update_relatie"
         | "approve_declaratie"
@@ -89,6 +98,7 @@ pub(super) fn router() -> ToolRouter<McpServer> {
         + McpServer::documents()
         + McpServer::records()
         + McpServer::ledger()
+        + McpServer::mollie()
         + McpServer::reports()
         + McpServer::te_verwerken()
 }

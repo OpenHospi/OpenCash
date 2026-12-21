@@ -21,12 +21,16 @@ const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
 const folder = path.join(import.meta.dirname, '../../docs-site/public/screenshots');
 
-/** A screen of the manual: the file name, its fixture path and the sizes it is shown at (desktop by default). */
-const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] = [
+/**
+ * A screen of the manual: the file name, its fixture path, the sizes it is shown at (desktop by
+ * default) and what to do on the page before the shot.
+ */
+const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[]; act?: (page: Page) => Promise<void> }[] = [
     { name: 'overzicht', path: '/_fixtures/home' },
     { name: 'overzicht-kascommissie', path: '/_fixtures/home?role=kascommissie' },
     { name: 'aanmelden', path: '/_fixtures/aanmelden?stap=1' },
-    { name: 'nieuwe-boeking', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split' },
+    { name: 'nieuwe-boeking', path: '/_fixtures/boekingen/nieuw?soort=uit&state=split' },
+    { name: 'boeken-vanuit-document', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split' },
     { name: 'corrigeren', path: '/_fixtures/boekingen/nieuw?correctie=2026-0021' },
     { name: 'boeking-correctie', path: '/_fixtures/boekingen/2026-0025' },
     { name: 'te-verwerken', path: '/_fixtures/te-verwerken' },
@@ -35,7 +39,11 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'kas', path: '/_fixtures/kas' },
     { name: 'declaraties-indienen', path: '/_fixtures/declaraties?role=declaratieIndiener', sizes: ['phone'] },
     { name: 'declaraties-beoordelen', path: '/_fixtures/declaraties/beoordelen' },
+    { name: 'declaraties-goedkeuren', path: '/_fixtures/declaraties/beoordelen?state=goedkeuren' },
+    { name: 'declaraties-afwijzen', path: '/_fixtures/declaraties/beoordelen?state=afwijzen' },
     { name: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
+    { name: 'relaties', path: '/_fixtures/relaties?openstaand[]=te-ontvangen' },
+    { name: 'relatie', path: '/_fixtures/relaties/1?boekjaar=3' },
     { name: 'vaste-activa', path: '/_fixtures/vaste-activa' },
     { name: 'beginbalans', path: '/_fixtures/beginbalans?state=invoer' },
     { name: 'kostenplaatsen', path: '/_fixtures/instellingen/kostenplaatsen' },
@@ -50,16 +58,25 @@ const shots: { name: string; path: string; sizes?: ('desktop' | 'phone')[] }[] =
     { name: 'vereniging', path: '/_fixtures/instellingen/vereniging' },
     { name: 'gebruikers-en-rollen', path: '/_fixtures/instellingen/gebruikers' },
     { name: 'inloggen-instellen', path: '/_fixtures/instellingen/inloggen' },
+    {
+        name: 'inloggen-congressus-koppelen',
+        path: '/_fixtures/instellingen/inloggen',
+        act: (page) => page.getByRole('radio', { name: /Congressus/ }).click(),
+    },
     { name: 'inloggen-congressus', path: '/_fixtures/instellingen/inloggen?state=congressus' },
     { name: 'inloggen-microsoft', path: '/_fixtures/instellingen/inloggen?state=microsoft' },
+    { name: 'mollie-beginsaldo', path: '/_fixtures/instellingen/mollie?state=beginsaldo' },
     { name: 'mollie', path: '/_fixtures/instellingen/mollie?state=geboekt' },
     { name: 'ponto', path: '/_fixtures/instellingen/ponto' },
     { name: 'recommand', path: '/_fixtures/instellingen/recommand' },
     { name: 'congressus', path: '/_fixtures/instellingen/congressus' },
+    { name: 'mcp-koppeling', path: '/_fixtures/instellingen/mcp' },
+    { name: 'koppeling-toestaan', path: '/_fixtures/koppelen' },
     { name: 'export', path: '/_fixtures/instellingen/export' },
     { name: 'profiel', path: '/_fixtures/account/profiel' },
     { name: 'passkeys', path: '/_fixtures/account/passkeys', sizes: ['desktop', 'phone'] },
     { name: 'sessies', path: '/_fixtures/account/sessies' },
+    { name: 'gekoppelde-apps', path: '/_fixtures/account/apps' },
 ];
 
 const languages = [
@@ -70,9 +87,6 @@ const languages = [
         create: 'Passkey aanmaken',
         download: 'Downloaden',
         next: 'Verder naar OpenCash',
-        addRelation: 'Relatie toevoegen',
-        relationName: 'Naam',
-        relationKind: 'Soort',
     },
     {
         code: 'en',
@@ -81,9 +95,6 @@ const languages = [
         create: 'Create passkey',
         download: 'Download',
         next: 'Continue to OpenCash',
-        addRelation: 'Add relation',
-        relationName: 'Name',
-        relationKind: 'Kind',
     },
 ] as const;
 
@@ -145,11 +156,13 @@ for (const language of languages) {
             const sizes = shot.sizes ?? ['desktop'];
             if (sizes.includes('desktop')) {
                 await page.goto(shot.path);
+                await shot.act?.(page);
                 await save(shot.name);
             }
             if (sizes.includes('phone')) {
                 await page.setViewportSize(phone);
                 await page.goto(shot.path);
+                await shot.act?.(page);
                 await save(`${shot.name}-telefoon`, phone);
             }
         }
@@ -176,16 +189,5 @@ for (const language of languages) {
         await downloading;
         await page.getByRole('button', { name: language.next }).click();
         await expect(page).toHaveURL(/\/home$/);
-
-        await page.goto('/relaties');
-        await page.getByRole('button', { name: language.addRelation }).click();
-        const dialog = page.getByRole('dialog');
-        await dialog.getByRole('textbox', { name: language.relationName }).fill('Sponsor Fietsenmaker');
-        await dialog.getByRole('combobox', { name: language.relationKind }).click();
-        await page.getByRole('option', { name: 'Sponsor' }).click();
-        await dialog.getByRole('button', { name: language.addRelation }).click();
-        await expect(page.getByRole('heading', { level: 1, name: 'Sponsor Fietsenmaker' })).toBeVisible();
-        await page.goto('/relaties');
-        await save('relaties');
     });
 }

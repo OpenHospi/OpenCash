@@ -12,11 +12,12 @@ pub mod instellingen;
 pub mod kostenplaatsen;
 pub mod publiek;
 pub mod rapporten;
+pub mod relaties;
 pub mod werk;
 
 use crate::http::handlers::home::{self, Menu};
 use crate::kvk::extract::Outcome;
-use crate::models::relatie;
+use crate::models::{Asset, relatie};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use opencash_money::Cents;
@@ -39,6 +40,8 @@ pub struct Variant {
     subkostenplaatsen: String,
     /// The outcome of the last check of a KvK extract on a pending overview, such as `altered`.
     kvk: Option<Outcome>,
+    /// The bank account whose lines alone Te verwerken shows.
+    rekening: Option<u32>,
 }
 
 /// Whether the role reads the whole ledger: the penningmeester, the aspirant-penningmeester, the
@@ -74,7 +77,7 @@ fn shell(variant: &Variant) -> Value {
     let penningmeester = matches!(role, "" | "penningmeester" | "aspirant");
     let menu = Menu {
         reads: reads_ledger(role),
-        te_verwerken: penningmeester.then_some(5),
+        te_verwerken: penningmeester.then_some(7),
         concepten: writes(role).then_some(2),
         terugkerend: writes(role),
         documenten: writes(role).then_some(2),
@@ -96,16 +99,21 @@ fn shell(variant: &Variant) -> Value {
             "kas" => "/_fixtures/kas",
             "documenten" => "/_fixtures/documenten",
             "vasteActiva" => "/_fixtures/vaste-activa",
+            "relaties" => "/_fixtures/relaties",
             "declaraties" => return Some(declaraties.clone()),
             "beoordelen" => "/_fixtures/declaraties/beoordelen",
+            "alleDeclaraties" => "/_fixtures/declaraties/alle",
+            "uitbetalen" => "/_fixtures/declaraties/uitbetalen",
             "betalingenAanPersonen" => "/_fixtures/betalingen-aan-personen",
             "grootboek" => "/_fixtures/rapporten/grootboek",
             "saldibalans" => "/_fixtures/rapporten/saldibalans",
             "balans" => "/_fixtures/rapporten/balans",
+            "openstaandePosten" => "/_fixtures/rapporten/openstaande-posten",
             "reserves" => "/_fixtures/rapporten/reserves",
             "resultaat" => "/_fixtures/rapporten/resultaat",
             "kostenplaatsRapport" => "/_fixtures/rapporten/kostenplaatsen",
             "btw" => "/_fixtures/rapporten/btw",
+            "herziening" => "/_fixtures/rapporten/herziening",
             "jaarafsluiting" => "/_fixtures/jaarafsluiting",
             "instellingen" if matches!(role, "" | "penningmeester" | "aspirant" | "bestuur") => {
                 "/_fixtures/instellingen"
@@ -218,6 +226,8 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
                 "name": row.name,
                 "kind": row.kind(),
                 "openItems": relatie::holds_open_items(&row.rgs),
+                "asset": Asset::on_asset_account(&row.rgs),
+                "small": Asset::on_small_purchases(&row.rgs),
             })
         })
         .collect();
@@ -440,6 +450,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let empty = variant.state == "empty";
     let start = (empty && matches!(role, "" | "penningmeester" | "aspirant")).then(|| {
         let items = [
+            ("overstap", "/_fixtures/beginbalans", false),
             ("beginbalans", "/_fixtures/beginbalans", true),
             ("congressus", "/_fixtures/instellingen/inloggen", false),
             ("mollie", "/_fixtures/instellingen/koppelingen", false),
@@ -464,7 +475,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
         }
         let todo = if writes(role) || role == "aspirant" {
             json!([
-                { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 5 },
+                { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 7 },
                 { "href": "/_fixtures/declaraties/beoordelen", "kind": "declaraties", "count": 4 },
                 { "href": "/_fixtures/documenten", "kind": "documenten", "count": 2 },
                 { "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 },

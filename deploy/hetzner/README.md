@@ -389,7 +389,11 @@ again after every change to Sentry's terms.
    `opencash-bao-first-boot` stops when the server has no `10.0.0.3`. A
    server that exists already gets the same user data with
    `hcloud server rebuild` after the attach, as in step 4.
-8. Sign in as `admin`, wait for the first boot as in step 6, and check that
+8. Add the OpenBao server to your own `~/.ssh/config` as `opencash-openbao`,
+   with its public IPv4 from the Hetzner Console and the same `User` and
+   `IdentityFile` as the app server; every `ssh opencash-openbao` in this
+   runbook and in `docs/operations/openbao.md` uses that name. Sign in as
+   `admin`, wait for the first boot as in step 6, and check that
    `bao status` reads `Initialized false`.
 9. Let the app server trust OpenBao's CA and know the OpenBao server's host
    key, comparing the fingerprints on both servers:
@@ -942,8 +946,7 @@ makes it:
 
 **On production, 2026-12-17:** the deploy of v0.1.0 through the Deploy
 workflow, with `gh attestation verify` accepting the release's build
-provenance, an OpenBao restore from a backup, and certbot getting the site's
-Let's Encrypt certificate.
+provenance, and an OpenBao restore from a backup.
 
 **On production, 2026-12-20, the move of OpenBao to its own server (#367):**
 the OpenBao server's cloud-init rebuild, with `openbao`,
@@ -956,10 +959,13 @@ relay alert mail; `opencash-backup` storing sets in Hetzner Object Storage;
 between the servers. ClamAV was installed on the app server the same day
 (#1052).
 
-**Not run yet:** the files check and the canary document check of
-`opencash-restore-test`, the real `aws` with file objects under `files/`, and
-the lifecycle rule on `opencash/`. The first backup and restore test after
-"The files in the backup on a server from before it" are their first run.
+**On production, 2026-12-21, the deploy of v0.2.0:** "The app's own host on a
+server from before it", with `opencash-enable-https` expanding the Let's
+Encrypt certificate to `app.opencash.nl` (certbot `--expand`, #1314) and the
+X25519MLKEM768 check passing; the lifecycle rule on `opencash/`; the policies
+with the canary document's paths, written with a root token; and a backup
+followed by `opencash-restore-test`, whose files check passed and whose canary
+document opened with its restored key.
 
 **Not run anywhere:** `opencash-first-boot` in a real cloud-init boot on
 Hetzner, `opencash-bao-init` on a server, the audit log's rotation with

@@ -11,9 +11,15 @@ Open **Boekingen** en kies **Nieuwe boeking**. Kies bovenaan de soort boeking.
 
 Voor een uitgave: een bon, een factuur of een betaling.
 
-1. Kies bij **Betaald van** de kas- of bankrekening.
-2. Vul per regel de **Categorie** (de kostenrekening), de **Kostenplaats** en het **Bedrag** in. Met **Regel toevoegen** verdeel je een bon over meer categorieën of kostenplaatsen.
-3. Vul de **Datum** en de **Omschrijving** in en kies **Boeken**.
+1. Vul de **Datum** in en kies bij **Betaald van** de kas- of bankrekening.
+2. Vul per regel de **Categorie** (de kostenrekening), de **Kostenplaats**, eventueel de **Subkostenplaats**, en het **Bedrag incl. btw** in. Met **Regel toevoegen** verdeel je een bon over meer categorieën of kostenplaatsen.
+3. Vul de **Omschrijving** in en kies **Boeken**.
+
+![Een nieuwe boeking Geld uit, verdeeld over twee regels met 9% en 21% btw](/screenshots/nl/nieuwe-boeking.webp)
+
+Kies je als categorie een activarekening, zoals Inventaris, dan maak je met de boeking ook het vaste activum. Onder de regel staan dan **Naam activum**, met de omschrijving als naam, en **Jaren**, uit de instellingen van Vaste activa. De regel heeft een kostenplaats nodig. Zie [Vaste activa](./vaste-activa.md).
+
+Staat er een activeringsgrens ingesteld, dan zie je onder de regel een hint: **Onder de activeringsgrens** bij een klein bedrag op een activarekening, en **Boven de activeringsgrens** bij een groot bedrag op Kleine aanschaffingen. Met de knop ernaast zet je de regel op de andere rekening. Je mag de hint negeren.
 
 ## Geld in
 
@@ -37,9 +43,9 @@ De btw-status stelt de penningmeester in bij **Instellingen**, **Btw en vpb** (z
 
 ## Een bon of factuur toevoegen
 
-Bij **Document** kies je **Bestand kiezen of foto maken**. Dat kan op elke soort boeking. Heb je de bon al geüpload, boek dan vanuit het document. Zie [Documenten](./documenten.md).
+Bij **Document** kies je **Bestand kiezen of foto maken**. Dat kan op elke soort boeking. Heb je de bon al geüpload, boek dan vanuit het document: de bon staat dan naast het formulier. Zie [Documenten](./documenten.md).
 
-![Een nieuwe boeking Geld uit met de bon in twee regels, 9% en 21% btw](/screenshots/nl/nieuwe-boeking.webp)
+![Een boeking vanuit een geüploade bon, met de bon naast het formulier](/screenshots/nl/boeken-vanuit-document.webp)
 
 ## Concepten
 

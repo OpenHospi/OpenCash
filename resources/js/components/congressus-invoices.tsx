@@ -91,8 +91,9 @@ export function CongressusInvoices({
     return (
         <section aria-labelledby="congressus-invoices" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="congressus-invoices" className="font-semibold">
+                <h2 id="congressus-invoices" className="flex items-center gap-2 font-semibold">
                     {v.invoices}
+                    <Badge variant="secondary">{invoices.length}</Badge>
                 </h2>
                 {canBook && selected.length > 0 && (
                     <Button

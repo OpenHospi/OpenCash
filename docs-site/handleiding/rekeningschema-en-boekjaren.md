@@ -10,8 +10,8 @@ Een nieuwe vereniging begint met een rekeningschema voor studie- en studentenver
 ![Het rekeningschema](/screenshots/nl/rekeningschema.webp)
 
 - **Aan of uit:** zet een rekening aan als je haar nodig hebt. Uit kan alleen als de rekening in geen open boekjaar een saldo heeft. Een uitgezette rekening blijft in de oude boekingen staan.
-- **Rekening toevoegen:** vul het **Nummer** en de naam in en kies de **RGS-code**. Een Engelse naam is optioneel; leeg neemt de Nederlandse over.
-- **Wijzigen:** hernoem een rekening of geef haar een ander nummer, in het menu **...** van de rij.
+- **Rekening toevoegen:** kies de **RGS-code** en vul het **Nummer** en de **Naam** in. De **Naam in het Engels** is optioneel; leeg neemt de Nederlandse over.
+- **Wijzigen:** hernoem een rekening of geef haar een ander nummer of een andere RGS-code, in het menu **...** van de rij. Bij een batenrekening zet je daar ook **Omzet vrijgesteld van btw** aan; de rij toont dan **Vrijgesteld**.
 - **Lengte van de rekeningnummers:** kies **Langer maken** om elk nummer een cijfer langer te maken: 4210 wordt 42100. Korter maken kan daarna niet meer.
 
 Een rekening met boekingen verwijdert OpenCash nooit. Wil je twee rekeningen samenvoegen, boek het saldo dan met een memoriaal over en zet de oude rekening uit.
@@ -25,6 +25,6 @@ Elke vereniging heeft haar eigen boekjaar van twaalf maanden, met het begin dat 
 ![Boekjaren in de instellingen](/screenshots/nl/boekjaren.webp)
 
 - **Volgend boekjaar openen:** opent de volgende twaalf maanden. Veranderde het boekjaar met een statutenwijziging, vink dan **Overgangsjaar na een statutenwijziging** aan en vul de **Laatste dag** en de **Datum statutenwijziging** in.
-- **Afsluiten:** daarna kan niemand meer boeken in dat boekjaar. Doe dat vanuit de [Jaarafsluiting](./jaarafsluiting.md).
+- **Afsluiten:** daarna kan niemand meer boeken in dat boekjaar. Sluit bij voorkeur af vanuit de [Jaarafsluiting](./jaarafsluiting.md), waar de controles staan. Staan er nog punten open, dan vraagt OpenCash een **Reden**.
 - **Heropenen:** opent een afgesloten boekjaar weer, met een **Reden**. Het bestuur krijgt een e-mail.
 - **Vaststellen:** heeft de ALV de jaarstukken vastgesteld, vul dan de **Datum ALV** in. Een vastgesteld boekjaar is definitief.

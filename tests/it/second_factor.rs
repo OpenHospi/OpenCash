@@ -457,7 +457,7 @@ async fn a_one_factor_session_reaches_no_page_with_an_id_of_its_role(app: Applic
         va,
         &pen,
         &format!("/declaraties/{}/goedkeuring", declaratie.id),
-        json!({ "account": cost, "kind": "aankoop" }),
+        json!({ "account": cost, "kind": "aankoop", "kostenplaats": super::declaraties::algemeen(va).await? }),
     )
     .await
     .assert_redirect();

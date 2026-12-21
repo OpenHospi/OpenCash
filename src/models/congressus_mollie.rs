@@ -102,6 +102,7 @@ impl MollieSettlement {
             let (debit, credit) = sides(Cents::new(cents)?, Side::Credit);
             lines.push(BookingLine {
                 relatie: Some(relatie),
+                asset: None,
                 ..line(account, debit, credit, None, None, None)
             });
         }

@@ -32,6 +32,8 @@ pub fn routes(route: &mut Router) {
     route.get("/_fixtures/kas", fixtures::werk::kas);
     route.get("/_fixtures/vaste-activa", fixtures::werk::vaste_activa);
     route.get("/_fixtures/betalingen-aan-personen", fixtures::werk::personen);
+    route.get("/_fixtures/relaties", fixtures::relaties::index);
+    route.get("/_fixtures/relaties/{id}", fixtures::relaties::show);
     route.get("/_fixtures/beginbalans", fixtures::werk::beginbalans);
     route.get("/_fixtures/jaarafsluiting", fixtures::werk::jaarafsluiting);
     route.get("/_fixtures/aanmelden", fixtures::publiek::aanmelden);

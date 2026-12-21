@@ -7,6 +7,9 @@ import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
 import { screenshot } from './session';
 
+// Each test opens its own fixture page, so Playwright may spread them over workers and shards.
+test.describe.configure({ mode: 'parallel' });
+
 for (const { slug, path } of screens) {
     test(`the ${slug} screen has one h1 and passes the axe scan`, async ({ page }) => {
         await page.goto(path);
@@ -36,6 +39,8 @@ for (const path of [
     '/_fixtures/rapporten/saldibalans',
     '/_fixtures/rapporten/btw',
     '/_fixtures/rapporten/reserves',
+    '/_fixtures/relaties',
+    '/_fixtures/relaties/1',
 ]) {
     test(`every amount on ${path} is whole on a 390 px phone`, async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
@@ -393,19 +398,49 @@ test('without subkostenplaatsen the lines have no subkostenplaats', async ({ pag
 
 test('the penningmeester sets the account and kostenplaats when approving', async ({ page }) => {
     await page.goto('/_fixtures/declaraties/19');
-    await page.getByRole('button', { name: 'Goedkeuren' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('combobox', { name: 'Categorie' })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveCount(0);
-    await dialog.getByRole('combobox', { name: 'Kostenplaats', exact: true }).fill('310');
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    const approve = page.getByRole('form', { name: 'Goedkeuren en boeken' });
+    await expect(approve.getByRole('combobox', { name: 'Rekening' })).toBeVisible();
+    await expect(approve.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toBeVisible();
+    await expect(approve.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveCount(0);
+    await approve.getByRole('combobox', { name: 'Kostenplaats', exact: true }).fill('310');
     await page.getByRole('option', { name: '310 Activiteitencommissie' }).click();
-    await expect(dialog.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveValue('');
+    await expect(approve.getByRole('combobox', { name: 'Subkostenplaats' })).toHaveValue('');
     await page.goto('/_fixtures/declaraties');
     await page.getByRole('button', { name: 'Nieuwe declaratie' }).click();
     const form = page.getByRole('dialog');
     await expect(form.getByLabel('Naam rekeninghouder')).toBeVisible();
     await expect(form.getByRole('combobox')).toHaveCount(0);
+});
+
+test('the queue decides first, leaves every choice empty and the own declaratie alone', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/_fixtures/declaraties/beoordelen');
+    await expect(page.getByRole('form')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    const form = page.getByRole('form', { name: 'Goedkeuren en boeken' });
+    await expect(form.getByRole('combobox', { name: 'Rekening' })).toHaveValue('');
+    await expect(form.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toHaveValue('');
+    await expect(form.getByRole('radio', { name: 'Aankoop voor de vereniging' })).not.toBeChecked();
+    await expect(form.getByRole('combobox', { name: 'Btw op de bon' })).toHaveValue('');
+    // Boeken with nothing chosen names every field that is still empty.
+    await form.getByRole('button', { name: 'Boeken' }).click();
+    await expect(form.getByText('Vul dit veld in.')).toHaveCount(4);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'declaraties-goedkeuren-fout');
+    await page.getByRole('button', { name: 'Afwijzen', exact: true }).click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Reden' })).toBeFocused();
+
+    // A declaratie from before the vereniging was btw-plichtig asks no btw.
+    await page.getByRole('button', { name: /Prijzen pubquiz/ }).click();
+    await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click();
+    await expect(form.getByRole('combobox', { name: 'Rekening' })).toBeVisible();
+    await expect(form.getByRole('combobox', { name: 'Btw op de bon' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: /Postzegels uitnodigingen/ }).click();
+    await expect(page.getByText('Een eigen declaratie keurt een tweede persoon goed.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Goedkeuren', exact: true })).toHaveCount(0);
 });
 
 test('only the penningmeester manages the kostenplaatsen', async ({ page }) => {
@@ -511,7 +546,11 @@ test('a booking line on an asset account becomes a fixed asset with its cost and
     await page.getByRole('button', { name: 'Activum maken van regel 0100 Inventaris' }).click();
     const dialog = page.getByRole('dialog', { name: 'Activum maken' });
     await expect(dialog).toContainText('Aanschafprijs € 1.200,00 op 5 okt 2026');
-    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats' })).toHaveValue(/Algemeen/);
+    await expect(dialog.getByRole('textbox', { name: 'Naam' })).toHaveValue('Geluidsinstallatie');
+    // A line on a balance account has no kostenplaats, so the dialog asks one instead of guessing.
+    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats' })).toHaveValue('');
+    // The btw comes from the entry's own voorbelasting.
+    await expect(dialog.getByRole('textbox', { name: 'Btw op de aankoop' })).toHaveValue('252,00');
     await expect(dialog.getByLabel('Restwaarde')).toHaveValue('0,00');
     await expect(dialog).toContainText('Afschrijving: Lineair');
     await page.goto('/_fixtures/boekingen/2026-0026?role=kascommissie');
@@ -524,7 +563,12 @@ test('the fixed asset register meets the balance and the server computes a dispo
     await expect(page.getByRole('listitem').filter({ hasText: 'Saldo 0100 Inventaris' })).toContainText(
         'Sluit aan op de balans',
     );
-    await expect(page.getByRole('link', { name: '2026-0026 Geluidsinstallatie' })).toBeVisible();
+    const waiting = page.getByRole('listitem').filter({ hasText: '2026-0026' });
+    await expect(waiting.getByRole('link', { name: 'Geluidsinstallatie' })).toBeVisible();
+    await expect(waiting.getByRole('button', { name: 'Activum maken van regel Geluidsinstallatie' })).toBeVisible();
+    await expect(
+        page.getByRole('listitem').filter({ hasText: '2026-0027' }).getByRole('link', { name: 'Naar kosten' }),
+    ).toBeVisible();
     const trigger = page.getByRole('button', { name: 'Acties voor Tap-installatie' });
     await trigger.click();
     await page.getByRole('menuitem', { name: 'Afvoeren of verkopen' }).click();
@@ -548,14 +592,14 @@ test('the fixed asset register meets the balance and the server computes a dispo
 test('the year end proposes the resultaatbestemming beside the download of the jaarstukken', async ({ page }) => {
     await page.goto('/_fixtures/jaarafsluiting');
     await expect(page.getByRole('heading', { name: 'Jaarstukken' })).toBeVisible();
-    await expect(page.getByLabel('Toevoeging aan 0510 Bestemmingsreserve lustrum')).toHaveValue('1.500,00');
-    await expect(page.getByLabel('Onttrekking aan 0510 Bestemmingsreserve lustrum')).toHaveValue('1.840,00');
+    await expect(page.getByLabel('Toevoeging aan 0510 Bestemmingsreserve lustrum')).toHaveValue('2.500,00');
+    await expect(page.getByLabel('Onttrekking aan 0520 Reserve nieuwe tap')).toHaveValue('2.500,00');
     await expect(page.getByText('Rest naar 0500 Algemene reserve')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Resultaatbestemming boeken' })).toBeVisible();
     await page.goto('/_fixtures/jaarafsluiting?role=kascommissie');
     await expect(
-        page.getByRole('listitem').filter({ hasText: 'Onttrekking aan 0510 Bestemmingsreserve lustrum' }),
-    ).toContainText('€ 1.840,00');
+        page.getByRole('listitem').filter({ hasText: 'Onttrekking aan 0520 Reserve nieuwe tap' }),
+    ).toContainText('€ 2.500,00');
     await expect(page.getByRole('button', { name: /boeken$/ })).toHaveCount(0);
 });
 
@@ -616,8 +660,12 @@ test('the budget report groups the kostenplaatsen and compares the budget versio
     await expect(table.getByRole('row').last()).toHaveAccessibleName(/^Onvoorzien/);
     await expect(table.getByRole('row', { name: /Onvoorzien/ })).toContainText('€ 500,00');
     await expect(table.getByRole('row', { name: /340 Almanakcommissie/ })).toContainText('+€ 120,00');
-    await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('Over budget');
-    await expect(table.getByText('Over budget').first()).toHaveClass(/sr-only/);
+    // The warning is an icon whose text shows in a tooltip.
+    const over = table
+        .getByRole('row', { name: /310 Activiteitencommissie/ })
+        .getByRole('button', { name: 'Over budget' });
+    await over.hover();
+    await expect(page.locator('[data-slot=tooltip-content]')).toHaveText('Over budget');
     await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('212,40');
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toContainText(
         'Toevoeging aan Bestemmingsreserve lustrum',
@@ -876,14 +924,33 @@ test('a bank line that collects or returns Congressus invoices is booked with on
     const lines = page.getByRole('table', { name: 'Bankregels te verwerken' });
     const batch = lines.getByRole('row', { name: /SEPA incasso batch/ });
     await expect(batch).toContainText('Incasso Congressus: 2026-0412, 2026-0418');
-    await batch.getByRole('button', { name: /Studievereniging Voorbeeld/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Boeken als incasso' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(batch.getByRole('button', { name: 'Boeken als incasso: Studievereniging Voorbeeld' })).toBeVisible();
     const storno = lines.getByRole('row', { name: /Storno 2026-0412/ });
     await expect(storno).toContainText('Storno Congressus: 2026-0412, weer open');
     await expect(storno).toContainText(/Verschil -€\s5,00 met de facturen/);
-    await storno.getByRole('button', { name: /J\. Bakker/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Boeken als storno' })).toHaveCount(0);
+    await expect(storno.getByRole('button', { name: /^Boeken als storno/ })).toHaveCount(0);
+    await expect(storno.getByRole('button', { name: 'Verwerken: J. Bakker' })).toBeVisible();
+});
+
+test('a bank account card shows only its lines, and a second click every line', async ({ page }) => {
+    await page.goto('/_fixtures/te-verwerken');
+    const lines = page.getByRole('table', { name: 'Bankregels te verwerken' });
+    await expect(lines.getByRole('row')).toHaveCount(8);
+    await expect(lines.getByText('Bank', { exact: true }).first()).toBeVisible();
+    const almanak = page.getByRole('link', { name: /Bank Almanakcommissie/ });
+    await almanak.click();
+    await expect(page).toHaveURL(/\?rekening=2$/);
+    await expect(almanak).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByText('Niets te verwerken.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: /Bank NL05/ }).click();
+    await expect(page).toHaveURL(/\?rekening=1$/);
+    await expect(lines.getByRole('row')).toHaveCount(8);
+    await expect(lines.getByText('Bank', { exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Alle rekeningen' }).click();
+    await expect(page).toHaveURL(/\/_fixtures\/te-verwerken$/);
+    await expect(page.getByRole('link', { name: /Bank Almanakcommissie/ })).not.toHaveAttribute('aria-current');
 });
 
 test('a rejected vereniging sees the reason and the way to its export', async ({ page }) => {

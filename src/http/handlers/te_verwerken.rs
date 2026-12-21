@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::{journal_entries, recurring_bookings};
 use crate::models::Locale;
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankStatement, BankValues,
+    Account, AccountId, Asset, BankAccount, BankAccountId, BankChange, BankLine, BankPaid, BankStatement, BankValues,
     BtwStatus, Collectable, Declaratie, ForeignLine, InvoiceProposal, LedgerPolicy, LineDetails, MollieConnection,
     MollieInvoice, MollieSettlement, MollieTransaction, Payouts, PontoAccount, PontoConnection, PontoConsent,
     RecurringBooking, UPLOAD, User, VerenigingId, receivables, relatie, today,
@@ -29,8 +29,23 @@ use crate::rules::{BtwTarief, BtwTariefKind};
 // NOTE: RGS 3.9: BVorTusTovTvp (1106020) holds the items that cannot be placed yet.
 pub const NOG_TE_VERWERKEN: &str = "BVorTusTovTvp";
 
-/// Shows every bank account with its last statement and the waiting lines with their proposals.
-pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
+/// Picks the bank account whose lines alone are shown.
+#[laravel::query]
+pub struct TeVerwerkenQuery {
+    rekening: Option<BankAccountId>,
+}
+
+/// Shows every bank account with its last statement and the waiting lines with their proposals,
+/// of one account when `?rekening=` names it.
+///
+/// # Errors
+///
+/// Returns a `404` when `?rekening=` names no bank account of the vereniging.
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<TeVerwerkenQuery>,
+    request: Request,
+) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
     let english = matches!(Locale::of(&request), Locale::En);
@@ -107,6 +122,22 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         }));
         names.insert(bank.id, label);
     }
+    let rekening = query.rekening;
+    if rekening.is_some_and(|rekening| !names.contains_key(&rekening)) {
+        return Err(laravel::abort(404));
+    }
+    let shown: Vec<BankLine> = waiting
+        .into_iter()
+        .filter(|line| rekening.is_none_or(|rekening| line.bank_account_id == rekening))
+        .collect();
+    // A bank account's label names it alone: each ledger account holds one bank account.
+    let label = rekening.and_then(|rekening| names.get(&rekening));
+    let of_account = |lines: Vec<Value>| -> Vec<Value> {
+        lines
+            .into_iter()
+            .filter(|line| label.is_none_or(|label| line["account"] == *label))
+            .collect()
+    };
     let can_book = user.can(LedgerPolicy::configure, ()).await?;
     let mut due = Vec::new();
     if can_book {
@@ -150,9 +181,10 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             mollieRefused => mollie_refused,
             automaticStill => automatic_still,
             accounts,
-            lines => lines(vereniging, &waiting, &names).await?,
-            foreignLines => foreign_lines(vereniging, &names).await?,
-            changedByBank => changed_by_bank(vereniging, &names).await?,
+            rekening,
+            lines => lines(vereniging, &shown, &names).await?,
+            foreignLines => of_account(foreign_lines(vereniging, &names).await?),
+            changedByBank => of_account(changed_by_bank(vereniging, &names).await?),
             parked => parked(vereniging).await?,
             invoices => InvoiceProposal::waiting(vereniging).await?,
             receivables => receivables(vereniging).await?,
@@ -160,6 +192,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,
             subkostenplaatsen => journal_entries::subkostenplaatsen(vereniging).await?,
             relaties => journal_entries::relaties(vereniging).await?,
+            assetSettings => Asset::settings(vereniging).await?,
             pontoConsent => PontoConsent::banner(&user).await?,
         },
     ))
@@ -281,7 +314,11 @@ pub async fn lines(
 
 /// Describes each waiting line in another currency: its bank account, date, counterparty, texts,
 /// currency and the amount in it as an exact decimal.
-async fn foreign_lines(
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when the details do not decrypt.
+pub async fn foreign_lines(
     vereniging: VerenigingId,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
@@ -310,7 +347,11 @@ async fn foreign_lines(
 /// Describes each booked line the bank changed afterwards, with each part it changed as the line
 /// has it and as the bank now gives it, and the entry it got, for the penningmeester to correct
 /// with a new entry where needed.
-async fn changed_by_bank(
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when the values do not decrypt.
+pub async fn changed_by_bank(
     vereniging: VerenigingId,
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
@@ -376,6 +417,8 @@ pub async fn ledger_accounts(vereniging: VerenigingId, english: bool) -> laravel
                 "kind": account.kind,
                 "parked": account.rgs_code == NOG_TE_VERWERKEN,
                 "openItems": relatie::holds_open_items(&account.rgs_code),
+                "asset": Asset::on_asset_account(&account.rgs_code),
+                "small": Asset::on_small_purchases(&account.rgs_code),
             })
         })
         .collect())

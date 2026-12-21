@@ -8,10 +8,8 @@ use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, U
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::models::decision::SuspensionError;
 use crate::models::{
-    BoekjaarId, CHOSEN_BOEKJAAR, LeaveError, ONE_FACTOR, SESSION_LIFETIME, SecondFactor, User, UserId, Vereniging,
-    VerenigingId, VerenigingStatus, today,
+    BoekjaarId, CHOSEN_BOEKJAAR, ONE_FACTOR, SESSION_LIFETIME, SecondFactor, User, UserId, VerenigingId,
 };
 
 /// How long a signed-in session may sit idle.
@@ -54,23 +52,6 @@ const STILL_WRITABLE: [&str; 6] = [
 
 /// What a user still removes in a vereniging that reads only: access is always reduced (#1223).
 const STILL_REMOVABLE: [&str; 2] = ["integrations/mcp", "mcp-grants/*"];
-
-/// Returns why nothing changes any more in the vereniging: it is past its end date or its
-/// vereffening, or the stichting suspended it.
-// NOTE: verwerkersovereenkomst art. 15 lid 4, lid 8 and art. 17 lid 3: everything stays readable
-// and the export downloads, but nothing changes.
-async fn read_only(vereniging: VerenigingId) -> laravel::Result<Option<laravel::Error>> {
-    let vereniging = Vereniging::find_or_fail(vereniging).await?;
-    let today = today()?;
-
-    Ok(if vereniging.read_only_from().is_some_and(|from| from <= today) {
-        Some(LeaveError::ReadOnly.into())
-    } else if vereniging.status == VerenigingStatus::Suspended {
-        Some(SuspensionError::Suspended.into())
-    } else {
-        None
-    })
-}
 
 /// The session's record of a sign-in: the vereniging every request runs in, and when.
 #[derive(Serialize, Deserialize)]
@@ -280,9 +261,9 @@ pub async fn scope_to_vereniging(
             if !safe
                 && !reduces
                 && !STILL_WRITABLE.contains(&request.uri().path())
-                && let Some(refusal) = read_only(signed_in.vereniging).await?
+                && let Some(refusal) = signed_in.vereniging.read_only().await?
             {
-                return Err(refusal);
+                return Err(refusal.into());
             }
             let response = next.run(request).await;
             // NOTE: owner, 2026-12-18 (#57): a role page a one-factor role holder opens sends them to the

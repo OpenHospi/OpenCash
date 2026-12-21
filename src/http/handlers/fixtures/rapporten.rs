@@ -27,7 +27,7 @@ fn saldo(number: &str, name: &str, kind: &str, debit: i64, credit: i64, previous
 pub(super) fn saldibalans() -> Value {
     json!({
         "rows": [
-            saldo("0100", "Inventaris", "bezitting", 120000, 0, 150000),
+            saldo("0100", "Inventaris", "bezitting", 150000, 0, 150000),
             saldo("1000", "Kas", "bezitting", 23050, 0, 18000),
             saldo("1100", "Bank", "bezitting", 1209567, 0, 905617),
             saldo("1200", "Debiteuren", "bezitting", 45000, 0, 30000),
@@ -36,7 +36,7 @@ pub(super) fn saldibalans() -> Value {
             saldo("0520", "Reserve nieuwe tap", "eigenVermogen", 0, 250000, -250000),
             saldo("0530", "Reserve jubileumboek", "eigenVermogen", 0, 50000, -50000),
             saldo("1410", "Te betalen declaraties", "schuld", 0, 7000, -3617),
-            saldo("1400", "Crediteuren", "schuld", 0, 185000, 0),
+            saldo("1400", "Crediteuren", "schuld", 0, 215000, 0),
             saldo("8000", "Contributie", "baten", 0, 1250000, -1180000),
             saldo("8200", "Sponsoring en partners", "baten", 0, 150000, -175000),
             saldo("8100", "Deelnemersbijdragen activiteiten", "baten", 0, 87500, -92000),
@@ -45,7 +45,7 @@ pub(super) fn saldibalans() -> Value {
             saldo("4020", "Vervoer, reis en verblijf", "lasten", 145000, 0, 0),
             saldo("4600", "Bankkosten", "lasten", 12950, 0, 11500),
         ],
-        "total": { "debit": 2987117, "credit": 2885117 },
+        "total": { "debit": 3017117, "credit": 2915117 },
     })
 }
 
@@ -226,9 +226,9 @@ pub async fn show(
                 props! {
                     shell,
                     groups => json!([
-                        { "kind": "bezitting", "lines": lines(&[("0100", "Inventaris", 120000, 150000), ("1000", "Kas", 23050, 18000), ("1100", "Bank", 1209567, 905617), ("1200", "Debiteuren", 45000, 30000)]) },
+                        { "kind": "bezitting", "lines": lines(&[("0100", "Inventaris", 150000, 150000), ("1000", "Kas", 23050, 18000), ("1100", "Bank", 1209567, 905617), ("1200", "Debiteuren", 45000, 30000)]) },
                         { "kind": "eigenVermogen", "lines": lines(&[("0500", "Algemene reserve", 605617, 500000), ("0510", "Bestemmingsreserve lustrum", 300000, 300000), ("0520", "Reserve nieuwe tap", 250000, 250000), ("0530", "Reserve jubileumboek", 50000, 50000)]) },
-                        { "kind": "schuld", "lines": lines(&[("1410", "Te betalen declaraties", 7000, 3617), ("1400", "Crediteuren", 185000, 0)]) },
+                        { "kind": "schuld", "lines": lines(&[("1410", "Te betalen declaraties", 7000, 3617), ("1400", "Crediteuren", 215000, 0)]) },
                         { "kind": "baten", "lines": lines(&[("8000", "Contributie", 1250000, 1180000), ("8200", "Sponsoring en partners", 150000, 175000), ("8100", "Deelnemersbijdragen activiteiten", 87500, 92000)]) },
                         { "kind": "lasten", "lines": lines(&[("4010", "Eten en drinken", 91240, 78500), ("4300", "Drukwerk", 98000, 102000), ("4020", "Vervoer, reis en verblijf", 145000, 0), ("4600", "Bankkosten", 12950, 11500)]) },
                     ]),
@@ -258,15 +258,15 @@ pub async fn show(
             props! {
                 shell,
                 activa => json!([
-                    group("Materiële vaste activa", json!([line("0100", "Inventaris", 120000, 150000)])),
+                    group("Materiële vaste activa", json!([line("0100", "Inventaris", 150000, 150000)])),
                     group("Vorderingen", json!([line("1200", "Debiteuren", 45000, 30000)])),
                     group("Liquide middelen", json!([line("1000", "Kas", 23050, 18000), line("1100", "Bank", 1209567, 905617)])),
                 ]),
                 passiva => json!([
                     group("Eigen vermogen", json!([line("0500", "Algemene reserve", 605617, 500000), line("0510", "Bestemmingsreserve lustrum", 300000, 300000), line("0520", "Reserve nieuwe tap", 250000, 250000), line("0530", "Reserve jubileumboek", 50000, 50000)])),
-                    group("Kortlopende schulden", json!([line("1410", "Te betalen declaraties", 7000, 3617), line("1400", "Crediteuren", 185000, 0)])),
+                    group("Kortlopende schulden", json!([line("1410", "Te betalen declaraties", 7000, 3617), line("1400", "Crediteuren", 215000, 0)])),
                 ]),
-                totals => json!({ "activa": 1397617, "passiva": 1397617, "previous": { "activa": 1103617, "passiva": 1103617 } }),
+                totals => json!({ "activa": 1427617, "passiva": 1427617, "previous": { "activa": 1103617, "passiva": 1103617 } }),
                 prior,
                 floor => json!({ "cents": 600000, "reserve": 605617, "below": false }),
             },
@@ -315,7 +315,7 @@ pub async fn show(
                     sections => data["sections"].take(),
                     total => data["total"].take(),
                     drill => data["drill"].take(),
-                    btwId => "NL123456789B01",
+                    btwId => "NL000099998B57",
                 },
             )
         }

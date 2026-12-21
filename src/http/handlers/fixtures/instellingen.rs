@@ -70,7 +70,7 @@ fn users(variant: &Variant) -> Page {
     let person = |id: u32, name: &str, email: &str, role: &str, may_book: bool| {
         json!({
             "id": id, "name": name, "email": email, "role": role, "mayBook": may_book,
-            "appointedOn": (role != "declaratieIndiener").then_some("2026-06-24"), "proposedBy": null,
+            "appointedOn": (role == "kascommissie").then_some("2026-06-24"), "proposedBy": null,
             "invited": false, "resend": false, "passkey": true, "resetProposedBy": null, "handoverTo": null,
             "canRevoke": books && role != "declaratieIndiener" && role != "penningmeester",
         })
@@ -111,7 +111,7 @@ fn users(variant: &Variant) -> Page {
             can => json!({ "change": books, "propose": books || bestuur, "book": books, "configure": books }),
             hardwareKey => false,
             startSkipped => false,
-            list => !invites.is_empty() && variant.state == "zonder-uitgever",
+            list => invites.contains(&"declaratieIndiener"),
             tooFew => false,
         },
     )
@@ -195,7 +195,7 @@ fn inloggen(variant: &Variant) -> Page {
         "congressus" => (
             json!({ "provider": "congressus", "issuer": "https://www.sv-voorbeeld.example.org", "clientId": "opencash-voorbeeld",
                 "prefillIban": true, "refreshTokens": true, "confirmed": true, "vouchesEmail": false }),
-            json!({ "key": true, "signIn": true, "users": 214 }),
+            json!({ "key": true, "signIn": true, "users": 187 }),
             Vec::new(),
         ),
         "microsoft" => (
@@ -216,6 +216,8 @@ fn inloggen(variant: &Variant) -> Page {
         ),
         _ => (Value::Null, Value::Null, Vec::new()),
     };
+    // After a working test sign-in the penningmeester's own account is linked to the issuer.
+    let linked = issuer["confirmed"] == true;
     inertia::render(
         "Settings/Inloggen",
         props! {
@@ -225,7 +227,7 @@ fn inloggen(variant: &Variant) -> Page {
             domains => domains,
             redirectUri => "https://opencash.example.org/sign-in/issuer/callback",
             canEdit => writes(&variant.role),
-            linked => false,
+            linked,
             test => Value::Null,
         },
     )
@@ -565,7 +567,7 @@ fn ponto(variant: &Variant) -> Page {
         "accounts": [
             { "id": 1, "bankCode": "INGB", "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
             { "id": 2, "bankCode": "BUNQ", "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
-            { "id": 3, "bankCode": "BUNQ", "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+            { "id": 3, "bankCode": "BUNQ", "label": "…0303", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
             { "id": 4, "bankCode": null, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
         ],
         "consent": consent,
@@ -736,9 +738,15 @@ pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<P
         .into_iter()
         .enumerate()
         .map(|(id, row)| {
+            // The two reserves the vereniging renamed, as the reports and the beginbalans show them.
+            let (name, rgs, enabled) = match row.number.as_str() {
+                "0520" => ("Reserve nieuwe tap", "BEivBerBer", true),
+                "0530" => ("Reserve jubileumboek", "BEivBerBer", true),
+                _ => (row.name.as_str(), row.rgs.as_str(), row.on == "ja"),
+            };
             json!({
-                "id": id + 1, "number": row.number, "name": row.name, "nameNl": row.name, "nameEn": row.name,
-                "rgs": row.rgs, "kind": row.kind(), "enabled": row.on == "ja", "vrijgesteld": false, "fitsSide": true,
+                "id": id + 1, "number": row.number, "name": name, "nameNl": name, "nameEn": name,
+                "rgs": rgs, "kind": row.kind(), "enabled": enabled, "vrijgesteld": false, "fitsSide": true,
             })
         })
         .collect();

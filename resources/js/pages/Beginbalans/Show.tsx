@@ -17,11 +17,11 @@ import { type AccountKind, AccountLink, KindBadge } from '@/components/account-l
 import { AddDocument } from '@/components/add-document';
 import { AmountInput } from '@/components/AmountInput';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
-import { MakeAssetDialog } from '@/components/make-asset-dialog';
+import { type AssetLine, MakeAssetDialog } from '@/components/make-asset-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type Xaf, XafMapping, XafUpload } from '@/components/xaf-import';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -66,7 +66,7 @@ interface Props {
     /** The debit total of the posted opening entry, which equals its credit total. */
     total: number | null;
     /** The debit lines on an asset account, with the number of assets made of each. */
-    assetLines: { line: number; account: string; date: string; cost: number; assets: number }[];
+    assetLines: (AssetLine & { account: string; assets: number })[];
     kostenplaatsen: Numbered[];
     assetLife: number | null;
     /** The XAF of the boekjaar before: its mapping while it waits, or the year it came from once posted. */
@@ -132,9 +132,9 @@ export default function Show({
                     <ArrowRightLeftIcon />
                     <AlertTitle>{t.aanDeSlag.items.overstap}</AlertTitle>
                     <AlertDescription>{t.aanDeSlag.hints.overstap}</AlertDescription>
-                    <div className="col-start-2 mt-2">
+                    <AlertAction>
                         <XafUpload />
-                    </div>
+                    </AlertAction>
                 </Alert>
             )}
             {canEnter && xaf?.rows ? (
@@ -246,15 +246,21 @@ export default function Show({
                                             )}
                                         >
                                             {balanced ? (
-                                                <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                                                <>
+                                                    <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                                                    {t.newBooking.balanced}
+                                                </>
                                             ) : (
-                                                <CircleAlertIcon aria-hidden className="size-4" />
+                                                // Nothing filled in yet is no difference to point at.
+                                                total.debit + total.credit > 0 && (
+                                                    <>
+                                                        <CircleAlertIcon aria-hidden className="size-4" />
+                                                        {t.newBooking.differenceOf(
+                                                            money(Math.abs(total.debit - total.credit)),
+                                                        )}
+                                                    </>
+                                                )
                                             )}
-                                            {balanced
-                                                ? t.newBooking.balanced
-                                                : t.newBooking.differenceOf(
-                                                      money(Math.abs(total.debit - total.credit)),
-                                                  )}
                                         </p>
                                         {error('saldi') && <p className="text-sm text-destructive">{error('saldi')}</p>}
                                     </div>

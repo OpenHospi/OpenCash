@@ -13,6 +13,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages } from '@/lang';
 
 /** A version of the begroting: its key in the figures and the name the penningmeester gave it. */
@@ -315,24 +316,32 @@ export function VersionSelect({
 
 /**
  * The icon of a budget warning, a triangle near the budget and a circle over it, with its text
- * for a screen reader only, shown, or left out where the text beside it says it already.
+ * in a tooltip, shown, or left out where the text beside it says it already.
  */
 export function BudgetWarningMark({
     warning,
-    text = 'sr-only',
+    text = 'tooltip',
 }: {
     warning: 'near' | 'over';
-    text?: 'sr-only' | 'visible' | 'none';
+    text?: 'tooltip' | 'visible' | 'none';
 }) {
-    const b = useMessages().begroting;
+    const label = useMessages().begroting.warnings[warning];
     const Icon = warning === 'over' ? CircleAlertIcon : TriangleAlertIcon;
 
+    if (text === 'tooltip') {
+        return (
+            <Tooltip>
+                <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={label} />}>
+                    <Icon aria-hidden />
+                </TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+            </Tooltip>
+        );
+    }
     return (
         <>
             <Icon className="size-4 shrink-0" aria-hidden />
-            {text !== 'none' && (
-                <span className={text === 'sr-only' ? 'sr-only' : undefined}>{b.warnings[warning]}</span>
-            )}
+            {text === 'visible' && <span>{label}</span>}
         </>
     );
 }

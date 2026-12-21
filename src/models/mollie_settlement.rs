@@ -60,6 +60,8 @@ pub struct MollieSettlement {
 
 /// The cost account the penningmeester books a settlement's costs on.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct MollieSettlementBooking {
     #[validate(required.message("required"))]
@@ -242,6 +244,7 @@ impl MollieSettlement {
                         rubriek: None,
                         rgs_mutatie: None,
                         relatie: None,
+                        asset: None,
                     }],
                     concept: None,
                     recurring: None,

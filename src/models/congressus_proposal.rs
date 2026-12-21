@@ -142,6 +142,8 @@ pub struct RateAccount {
 
 /// The kostenplaats of a write-off.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct WriteOff {
     pub kostenplaats: Option<KostenplaatsId>,
@@ -398,6 +400,7 @@ impl CongressusInvoice {
         let relatie = member_relatie(vereniging, proposal.member).await?;
         lines.push(BookingLine {
             relatie,
+            asset: None,
             ..line(receivable, debit, credit, None, None, None)
         });
         let mut chosen = Vec::with_capacity(proposal.rates.len());
@@ -505,6 +508,7 @@ impl CongressusInvoice {
             line(oninbaar, debit, credit, form.kostenplaats, form.subkostenplaats, None),
             BookingLine {
                 relatie: member_relatie(vereniging, details.member_id).await?,
+                asset: None,
                 ..line(receivable, credit, debit, None, None, None)
             },
         ];
@@ -672,6 +676,7 @@ pub(super) fn line(
         rubriek: rubriek.map(str::to_owned),
         rgs_mutatie: None,
         relatie: None,
+        asset: None,
     }
 }
 

@@ -31,7 +31,7 @@ async fn approved(app: &Application, cast: &Cast, cents: i64, number: u64) -> la
         cast.id,
         &cast.pen,
         &format!("/declaraties/{}/goedkeuring", declaratie.id),
-        json!({ "account": cost, "kind": "aankoop" }),
+        json!({ "account": cost, "kind": "aankoop", "kostenplaats": super::declaraties::algemeen(cast.id).await? }),
     )
     .await
     .assert_redirect();

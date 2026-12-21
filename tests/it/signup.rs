@@ -11,7 +11,7 @@ use app::mail::AgreementMail;
 use app::mail::{SignupCodeMail, TeamSignupMail};
 use app::models::agreement::{is_concept, version_of};
 use app::models::{
-    AgreementAcceptance, AuditAction, AuditRecord, BoardRole, BtwStatus, LegalText, Role, RoleKind, Signup,
+    AgreementAcceptance, Asset, AuditAction, AuditRecord, BoardRole, BtwStatus, LegalText, Role, RoleKind, Signup,
     SignupSignIn, User, Vereniging, VerenigingKind, VerenigingStatus,
 };
 use laravel::db;
@@ -345,6 +345,50 @@ async fn a_btw_plichtig_signup_sets_the_btw_status(app: Application) -> laravel:
             })
             .await?;
         assert_eq!(status, (false, plichtig), "{name}");
+    }
+
+    Ok(())
+}
+
+// NOTE: BW 2:362 lid 1 leaves the activeringsgrens to the vereniging, so signup asks it once and
+// keeps no value of its own when the applicant leaves it empty.
+#[laravel::test]
+async fn a_signup_keeps_the_activeringsgrens_it_was_given(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(found());
+    let mut applicant = Applicant::at(&app, [203, 0, 113, 41]);
+    applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+    for wrong in [json!(0), json!(-100), json!("vierhonderd")] {
+        applicant
+            .post(
+                "/aanmelden/vereniging",
+                vereniging("Synthetica", json!({ "activeringsgrens": wrong })),
+            )
+            .await
+            .assert_invalid(&["activeringsgrens"]);
+    }
+    applicant
+        .describe(vereniging("Synthetica", json!({ "activeringsgrens": 50_000 })))
+        .await;
+    applicant
+        .get("/aanmelden/vereniging")
+        .await
+        .assert_inertia()
+        .equals("vereniging.activeringsgrens", 50_000);
+    let code = applicant.account("pen@example.test").await;
+    applicant.confirm(&code).await;
+    let synthetica = applicant.enrol().await;
+    synthetica.assert_redirect_to("/recovery-codes");
+    let dispuut = signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 42]).await;
+    dispuut.assert_redirect_to("/recovery-codes");
+
+    for (response, grens) in [(&synthetica, Some(50_000)), (&dispuut, None)] {
+        let (vereniging, _) = founded(response).await?;
+        let settings = vereniging
+            .id
+            .scope(async || Asset::settings(vereniging.id).await)
+            .await?;
+        assert_eq!(settings.activeringsgrens.map(|cents| cents.get()), grens);
+        assert_eq!(settings.afschrijvingstermijn, None);
     }
 
     Ok(())

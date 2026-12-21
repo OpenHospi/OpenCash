@@ -21,13 +21,13 @@ OpenCash checks the key with Congressus, keeps it encrypted and never shows it a
 
 ## Members
 
-Every night OpenCash reads the members of the **Member statuses** you choose; by default every status except archived and deceased. Each member becomes a [relation](./relations.md) with their member number and IBAN. Congressus reports a changed member at once through the webhook. When Congressus refuses that webhook, the page says so; then give the user group full access to Webhooks.
+Every night OpenCash reads the members of the **Member statuses** you tick and keep with **Save**; by default every status except archived and deceased. Each member becomes a [relation](./relations.md) with their member number and IBAN. Congressus reports a changed member at once through the webhook. When Congressus refuses that webhook, the page says so; then give the user group full access to Webhooks.
 
 When you switch on **Members may sign in and submit expense claims**, members of those statuses sign in through your Congressus website, without an invitation. That works only when Congressus is also connected under **Sign-in**. You give a role separately under Users and roles.
 
 ## Sales invoices
 
-Every night OpenCash reads the sales invoices of the open financial years, or at once with **Fetch now**. Your Congressus needs its financial module for that.
+Every night OpenCash reads the sales invoices of the open financial years, or at once with **Fetch now**, which reads the members again too. Your Congressus needs its financial module for that. When OpenCash refuses an invoice, the page names its number and the field; fix the invoice in Congressus and choose **Fetch now**.
 
 Each invoice waits in [To process](./to-process.md) under **Congressus invoices** as a proposal: the receivable, the btw per rate and the revenue, on membership fees, donations or the account you remembered per kind of invoice and rate.
 

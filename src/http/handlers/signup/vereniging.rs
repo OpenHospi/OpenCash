@@ -8,6 +8,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
+use opencash_money::Cents;
 use serde_json::json;
 
 use super::{Page, SIGNUP, reached, redirect_to};
@@ -37,6 +38,9 @@ pub struct Vereniging {
     about: Option<String>,
     #[validate(url("https").message("link"), max_length(500).message("link"))]
     link: Option<String>,
+    /// In cents; the applicant may leave it for the penningmeester to set under Vaste activa.
+    #[validate(min_value(1).message("assetAmount"))]
+    activeringsgrens: Option<i64>,
 }
 
 /// Shows the fields of the vereniging, filled from the signup or from what the KvK source listed.
@@ -91,6 +95,7 @@ pub async fn store(session: Session, Valid(input): Valid<Vereniging>) -> laravel
         btw_plichtig: input.btw_plichtig,
         boekjaar_start: input.year_start,
         role_address: input.role_address,
+        activeringsgrens: input.activeringsgrens.map(Cents::new).transpose()?,
     });
     // A changed vereniging needs a new challenge, so the passkey founds what was shown.
     applying.enrolment = None;

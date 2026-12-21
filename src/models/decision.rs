@@ -6,7 +6,6 @@
 //! the penningmeester answers in the app, or the rejection (`docs/ARCHITECTURE.md` 4.1 and 4.3).
 
 use laravel::db;
-use laravel::errors::Status;
 use laravel::model::model;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -15,14 +14,6 @@ use serde::{Deserialize, Serialize};
 use crate::config::admin::AdminDashboard;
 use crate::mail::{DecisionMailing, TeamAnswerNotice};
 use crate::models::{LedgerPolicy, User, VerenigingId, today};
-
-/// Why a suspended vereniging refuses a change.
-#[derive(Debug, thiserror::Error, Status)]
-pub enum SuspensionError {
-    #[error("the stichting suspended the vereniging, so it reads only")]
-    #[status(403)]
-    Suspended,
-}
 
 /// What the team decided.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]

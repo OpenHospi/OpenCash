@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, Issuer, SESSION_LIFETIME, User, UserId, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, Issuer, McpGrant, SESSION_LIFETIME, User, UserId, VerenigingId};
 use crate::oidc::{self, Standing};
 
 /// The refresh token of a sign-in through the vereniging's issuer, which OpenCash uses only to ask
@@ -98,8 +98,7 @@ impl IssuerGrant {
         Ok(())
     }
 
-    /// Asks the issuer whether it still admits the grant's user. A grant whose sign-in has run its
-    /// full time, whose user ended their sessions, or whose vereniging has no issuer any more goes.
+    /// Asks the issuer whether it still admits the grant's user.
     async fn check(self) -> laravel::Result<()> {
         let vereniging = self.vereniging_id;
         let user_id = self.user_id;
@@ -110,15 +109,11 @@ impl IssuerGrant {
 
         vereniging
             .scope(async || match standing {
-                Ok(Standing::Admitted) => {
-                    let now = laravel::now().timestamp();
-                    update!(Self::query().filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(self.id)) {
-                        checked_at: now,
-                    })
-                    .await
-                    .map(drop)
-                }
+                Ok(Standing::Admitted(rotated)) => self.admitted(rotated).await,
                 Ok(Standing::Revoked) => revoked(vereniging, user_id).await,
+                // NOTE: ASVS 5.0 7.4.2: past the session time only an MCP grant keeps this one, and
+                // it never runs longer than a session without the issuer's answer.
+                Err(_) if self.unconfirmed() => revoked(vereniging, user_id).await,
                 // NOTE: reliability.md, "Fail loud, never guess": an issuer that does not answer says
                 // nothing about the member, so the grant is asked again at the next run.
                 Err(error) => {
@@ -129,24 +124,58 @@ impl IssuerGrant {
             .await
     }
 
-    /// Returns what the check needs, or removes the grant and returns `None` when it is over.
+    /// Records the issuer's answer, keeping the refresh token it rotated in.
+    async fn admitted(&self, rotated: Option<String>) -> laravel::Result<()> {
+        let query = Self::query().filter(Self::vereniging_id.eq(self.vereniging_id) & Self::id.eq(self.id));
+        let now = laravel::now().timestamp();
+        match rotated {
+            Some(token) => {
+                let sealed = encryption::encrypt(
+                    self.vereniging_id,
+                    &encryption::record("issuer_grants", self.id, "refresh_token"),
+                    token.as_bytes(),
+                )
+                .await?;
+                update!(query {
+                    checked_at: now,
+                    refresh_token: sealed,
+                })
+                .await
+            }
+            None => update!(query { checked_at: now }).await,
+        }
+        .map(drop)
+    }
+
+    /// Whether the issuer last confirmed the user a whole session time ago.
+    fn unconfirmed(&self) -> bool {
+        laravel::now().timestamp().duration_since(self.checked_at) >= SESSION_LIFETIME
+    }
+
+    /// Returns what the check needs, or `None` when the grant is over: removed once its sign-in ran
+    /// its full time and no MCP grant keeps it, its user ended their sessions or its issuer is gone,
+    /// in which last case a grant that keeps an MCP grant ends the user's sessions.
     async fn read(&self) -> laravel::Result<Option<Due>> {
         let vereniging = self.vereniging_id;
         let user = User::query()
             .filter(User::vereniging_id.eq(vereniging) & User::id.eq(self.user_id))
             .first()
             .await?;
-        let issuer = Issuer::of(vereniging).await?;
-        let lapsed = laravel::now().timestamp().duration_since(self.created_at) >= SESSION_LIFETIME;
         let ended = user
             .as_ref()
             .is_none_or(|user| user.sessions_ended_at.is_some_and(|ended| ended > self.created_at));
-        let (Some(issuer), false, false) = (issuer, lapsed, ended) else {
-            Self::query()
-                .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(self.id))
-                .delete()
-                .await?;
-            return Ok(None);
+        let keeps_mcp = !ended && self.keeps_mcp().await?;
+        let lapsed = laravel::now().timestamp().duration_since(self.created_at) >= SESSION_LIFETIME;
+        let issuer = match Issuer::of(vereniging).await? {
+            Some(issuer) if !ended && (!lapsed || keeps_mcp) => issuer,
+            None if keeps_mcp => return revoked(vereniging, self.user_id).await.map(|()| None),
+            _ => {
+                Self::query()
+                    .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(self.id))
+                    .delete()
+                    .await?;
+                return Ok(None);
+            }
         };
         Ok(Some(Due {
             token_endpoint: issuer.token_endpoint.clone(),
@@ -159,6 +188,26 @@ impl IssuerGrant {
             )
             .await?,
         }))
+    }
+
+    /// Whether this is the user's newest grant and the user has an MCP grant that is not over, so the
+    /// issuer is still asked about the user (ASVS 5.0 7.4.2).
+    async fn keeps_mcp(&self) -> laravel::Result<bool> {
+        let (vereniging, user) = (self.vereniging_id, self.user_id);
+        let newer = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::user_id.eq(user) & Self::id.gt(self.id))
+            .exists()
+            .await?;
+        if newer {
+            return Ok(false);
+        }
+        let now = laravel::now().timestamp();
+        McpGrant::query()
+            .filter(McpGrant::vereniging_id.eq(vereniging) & McpGrant::user_id.eq(user))
+            .filter(McpGrant::revoked_at.is_null())
+            .filter(McpGrant::ends_at.gt(now) | McpGrant::code_expires_at.gt(now))
+            .exists()
+            .await
     }
 }
 

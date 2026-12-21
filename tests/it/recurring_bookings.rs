@@ -516,3 +516,29 @@ async fn only_the_penningmeester_of_the_vereniging_reaches_its_recurring_booking
 
     Ok(())
 }
+
+// NOTE: RecurringBooking::make refuses anyone but the penningmeester, so the booking form offers
+// Herhalen to the penningmeester alone and never to a bestuurslid who may book.
+#[laravel::test]
+async fn the_booking_form_offers_herhalen_only_to_the_penningmeester(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let boeker = a
+        .scope(async || holder(&pen, "boeker", Grant::Bestuur, true).await)
+        .await?;
+
+    app.get("/boekingen/nieuw")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("canRepeat", true);
+    app.get("/boekingen/nieuw")
+        .acting_as(&boeker)
+        .with_session(session(a))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("canRepeat", false);
+
+    Ok(())
+}

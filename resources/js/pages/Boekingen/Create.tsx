@@ -14,6 +14,7 @@ import {
 import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
+import { AssetLine, type AssetSettings } from '@/components/asset-line';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
 import { AmountInput } from '@/components/AmountInput';
 import { type Budgets, BudgetNote } from '@/components/budget-note';
@@ -118,6 +119,10 @@ interface Props {
     recurring: { id: number; form: Draft } | null;
     /** The form of an entry to copy, as a memoriaal on the proposed date. */
     copy: Draft | null;
+    /** Whether the user may save the form as a recurring booking: only the penningmeester. */
+    canRepeat: boolean;
+    /** The activeringsgrens and afschrijvingstermijn, for a line on an asset account. */
+    assetSettings: AssetSettings;
 }
 
 const BOEKINGEN = '/boekingen';
@@ -270,7 +275,11 @@ export default function Create(props: Props) {
                                         ) : (
                                             <Money {...withNew} kind={option} start={startOf(option)} errors={errors} />
                                         )}
-                                        <Actions concept={concept?.id} disabled={processing} repeat={!recurring} />
+                                        <Actions
+                                            concept={concept?.id}
+                                            disabled={processing}
+                                            repeat={props.canRepeat && !recurring}
+                                        />
                                     </>
                                 )}
                             </>
@@ -509,7 +518,15 @@ function Repeat({ booking, onClose }: { booking: HTMLFormElement; onClose: () =>
     );
 }
 
-function Description({ error, defaultValue }: { error?: string; defaultValue?: string | null }) {
+function Description({
+    error,
+    defaultValue,
+    onValue,
+}: {
+    error?: string;
+    defaultValue?: string | null;
+    onValue?: (description: string) => void;
+}) {
     const t = useMessages();
     return (
         <Field data-invalid={error ? true : undefined}>
@@ -521,6 +538,7 @@ function Description({ error, defaultValue }: { error?: string; defaultValue?: s
                 maxLength={500}
                 required
                 aria-invalid={error ? true : undefined}
+                onChange={onValue && ((event) => onValue(event.currentTarget.value))}
             />
             <FieldError>{error}</FieldError>
         </Field>
@@ -539,6 +557,11 @@ interface MoneyRow {
     btwTyped: boolean;
     /** Counts the proposals the btw field showed, so it shows the next one afresh. */
     btwVersion: number;
+    /** Counts the times a hint moved the line to another account, so the picker shows it. */
+    accountVersion: number;
+    /** The name of the asset the line makes, or null while it follows the description. */
+    assetName: string | null;
+    assetLife: string;
 }
 
 type BtwCode = keyof Messages['newBooking']['btwCodes'];
@@ -561,6 +584,7 @@ function Money({
     start,
     errors,
     onNewSubkostenplaats,
+    assetSettings,
 }: FormProps & { kind: 'uit' | 'in' }) {
     const t = useMessages();
     const n = t.newBooking;
@@ -570,8 +594,13 @@ function Money({
     const initialBtw: BtwCode = btw ? 'hoog' : 'geen';
     const btwItems = (Object.keys(n.btwCodes) as BtwCode[]).map((code) => ({ value: code, label: n.btwCodes[code] }));
     const amountLabel = btw ? n.amountIncl : t.common.amount;
+    const life = assetSettings.afschrijvingstermijn === null ? '' : String(assetSettings.afschrijvingstermijn);
     const untyped = { btwCents: null, btwTyped: false, btwVersion: 0 };
-    const categories = accounts.filter((account) => account.kind === (kind === 'in' ? 'baten' : 'lasten'));
+    const fresh = { accountVersion: 0, assetName: null, assetLife: life };
+    const categories = accounts.filter(
+        (account) => account.kind === (kind === 'in' ? 'baten' : 'lasten') || (kind === 'uit' && account.asset),
+    );
+    const [description, setDescription] = useState(start?.description ?? '');
     const first = kostenplaatsen[0]?.value ?? '';
     const [rows, setRows] = useState<MoneyRow[]>(() =>
         start && start.lines.length > 0
@@ -585,8 +614,9 @@ function Money({
                   btwCents: line.btw_cents ?? null,
                   btwTyped: line.btw_cents !== null && line.btw_cents !== undefined,
                   btwVersion: 0,
+                  ...fresh,
               }))
-            : [{ ...untyped, key: 0, account: '', kostenplaats: first, cents: null, btw: initialBtw }],
+            : [{ ...untyped, ...fresh, key: 0, account: '', kostenplaats: first, cents: null, btw: initialBtw }],
     );
     const next = useRef(rows.length);
     // NOTE: no specification governs this: our own design. The total and what it misses of the
@@ -612,6 +642,8 @@ function Money({
         const percent = row.btw === 'geen' ? null : tarieven[row.btw];
         return percent === null || row.cents === null ? null : btwIn(row.cents, percent);
     };
+    const btwOf = (row: MoneyRow) =>
+        btw && row.btw !== 'geen' ? ((row.btwTyped ? row.btwCents : proposal(row)) ?? 0) : 0;
     // NOTE: no specification governs this: our own design. The warning only guides the form; the
     // server compares the typed amount with its own and asks for the reason again.
     const differing = rows.flatMap((row, index) => {
@@ -626,6 +658,7 @@ function Money({
             ...current,
             {
                 ...untyped,
+                ...fresh,
                 key,
                 account: '',
                 kostenplaats: current.at(-1)?.kostenplaats ?? first,
@@ -637,8 +670,9 @@ function Money({
             window.document.getElementById(`${id}-line-${key}`)?.querySelector('input')?.focus(),
         );
     };
+    const accountOf = (row: MoneyRow) => categories.find((account) => account.number === row.account);
     const subsOf = (kostenplaats: string) => (subkostenplaatsen?.[kostenplaats]?.length ?? 0) > 0;
-    const withSubs = rows.some((row) => subsOf(row.kostenplaats));
+    const withSubs = rows.some((row) => !accountOf(row)?.asset && subsOf(row.kostenplaats));
     const columns = withSubs
         ? btw
             ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_6rem_8rem_7rem_2rem]'
@@ -716,6 +750,7 @@ function Money({
                         >
                             <LineCell span={btw ? 'half' : 'third'}>
                                 <AccountSearch
+                                    key={row.accountVersion}
                                     name={`lines[${index}][account]`}
                                     label={n.category}
                                     labelClassName="@3xl:sr-only"
@@ -738,7 +773,7 @@ function Money({
                                     onValue={(kostenplaats) => update(row.key, { kostenplaats })}
                                 />
                             </LineCell>
-                            {subkostenplaatsen && subsOf(row.kostenplaats) ? (
+                            {subkostenplaatsen && !accountOf(row)?.asset && subsOf(row.kostenplaats) ? (
                                 <SubCell span={btw ? 'halfEnd' : 'thirdMid'}>
                                     <SubkostenplaatsSelect
                                         key={row.kostenplaats}
@@ -798,6 +833,24 @@ function Money({
                                     </LineCell>
                                 </>
                             )}
+                            <AssetLine
+                                id={rowId}
+                                field={`lines[${index}][asset]`}
+                                account={accountOf(row)}
+                                cents={row.cents === null ? null : row.cents - btwOf(row)}
+                                settings={assetSettings}
+                                accounts={categories}
+                                asset={{ name: row.assetName ?? description, life: row.assetLife }}
+                                onAsset={(asset) => update(row.key, { assetName: asset.name, assetLife: asset.life })}
+                                onSwitch={(account) =>
+                                    update(row.key, {
+                                        account: account.number,
+                                        accountVersion: row.accountVersion + 1,
+                                    })
+                                }
+                                errors={{ name: error(path('asset.name')), life: error(path('asset.life')) }}
+                                className="col-span-full @3xl:col-start-2 @3xl:col-end-[-2]"
+                            />
                         </LineRow>
                     );
                 })}
@@ -834,11 +887,9 @@ function Money({
                 <BudgetNote
                     budgets={budgets}
                     kostenplaatsen={kostenplaatsen}
-                    added={rows.map((row) => {
-                        const btwCents =
-                            btw && row.btw !== 'geen' ? ((row.btwTyped ? row.btwCents : proposal(row)) ?? 0) : 0;
-                        return { kostenplaats: row.kostenplaats, cents: (row.cents ?? 0) - btwCents };
-                    })}
+                    added={rows
+                        .filter((row) => !accountOf(row)?.asset)
+                        .map((row) => ({ kostenplaats: row.kostenplaats, cents: (row.cents ?? 0) - btwOf(row) }))}
                 />
             )}
             {differing.length > 0 && (
@@ -866,7 +917,7 @@ function Money({
                     <FieldError>{error('reason')}</FieldError>
                 </Field>
             )}
-            <Description error={error('description')} defaultValue={start?.description} />
+            <Description error={error('description')} defaultValue={start?.description} onValue={setDescription} />
         </FieldGroup>
     );
 }
@@ -942,6 +993,7 @@ function Memoriaal({
     start,
     concept,
     recurring,
+    canRepeat,
     errors,
     processing,
     onNewSubkostenplaats,
@@ -1191,7 +1243,7 @@ function Memoriaal({
                 concept={concept?.id}
                 disabled={!balanced || processing}
                 correcting={reason !== undefined}
-                repeat={!recurring && reason === undefined}
+                repeat={canRepeat && !recurring && reason === undefined}
             />
         </>
     );

@@ -53,6 +53,7 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
         json!({
             "lines": lines,
             "ledgerAccounts": ledger,
+            "assetSettings": { "activeringsgrens": 45000, "afschrijvingstermijn": 5 },
             "kostenplaatsen": kostenplaats_ids(),
             "subkostenplaatsen": subkostenplaats_ids(&variant),
             "relaties": [],
@@ -171,8 +172,11 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
             canConfigure => can_book,
             settings => json!({ "activeringsgrens": 45000, "afschrijvingstermijn": 5 }),
             assets => rows,
-            groups => json!([{ "group": "BMva", "accounts": ["0100 Inventaris"], "register": book_value, "ledger": book_value, "matches": true }]),
-            pending => json!([{ "entry": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "cents": 120000 }]),
+            groups => json!([{ "group": "BMva", "accounts": ["0100 Inventaris"], "register": book_value, "ledger": book_value, "matches": true, "difference": 0, "explained": false }]),
+            pending => json!([
+                { "line": 61, "plichtig": true, "btw": 25200, "entry": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "account": "0100", "cents": 120000, "opening": false },
+                { "line": 64, "plichtig": true, "btw": 4200, "entry": 27, "number": "2026-0027", "date": "2026-10-09", "description": "Statafels", "account": "0100", "cents": 20000, "opening": false },
+            ]),
             depreciation => json!({
                 "boekjaar": 3, "label": "2026-2027", "date": "2027-08-31", "open": true,
                 "lines": [
@@ -183,6 +187,7 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
             }),
             accounts => if can_book { json!([{ "value": "1100", "label": "1100 Bank" }, { "value": "1000", "label": "1000 Kas" }]) } else { json!([]) },
             disposal => preview,
+            kostenplaatsen => kostenplaats_ids(),
         },
     ))
 }
@@ -264,7 +269,7 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
                 saldo(22, "1410", "Te betalen declaraties", "schuld", 3617),
             ]),
             assetLines => if posted {
-                json!([{ "line": 1, "account": "0100 Inventaris", "date": "2026-09-01", "cost": 150000, "assets": 2 }])
+                json!([{ "line": 1, "account": "0100 Inventaris", "date": "2026-09-01", "cost": 150000, "assets": 2, "plichtig": false, "btw": null }])
             } else {
                 json!([])
             },
@@ -274,9 +279,15 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
     ))
 }
 
-/// The real Jaarafsluiting of 2025-2026: the cash count ticked, five bank lines waiting, and the
-/// proposed resultaatbestemming with an addition to and a withdrawal from the lustrum reserve.
+/// The real Jaarafsluiting of 2025-2026, chosen in the boekjaar menu while it is still open: the
+/// cash count ticked, seven bank lines waiting, and the proposed resultaatbestemming with an
+/// addition to the lustrum reserve and a withdrawal from the reserve for the new tap.
 pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let mut shell = shell(&variant);
+    if let Some(boekjaar) = shell.get_mut("boekjaar").filter(|boekjaar| !boekjaar.is_null()) {
+        boekjaar["shown"] = json!(2);
+        boekjaar["list"][1]["closed"] = json!(false);
+    }
     let items = [
         ("kasopname", true),
         ("voorraadtelling", false),
@@ -289,11 +300,11 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
     Ok(inertia::render(
         "Jaarafsluiting/Show",
         props! {
-            shell => shell(&variant),
+            shell => shell,
             boekjaar => json!({ "id": 2, "label": "2025-2026", "end": "2026-08-31", "state": "open" }),
             checklist => json!({
                 "items": items.map(|(item, ticked)| json!({ "item": item, "ticked": ticked })),
-                "teVerwerken": 5,
+                "teVerwerken": 7,
                 "debiteuren": 13210,
             }),
             kassen => json!([
@@ -305,7 +316,10 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
             grondslagen => Table::new(Locale::Nl, "grondslagen", String::new())?.text("grondslagenDefault")?,
             bestemming => json!({
                 "result": 95000,
-                "lines": [{ "account": 4, "name": "0510 Bestemmingsreserve lustrum", "added": 150000, "withdrawn": 184000 }],
+                "lines": [
+                    { "account": 4, "name": "0510 Bestemmingsreserve lustrum", "added": 250000, "withdrawn": 0 },
+                    { "account": 5, "name": "0520 Reserve nieuwe tap", "added": 0, "withdrawn": 250000 },
+                ],
                 "restTo": "0500 Algemene reserve",
                 "entry": null,
             }),

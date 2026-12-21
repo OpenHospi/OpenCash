@@ -29,7 +29,7 @@ Wil je vereniging stoppen met OpenCash, dan kiest een bestuurslid de laatste dag
 2. Vink aan: **De vereniging bewaart haar administratie zelf, 7 jaar lang**. De wet legt die bewaarplicht bij de vereniging.
 3. Kies **Opzeggen**.
 
-Het bestuur en het algemene e-mailadres van de vereniging krijgen een e-mail, en elke pagina toont de datum. Tot die dag werkt alles. Elk bestuurslid kan de datum verzetten met **Einddatum verzetten**, of intrekken met **Intrekken**.
+Het bestuur en het algemene e-mailadres van de vereniging krijgen een e-mail, en elke pagina toont de datum. Tot die dag werkt alles. Elk bestuurslid kan de datum verzetten: kies een nieuwe **Einddatum**, vink de bewaarplicht opnieuw aan en kies **Einddatum verzetten**. Met **Intrekken** trek je de opzegging in.
 
 Na de einddatum kun je nog 30 dagen alles lezen en exporteren. Download in die tijd de export van elk boekjaar: daarna is dat jullie enige kopie. Na die 30 dagen verwijdert OpenCash de administratie vanzelf, de sleutel eerst. Je krijgt daarvan een bevestiging. De back-ups verlopen binnen 35 dagen daarna.
 

@@ -5,7 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
-import { screenshot, signInAsPenningmeester } from './session';
+import { answered, clickThrough, screenshot, signInAsPenningmeester } from './session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -49,9 +49,7 @@ async function uploadStatement(page: Page, xml: string) {
     await page
         .getByLabel('Bestand')
         .setInputFiles({ name: 'afschrift.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
-    const imported = page.waitForResponse(
-        (response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/te-verwerken',
-    );
+    const imported = answered(page, '/te-verwerken');
     await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
     await imported;
 }
@@ -65,6 +63,11 @@ test('the penningmeester registers the bank account, uploads a statement and boo
 
     await page.goto('/settings/bankrekeningen');
     await expect(page.getByText('Nog geen bankrekeningen.')).toBeVisible();
+    // The page holds bank accounts only; a kas is an account of the Rekeningschema.
+    await expect(page.getByRole('link', { name: 'Bankrekeningen', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+    );
     await page.getByRole('button', { name: 'Rekening toevoegen' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox', { name: 'Grootboekrekening' }).fill('1100');
@@ -104,8 +107,7 @@ test('the penningmeester registers the bank account, uploads a statement and boo
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken');
 
-    await page.getByRole('button', { name: /Synthetisch Lid/ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: /^(Boeken|Verwerken): Synthetisch Lid/ }).click();
     const book = page.getByRole('dialog');
     await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('8000');
     await page.getByRole('option', { name: /8000/ }).click();
@@ -116,8 +118,7 @@ test('the penningmeester registers the bank account, uploads a statement and boo
     await expect(page.getByText('1 open regel')).toBeVisible();
 
     // A line on crediteuren names its relatie; an unknown IBAN offers its counterparty as a new one.
-    await page.getByRole('button', { name: /Synthetische Drukkerij/ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: /^(Boeken|Verwerken): Synthetische Drukkerij/ }).click();
     await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('1400');
     await page.getByRole('option', { name: /1400/ }).click();
     await book.getByRole('combobox', { name: 'Relatie' }).fill('Synthetische');
@@ -187,7 +188,7 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     // Today lies in the test vereniging's first boekjaar, and the statement's lines are of today.
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
-    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await clickThrough(page, page.getByRole('button', { name: 'Status vastleggen' }));
     await expect(page.getByRole('cell', { name: 'Btw-plichtig', exact: true })).toBeVisible();
 
     await page.goto('/settings/bankrekeningen');
@@ -197,7 +198,7 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await page.getByRole('option', { name: /1100/ }).click();
     await register.getByLabel('IBAN').fill(account);
     await register.getByRole('checkbox', { name: /op naam van de vereniging/ }).click();
-    await register.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    await clickThrough(page, register.getByRole('button', { name: 'Rekening toevoegen' }));
     await expect(register).toBeHidden();
 
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
@@ -205,8 +206,7 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await uploadStatement(page, statement(account, today));
     await expect(page.getByText('Synthetische Drukkerij')).toBeVisible();
 
-    await page.getByRole('button', { name: /Synthetische Drukkerij/ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: /^(Boeken|Verwerken): Synthetische Drukkerij/ }).click();
     const book = page.getByRole('dialog');
     // A balans account takes no btw.
     await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('1410');
@@ -224,12 +224,13 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await book.getByLabel('Reden voor het afwijkende btw-bedrag').fill('Zo op de factuur');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken-btw');
+    const booked = answered(page, '/te-verwerken');
     await book.getByRole('button', { name: 'Boeken' }).click();
+    await booked;
     await expect(page.getByText('Synthetische Drukkerij')).toHaveCount(0);
 
     // Money in on a cost account is a credit note: its btw lowers the voorbelasting.
-    await page.getByRole('button', { name: /Synthetisch Lid/ }).click();
-    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await page.getByRole('button', { name: /^(Boeken|Verwerken): Synthetisch Lid/ }).click();
     await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('4010');
     await page.getByRole('option', { name: /4010/ }).click();
     await book.getByRole('combobox', { name: 'Btw' }).click();
@@ -239,14 +240,11 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await book.getByLabel('Omschrijving').fill('Creditnota drukwerk');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken-creditnota');
-    await book.getByRole('button', { name: 'Boeken' }).click();
+    await clickThrough(page, book.getByRole('button', { name: 'Boeken' }));
     await expect(page.getByText('Synthetisch Lid')).toHaveCount(0);
 
     await page.goto('/boekingen');
-    await page
-        .getByRole('link', { name: /Boeking 2026-0001 openen/ })
-        .first()
-        .click();
+    await clickThrough(page, page.getByRole('link', { name: /Boeking 2026-0001 openen/ }).first());
     await expect(page.getByRole('rowheader', { name: /1610/ })).toBeVisible();
     await expect(page.getByRole('cell', { name: '€ 7,01' })).toBeVisible();
     await expect(page.getByText('Zo op de factuur')).toBeVisible();

@@ -11,6 +11,7 @@ use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::time::{SignedDuration, Timestamp};
+use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -125,6 +126,9 @@ pub struct SignupVereniging {
     pub boekjaar_start: Date,
     /// The address of the bestuur, such as `bestuur@`, for the notices of `docs/ARCHITECTURE.md` 4.11.
     pub role_address: String,
+    /// The activeringsgrens in cents, when the applicant knows it.
+    #[serde(default)]
+    pub activeringsgrens: Option<Cents>,
 }
 
 /// Everything a signup gathered before its passkey founds the vereniging.
@@ -176,6 +180,11 @@ impl Signup {
             .await?,
         );
         update!(vereniging { role_address }).await?;
+        if let Some(grens) = registration.activeringsgrens {
+            db::query!("UPDATE verenigingen SET activeringsgrens = {grens} WHERE id = {id}")
+                .update()
+                .await?;
+        }
         let user = User::register_as(application.user, id, &applicant.name, &applicant.email).await?;
         Vereniging::furnish(&user, registration.boekjaar_start, Length::TwelveMonths, "signup").await?;
         let name_key = match_key(&registration.name, &registration.city);

@@ -11,15 +11,15 @@ OpenCash doet geen loonadministratie en geen loonaangifte.
 
 1. Kies **Betaling vastleggen**.
 2. Kies de **Ontvanger**: een **Lid**, iemand die je **Eerder betaald** hebt, of **Iemand anders** met een naam.
-3. Kies de **Soort**, zoals Vrijwilligersvergoeding, Vacatiegeld, In natura of Kostenvergoeding, en de **Eerste maand** en **Laatste maand** waarvoor je betaalt.
-4. Vul het **Bedrag** in en bij een uurvergoeding de **Uren**, zoals 12:30.
+3. Kies de **Soort**, zoals Vrijwilligersvergoeding, Vacatiegeld, In natura of Kostenvergoeding, en vul de **Datum** en het **Bedrag** in.
+4. Kies de **Eerste maand**, en de **Laatste maand** als je over meer maanden betaalt. Bij een uurvergoeding vul je de **Uren** in, zoals 12:30.
 5. Kies **Opslaan**.
 
 ![De pagina Betalingen aan personen](/screenshots/nl/betalingen-aan-personen.webp)
 
 ## Jaaroverzicht en grenzen
 
-Het **Jaaroverzicht** zet per persoon wat het kalenderjaar meetelt naast de **Jaargrens**, de **Maandgrens** en de **Uurnorm** van dat jaar, met de bron. Vink bij iemand van 21 of ouder **21 of ouder** aan; voor jongeren geldt een lagere uurnorm.
+Het **Jaaroverzicht** zet per persoon wat het kalenderjaar meetelt naast de **Jaargrens**, de **Maandgrens** en de **Uurnorm** van dat jaar, met de bron. Klik op een naam en vink **21 of ouder in &lt;jaar&gt;** aan als dat zo is; voor jongeren geldt een lagere uurnorm.
 
 Je ziet per persoon **Binnen de grenzen**, **Boven 80% van de jaargrens**, **Boven de maandgrens**, **Boven de jaargrens** of **Uurvergoeding boven de norm**. Boven een grens kan de hele vergoeding loon zijn. Ga dan met de check voor stichtingen en verenigingen van de Belastingdienst na of deze persoon in dienst is.
 
@@ -31,6 +31,6 @@ Onder **Regeling** van het jaar legt de penningmeester vast of de vereniging de 
 
 ## Uitbetalingen aan derden
 
-Een inhoudingsplichtige vereniging geeft de betalingen aan wie niet in dienst is vóór 31 januari op aan de Belastingdienst. Het overzicht **Uitbetalingen aan derden** toont wie erop moet. Vul met **Gegevens invullen** het adres en de geboortedatum in. OpenCash geeft het overzicht niet zelf op.
+Een inhoudingsplichtige vereniging geeft de betalingen aan wie niet in dienst is vóór 31 januari op aan de Belastingdienst. Het tabblad **Uitbetalingen aan derden** verschijnt zodra je onder **Regeling** **Inhoudingsplichtig** aanvinkt, en toont wie erop moet. Vul via het menu **⋯** van een rij met **Gegevens invullen** het adres en de geboortedatum in. OpenCash geeft het overzicht niet zelf op.
 
 Elk overzicht exporteer je naar Excel, CSV en PDF.

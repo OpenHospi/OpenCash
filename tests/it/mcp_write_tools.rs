@@ -8,15 +8,19 @@
 use std::collections::HashMap;
 
 use app::mcp::Scopes;
+use app::mcp::tools::writes;
 use app::models::{
-    AuditAction, AuditRecord, BankLine, Begroting, Boekjaar, Concept, Declaratie, DeclaratieStatus, Document,
-    JournalEntry, JournalEntryId, Kostenplaats, McpGrant, Relatie, RelatieId, Subkostenplaats, User, VerenigingId,
+    AuditAction, AuditRecord, BankLine, Begroting, Boekjaar, BtwPlicht, BtwStatus, Concept, Declaratie,
+    DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, McpGrant, Relatie, RelatieId,
+    Subkostenplaats, User, Vereniging, VerenigingId,
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use laravel::db;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::civil::date;
 use opencash_money::Amount;
 use serde_json::{Value, json};
 
@@ -30,7 +34,7 @@ use crate::mcp_server::{connect, rpc, scopes};
 use crate::relaties::add;
 use crate::roles::Cast;
 
-const ALL: &str = "declaraties boekhouding:lezen boekhouding:schrijven";
+pub(crate) const ALL: &str = "declaraties boekhouding:lezen boekhouding:schrijven";
 
 /// A memoriaal of 2026-10-05 from the bank (1100) to account 4010, as the booking form posts it.
 async fn memoriaal(a: VerenigingId, description: &str, cents: i64) -> laravel::Result<Value> {
@@ -53,6 +57,7 @@ async fn writes(a: VerenigingId, entry: &Value) -> laravel::Result<Vec<(&'static
         .scope(async || Ok(Kostenplaats::query().first_or_fail().await?.id))
         .await?;
     let relatie = json!({ "name": "Synthetische Sponsor", "kind": "sponsor", "iban": null });
+    let cost = account(a, "4610").await?;
     Ok(vec![
         (
             "save_concept",
@@ -79,7 +84,7 @@ async fn writes(a: VerenigingId, entry: &Value) -> laravel::Result<Vec<(&'static
         ("decide_duplicate", json!({ "line": 1, "decision": "kept" })),
         (
             "approve_declaratie",
-            json!({ "declaratie": 1, "approval": { "account": account(a, "4010").await?, "kind": "aankoop" } }),
+            json!({ "declaratie": 1, "approval": { "account": account(a, "4010").await?, "kind": "aankoop", "kostenplaats": super::declaraties::algemeen(a).await? } }),
         ),
         (
             "reject_declaratie",
@@ -92,6 +97,26 @@ async fn writes(a: VerenigingId, entry: &Value) -> laravel::Result<Vec<(&'static
             json!({ "file": sent("bon.png", &photo()), "entry": entry }),
         ),
         ("link_document", json!({ "document": 1, "entry": entry })),
+        (
+            "book_foreign_line",
+            json!({ "line": 1, "booking": { "account": cost, "description": "Invoice 77", "cents": 1_137 } }),
+        ),
+        ("mark_bank_changes_seen", json!({ "line": 1 })),
+        ("book_congressus_collection", json!({ "line": 1 })),
+        ("write_off_congressus_invoice", json!({ "invoice": 1, "write_off": {} })),
+        (
+            "book_mollie_day",
+            json!({ "on": "2026-09-15", "booking": { "rows": [{ "transaction": 1, "account": cost }] } }),
+        ),
+        (
+            "book_mollie_settlement",
+            json!({ "settlement": 1, "booking": { "account": cost } }),
+        ),
+        (
+            "book_mollie_invoice",
+            json!({ "invoice": 1, "booking": { "account": cost } }),
+        ),
+        ("mark_mollie_movement_handled", json!({ "movement": 1 })),
     ])
 }
 
@@ -101,14 +126,14 @@ fn sent(name: &str, bytes: &[u8]) -> Value {
 }
 
 /// Calls `tool` once with its own idempotency key.
-async fn write(app: &Application, token: &str, tool: &str, key: &str, arguments: &Value) -> TestResponse {
+pub(crate) async fn write(app: &Application, token: &str, tool: &str, key: &str, arguments: &Value) -> TestResponse {
     let mut arguments = arguments.clone();
     arguments["idempotency_key"] = json!(key);
     use_tool(app, token, tool, arguments).await
 }
 
 /// The text of a tool error.
-fn error(response: &TestResponse) -> String {
+pub(crate) fn error(response: &TestResponse) -> String {
     refused(response);
     response.json()["result"]["content"][0]["text"]
         .as_str()
@@ -195,6 +220,8 @@ async fn every_write_tool_says_what_it_changes(app: Application) -> laravel::Res
         "decide_duplicate",
         "reject_declaratie",
         "update_relatie",
+        "mark_bank_changes_seen",
+        "mark_mollie_movement_handled",
     ];
     for tool in response.json()["result"]["tools"].as_array().expect("tools") {
         let name = tool["name"].as_str().expect("a name");
@@ -302,6 +329,100 @@ async fn a_posted_booking_names_the_client_and_its_grant_and_posts_once(app: App
     assert!(reused.contains("usedByAnotherTool"), "{reused}");
     let empty = error(&write(&app, &token, "post_booking", "", &arguments).await);
     assert!(empty.contains("idempotency_key"), "{empty}");
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 2.3.3: a key reused for other arguments is refused and books nothing, never
+// answered with the first call's result; the same arguments in another order answer it.
+#[laravel::test]
+async fn a_key_reused_with_other_arguments_is_refused(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let (token, _) = connect(a, &cast.pen, scopes(ALL)).await?;
+    let booking = memoriaal(a, "Via de client", 1_250).await?;
+    let first = content(
+        &write(
+            &app,
+            &token,
+            "post_booking",
+            "boeking-1",
+            &json!({ "booking": booking }),
+        )
+        .await,
+    );
+    let before = counts(a).await?;
+
+    let mut other = booking.clone();
+    other["lines"][0]["debit"] = json!(2_500);
+    other["lines"][1]["credit"] = json!(2_500);
+    let refused = error(&write(&app, &token, "post_booking", "boeking-1", &json!({ "booking": other })).await);
+    assert!(refused.contains("usedWithOtherArguments"), "{refused}");
+    assert_eq!(counts(a).await?, before);
+
+    // The same arguments, their members in another order and an absent option sent as null.
+    let reordered: serde_json::Map<String, Value> = booking
+        .as_object()
+        .expect("an object")
+        .iter()
+        .rev()
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    let again = content(
+        &write(
+            &app,
+            &token,
+            "post_booking",
+            "boeking-1",
+            &json!({ "override_reason": null, "booking": reordered }),
+        )
+        .await,
+    );
+    assert_eq!(again, first);
+    assert_eq!(counts(a).await?, before);
+
+    // The key itself is kept as its SHA-256 only.
+    let stored = a
+        .scope(async || {
+            db::query!("SELECT key_hash FROM mcp_writes")
+                .select_as::<Vec<u8>>()
+                .await
+        })
+        .await?;
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].len(), 32);
+    assert_ne!(stored[0], b"boeking-1".to_vec());
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.15: a grant lives 90 days at most, so a write older than that can
+// no longer be retried and goes.
+#[laravel::test]
+async fn writes_older_than_a_grant_lives_are_pruned(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let (token, _) = connect(a, &cast.pen, scopes(ALL)).await?;
+    let booking = json!({ "booking": memoriaal(a, "Via de client", 1_250).await? });
+    content(&write(&app, &token, "post_booking", "oud", &booking).await);
+    content(&write(&app, &token, "post_booking", "nieuw", &booking).await);
+    a.scope(async || {
+        db::query!(
+            "UPDATE mcp_writes SET created_at = now() - interval '91 days' WHERE id = (SELECT min(id) FROM mcp_writes)"
+        )
+        .statement()
+        .await
+    })
+    .await?;
+
+    writes::prune().await?;
+
+    let left = a
+        .scope(async || db::query!("SELECT count(*) FROM mcp_writes").scalar::<i64>().await)
+        .await?;
+    assert_eq!(left, Some(1));
+    app.command("schedule:list -v")
+        .await
+        .assert_successful()
+        .assert_output_contains("mcp-writes-prune");
     Ok(())
 }
 
@@ -413,10 +534,33 @@ async fn the_penningmeester_decides_declaraties_but_never_their_own(app: Applica
     let a = cast.id;
     let cost = account(a, "4010").await?;
     let (token, _) = connect(a, &cast.pen, scopes(ALL)).await?;
-    let approval = json!({ "account": cost, "kind": "aankoop" });
+    let (bar, gala) = a
+        .scope(async || {
+            BtwStatus::set(&cast.pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            Vereniging::set_subkostenplaatsen(&cast.pen, true).await?;
+            let bar = Kostenplaats::seed(a, 230, "Bar").await?.id;
+            let gala = Subkostenplaats::add(&cast.pen, bar, "Gala").await?.id;
+            Ok((bar, gala))
+        })
+        .await?;
+    let approval = json!({ "account": cost, "kind": "aankoop", "kostenplaats": bar, "subkostenplaats": gala,
+                           "btw": "geen" });
 
     submit(&app, a, &cast.lid, 3_495, 7).await.assert_redirect();
     let approved = last(a).await?.id;
+    // NOTE: owner, 2026-12-20 (#1287): nothing stands in for a kostenplaats, subkostenplaats or btw
+    // the penningmeester did not choose.
+    for (field, key) in [
+        ("kostenplaats", "zonder-kp"),
+        ("subkostenplaats", "zonder-sub"),
+        ("btw", "zonder-btw"),
+    ] {
+        let mut unchosen = approval.clone();
+        unchosen.as_object_mut().expect("an object").remove(field);
+        let arguments = json!({ "declaratie": approved, "approval": unchosen });
+        let invalid = error(&write(&app, &token, "approve_declaratie", key, &arguments).await);
+        assert!(invalid.contains(field), "{field}: {invalid}");
+    }
     let decided = content(
         &write(
             &app,

@@ -13,7 +13,7 @@ With Ponto, OpenCash reads the bank lines itself, without you uploading statemen
 
 ![Ponto under Integrations](/screenshots/en/ponto.webp)
 
-Every current or savings account in euro becomes a bank account of the association by itself. OpenCash does not read an account without an IBAN or in another currency; the page says so at the account.
+Every current or savings account in euro becomes a bank account of the association by itself. Another euro account with an IBAN you add yourself with **Add under Bank accounts**; OpenCash then reads it. OpenCash does not read an account without an IBAN or in another currency; the page says so at the account.
 
 ## Reading
 

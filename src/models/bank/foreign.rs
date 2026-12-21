@@ -57,6 +57,8 @@ pub struct ForeignDetails {
 /// How the penningmeester books a line in another currency: the account against the bank, and the
 /// amount in euro.
 #[laravel::input]
+#[derive(rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 #[validate(authenticated)]
 pub struct ForeignProcessing {
     #[validate(required.message("required"))]
@@ -233,6 +235,7 @@ impl ForeignLine {
             rubriek: None,
             rgs_mutatie: None,
             relatie: None,
+            asset: None,
         };
         let money_in = !line.amount.starts_with('-');
         let booking = memoriaal(

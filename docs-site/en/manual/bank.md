@@ -7,13 +7,13 @@ Bank lines come into OpenCash with a statement you download at your bank and upl
 
 ## Add a bank account
 
-The treasurer records every account of the association under **Settings**, **Bank and cash accounts**.
+The treasurer records every account of the association under **Settings**, **Bank accounts**. A cash box is switched on in the [chart of accounts](./chart-and-years.md).
 
 ![Bank accounts in the settings](/screenshots/en/bankrekeningen.webp)
 
 1. Choose **Add account**.
-2. Enter the name and the **IBAN**, and optionally a **Cost centre (optional)** when the account belongs to one commissie.
-3. Tick **This account is in the association's name.** and choose **Save**.
+2. Choose the bank's **Ledger account**, enter the **IBAN**, and optionally a **Cost centre (optional)** when the account belongs to one commissie. The list shows the bank accounts that are on in the chart of accounts and have no IBAN yet.
+3. Tick **This account is in the association's name.** and choose **Add account**.
 
 A board member's private account does not belong here. OpenCash recognises the bank from the IBAN and shows its logo.
 
@@ -34,14 +34,14 @@ bunq and Qonto are not supported: they publish no description of their export fo
 ## Download and upload a statement
 
 1. In your bank's online banking, download the transactions of a period in the camt.053 format. Start where the previous statement ended.
-2. In OpenCash, open **To process** and choose **Upload statement**.
+2. In OpenCash, open **Entries**, **To process** and choose **Upload statement**.
 3. Choose the file: one camt.053 file, or a ZIP file of camt.053 files, together at most 10 MB.
 
 Only the treasurer uploads. OpenCash reads each line once: upload the same statement again and nothing is added twice. The lines then wait in [To process](./to-process.md).
 
 OpenCash refuses:
 
-- a statement of an account that is not under **Bank and cash accounts**;
+- a statement of an account that is not under **Bank accounts**;
 - a ZIP file with a password, or with an archive inside;
 - a file with known malware.
 

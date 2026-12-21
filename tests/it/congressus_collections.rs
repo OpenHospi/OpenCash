@@ -142,7 +142,7 @@ fn a_batch_matches_the_direct_debits_of_exactly_one_day() {
 }
 
 /// A synthetic statement of one line on `day` October 2026 for the vereniging's bank account 1.
-fn statement_on(day: u8, line: Line<'_>) -> String {
+pub(crate) fn statement_on(day: u8, line: Line<'_>) -> String {
     let day = format!("2026-10-{day:02}");
     String::from_utf8(camt(&by_iban(&iban(1)), 0, &day, &day, &[line], "EUR"))
         .expect("the synthetic statement is UTF-8")
@@ -162,7 +162,12 @@ fn reversed(file: &str) -> String {
 }
 
 /// Imports `file` for `vereniging` and returns the id of its line.
-async fn import(app: &Application, vereniging: VerenigingId, pen: &User, file: String) -> laravel::Result<BankLineId> {
+pub(crate) async fn import(
+    app: &Application,
+    vereniging: VerenigingId,
+    pen: &User,
+    file: String,
+) -> laravel::Result<BankLineId> {
     let before = lines(vereniging).await?.len();
     upload(app, vereniging, pen, file.into_bytes()).await.assert_redirect();
     let all = lines(vereniging).await?;
@@ -199,7 +204,7 @@ async fn entry_of(vereniging: VerenigingId, line: BankLineId) -> laravel::Result
 
 /// A btw-plichtig vereniging with its bank account registered and the invoices Congressus sent
 /// booked on their receivable.
-async fn booked(
+pub(crate) async fn booked(
     app: &Application,
     invoices: Vec<Value>,
 ) -> laravel::Result<(VerenigingId, User, laravel::http::client::HttpFake)> {
