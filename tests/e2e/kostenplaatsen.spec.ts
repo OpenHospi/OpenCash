@@ -73,7 +73,10 @@ test('the penningmeester names a group and adds, changes and removes kostenplaat
     await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
     await expect(page.getByRole('menuitem', { name: 'Activeren' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Geen commissie meer' })).toBeVisible();
+    // An Escape pressed before the open menu takes focus does not reach it.
+    await expect(page.getByRole('menu')).toBeFocused();
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'kostenplaatsen');
 
