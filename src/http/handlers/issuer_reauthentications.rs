@@ -53,7 +53,8 @@ pub async fn store(
         None => session.forget(BACK),
     }
     let mcp = purpose.back == Some(Back::Toestemming);
-    issuer_sign_in::reauthenticate(&user, false, mcp, &session, &inertia)
+    let first_passkey = purpose.back.is_none() && purpose.handover != Some(true);
+    issuer_sign_in::reauthenticate(&user, false, mcp, first_passkey, &session, &inertia)
         .await?
         .or_abort(404)
 }

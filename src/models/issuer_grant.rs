@@ -7,7 +7,9 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, Issuer, McpGrant, SESSION_LIFETIME, User, UserId, VerenigingId};
+use crate::models::{
+    AuditAction, AuditRecord, Issuer, McpGrant, Passkey, SESSION_LIFETIME, User, UserId, VerenigingId,
+};
 use crate::oidc::{self, Standing};
 
 /// The refresh token of a sign-in through the vereniging's issuer, which OpenCash uses only to ask
@@ -139,7 +141,7 @@ impl IssuerGrant {
         vereniging
             .scope(async || match standing {
                 Ok(Standing::Admitted(rotated)) => self.admitted(rotated).await,
-                Ok(Standing::Revoked) => revoked(vereniging, user_id).await,
+                Ok(Standing::Revoked) => withdrawn(vereniging, user_id).await,
                 // NOTE: ASVS 5.0 7.4.2: past the session time only an MCP grant keeps this one, and
                 // it never runs longer than a session without the issuer's answer.
                 Err(_) if self.unconfirmed() => revoked(vereniging, user_id).await,
@@ -153,10 +155,14 @@ impl IssuerGrant {
             .await
     }
 
-    /// Records the issuer's answer, keeping the refresh token it rotated in.
+    /// Records the issuer's answer on the grant and the user, keeping the refresh token it rotated in.
     async fn admitted(&self, rotated: Option<String>) -> laravel::Result<()> {
         let query = Self::query().filter(Self::vereniging_id.eq(self.vereniging_id) & Self::id.eq(self.id));
         let now = laravel::now().timestamp();
+        update!(User::query().filter(User::vereniging_id.eq(self.vereniging_id) & User::id.eq(self.user_id)) {
+            issuer_confirmed_at: Some(now),
+        })
+        .await?;
         match rotated {
             Some(token) => {
                 let sealed = encryption::encrypt(
@@ -182,8 +188,8 @@ impl IssuerGrant {
     }
 
     /// Returns what the check needs, or `None` when the grant is over: removed once its sign-in ran
-    /// its full time and no MCP grant keeps it, its user ended their sessions or its issuer is gone,
-    /// in which last case a grant that keeps an MCP grant ends the user's sessions.
+    /// its full time and neither an MCP grant nor a passkey keeps it, its user ended their sessions
+    /// or its issuer is gone, in which last case a grant that keeps either ends the user's sessions.
     async fn read(&self) -> laravel::Result<Option<Due>> {
         let vereniging = self.vereniging_id;
         let user = User::query()
@@ -193,11 +199,13 @@ impl IssuerGrant {
         let ended = user
             .as_ref()
             .is_none_or(|user| user.sessions_ended_at.is_some_and(|ended| ended > self.created_at));
-        let keeps_mcp = !ended && self.keeps_mcp().await?;
+        let newest = self.newest().await?;
+        let keeps_mcp = !ended && newest && self.keeps_mcp().await?;
+        let keeps_passkey = newest && keeps_passkey(user.as_ref()).await?;
         let lapsed = laravel::now().timestamp().duration_since(self.created_at) >= SESSION_LIFETIME;
         let issuer = match Issuer::of(vereniging).await? {
-            Some(issuer) if !ended && (!lapsed || keeps_mcp) => issuer,
-            None if keeps_mcp => return revoked(vereniging, self.user_id).await.map(|()| None),
+            Some(issuer) if keeps_passkey || (!ended && (!lapsed || keeps_mcp)) => issuer,
+            None if keeps_mcp || keeps_passkey => return revoked(vereniging, self.user_id).await.map(|()| None),
             _ => {
                 Self::query()
                     .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(self.id))
@@ -219,17 +227,19 @@ impl IssuerGrant {
         }))
     }
 
-    /// Whether this is the user's newest grant and the user has an MCP grant that is not over, so the
-    /// issuer is still asked about the user (ASVS 5.0 7.4.2).
-    async fn keeps_mcp(&self) -> laravel::Result<bool> {
-        let (vereniging, user) = (self.vereniging_id, self.user_id);
+    /// Whether this is the user's newest grant, the only one a passkey or an MCP grant keeps.
+    async fn newest(&self) -> laravel::Result<bool> {
         let newer = Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::user_id.eq(user) & Self::id.gt(self.id))
+            .filter(Self::vereniging_id.eq(self.vereniging_id) & Self::user_id.eq(self.user_id) & Self::id.gt(self.id))
             .exists()
             .await?;
-        if newer {
-            return Ok(false);
-        }
+        Ok(!newer)
+    }
+
+    /// Whether the user has an MCP grant that is not over, so the issuer is still asked about the
+    /// user (ASVS 5.0 7.4.2).
+    async fn keeps_mcp(&self) -> laravel::Result<bool> {
+        let (vereniging, user) = (self.vereniging_id, self.user_id);
         let now = laravel::now().timestamp();
         McpGrant::query()
             .filter(McpGrant::vereniging_id.eq(vereniging) & McpGrant::user_id.eq(user))
@@ -240,7 +250,28 @@ impl IssuerGrant {
     }
 }
 
-/// Ends every session of a user the issuer no longer admits, removes their grants and records it.
+/// Whether `user` signs in with a passkey while the issuer's word decides their access, so the
+/// issuer is asked about them for as long (decision on #1350, owner 2026-12-21; ASVS 5.0 7.4.2).
+async fn keeps_passkey(user: Option<&User>) -> laravel::Result<bool> {
+    let Some(user) = user else {
+        return Ok(false);
+    };
+    Ok(user.bound_to_issuer().await? && Passkey::query().filter(Passkey::user_id.eq(user.id)).exists().await?)
+}
+
+/// Records that the issuer refused `user`, so a passkey no longer signs them in where the issuer's
+/// word decides their access ([`User::access`]), and revokes them.
+async fn withdrawn(vereniging: VerenigingId, user: UserId) -> laravel::Result<()> {
+    update!(User::query().filter(User::vereniging_id.eq(vereniging) & User::id.eq(user)) {
+        issuer_confirmed_at: None,
+    })
+    .await?;
+
+    revoked(vereniging, user).await
+}
+
+/// Ends every session of a user the issuer no longer admits, removes their grants and records it;
+/// the ended sessions end their MCP grants too.
 // NOTE: ASVS 5.0 7.4.1 and ARCHITECTURE 4.4 ("Uitloggen en intrekken"): `scope_to_vereniging` refuses a
 // session signed in before `sessions_ended_at`.
 async fn revoked(vereniging: VerenigingId, user: UserId) -> laravel::Result<()> {

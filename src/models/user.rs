@@ -31,6 +31,12 @@ super::id! {
 // NOTE: ASVS 5.0 7.3.2; the cheat sheet gives 4 to 8 hours for a working day. Decided on #66.
 pub const SESSION_LIFETIME: SignedDuration = SignedDuration::from_hours(8);
 
+/// How long after the vereniging's issuer last vouched for a user a proven domain let in that user
+/// still signs in with a passkey.
+// NOTE: ASVS 5.0 7.4.2 and the decision on #1350 (owner, 2026-12-21): without the issuer's answer
+// OpenCash never learns that the issuer disabled the user, so the passkey works one session time.
+pub const ISSUER_CONFIRMATION: SignedDuration = SESSION_LIFETIME;
+
 /// The context key, and the session key, that name the user whose sign-in proved one factor only.
 pub const ONE_FACTOR: &str = "one_factor_user";
 
@@ -81,6 +87,23 @@ pub struct User {
     /// The proven domain whose switch let the user in, while that domain exists.
     #[default]
     pub sign_in_domain_id: Option<i64>,
+    /// When the vereniging's issuer last vouched for the user, by a sign-in or a refresh; cleared
+    /// when it refuses them.
+    #[default]
+    pub issuer_confirmed_at: Option<Timestamp>,
+}
+
+/// Whether a user may sign in now, and why not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignInAccess {
+    Admitted,
+    /// The admission ended: the member left, or the vereniging closed the member list or the domain.
+    Ended,
+    /// The vereniging's issuer no longer admits the user.
+    Withdrawn,
+    /// The issuer has not vouched for the user within [`ISSUER_CONFIRMATION`]; a sign-in there
+    /// admits them again.
+    Unconfirmed,
 }
 
 /// The source of the audit records the Congressus member sync writes.
@@ -275,44 +298,92 @@ impl User {
         .map(drop)
     }
 
+    /// Tells whether the user may sign in now ([`User::access`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn admitted(&self) -> laravel::Result<bool> {
+        Ok(self.access().await? == SignInAccess::Admitted)
+    }
+
     /// Tells whether the user may sign in now: an invited user and a role holder always, a user the
     /// member sync admitted only while the vereniging keeps its Congressus key, lets members sign in,
     /// and finds the member in the chosen statuses, and a user a proven domain admitted only while
-    /// that domain's switch is on.
+    /// that domain's switch is on and the issuer vouched for them within [`ISSUER_CONFIRMATION`].
     ///
     /// # Errors
     ///
     /// Returns the database's error.
     // NOTE: decision on #995 (owner, 2026-12-19): the member list is the access list, and a role is
-    // given apart from it; the same holds for a proven domain (2026-12-20).
-    pub async fn admitted(&self) -> laravel::Result<bool> {
-        if self.admitted_by == Admission::Invitation {
-            return Ok(true);
+    // given apart from it; the same holds for a proven domain (2026-12-20), which the issuer's word
+    // decides for a passkey too (#1350, 2026-12-21).
+    pub async fn access(&self) -> laravel::Result<SignInAccess> {
+        if self.admitted_by == Admission::Invitation || self.holds_role().await? {
+            return Ok(SignInAccess::Admitted);
         }
-        let role = Role::current()
-            .filter(Role::vereniging_id.eq(self.vereniging_id) & Role::user_id.eq(self.id))
-            .exists()
-            .await?;
-        if role {
-            return Ok(true);
-        }
-        match self.admitted_by {
-            Admission::Invitation => Ok(true),
-            Admission::Congressus => Ok(self.left_at.is_none()
-                && CongressusKey::of(self.vereniging_id)
-                    .await?
-                    .is_some_and(|key| key.members_sign_in)),
+        let open = match self.admitted_by {
+            Admission::Invitation => true,
+            Admission::Congressus => {
+                self.left_at.is_none()
+                    && CongressusKey::of(self.vereniging_id)
+                        .await?
+                        .is_some_and(|key| key.members_sign_in)
+            }
             Admission::Domain => match self.sign_in_domain_id {
                 Some(domain) => {
                     SignInDomain::query()
                         .filter(SignInDomain::vereniging_id.eq(self.vereniging_id) & SignInDomain::id.eq(domain))
                         .filter(SignInDomain::members_sign_in.eq(true) & SignInDomain::verified_at.is_not_null())
                         .exists()
-                        .await
+                        .await?
                 }
-                None => Ok(false),
+                None => false,
             },
+        };
+        if !open {
+            return Ok(SignInAccess::Ended);
         }
+        if self.admitted_by != Admission::Domain {
+            return Ok(SignInAccess::Admitted);
+        }
+        Ok(match self.issuer_confirmed_at {
+            None => SignInAccess::Withdrawn,
+            Some(at) if laravel::now().timestamp().duration_since(at) >= ISSUER_CONFIRMATION => {
+                SignInAccess::Unconfirmed
+            }
+            Some(_) => SignInAccess::Admitted,
+        })
+    }
+
+    /// Whether the issuer's word decides the user's access: a proven domain let them in and they
+    /// hold no role.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn bound_to_issuer(&self) -> laravel::Result<bool> {
+        Ok(self.admitted_by == Admission::Domain && !self.holds_role().await?)
+    }
+
+    /// Records that the vereniging's issuer vouched for the user now.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn confirmed_by_issuer(&mut self) -> laravel::Result<()> {
+        update!(self {
+            issuer_confirmed_at: Some(laravel::now().timestamp()),
+        })
+        .await
+        .map(drop)
+    }
+
+    async fn holds_role(&self) -> laravel::Result<bool> {
+        Role::current()
+            .filter(Role::vereniging_id.eq(self.vereniging_id) & Role::user_id.eq(self.id))
+            .exists()
+            .await
     }
 
     /// Finds the user of Congressus member `member`, or, when `admit` holds, makes one without a role

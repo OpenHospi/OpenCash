@@ -20,6 +20,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .null_on_delete();
             // When the member sync last found the member outside the chosen statuses.
             table.timestamp_tz("left_at").nullable();
+            // When the vereniging's issuer last vouched for the user, by a sign-in or a refresh; a
+            // user a proven domain let in signs in with a passkey only shortly after it.
+            table.timestamp_tz("issuer_confirmed_at").nullable();
             table.check(
                 "users_admitted_by_check",
                 db::raw!("admitted_by IN ('invitation', 'congressus', 'domain')"),

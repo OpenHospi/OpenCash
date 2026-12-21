@@ -449,6 +449,8 @@ const nl = {
         congressusBusy: 'Congressus vraagt even te wachten. Probeer het over een minuut opnieuw.',
         statuses: 'Kies minstens één lidstatus.',
         noAccess: 'Je kunt niet meer inloggen. Vraag je penningmeester.',
+        issuerWithdrawn: 'Je vereniging geeft je geen toegang meer. Klopt dat niet? Vraag je penningmeester.',
+        issuerConfirm: 'Log eerst in via je vereniging. Daarna werkt je passkey weer.',
         passkeyUnknown: 'OpenCash kent deze passkey niet. Kies een andere passkey.',
         unknownVereniging: 'Via deze vereniging kun je niet meer inloggen. Kies opnieuw.',
         recoveryCode: 'Vul een van je herstelcodes in.',

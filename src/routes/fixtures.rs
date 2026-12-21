@@ -48,6 +48,7 @@ pub fn routes(route: &mut Router) {
     route.get("/_fixtures/aanmelden", fixtures::publiek::aanmelden);
     route.get("/_fixtures/overnemen", fixtures::publiek::overnemen);
     route.get("/_fixtures/koppelen", fixtures::publiek::koppelen);
+    route.get("/_fixtures/inloggen/geweigerd", fixtures::publiek::geweigerd);
     route.get("/_fixtures/beheer", fixtures::beheer::index);
     route.get("/_fixtures/beheer/aanmeldingen", fixtures::beheer::aanmeldingen);
     route.get("/_fixtures/beheer/vereniging", fixtures::beheer::show);

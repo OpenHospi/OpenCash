@@ -479,3 +479,18 @@ test('one address at two verenigingen switches between them in the sidebar', asy
     await clickThrough(page.getByRole('menuitem', { name: /Studievereniging Proef/ }));
     await expect(switcher).toBeVisible();
 });
+
+test('a refused passkey of a domain member says why', async ({ page }, testInfo) => {
+    await page.goto('/sign-in');
+    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+
+    // The fixture refuses as the passkey sign-in does (#1350) and sends the browser back.
+    await page.goto('/_fixtures/inloggen/geweigerd', { referer: page.url() });
+    await expect(page.getByText('Je vereniging geeft je geen toegang meer.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'inloggen-ingetrokken');
+
+    await page.goto('/_fixtures/inloggen/geweigerd?reden=bevestigen', { referer: page.url() });
+    await expect(page.getByText('Log eerst in via je vereniging.')).toBeVisible();
+    await expectNoAxeViolations(page);
+});

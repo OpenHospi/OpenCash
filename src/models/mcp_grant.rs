@@ -392,8 +392,8 @@ impl McpGrant {
             .await
     }
 
-    /// Whether the grant's user is still vouched for: always with a passkey or without an issuer, and
-    /// for a user who signs in only at the vereniging's issuer while the issuer confirmed them within
+    /// Whether the grant's user is still vouched for: without an issuer always, with a passkey while
+    /// the passkey still signs them in ([`User::admitted`]), and for a user who signs in only at the vereniging's issuer while the issuer confirmed them within
     /// one session time, by the fresh sign-in the consent asked or by a kept refresh token.
     // NOTE: ASVS 5.0 7.4.2 (docs/ARCHITECTURE.md 4.15): without a refresh token OpenCash never learns
     // that the issuer disabled the user, so the grant ends with the sign-in it came from.
@@ -406,8 +406,13 @@ impl McpGrant {
             .filter(User::vereniging_id.eq(vereniging) & User::id.eq(user))
             .first_or_fail()
             .await?;
-        if found.issuer_subject_index.is_none() || Passkey::query().filter(Passkey::user_id.eq(user)).exists().await? {
+        if found.issuer_subject_index.is_none() {
             return Ok(true);
+        }
+        // NOTE: decision on #1350 (owner, 2026-12-21): a passkey keeps the grant while the user may
+        // sign in with it, which for a user a proven domain let in is while the issuer vouches.
+        if Passkey::query().filter(Passkey::user_id.eq(user)).exists().await? {
+            return found.admitted().await;
         }
         IssuerGrant::confirms(vereniging, user, now).await
     }
