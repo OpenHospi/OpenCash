@@ -4,14 +4,30 @@
 
 import './instrument';
 import '../css/app.css';
+import { CSPProvider } from '@base-ui/react/csp-provider';
 import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react';
-import { lazy } from 'react';
 
 import { ThemeProvider } from '@/components/theme-provider';
 import { loadMessages, locales } from '@/lang';
 
-// Loaded with the first page of the app, so the public site does not carry the frame.
-const AppLayout = lazy(() => import('./layouts/AppLayout').then((module) => ({ default: module.AppLayout })));
+import type { AppLayout as Frame } from './layouts/AppLayout';
+
+// The public site, the error page, the sign-in pages and the admin dashboard stand outside the app.
+const inApp = (name: string) =>
+    !(
+        name.startsWith('Site/') ||
+        name === 'Error' ||
+        name.startsWith('Auth/') ||
+        name.startsWith('Admin/') ||
+        name.startsWith('Fixtures/Public/')
+    );
+
+// Loaded in `resolve` with the first page of the app, so the public site does not carry the frame
+// and the SSR server, whose renderToString cannot wait for a lazy component, renders it whole.
+let AppLayout: typeof Frame | undefined;
+const loadAppLayout = async () => {
+    AppLayout ??= (await import('./layouts/AppLayout')).AppLayout;
+};
 
 type PageModule = { default: ResolvedComponent };
 
@@ -33,19 +49,20 @@ void createInertiaApp({
         }
         // Without a page to read the language from, both are loaded.
         const languages = page ? [page.props.locale] : locales.map(({ code }) => code);
-        const [module] = await Promise.all([component(), ...languages.map(loadMessages)]);
+        const [module] = await Promise.all([
+            component(),
+            ...languages.map(loadMessages),
+            inApp(name) ? loadAppLayout() : null,
+        ]);
         return module.default;
     },
-    // The public site, the error page, the sign-in pages and the admin dashboard stand outside the app.
-    layout: (name) =>
-        name.startsWith('Site/') ||
-        name === 'Error' ||
-        name.startsWith('Auth/') ||
-        name.startsWith('Admin/') ||
-        name.startsWith('Fixtures/Public/')
-            ? null
-            : AppLayout,
-    withApp: (app) => <ThemeProvider>{app}</ThemeProvider>,
+    layout: (name) => (inApp(name) ? AppLayout : null),
+    // Only the first page renders on the server, so its nonce is the one the inline scripts need.
+    withApp: (app, { page }) => (
+        <CSPProvider nonce={page.props.cspNonce ?? undefined}>
+            <ThemeProvider>{app}</ThemeProvider>
+        </CSPProvider>
+    ),
 });
 
 // The root view sets `lang` on the first page. A visit that returns to the same URL fires

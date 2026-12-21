@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { expect, test, type Page, type Response, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type Response, type TestInfo } from './test';
 
 import { screens } from './screens';
 import { authenticator, clickThrough, seedCast } from './session';

@@ -22,8 +22,8 @@ struct Language {
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
-    /// Shares the locale, the session's time left and where links to the site and the app start
-    /// with every page, and the frame of the app with
+    /// Shares the locale, the session's time left, where links to the site and the app start and
+    /// the response's CSP nonce with every page, and the frame of the app with
     /// every page of a signed-in user with the verenigingen of the user's address, built when the page
     /// renders.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
@@ -38,6 +38,9 @@ impl inertia::Middleware for HandleInertiaRequests {
             locale => Locale::of(request),
             sessionEndsIn => session_ends_in(session)?,
             hosts => config.section::<Site>().links(&config.app.url, &request.host()),
+            // The SSR server renders the page apart from the root view, so the inline scripts Base
+            // UI renders before hydration take the nonce from the page (`app.tsx`).
+            cspNonce => laravel::view::csp_nonce(),
         };
         // Only a safe request renders a page of the app; a write redirects, or renders the error
         // page, which stands outside the frame. The frame is read in the vereniging the sign-in

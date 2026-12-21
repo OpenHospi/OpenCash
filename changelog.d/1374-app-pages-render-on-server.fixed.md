@@ -1,0 +1,1 @@
+- The first page you open in the app arrives fully drawn from the server, as the public site already did, instead of staying empty until the browser has loaded the app.

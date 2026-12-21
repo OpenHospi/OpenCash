@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';

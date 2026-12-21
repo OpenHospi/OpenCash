@@ -3,7 +3,7 @@
 
 import { deflateSync } from 'node:zlib';
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 import { expectNoAxeViolations } from './axe';
 import { answered, screenshot, signInAsPenningmeester } from './session';
