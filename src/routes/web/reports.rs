@@ -9,6 +9,7 @@ use crate::http::handlers::{btw_aangiften, herziening_ratios, reports, reserves}
 
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
+    route.get("/rapporten/alv-overzicht", reports::alv::show);
     route.get("/rapporten/grootboek", reports::grootboek::index);
     route.get("/rapporten/grootboek/{account}", reports::grootboek::show);
     route.get("/rapporten/saldibalans", reports::saldibalans::show);

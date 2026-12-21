@@ -12,7 +12,7 @@ use opencash_money::Cents;
 use serde_json::json;
 
 use super::export::{Cell, Table};
-use super::{Prior, ReportQuery, account_name, bestuurders, groups, prior_boekjaar};
+use super::{Prior, ReportQuery, account_name, groups, prior_boekjaar};
 use crate::models::Boekjaren;
 use crate::models::Locale;
 use crate::models::report::{self, AccountSaldo, Resultaat};
@@ -170,7 +170,7 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
             ]);
         }
     }
-    table.signers = bestuurders(boekjaren.shown().vereniging_id).await?;
+    table.signed = true;
 
     Ok(table)
 }

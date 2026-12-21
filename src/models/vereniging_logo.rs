@@ -152,6 +152,23 @@ impl VerenigingLogo {
             .await
     }
 
+    /// Returns the newest logo of `vereniging` the team did not reject: waiting or approved, as a
+    /// document of the vereniging's own may carry.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn newest_not_rejected(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
+        Self::query()
+            .filter(
+                Self::vereniging_id.eq(vereniging)
+                    & (Self::decision.is_null() | Self::decision.eq(LogoDecision::Approved)),
+            )
+            .order_by(Self::id.desc())
+            .first()
+            .await
+    }
+
     /// Keeps `image`, already re-encoded, as the newest logo of `actor`'s vereniging, with an
     /// audit record. Every older logo goes but the one shown publicly now, which stays until the
     /// team approves this one.

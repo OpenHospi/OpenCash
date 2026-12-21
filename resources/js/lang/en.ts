@@ -134,10 +134,10 @@ const en: Messages = {
                 },
                 rapporten: {
                     title: 'Reports',
-                    body: 'General ledger, trial balance, balance sheet, income and expenditure, cost centres, open items and reserves per financial year, and the btw overview per return period.',
+                    body: 'General ledger, trial balance, balance sheet, income and expenditure, cost centres, open items and reserves per financial year, the general meeting overview, and the btw overview per return period.',
                     points: [
                         'Budget against actual, with Over budget',
-                        'The annual accounts as one PDF to sign',
+                        'The general meeting overview as one PDF to sign',
                         'Export to Excel, CSV and PDF',
                         'Figures for your own report: OpenCash files nothing with the Belastingdienst',
                     ],
@@ -736,7 +736,7 @@ const en: Messages = {
         relaties: 'Relations',
         herziening: 'VAT adjustment',
         betalingenAanPersonen: 'Payments to people',
-        jaarstukken: 'Annual accounts',
+        alvOverzicht: 'General meeting overview',
         instellingen: 'Settings',
         onderdelen: 'Components',
     },
@@ -2071,6 +2071,21 @@ const en: Messages = {
         caption: (report: string, year: string) => `${report} ${year}`,
         filters: { debiteuren: 'Debiteuren' },
         clearFilter: (filter: string) => `Remove filter ${filter}`,
+        alv: {
+            states: { open: 'Draft', afgesloten: 'Closed', vastgesteld: 'Adopted' },
+            adoptedOn: (date: string) => `Adopted by the general meeting on ${date}`,
+            voorlopig: 'provisional',
+            sections: {
+                voorblad: 'Cover page',
+                balans: 'Balance sheet, with the year before',
+                resultaat: 'Income and expenditure, with the year before',
+                kostenplaatsen: 'Budget and actuals per cost centre, with the reservations',
+                next: (year: string) => `Budget ${year}`,
+                toelichting: 'Notes: accounting policies, movement of equity and fixed assets, open items',
+                ondertekening: 'A page to sign',
+            },
+            noBegroting: 'no budget yet',
+        },
     },
     settings: {
         vereniging: {

@@ -102,6 +102,34 @@ struct Overview {
     total: Row,
     groups: BTreeMap<i16, String>,
     reserveringen: Vec<Reservering>,
+    /// The realised saldo of the boekjaar before, when the export shows it beside this one.
+    previous: Option<Previous>,
+}
+
+/// The realised saldo per kostenplaats of an earlier boekjaar, and of the whole boekjaar.
+struct Previous {
+    label: String,
+    saldi: HashMap<KostenplaatsId, Cents>,
+    total: Cents,
+}
+
+impl Previous {
+    /// Gathers the saldi of `boekjaar` from the same figures its own report shows.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    async fn of(boekjaar: &Boekjaar) -> laravel::Result<Self> {
+        Ok(Self {
+            label: boekjaar.label(),
+            saldi: report::kostenplaats_saldi(boekjaar)
+                .await?
+                .into_iter()
+                .map(|saldo| (saldo.kostenplaats_id, saldo.saldo))
+                .collect(),
+            total: report::result(boekjaar).await?.saldo,
+        })
+    }
 }
 
 /// The planned toevoeging or onttrekking of one reserve in each version shown, and what the
@@ -257,6 +285,7 @@ impl Overview {
             groups: Kostenplaatsgroep::names(vereniging).await?,
             versions,
             shown,
+            previous: None,
         })
     }
 
@@ -302,8 +331,20 @@ impl Overview {
         table
             .columns
             .push(table.text(if self.shown.is_empty() { "saldo" } else { "verschil" })?);
+        if let Some(previous) = &self.previous {
+            table
+                .columns
+                .push(format!("{} {}", table.text("saldo")?, previous.label));
+        }
         let width = table.columns.len();
-        table.rows.push(self.total.cells(table.text("total")?)?);
+        let before = |cells: &mut Vec<Cell>, cents: Option<Cents>| {
+            if self.previous.is_some() {
+                cells.push(cents.map_or(Cell::Empty, Cell::Cents));
+            }
+        };
+        let mut total = self.total.cells(table.text("total")?)?;
+        before(&mut total, self.previous.as_ref().map(|previous| previous.total));
+        table.rows.push(total);
         let mut current = None;
         for (place, name, row) in &self.rows {
             let group = self.heading(place.number);
@@ -317,10 +358,19 @@ impl Overview {
                 );
                 current = group;
             }
-            table.rows.push(row.cells(format!("{:03} {name}", place.number))?);
+            let mut cells = row.cells(format!("{:03} {name}", place.number))?;
+            before(
+                &mut cells,
+                self.previous
+                    .as_ref()
+                    .map(|previous| previous.saldi.get(&place.id).copied().unwrap_or(Cents::ZERO)),
+            );
+            table.rows.push(cells);
         }
         if !self.shown.is_empty() {
-            table.rows.push(self.onvoorzien.cells(table.text("onvoorzien")?)?);
+            let mut cells = self.onvoorzien.cells(table.text("onvoorzien")?)?;
+            before(&mut cells, None);
+            table.rows.push(cells);
         }
         if !self.reserveringen.is_empty() {
             let (toevoeging, onttrekking) = (table.text("toevoeging")?, table.text("onttrekking")?);
@@ -364,6 +414,69 @@ impl Overview {
 /// database's error and a `500` when the strings lack a key.
 pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Table> {
     Overview::of(boekjaar, None).await?.table(boekjaar, locale).await
+}
+
+/// Writes the kostenplaatsen of `boekjaar` against `version` of its begroting for the ALV-overzicht,
+/// with the realised saldo of `prior` beside each when OpenCash holds that boekjaar.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`](crate::encryption::KeyError) when a name does not decrypt, the
+/// database's error and a `500` when the strings lack a key.
+// NOTE: BW 2:363 lid 5 asks the prior year beside each post under Titel 9; for a vereniging under
+// BW 2:48 the ALV-overzicht follows it as good practice (decision on #1377).
+pub(crate) async fn alv_table(
+    boekjaar: &Boekjaar,
+    version: Option<&Begroting>,
+    prior: Option<&Boekjaar>,
+    locale: Locale,
+) -> laravel::Result<Table> {
+    let versie = version.map(|version| version.id.to_string());
+    let mut overview = Overview::of(boekjaar, versie.as_deref()).await?;
+    if let Some(prior) = prior {
+        overview.previous = Some(Previous::of(prior).await?);
+    }
+    overview.table(boekjaar, locale).await
+}
+
+/// Writes `version` of the begroting of `boekjaar` as a table: the begrote baten, lasten and saldo
+/// of every kostenplaats it budgets, Onvoorzien and the total.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`](crate::encryption::KeyError) when a name does not decrypt, the
+/// database's error and a `500` when the strings lack a key.
+pub(crate) async fn begroting_table(
+    boekjaar: &Boekjaar,
+    version: &Begroting,
+    locale: Locale,
+) -> laravel::Result<Table> {
+    let overview = Overview::of(boekjaar, Some(&version.id.to_string())).await?;
+    let mut table =
+        Table::new(locale, "begroting", boekjaar.label())?.columns(&["kostenplaats", "baten", "lasten", "saldo"])?;
+    let cells = |label: String, budgets: &Budgets| -> laravel::Result<Vec<Cell>> {
+        let (baten, lasten) = budgets.first().copied().unwrap_or_default();
+        Ok(vec![
+            Cell::Text(label),
+            Cell::Cents(baten),
+            Cell::Cents(lasten),
+            Cell::Cents(baten.checked_sub(lasten)?),
+        ])
+    };
+    for (place, name, row) in &overview.rows {
+        if row.budgets.iter().all(|&budget| budget == (Cents::ZERO, Cents::ZERO)) {
+            continue;
+        }
+        table
+            .rows
+            .push(cells(format!("{:03} {name}", place.number), &row.budgets)?);
+    }
+    table
+        .rows
+        .push(cells(table.text("onvoorzien")?, &overview.onvoorzien.budgets)?);
+    table.rows.push(cells(table.text("total")?, &overview.total.budgets)?);
+
+    Ok(table)
 }
 
 /// Lists every kostenplaats, inactive ones included, with its begrote and realised baten and

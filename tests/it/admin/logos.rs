@@ -99,6 +99,14 @@ async fn the_team_approves_or_rejects_a_logo(app: Application) -> laravel::Resul
 
         // A replacement waits; the approved logo stays public meanwhile.
         let second = uploaded(app, &a, 200).await?;
+        let for_documents = async || -> laravel::Result<Option<i64>> {
+            Ok(a.id
+                .scope(async || VerenigingLogo::newest_not_rejected(a.id).await)
+                .await?
+                .map(|logo| logo.id))
+        };
+        // The vereniging's own documents, such as the ALV-overzicht, carry a waiting logo too.
+        assert_eq!(for_documents().await?, Some(second));
         assert_eq!(approved_url(a.id).await?, Some(public.clone()));
         app.get(format!("/logos/{}/{second}", a.id)).await.assert_not_found();
         for reason in [json!({}), json!({ "reason": "" }), json!({ "reason": "x".repeat(501) })] {
@@ -127,6 +135,11 @@ async fn the_team_approves_or_rejects_a_logo(app: Application) -> laravel::Resul
             approved_url(a.id).await?,
             Some(public.clone()),
             "the approved logo stays"
+        );
+        assert_eq!(
+            for_documents().await?,
+            Some(first),
+            "a rejected logo never heads a document"
         );
 
         // The bestuur hears the rejection once.

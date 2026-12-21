@@ -37,9 +37,9 @@
     "btwId": "Btw-id",
     "totalBtw": "Te betalen of terug te vragen",
     "previous": "Vorig jaar",
+    "page": "Pagina :page van :pages",
     "signatures": "Ondertekend door de bestuurders",
     "signature": "Handtekening",
-    "jaarstukken": "Jaarstukken",
     "verloopEigenVermogen": "Verloop eigen vermogen",
     "toevoegingen": "Toevoegingen",
     "onttrekkingen": "Onttrekkingen",
@@ -118,5 +118,20 @@
     "relatie": "Relatie",
     "teOntvangen": "Te ontvangen",
     "teBetalen": "Te betalen",
-    "overig": "Overig"
+    "overig": "Overig",
+    "alvOverzicht": "ALV-overzicht",
+    "begroting": "Begroting",
+    "leden": "Leden",
+    "alv": {
+        "per": "per",
+        "until": "tot en met",
+        "concept": "Concept: het boekjaar is nog open.",
+        "afgesloten": "Het boekjaar is afgesloten en nog niet vastgesteld.",
+        "vastgesteld": "Vastgesteld op de ALV van",
+        "voorlopig": "voorlopig",
+        "made": "Gemaakt op"
+    },
+    "name": "Naam",
+    "function": "Functie",
+    "reason": "Reden als een bestuurder niet tekent:"
 }
