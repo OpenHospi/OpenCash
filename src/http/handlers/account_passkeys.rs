@@ -6,7 +6,7 @@ use laravel::container::Inject;
 use laravel::http::RequestId;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
-use laravel::time::{SignedDuration, Timestamp};
+use laravel::time::Timestamp;
 use laravel::validation::Validate;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -20,16 +20,11 @@ use crate::http::handlers::{account_handovers, issuer_sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::ONE_FACTOR;
 use crate::models::{
-    Issuer, Locale, OpenItem, Passkey, PasskeyError, RolePolicy, SecondFactor, User, UserId, backed_up, device_bound,
-    today,
+    CHALLENGE_LIFETIME, Issuer, Locale, OpenItem, Passkey, PasskeyError, RolePolicy, SecondFactor, User, UserId,
+    backed_up, device_bound, today,
 };
 
 const CEREMONY: &str = "account_passkeys";
-
-/// How long the challenges of the page stay valid.
-// NOTE: WebAuthn Level 3, 13.4.3: the relying party sets a challenge's lifetime; 10 minutes is the
-// upper end of the recommended timeout range of 5.4.
-pub(crate) const CHALLENGE_LIFETIME: SignedDuration = SignedDuration::from_mins(10);
 
 /// The challenges of the passkeys page: one to sign in afresh, when the user holds a passkey, and
 /// one to create a passkey.
@@ -46,6 +41,36 @@ impl Ceremony {
         let ceremony = session.pull::<Self>(CEREMONY)?;
 
         (laravel::now().timestamp().duration_since(ceremony.issued) < CHALLENGE_LIFETIME).then_some(ceremony)
+    }
+}
+
+/// A fresh passkey sign-in of the user, which allows one new passkey within [`CHALLENGE_LIFETIME`].
+// NOTE: WebAuthn Level 3, 5.1.3: create() needs a click of its own; Safari spends the click on the
+// sign-in before it (https://webkit.org/blog/11312/), so adding takes two.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Confirmed {
+    user: UserId,
+    at: Timestamp,
+}
+
+impl Confirmed {
+    const KEY: &str = "account_passkey_confirmed";
+
+    /// Records that `user` signed in afresh now.
+    pub(crate) fn put(session: &Session, user: UserId) {
+        session.put(
+            Self::KEY,
+            Self {
+                user,
+                at: laravel::now().timestamp(),
+            },
+        );
+    }
+
+    fn holds(confirmed: Option<Self>, user: UserId) -> bool {
+        confirmed.is_some_and(|confirmed| {
+            confirmed.user == user && laravel::now().timestamp().duration_since(confirmed.at) < CHALLENGE_LIFETIME
+        })
     }
 }
 
@@ -211,6 +236,7 @@ pub async fn index(
         props! {
             passkeys => passkeys,
             confirm => confirm,
+            confirmed => Confirmed::holds(session.get(Confirmed::KEY), user.id),
             issuer => issuer,
             issuerLink => issuer_link,
             add => add,
@@ -227,8 +253,8 @@ pub async fn index(
 /// signing in again at the issuer (ASVS 5.0 7.5.1).
 ///
 /// The body holds the answers as `PublicKeyCredential.toJSON()` gives them: `confirmation` to the
-/// sign-in challenge, left out after the issuer, and `credential` to the creation challenge of the
-/// page.
+/// sign-in challenge, left out after a [`Confirmed`] sign-in or the issuer, and `credential` to the
+/// creation challenge of the page.
 pub async fn store(
     webauthn: Inject<Webauthn>,
     Authenticated(user): Authenticated<User>,
@@ -249,6 +275,7 @@ pub async fn store(
                 return refusal(error, &user, &request_id);
             }
         }
+        (None, Some(_)) if Confirmed::holds(session.pull(Confirmed::KEY), user.id) => {}
         // NOTE: decision on #299 (#475): the issuer's re-authentication counts only for a first passkey,
         // used once and within the page's challenge lifetime.
         (None, None)

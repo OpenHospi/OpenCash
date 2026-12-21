@@ -22,7 +22,9 @@ use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
 use crate::mail::{AgreementMailing, TeamSignupNotice};
 use crate::models::agreement;
-use crate::models::{Application, DEVICE_COOKIE, KnownDevice, Notice, Passkey, Signup, SignupSignIn, User, Vereniging};
+use crate::models::{
+    Application, Challenge, DEVICE_COOKIE, KnownDevice, Notice, Passkey, Signup, SignupSignIn, User, Vereniging,
+};
 
 /// Shows the passkey button, with a challenge for the ids taken for the vereniging and its
 /// penningmeester.
@@ -42,7 +44,7 @@ pub async fn show(webauthn: Inject<Webauthn>, session: Session) -> laravel::Resu
     applying.enrolment = Some(Enrolment {
         vereniging,
         user,
-        state,
+        state: Challenge::new(state),
     });
     session.put(SIGNUP, applying);
 
@@ -80,7 +82,7 @@ pub async fn store(
     ) else {
         invalid!(credential => "passkey");
     };
-    let Ok(credential) = Passkey::verify(&webauthn, &answer, &enrolment.state) else {
+    let Ok(credential) = Passkey::verify(&webauthn, &answer, &enrolment.state.fresh()?) else {
         invalid!(credential => "passkey");
     };
     for (key, limit) in founding_limits(&request, &limits) {

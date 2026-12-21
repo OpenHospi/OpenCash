@@ -466,6 +466,7 @@ const en: Messages = {
         issuerWithdrawn: 'Your association no longer gives you access. Ask your treasurer if this is wrong.',
         issuerConfirm: 'Sign in through your association first. After that your passkey works again.',
         passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
+        passkeyExpired: 'Your passkey request expired. Try again.',
         unknownVereniging: 'You can no longer sign in through this association. Choose again.',
         recoveryCode: 'Enter one of your recovery codes.',
         emailedCode: 'This code is not right. Check your e-mail and try again.',

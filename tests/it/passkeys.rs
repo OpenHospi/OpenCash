@@ -146,6 +146,62 @@ async fn adding_a_passkey_without_a_fresh_sign_in_is_refused(app: Application) -
     Ok(())
 }
 
+// NOTE: WebAuthn Level 3, 5.1.3, and ASVS 5.0 7.5.1: the fresh sign-in and the new passkey take a
+// click each, and the sign-in allows one passkey within the challenge lifetime.
+#[laravel::test]
+async fn a_fresh_sign_in_given_first_allows_one_passkey_within_ten_minutes(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
+    let (session, mut first) = enrolled(&app, &link).await;
+
+    let (_, confirm, _) = page(&app, &session).await;
+    first.counter = 2;
+    let confirmed = app
+        .post("/account/passkeys/confirmation")
+        .with_cookies_from(&session)
+        .json(json!({ "confirmation": first.get(&confirm, UP | UV) }))
+        .await;
+    confirmed.assert_redirect_to("/account/passkeys");
+    let (listed, _, add) = page(&app, &confirmed).await;
+    assert_eq!(listed.assert_inertia().prop("confirmed"), Some(&json!(true)));
+    let body = json!({ "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
+    let added = app
+        .post("/account/passkeys")
+        .with_cookies_from(&confirmed)
+        .json(body)
+        .await;
+    added.assert_redirect_to("/account/passkeys");
+    assert_eq!(count(vereniging, None).await?, 2);
+
+    // Used once.
+    let (listed, _, add) = page(&app, &added).await;
+    assert_eq!(listed.assert_inertia().prop("confirmed"), Some(&json!(false)));
+    let body = json!({ "credential": Authenticator::new().create(&add, UP | UV), "name": "Telefoon" });
+    refused(&app.post("/account/passkeys").with_cookies_from(&added).json(body).await);
+
+    // A stranger's passkey confirms nothing, and a confirmation lapses after ten minutes.
+    let (_, confirm, _) = page(&app, &added).await;
+    refused(
+        &app.post("/account/passkeys/confirmation")
+            .with_cookies_from(&added)
+            .json(json!({ "confirmation": Authenticator::new().get(&confirm, UP | UV) }))
+            .await,
+    );
+    let (_, confirm, _) = page(&app, &added).await;
+    first.counter = 3;
+    let again = app
+        .post("/account/passkeys/confirmation")
+        .with_cookies_from(&added)
+        .json(json!({ "confirmation": first.get(&confirm, UP | UV) }))
+        .await;
+    let (_, _, add) = page(&app, &again).await;
+    app.travel(10.minutes());
+    let body = json!({ "credential": Authenticator::new().create(&add, UP | UV), "name": "Telefoon" });
+    refused(&app.post("/account/passkeys").with_cookies_from(&again).json(body).await);
+    assert_eq!(count(vereniging, None).await?, 2);
+
+    Ok(())
+}
+
 fn refused(response: &TestResponse) {
     response.assert_status(422);
 }

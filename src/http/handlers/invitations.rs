@@ -15,8 +15,8 @@ use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::{home, invitation_issuer, sign_in_verenigingen};
 use crate::http::middleware::SignedIn;
 use crate::models::{
-    DEVICE_COOKIE, Invitation, InvitationId, Issuer, IssuerKind, KnownDevice, Notice, Passkey, PasskeyError, User,
-    UserId, Vereniging, VerenigingId,
+    Challenge, DEVICE_COOKIE, Invitation, InvitationId, Issuer, IssuerKind, KnownDevice, Notice, Passkey, PasskeyError,
+    User, UserId, Vereniging, VerenigingId,
 };
 
 pub(crate) const ENROLMENT: &str = "enrolment";
@@ -28,7 +28,7 @@ pub(crate) struct Enrolment {
     pub vereniging: VerenigingId,
     pub user: UserId,
     pub invitation: InvitationId,
-    pub state: PasskeyRegistration,
+    pub state: Challenge<PasskeyRegistration>,
 }
 
 /// The vereniging and the invitation a link carries, covered by its signature.
@@ -54,7 +54,7 @@ pub(crate) struct Acceptance {
     pub vereniging: VerenigingId,
     pub user: UserId,
     pub invitation: InvitationId,
-    pub state: DiscoverableAuthentication,
+    pub state: Challenge<DiscoverableAuthentication>,
 }
 
 /// Opens the invitation link. A user without a passkey enrols the first one; a user with one
@@ -99,7 +99,7 @@ pub async fn show(
                         vereniging: vereniging.id,
                         user: user.id,
                         invitation: invitation.id,
-                        state,
+                        state: Challenge::new(state),
                     },
                 );
                 return Ok(inertia::render(
@@ -119,7 +119,7 @@ pub async fn show(
                     vereniging: vereniging.id,
                     user: user.id,
                     invitation: invitation.id,
-                    state,
+                    state: Challenge::new(state),
                 },
             );
 
@@ -157,7 +157,7 @@ pub async fn update(
         invalid!(credential => "passkey");
     };
     let vereniging = acceptance.vereniging;
-    let signed_in = Passkey::sign_in(&webauthn, &answer, acceptance.state, Some(vereniging)).await;
+    let signed_in = Passkey::sign_in(&webauthn, &answer, acceptance.state.fresh()?, Some(vereniging)).await;
     let (user, due) = match signed_in {
         Ok((user, due)) if user.id == acceptance.user => (user, due),
         Ok(_) => return refused(request_id, vereniging, false),

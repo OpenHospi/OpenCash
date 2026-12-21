@@ -4,6 +4,7 @@
 
 pub mod account_handovers;
 pub mod account_number_length;
+pub mod account_passkey_confirmations;
 pub mod account_passkeys;
 pub mod account_recovery;
 pub mod account_recovery_code;

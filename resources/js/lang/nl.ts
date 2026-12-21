@@ -474,6 +474,7 @@ const nl = {
         issuerWithdrawn: 'Je vereniging geeft je geen toegang meer. Klopt dat niet? Vraag je penningmeester.',
         issuerConfirm: 'Log eerst in via je vereniging. Daarna werkt je passkey weer.',
         passkeyUnknown: 'OpenCash kent deze passkey niet. Kies een andere passkey.',
+        passkeyExpired: 'Je passkey-verzoek is verlopen. Probeer het opnieuw.',
         unknownVereniging: 'Via deze vereniging kun je niet meer inloggen. Kies opnieuw.',
         recoveryCode: 'Vul een van je herstelcodes in.',
         emailedCode: 'Deze code klopt niet. Kijk in je e-mail en probeer het opnieuw.',

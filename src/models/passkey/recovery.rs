@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{PasskeyRegistration, RegisterPublicKeyCredential, Webauthn};
 
 use super::notice::PasskeyChange;
-use super::{Passkey, PasskeyError, lock};
+use super::{Passkey, PasskeyError, lock, refused};
 use crate::encryption;
 use crate::mail::RecoveryCodeMail;
 use crate::models::{AuditAction, AuditRecord, MailKind, User, UserId, VerenigingId};
@@ -174,7 +174,7 @@ impl Passkey {
     ) -> laravel::Result<User> {
         let credential = webauthn
             .finish_passkey_registration(answer, state)
-            .map_err(|_| PasskeyError::Refused)?;
+            .map_err(|error| refused(&error))?;
         let user = User::find_or_fail(recovered.user).await?;
         lock(&user).await?;
         let used = db::query!(

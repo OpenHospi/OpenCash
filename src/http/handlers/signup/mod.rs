@@ -24,7 +24,7 @@ use crate::config::signup::SignupLimits;
 use crate::http::middleware::network;
 use crate::kvk::{KvkAnswer, KvkNumber};
 use crate::models::Locale;
-use crate::models::{BoardRole, MailKind, Person, SignupCode, SignupVereniging, UserId, VerenigingId};
+use crate::models::{BoardRole, Challenge, MailKind, Person, SignupCode, SignupVereniging, UserId, VerenigingId};
 
 pub(crate) const SIGNUP: &str = "signup";
 
@@ -70,7 +70,7 @@ pub(crate) struct Account {
 pub(crate) struct Enrolment {
     pub vereniging: VerenigingId,
     pub user: UserId,
-    pub state: PasskeyRegistration,
+    pub state: Challenge<PasskeyRegistration>,
 }
 
 /// A signup in progress, kept in the session that started it (ASVS 5.0 6.6.2). It starts with the
