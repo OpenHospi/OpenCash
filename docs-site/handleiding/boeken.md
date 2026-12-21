@@ -17,6 +17,10 @@ Voor een uitgave: een bon, een factuur of een betaling.
 
 ![Een nieuwe boeking Geld uit, verdeeld over twee regels met 9% en 21% btw](/screenshots/nl/nieuwe-boeking.webp)
 
+Kies je als categorie een activarekening, zoals Inventaris, dan maak je met de boeking ook het vaste activum. Onder de regel staan dan **Naam activum**, met de omschrijving als naam, en **Jaren**, uit de instellingen van Vaste activa. De regel heeft een kostenplaats nodig. Zie [Vaste activa](./vaste-activa.md).
+
+Staat er een activeringsgrens ingesteld, dan zie je onder de regel een hint: **Onder de activeringsgrens** bij een klein bedrag op een activarekening, en **Boven de activeringsgrens** bij een groot bedrag op Kleine aanschaffingen. Met de knop ernaast zet je de regel op de andere rekening. Je mag de hint negeren.
+
 ## Geld in
 
 Hetzelfde als Geld uit, voor ontvangsten. Kies bij **Ontvangen op** de kas- of bankrekening en per regel een batenrekening.

@@ -7,11 +7,13 @@ Under **Entries**, **To process** waits everything that still needs an entry: th
 
 ![The To process page with bank lines](/screenshots/en/te-verwerken.webp)
 
+At the top sits each bank account with the balance of the bank and of the ledger. Click an account to see only its lines. Click it again, or choose **All accounts**, to see every line. Below the bank lines follow the invoices of Congressus, the days of Mollie and the recurring bookings, each only when something waits.
+
 ## Book a bank line
 
 Each line shows the **Counterparty** and, when OpenCash has one, a **Proposal**: the relation of the IBAN with its open item, a recurring booking, a Congressus direct debit or the payout of expense claims.
 
-1. Open the **⋯** menu behind the line and choose **Book**.
+1. Choose **Book** behind the line, or **Process** when OpenCash has no proposal.
 2. Choose the **Contra account**, and for an income or expense account the **Cost centre**. When the association is liable for btw, choose the btw as well, as in [Booking](./booking.md#btw).
 3. When you choose a debtors or creditors account, choose the [relation](./relations.md) under **Relation**. When OpenCash does not know the IBAN yet, **New relation: &lt;name&gt;** makes one of the counterparty.
 4. Change the **Description** when needed and choose **Book**.
@@ -28,4 +30,4 @@ When you do not know yet where a line belongs, book it on **Suspense**. That is 
 
 ## Recurring bookings
 
-On the date of a [recurring booking](./booking.md#copy-and-repeat) it waits here. Choose **Book** to open the form, or **Skip**. When the payment arrives at the bank, choose **Book as &lt;description&gt;** in the **⋯** menu of that bank line: that books the line at once.
+On the date of a [recurring booking](./booking.md#copy-and-repeat) it waits here. Choose **Book** to open the form, or **Skip**. When the payment arrives at the bank, choose **Book as &lt;description&gt;** on that bank line: that books the line at once.

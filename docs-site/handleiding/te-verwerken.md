@@ -7,11 +7,13 @@ Onder **Boekingen**, **Te verwerken** wacht alles wat nog een boeking moet krijg
 
 ![De pagina Te verwerken met bankregels](/screenshots/nl/te-verwerken.webp)
 
+Bovenaan staat elke bankrekening met het saldo van de bank en van het grootboek. Klik op een rekening om alleen haar regels te zien. Klik nog eens, of kies **Alle rekeningen**, om weer alle regels te zien. Onder de bankregels volgen de facturen van Congressus, de dagen van Mollie en de terugkerende boekingen, elk alleen als er iets wacht.
+
 ## Een bankregel boeken
 
 Bij elke regel staat de **Tegenpartij** en, als OpenCash er een heeft, een **Voorstel**: de relatie van het IBAN met haar openstaande post, een terugkerende boeking, een Congressus-incasso of de uitbetaling van declaraties.
 
-1. Open het menu **⋯** achter de regel en kies **Boeken**.
+1. Kies **Boeken** achter de regel, of **Verwerken** als OpenCash geen voorstel heeft.
 2. Kies de **Tegenrekening**, en bij een baten- of lastenrekening de **Kostenplaats**. Is de vereniging btw-plichtig, kies dan ook de btw zoals bij [Boeken](./boeken.md#btw).
 3. Kies je een debiteuren- of crediteurenrekening, kies dan bij **Relatie** de [relatie](./relaties.md). Kent OpenCash het IBAN nog niet, dan maakt **Nieuwe relatie: &lt;naam&gt;** er een van de tegenpartij.
 4. Pas de **Omschrijving** aan als dat nodig is en kies **Boeken**.
@@ -28,4 +30,4 @@ Weet je nog niet waar een regel hoort, boek hem dan op **Nog te verwerken**. Dat
 
 ## Terugkerende boekingen
 
-Op de datum van een [terugkerende boeking](./boeken.md#kopieren-en-herhalen) staat ze hier klaar. Kies **Boeken** om het formulier te openen, of **Overslaan**. Komt de betaling op de bank binnen, kies dan in het menu **⋯** van die bankregel **Boeken als &lt;omschrijving&gt;**: dat boekt de regel meteen.
+Op de datum van een [terugkerende boeking](./boeken.md#kopieren-en-herhalen) staat ze hier klaar. Kies **Boeken** om het formulier te openen, of **Overslaan**. Komt de betaling op de bank binnen, kies dan bij die bankregel **Boeken als &lt;omschrijving&gt;**: dat boekt de regel meteen.

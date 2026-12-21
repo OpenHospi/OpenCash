@@ -12,11 +12,12 @@ pub mod instellingen;
 pub mod kostenplaatsen;
 pub mod publiek;
 pub mod rapporten;
+pub mod relaties;
 pub mod werk;
 
 use crate::http::handlers::home::{self, Menu};
 use crate::kvk::extract::Outcome;
-use crate::models::relatie;
+use crate::models::{Asset, relatie};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use opencash_money::Cents;
@@ -39,6 +40,8 @@ pub struct Variant {
     subkostenplaatsen: String,
     /// The outcome of the last check of a KvK extract on a pending overview, such as `altered`.
     kvk: Option<Outcome>,
+    /// The bank account whose lines alone Te verwerken shows.
+    rekening: Option<u32>,
 }
 
 /// Whether the role reads the whole ledger: the penningmeester, the aspirant-penningmeester, the
@@ -102,6 +105,7 @@ fn shell(variant: &Variant) -> Value {
             "alleDeclaraties" => "/_fixtures/declaraties/alle",
             "uitbetalen" => "/_fixtures/declaraties/uitbetalen",
             "betalingenAanPersonen" => "/_fixtures/betalingen-aan-personen",
+            "relaties" => "/_fixtures/relaties",
             "grootboek" => "/_fixtures/rapporten/grootboek",
             "saldibalans" => "/_fixtures/rapporten/saldibalans",
             "balans" => "/_fixtures/rapporten/balans",
@@ -223,6 +227,8 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
                 "name": row.name,
                 "kind": row.kind(),
                 "openItems": relatie::holds_open_items(&row.rgs),
+                "asset": Asset::on_asset_account(&row.rgs),
+                "small": Asset::on_small_purchases(&row.rgs),
             })
         })
         .collect();

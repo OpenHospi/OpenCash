@@ -53,6 +53,7 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
         json!({
             "lines": lines,
             "ledgerAccounts": ledger,
+            "assetSettings": { "activeringsgrens": 45000, "afschrijvingstermijn": 5 },
             "kostenplaatsen": kostenplaats_ids(),
             "subkostenplaatsen": subkostenplaats_ids(&variant),
             "relaties": [],
@@ -171,8 +172,11 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
             canConfigure => can_book,
             settings => json!({ "activeringsgrens": 45000, "afschrijvingstermijn": 5 }),
             assets => rows,
-            groups => json!([{ "group": "BMva", "accounts": ["0100 Inventaris"], "register": book_value, "ledger": book_value, "matches": true }]),
-            pending => json!([{ "entry": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "cents": 120000 }]),
+            groups => json!([{ "group": "BMva", "accounts": ["0100 Inventaris"], "register": book_value, "ledger": book_value, "matches": true, "difference": 0, "explained": false }]),
+            pending => json!([
+                { "line": 61, "plichtig": true, "btw": 25200, "entry": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "account": "0100", "cents": 120000, "opening": false },
+                { "line": 64, "plichtig": true, "btw": 4200, "entry": 27, "number": "2026-0027", "date": "2026-10-09", "description": "Statafels", "account": "0100", "cents": 20000, "opening": false },
+            ]),
             depreciation => json!({
                 "boekjaar": 3, "label": "2026-2027", "date": "2027-08-31", "open": true,
                 "lines": [
@@ -183,6 +187,7 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
             }),
             accounts => if can_book { json!([{ "value": "1100", "label": "1100 Bank" }, { "value": "1000", "label": "1000 Kas" }]) } else { json!([]) },
             disposal => preview,
+            kostenplaatsen => kostenplaats_ids(),
         },
     ))
 }
@@ -264,7 +269,7 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
                 saldo(22, "1410", "Te betalen declaraties", "schuld", 3617),
             ]),
             assetLines => if posted {
-                json!([{ "line": 1, "account": "0100 Inventaris", "date": "2026-09-01", "cost": 150000, "assets": 2 }])
+                json!([{ "line": 1, "account": "0100 Inventaris", "date": "2026-09-01", "cost": 150000, "assets": 2, "plichtig": false, "btw": null }])
             } else {
                 json!([])
             },

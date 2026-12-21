@@ -517,6 +517,7 @@ fn group_booking(
         rubriek: None,
         rgs_mutatie: None,
         relatie: None,
+        asset: None,
     };
     let (kind, lines) = match coding.btw {
         Some(btw) => (

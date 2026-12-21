@@ -17,9 +17,9 @@ use super::{BankAccount, BankAccountId, BankError, ForeignLine};
 use crate::encryption::{self, KeyError};
 use crate::models::{
     AccountId, AuditAction, AuditRecord, BankPaid, Booking, BookingKind, BookingLine, Categories, Declaratie,
-    DeclaratieId, Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, RecurringBooking,
-    RecurringBookingId, Relatie, RelatieForm, RelatieId, RelatieKind, SubkostenplaatsId, User, VerenigingId,
-    typed_iban,
+    DeclaratieId, Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, LineAsset,
+    RecurringBooking, RecurringBookingId, Relatie, RelatieForm, RelatieId, RelatieKind, SubkostenplaatsId, User,
+    VerenigingId, typed_iban,
 };
 use crate::rules::BtwTariefKind;
 
@@ -187,6 +187,8 @@ pub struct Processing {
     /// Adds the counterparty as a new relatie and names it on the line.
     #[serde(default)]
     pub new_relatie: bool,
+    /// The fixed asset money out on an asset account makes, posted with the entry.
+    pub asset: Option<LineAsset>,
 }
 
 /// The booking OpenCash proposes for a bank line: the way the last line from the same
@@ -303,6 +305,7 @@ pub(super) fn memoriaal(
                 rubriek: None,
                 rgs_mutatie: None,
                 relatie: None,
+                asset: None,
             },
         ],
         concept: None,
@@ -478,7 +481,7 @@ impl BankLine {
                 booking
             }
             (None, None) => invalid!(account => "required"),
-            (None, Some(account)) if form.btw.is_some() || form.btw_cents.is_some() => {
+            (None, Some(account)) if form.btw.is_some() || form.btw_cents.is_some() || form.asset.is_some() => {
                 // NOTE: Wet OB 1968 art. 15 (voorbelasting) and art. 9 (the tariffs): Geld uit and Geld
                 // in split the amount incl. btw by tariff, so a bank line takes the same split. Art. 34f
                 // and 29 make a credit note or a refund lower the btw, so either result account goes.
@@ -505,6 +508,7 @@ impl BankLine {
                         rubriek: None,
                         rgs_mutatie: None,
                         relatie: None,
+                        asset: form.asset,
                     }],
                     concept: None,
                     recurring: None,
@@ -531,6 +535,7 @@ impl BankLine {
                     rubriek: None,
                     rgs_mutatie: None,
                     relatie,
+                    asset: None,
                 };
                 memoriaal(
                     line.booked_on,

@@ -24,9 +24,9 @@ use crate::encryption;
 use crate::mail::DeclaratieNotice;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarState, Booking, BookingKind, BookingLine,
-    Categories, Document, DocumentError, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId,
-    LedgerPolicy, ReadUpload, Relatie, RelatieId, RoleKind, SubkostenplaatsId, User, UserId, VerenigingId, today,
-    typed_iban,
+    BtwStatus, Categories, Document, DocumentError, DocumentId, JournalEntry, JournalEntryId, JournalLine,
+    KostenplaatsId, LedgerPolicy, ReadUpload, Relatie, RelatieId, RoleKind, Subkostenplaats, SubkostenplaatsId, User,
+    UserId, Vereniging, VerenigingId, today, typed_iban,
 };
 use crate::rules::BtwTariefKind;
 use opencash_money::Cents;
@@ -65,6 +65,26 @@ pub enum DeclaratieStatus {
 pub enum DeclaratieKind {
     Aankoop,
     EigenKosten,
+}
+
+/// The btw on the bon of a declaratie as the penningmeester reads it: a tariff, or none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(rename_all = "lowercase")]
+pub enum DeclaratieBtw {
+    Hoog,
+    Laag,
+    Geen,
+}
+
+impl DeclaratieBtw {
+    fn tariff(self) -> Option<BtwTariefKind> {
+        match self {
+            Self::Hoog => Some(BtwTariefKind::Hoog),
+            Self::Laag => Some(BtwTariefKind::Laag),
+            Self::Geen => None,
+        }
+    }
 }
 
 /// Why a declaratie cannot be decided or paid.
@@ -157,12 +177,15 @@ pub struct Submission {
 pub struct Approval {
     #[validate(required.message("required"))]
     pub account: AccountId,
+    /// Required; [`Declaratie::approve`] refuses an approval without one.
     pub kostenplaats: Option<KostenplaatsId>,
+    /// Required when the kostenplaats has active subkostenplaatsen.
     pub subkostenplaats: Option<SubkostenplaatsId>,
     #[validate(required.message("required"), invalid = "required")]
     pub kind: DeclaratieKind,
-    /// The tariff of the btw on the receipt; none books the whole amount as cost.
-    pub btw: Option<BtwTariefKind>,
+    /// The btw on the receipt, required while the vereniging is btw-plichtig on the date of the
+    /// expense; `geen` books the whole amount as cost.
+    pub btw: Option<DeclaratieBtw>,
     #[validate(min_value(0).message("btwAmount"))]
     pub btw_cents: Option<i64>,
     /// The receipt is the invoice that Wet OB 1968 art. 35a asks to deduct the btw.
@@ -509,7 +532,29 @@ impl Declaratie {
         let Some(payable) = payable.first() else {
             invalid!(account => "declaratieAccount");
         };
-        let btw = form.btw.filter(|_| form.invoice);
+        // NOTE: owner, 2026-12-20 (#1287): a declaratie is booked only on what the penningmeester
+        // chose, never on a fallback such as the standard kostenplaats or no btw.
+        let Some(kostenplaats) = form.kostenplaats else {
+            invalid!(kostenplaats => "required");
+        };
+        if form.subkostenplaats.is_none()
+            && Vereniging::subkostenplaatsen(vereniging).await?
+            && Subkostenplaats::query()
+                .filter(
+                    Subkostenplaats::vereniging_id.eq(vereniging)
+                        & Subkostenplaats::kostenplaats_id.eq(kostenplaats)
+                        & Subkostenplaats::active.eq(true),
+                )
+                .count()
+                .await?
+                > 0
+        {
+            invalid!(subkostenplaats => "required");
+        }
+        if form.btw.is_none() && BtwStatus::plichtig_on(vereniging, declaratie.spent_on).await? {
+            invalid!(btw => "required");
+        }
+        let btw = form.btw.and_then(DeclaratieBtw::tariff).filter(|_| form.invoice);
         let booking = Booking {
             kind: BookingKind::Uit,
             date: declaratie.spent_on,
@@ -529,6 +574,7 @@ impl Declaratie {
                 rubriek: None,
                 rgs_mutatie: None,
                 relatie: None,
+                asset: None,
             }],
             concept: None,
             recurring: None,

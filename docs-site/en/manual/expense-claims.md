@@ -21,14 +21,28 @@ When you submit after your association's deadline, or for an expense in a closed
 
 ## Review
 
-The treasurer sees the submitted claims under **Expense claims**, **Review**. Open a claim to see the receipt.
+Under **Expense claims**, **Review**, the queue is on the left and the chosen claim on the right, with the receipt, who submitted it, the date, the amount and the IBAN. OpenCash warns at **New IBAN** (the member has not used this IBAN before) and at **Submitted late**.
 
 ![Reviewing expense claims](/screenshots/en/declaraties-beoordelen.webp)
 
-- **Approve:** choose the **Kind** (Purchase for the association or Own costs), the account, the cost centre and optionally the sub cost centre. When the association is liable for btw and the receipt is an invoice, choose the **VAT on the receipt** too and tick that the VAT can be deducted. Choose **Approve and book**. OpenCash books the cost against the expense claims payable, with the receipt attached.
-- **Reject:** enter a **Reason**. The member gets an e-mail.
+Choose **Approve** or **Reject** first. After each decision OpenCash chooses the next claim in the queue.
 
-OpenCash warns at **New IBAN** (the member has not used this IBAN before), at **Submitted late** and when the cost centre goes over its budget. You do not approve your own claim; a second person does.
+**Approve** opens the fields to book it. They start empty and are all required.
+
+1. Choose the **Kind**: Purchase for the association or Own costs.
+2. Choose the **Account**, the **Cost centre** and, when that cost centre has them, the sub cost centre.
+3. When the association is liable for btw, choose the **VAT on the receipt**: 21%, 9% or No btw. With a tariff, check the **Btw amount** and tick when the receipt is an invoice on which the VAT can be deducted.
+4. Choose **Book**. OpenCash books the cost against the expense claims payable, with the receipt attached.
+
+OpenCash warns when the cost centre goes over its budget with this booking; you can still book it.
+
+![Approve and book](/screenshots/en/declaraties-goedkeuren.webp)
+
+**Reject** asks for a **Reason**. Choose **Confirm rejection**; the member gets an e-mail with the reason.
+
+![Reject with a reason](/screenshots/en/declaraties-afwijzen.webp)
+
+You do not approve your own claim; a second person does. On a phone you open a claim by tapping it. The keyboard shortcuts are behind the info icon.
 
 Under **All expense claims**, the treasurer, the treasurer-elect and the kascommissie see every claim of the year, filtered by status.
 

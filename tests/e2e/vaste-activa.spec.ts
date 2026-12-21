@@ -28,6 +28,8 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     }
     await page.locator('[data-day$="-15"] button').click();
     await dialog.getByRole('textbox', { name: 'Aanschafprijs' }).fill('1.500');
+    await dialog.getByRole('combobox', { name: 'Kostenplaats' }).fill('100');
+    await page.getByRole('option', { name: /^100 Algemeen/ }).click();
     await dialog.getByRole('spinbutton', { name: 'Levensduur in jaren' }).fill('5');
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Activum maken' }).click();

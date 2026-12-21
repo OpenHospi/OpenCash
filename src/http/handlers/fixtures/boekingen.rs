@@ -189,7 +189,7 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
         }
         "2026-0026" => {
             let mut asset = posted(7, "0100", "Inventaris", Some("Algemeen"), 120000, 0);
-            asset["asset"] = json!({ "id": null, "date": "2026-10-05", "cost": 120000, "kostenplaats": "Algemeen" });
+            asset["asset"] = json!({ "id": null, "date": "2026-10-05", "cost": 120000, "kostenplaats": null, "name": "Geluidsinstallatie", "plichtig": true, "btw": 25200 });
             (
                 entry(
                     "2026-0026",
@@ -413,6 +413,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
             recurring => Value::Null,
             copy,
             canRepeat => writes(&variant.role),
+            assetSettings => json!({ "activeringsgrens": 45000, "afschrijvingstermijn": 5 }),
         },
     ))
 }

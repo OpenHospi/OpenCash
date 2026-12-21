@@ -6,7 +6,7 @@ use std::io::Cursor;
 use app::mail::{DeclaratieMail, DeclaratieNotice};
 use app::models::{
     Account, AuditAction, AuditRecord, BankLine, BtwPlicht, BtwStatus, Declaratie, DeclaratieKind, DeclaratieStatus,
-    Document, JournalEntry, JournalLine, User, VerenigingId,
+    Document, JournalEntry, JournalLine, Kostenplaats, Subkostenplaats, User, Vereniging, VerenigingId,
 };
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use laravel::db;
@@ -104,8 +104,21 @@ pub(crate) async fn account(a: VerenigingId, number: &str) -> laravel::Result<i6
     .await
 }
 
-fn approval(cost: i64) -> Value {
-    json!({ "account": cost, "kind": "aankoop" })
+/// The id of the standard kostenplaats Algemeen of `a`.
+pub(crate) async fn algemeen(a: VerenigingId) -> laravel::Result<String> {
+    a.scope(async || {
+        Ok(Kostenplaats::query()
+            .order_by(Kostenplaats::number)
+            .first_or_fail()
+            .await?
+            .id
+            .to_string())
+    })
+    .await
+}
+
+async fn approval(a: VerenigingId, cost: i64) -> laravel::Result<Value> {
+    Ok(json!({ "account": cost, "kind": "aankoop", "kostenplaats": algemeen(a).await? }))
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-16): every member hands in a declaratie; nothing
@@ -371,7 +384,12 @@ async fn each_role_reaches_only_what_it_may(app: Application) -> laravel::Result
         shown.assert_ok();
         assert!(prop(&shown, "declaratie").to_string().contains(&iban(7)[..4]));
         get(&app, a, reader, &receipt).await.assert_ok();
-        get(&app, a, reader, "/declaraties/beoordelen").await.assert_ok();
+        let queue = get(&app, a, reader, "/declaraties/beoordelen").await;
+        queue.assert_ok();
+        // Only the penningmeester gets what a review chooses from.
+        let books = reader.id == cast.pen.id;
+        assert_eq!(!prop(&queue, "choices").is_null(), books);
+        assert_eq!(!prop(&queue, "queue")[0]["assessment"].is_null(), books);
     }
     // Another member and the bestuur, who holds no IBAN right, do not.
     let other = a.scope(async || super::verenigingen::member("ander").await).await?;
@@ -388,9 +406,15 @@ async fn each_role_reaches_only_what_it_may(app: Application) -> laravel::Result
 
     // Only the penningmeester approves or rejects.
     for reader in [&cast.lid, &cast.aspirant, &cast.kascommissie, &cast.bestuurslid] {
-        post(&app, a, reader, &format!("{page}/goedkeuring"), approval(cost))
-            .await
-            .assert_forbidden();
+        post(
+            &app,
+            a,
+            reader,
+            &format!("{page}/goedkeuring"),
+            approval(a, cost).await?,
+        )
+        .await
+        .assert_forbidden();
         post(
             &app,
             a,
@@ -418,12 +442,73 @@ async fn a_declaratie_of_another_vereniging_is_not_found(app: Application) -> la
 
     get(&app, b, &pen_b, &page).await.assert_not_found();
     get(&app, b, &pen_b, &format!("{page}/bon/1")).await.assert_not_found();
-    post(&app, b, &pen_b, &format!("{page}/goedkeuring"), approval(cost))
-        .await
-        .assert_not_found();
+    post(
+        &app,
+        b,
+        &pen_b,
+        &format!("{page}/goedkeuring"),
+        approval(b, cost).await?,
+    )
+    .await
+    .assert_not_found();
     let queue = get(&app, b, &pen_b, "/declaraties/beoordelen").await;
     queue.assert_ok();
     assert_eq!(prop(&queue, "queue"), json!([]));
+    Ok(())
+}
+
+// NOTE: owner, 2026-12-20 (#1287): a declaratie is booked only on what the penningmeester chose;
+// no standard kostenplaats, no subkostenplaats and no btw is filled in for a missing choice.
+#[laravel::test]
+async fn an_approval_without_a_chosen_kostenplaats_subkostenplaats_or_btw_is_refused(
+    app: Application,
+) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let (bar, gala) = a
+        .scope(async || {
+            BtwStatus::set(&cast.pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            Vereniging::set_subkostenplaatsen(&cast.pen, true).await?;
+            let bar = Kostenplaats::seed(a, 230, "Bar").await?.id;
+            let gala = Subkostenplaats::add(&cast.pen, bar, "Gala").await?.id;
+            Ok((bar.to_string(), gala.to_string()))
+        })
+        .await?;
+    submit(&app, a, &cast.lid, 3630, 7).await.assert_redirect();
+    let page = format!("{DECLARATIES}/{}/goedkeuring", last(a).await?.id);
+    let cost = account(a, "4010").await?;
+
+    for (body, field) in [
+        (
+            json!({ "account": cost, "kind": "aankoop", "btw": "geen" }),
+            "kostenplaats",
+        ),
+        (
+            json!({ "account": cost, "kind": "aankoop", "kostenplaats": bar, "btw": "geen" }),
+            "subkostenplaats",
+        ),
+        (
+            json!({ "account": cost, "kind": "aankoop", "kostenplaats": bar, "subkostenplaats": gala }),
+            "btw",
+        ),
+    ] {
+        post(&app, a, &cast.pen, &page, body)
+            .await
+            .assert_invalid_messages(&[(field, "required")]);
+    }
+    assert_eq!(last(a).await?.status, DeclaratieStatus::Ingediend);
+
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &page,
+        json!({ "account": cost, "kind": "aankoop", "kostenplaats": bar, "subkostenplaats": gala, "btw": "geen" }),
+    )
+    .await
+    .assert_redirect();
     Ok(())
 }
 
@@ -444,14 +529,14 @@ async fn approval_books_the_cost_against_te_betalen_declaraties_with_the_receipt
     let (cost, payable) = (account(a, "4010").await?, account(a, "1410").await?);
 
     let review = get(&app, a, &cast.pen, &page).await;
-    assert_eq!(prop(&review, "review")["simplified"], true);
+    assert_eq!(prop(&review, "review")["assessment"]["simplified"], true);
     // A tariff without the invoice ticked books the whole amount as cost.
     post(
         &app,
         a,
         &cast.pen,
         &format!("{page}/goedkeuring"),
-        json!({ "account": cost, "kind": "eigen_kosten", "btw": "hoog", "btw_cents": 606 }),
+        json!({ "account": cost, "kind": "eigen_kosten", "kostenplaats": algemeen(a).await?, "btw": "hoog", "btw_cents": 606 }),
     )
     .await
     .assert_redirect();
@@ -486,9 +571,15 @@ async fn approval_books_the_cost_against_te_betalen_declaraties_with_the_receipt
     .await?;
 
     // A decided declaratie is decided once.
-    post(&app, a, &cast.pen, &format!("{page}/goedkeuring"), approval(cost))
-        .await
-        .assert_invalid_messages(&[("account", "declaratieDecided")]);
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{page}/goedkeuring"),
+        approval(a, cost).await?,
+    )
+    .await
+    .assert_invalid_messages(&[("account", "declaratieDecided")]);
     post(
         &app,
         a,
@@ -520,13 +611,15 @@ async fn the_btw_of_an_approved_invoice_reaches_the_aangifte(app: Application) -
     submit(&app, a, &cast.lid, 3630, 7).await.assert_redirect();
     let declaratie = last(a).await?;
     let cost = account(a, "4010").await?;
+    let queue = get(&app, a, &cast.pen, "/declaraties/beoordelen").await;
+    assert_eq!(prop(&queue, "queue")[0]["assessment"]["btw"], true);
 
     post(
         &app,
         a,
         &cast.pen,
         &format!("{DECLARATIES}/{}/goedkeuring", declaratie.id),
-        json!({ "account": cost, "kind": "aankoop", "btw": "hoog", "invoice": true }),
+        json!({ "account": cost, "kind": "aankoop", "kostenplaats": algemeen(a).await?, "btw": "hoog", "invoice": true }),
     )
     .await
     .assert_redirect();
@@ -548,7 +641,10 @@ async fn nobody_decides_on_their_own_declaratie(app: Application) -> laravel::Re
     let cost = account(a, "4010").await?;
 
     assert!(prop(&get(&app, a, &pen, &page).await, "review").is_null());
-    post(&app, a, &pen, &format!("{page}/goedkeuring"), approval(cost))
+    let queue = get(&app, a, &pen, "/declaraties/beoordelen").await;
+    assert_eq!(prop(&queue, "queue")[0]["own"], true);
+    assert!(prop(&queue, "queue")[0]["assessment"].is_null());
+    post(&app, a, &pen, &format!("{page}/goedkeuring"), approval(a, cost).await?)
         .await
         .assert_forbidden();
     post(
@@ -573,6 +669,26 @@ async fn nobody_decides_on_their_own_declaratie(app: Application) -> laravel::Re
         })
         .await;
     assert!(refused.is_err(), "the check refuses a decision by the submitter");
+    Ok(())
+}
+
+// NOTE: Wet OB 1968 art. 15: only a btw-plichtige vereniging deducts voorbelasting, so only its
+// review asks for the btw on the bon.
+#[laravel::test]
+async fn the_review_asks_no_btw_of_a_vereniging_that_is_not_btw_plichtig(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    let page = format!("{DECLARATIES}/{}", last(a).await?.id);
+
+    let queue = get(&app, a, &cast.pen, "/declaraties/beoordelen").await;
+    assert_eq!(prop(&queue, "queue")[0]["assessment"]["btw"], false);
+    assert_eq!(
+        prop(&get(&app, a, &cast.pen, &page).await, "review")["assessment"]["btw"],
+        false
+    );
     Ok(())
 }
 
@@ -629,7 +745,7 @@ async fn the_repayment_bank_line_is_proposed_and_closes_the_declaratie(app: Appl
         a,
         &cast.pen,
         &format!("{DECLARATIES}/{}/goedkeuring", declaratie.id),
-        approval(cost),
+        approval(a, cost).await?,
     )
     .await
     .assert_redirect();
@@ -863,7 +979,7 @@ async fn what_was_handed_in_and_the_reason_are_kept(app: Application) -> laravel
         a,
         &cast.pen,
         &format!("{DECLARATIES}/{approved}/goedkeuring"),
-        approval(account(a, "4010").await?),
+        approval(a, account(a, "4010").await?).await?,
     )
     .await
     .assert_redirect();

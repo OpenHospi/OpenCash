@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
 import { AmountInput } from '@/components/AmountInput';
+import { AssetLine, type AssetSettings, assetState } from '@/components/asset-line';
 import { SimpleSelect } from '@/components/booking-lines';
 import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
@@ -70,6 +71,8 @@ export interface BankChoices {
     subkostenplaatsen: Subkostenplaatsen;
     /** The relaties by name; the value is the id. */
     relaties: Numbered[];
+    /** The activeringsgrens and afschrijvingstermijn, for a line on an asset account. */
+    assetSettings: AssetSettings;
 }
 
 type Props = RowDialog &
@@ -129,6 +132,7 @@ function Form({
     kostenplaatsen,
     subkostenplaatsen,
     relaties,
+    assetSettings,
     children,
     ...dialog
 }: FormProps) {
@@ -151,6 +155,13 @@ function Form({
         return key && validationMessage(t, key);
     };
     const result = chosen?.kind === 'baten' || chosen?.kind === 'lasten';
+    // Money out on an asset account buys a fixed asset, which takes the kostenplaats and the btw.
+    const buys = chosen?.asset === true && line.cents < 0;
+    const [asset, setAsset] = useState<{ name: string | null; life: string }>({
+        name: null,
+        life: assetSettings.afschrijvingstermijn === null ? '' : String(assetSettings.afschrijvingstermijn),
+    });
+    const [version, setVersion] = useState(0);
     const n = t.newBooking;
     const [btw, setBtw] = useState<{ code: BtwCode; cents: number | null; typed: boolean; version: number }>({
         code: 'geen',
@@ -160,7 +171,7 @@ function Form({
     });
     const tarieven = line.tarieven;
     // Money in on a cost is a credit note and money out on an income a refund; both lower the btw.
-    const taxable = tarieven !== null && result;
+    const taxable = tarieven !== null && (result || buys);
     const btwItems = (['geen', 'hoog', 'laag'] as const)
         .filter((code) => code === 'geen' || tarieven?.[code] != null)
         .map((code) => ({ value: code, label: n.btwCodes[code] }));
@@ -171,6 +182,8 @@ function Form({
     const differs = btw.typed && btw.cents !== null && proposed !== null && Math.abs(btw.cents - proposed) > 1;
     const mollieInvoice = percent !== null ? proposal?.mollieInvoice : undefined;
     const asksReason = differs || mollieInvoice !== undefined;
+    const net = Math.abs(line.cents) - (percent === null ? 0 : ((btw.typed ? btw.cents : proposed) ?? 0));
+    const makes = line.cents < 0 && assetState(chosen, net, assetSettings.activeringsgrens) === 'make';
 
     return (
         <FormDialog
@@ -194,6 +207,7 @@ function Form({
                     btw: percent === null ? null : btw.code,
                     btw_cents: percent !== null && btw.typed ? btw.cents : null,
                     reason: asksReason ? data.reason : null,
+                    asset: makes ? { name: asset.name ?? data.description, life: Number(asset.life) } : null,
                 }));
                 form.post(`/te-verwerken/${line.id}/boeking`, {
                     preserveScroll: true,
@@ -203,10 +217,11 @@ function Form({
         >
             {children}
             <AccountSearch
+                key={version}
                 name="account"
                 label={v.account}
                 accounts={ledgerAccounts}
-                defaultNumber={ledgerAccounts.find((account) => account.value === proposal?.account)?.number}
+                defaultNumber={chosen?.number}
                 error={error('account') || error('date') || error('document') || error('declaratie') || undefined}
                 onAccount={(account) => form.setData('account', account ? String(account.value) : '')}
             />
@@ -234,21 +249,22 @@ function Form({
                     <AlertDescription>{v.parkedWarning}</AlertDescription>
                 </Alert>
             )}
-            {result && (
+            {(result || buys) && (
                 <>
                     <NumberedSelect
+                        key={buys ? 'asset' : 'result'}
                         id={`kostenplaats-${line.id}`}
                         name="kostenplaats"
                         label={t.common.kostenplaats}
                         items={kostenplaatsen}
                         defaultValue={form.data.kostenplaats}
-                        optional
+                        optional={!buys}
                         onValue={(value) =>
                             form.setData((data) => ({ ...data, kostenplaats: value, subkostenplaats: '' }))
                         }
                     />
                     {error('kostenplaats') && <FieldError>{error('kostenplaats')}</FieldError>}
-                    {subkostenplaatsen && form.data.kostenplaats && (
+                    {result && subkostenplaatsen && form.data.kostenplaats && (
                         <SubkostenplaatsSelect
                             key={form.data.kostenplaats}
                             id={`subkostenplaats-${line.id}`}
@@ -289,6 +305,22 @@ function Form({
                         />
                     )}
                 </div>
+            )}
+            {line.cents < 0 && (
+                <AssetLine
+                    id={`bank-${line.id}`}
+                    account={chosen}
+                    cents={net}
+                    settings={assetSettings}
+                    accounts={ledgerAccounts}
+                    asset={{ name: asset.name ?? form.data.description, life: asset.life }}
+                    onAsset={setAsset}
+                    onSwitch={(account) => {
+                        form.setData('account', String(account.value));
+                        setVersion((current) => current + 1);
+                    }}
+                    errors={{ name: error('asset.name'), life: error('asset.life') }}
+                />
             )}
             {differs && (
                 <Alert>

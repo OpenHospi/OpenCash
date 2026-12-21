@@ -17,7 +17,7 @@ import { type AccountKind, AccountLink, KindBadge } from '@/components/account-l
 import { AddDocument } from '@/components/add-document';
 import { AmountInput } from '@/components/AmountInput';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
-import { MakeAssetDialog } from '@/components/make-asset-dialog';
+import { type AssetLine, MakeAssetDialog } from '@/components/make-asset-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type Xaf, XafMapping, XafUpload } from '@/components/xaf-import';
@@ -66,7 +66,7 @@ interface Props {
     /** The debit total of the posted opening entry, which equals its credit total. */
     total: number | null;
     /** The debit lines on an asset account, with the number of assets made of each. */
-    assetLines: { line: number; account: string; date: string; cost: number; assets: number }[];
+    assetLines: (AssetLine & { account: string; assets: number })[];
     kostenplaatsen: Numbered[];
     assetLife: number | null;
     /** The XAF of the boekjaar before: its mapping while it waits, or the year it came from once posted. */

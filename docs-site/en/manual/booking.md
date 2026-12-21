@@ -17,6 +17,10 @@ For an expense: a receipt, an invoice or a payment.
 
 ![A new Money out entry split over two lines with 9% and 21% btw](/screenshots/en/nieuwe-boeking.webp)
 
+When you choose an asset account as the category, such as Inventaris, the booking also makes the fixed asset. Under the line you then see **Asset name**, with the description as the name, and **Years**, from the fixed asset settings. The line needs a cost centre. See [Fixed assets](./fixed-assets.md).
+
+With a capitalisation threshold set, a hint shows under the line: **Below the capitalisation threshold** for a small amount on an asset account, and **Above the capitalisation threshold** for a large amount on Kleine aanschaffingen. The button beside it moves the line to the other account. You may ignore the hint.
+
 ## Money in
 
 The same as Money out, for receipts. Under **Received in**, choose the cash or bank account, and an income account on each line.
