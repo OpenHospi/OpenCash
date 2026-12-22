@@ -11,7 +11,8 @@ metadata:
 Post-quantum safety is a hard requirement: TLS 1.3 with the hybrid key
 exchange X25519MLKEM768 in transit, AES-256-GCM at rest, ML-DSA (FIPS 204)
 for any signature OpenCash makes. It makes none today: the audit log is
-hash-chained and the export carries checksums (owner, 2026-12-15).
+append-only without a hash chain ([[audit-log-append-only]]) and the export
+carries checksums (owner, 2026-12-15, 2026-12-22).
 
 **Why:** owner decision, 2026-12-14; "harvest now, decrypt later" threatens
 bookkeeping that must stay confidential for years.

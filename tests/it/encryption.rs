@@ -456,10 +456,10 @@ async fn an_admin_request_reaches_no_key_of_a_vereniging(app: Application) -> la
     Ok(())
 }
 
-// NOTE: OpenBao 2.7 Transit API, "Read key": the app's token reads a key's metadata, never the key,
-// and a missing key answers 404, which the anchors run reads as gone (#1435).
+// NOTE: OpenBao 2.7 policies: the app's token has `update` on a vereniging's key and no `read`, so
+// it never reads the key's metadata.
 #[laravel::test]
-async fn the_app_token_tells_a_kept_key_from_a_deleted_one(app: Application) -> laravel::Result<()> {
+async fn the_app_token_reads_no_key_metadata(app: Application) -> laravel::Result<()> {
     server_policy("opencash-app").await?;
     let app_token = periodic_token(&["opencash-app"]).await?;
     let (a, _) = vereniging(&app, "A", "pen@example.test").await?;
@@ -467,17 +467,7 @@ async fn the_app_token_tells_a_kept_key_from_a_deleted_one(app: Application) -> 
     let read = client::get(format!("{address}/v1/transit/keys/vereniging-{a}"))
         .token(&app_token)
         .await?;
-    assert_eq!(read.status().as_u16(), 200);
-    let metadata: Value = read.json()?;
-    let keys = metadata["data"]["keys"].as_object().expect("the key versions");
-    assert!(
-        keys.values().all(Value::is_number),
-        "a version shows its creation time only"
-    );
-
-    assert!(encryption::key_exists(a).await?);
-    encryption::delete_key(a).await?;
-    assert!(!encryption::key_exists(a).await?);
+    assert_eq!(read.status().as_u16(), 403);
 
     Ok(())
 }

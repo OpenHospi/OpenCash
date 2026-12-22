@@ -54,7 +54,7 @@ that: `read_uploads` (`src/http/middleware/upload_reading.rs`) runs in the
 web group before `scope_to_vereniging`, reads every file of a signed-in
 form, and the handler gets the result. A read takes at most 10 seconds per
 file, two files at once (`src/models/document.rs`), and holds neither a
-connection nor a lock on a boekjaar or the audit chain
+connection nor a lock on a boekjaar
 (`a_slow_receipt_holds_no_lock_another_booking_waits_on` in
 `tests/it/documents.rs` runs on a pool of one connection).
 

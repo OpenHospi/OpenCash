@@ -739,9 +739,6 @@ async fn posting_and_reversing_write_an_audit_record_with_their_source(app: Appl
             ),
         ]
     );
-    app.command_args(["audit:verify", &a.to_string()])
-        .await
-        .assert_successful();
 
     Ok(())
 }

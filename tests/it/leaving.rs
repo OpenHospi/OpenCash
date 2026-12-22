@@ -24,7 +24,6 @@ use laravel::testing::prelude::*;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
-use super::admin::database_user::broken_links;
 use super::congressus_sync::{at_night_slot, congressus, page, with_key};
 use super::database::{unique_id, with_own_database};
 use super::documents::session;
@@ -712,7 +711,7 @@ async fn the_schedule_deletes_a_vereniging_that_left_key_first_and_keeps_nothing
                 .statement()
                 .await?;
             }
-            // A suspension of each vereniging, with its reason beside the chain.
+            // A suspension of each vereniging, with its reason beside its record.
             db::using_connection(ADMIN_CONNECTION, async {
                 for vereniging in [gone, 2.into()] {
                     db::transaction(async |_| {
@@ -774,16 +773,19 @@ async fn the_schedule_deletes_a_vereniging_that_left_key_first_and_keeps_nothing
             })
             .await?;
             assert_eq!(reasons, [kept], "the reasons of its suspensions go too");
-            assert_eq!(broken_links().await?, Some(0), "the admin chain stays whole");
+            let suspensions = db::using_connection(ADMIN_CONNECTION, async {
+                db::query!("SELECT count(*) FROM admin_audit_records WHERE action = 'vereniging_suspended'")
+                    .scalar::<i64>()
+                    .await
+            })
+            .await?;
+            assert_eq!(suspensions, Some(2), "the admin log keeps the records of both");
             // NOTE: decision on #104 (2026-12-18) and decision 4 on #759: the bestuur of the day the end
             // date was set and the address of the signup hear it once the key is gone.
             mail.assert_queued_times::<DeletionConfirmedMail>(2);
             for address in ["pen@example.test", "bestuur@example.test"] {
                 mail.assert_queued_to::<DeletionConfirmedMail>(address);
             }
-            own.command_args(["audit:verify", &kept.to_string()])
-                .await
-                .assert_successful();
 
             Ok(())
         },
@@ -879,10 +881,10 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/aan-de-slag/overgeslagen",
         "/account/passkeys/{passkey}",
         "/admin/sign-in",
-        // Lifts a preservation order, a line in the admin chain.
+        // Lifts a preservation order, a line in the admin audit log.
         "/admin/verenigingen/{admin_vereniging}/hold",
         "/admin/verenigingen/{admin_vereniging}/suspension",
-        // Refuses a takeover request, a line in the admin chain; the request stays.
+        // Refuses a takeover request, a line in the admin audit log; the request stays.
         "/admin/verenigingen/{admin_vereniging}/takeover",
         // A payment recorded in error in the register of payments to people, which books nothing.
         "/betalingen-aan-personen/{betaling}",

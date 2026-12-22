@@ -416,16 +416,7 @@ async fn the_admin_user_reaches_only_the_definer_triggers_of_its_decisions(_app:
     )
     .select_as::<String>()
     .await?;
-    // The hourly audit-anchors run lists the verenigingen and reads the admin chain as this user,
-    // so no tenant request can (#1435); each only reads.
-    assert_eq!(
-        executable,
-        [
-            "admin_audit_chain_check",
-            "audited_verenigingen",
-            "departed_verenigingen"
-        ]
-    );
+    assert_eq!(executable, Vec::<String>::new());
 
     Ok(())
 }
@@ -536,11 +527,6 @@ async fn the_schedule_deletes_at_most_three_keys_a_day(app: Application) -> lara
         })
         .await?;
         assert_eq!(deleted.len(), 3);
-        assert_eq!(
-            super::admin::database_user::broken_links().await?,
-            Some(0),
-            "the chain stays whole"
-        );
 
         Ok(())
     })

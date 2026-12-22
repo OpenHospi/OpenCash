@@ -249,10 +249,6 @@ async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: 
     let after = figures(&app, a, &pen, &pages).await;
     assert_eq!(before, after, "every report of a later boekjaar is the same");
 
-    app.command_args(["audit:verify", &a.to_string()])
-        .await
-        .assert_successful();
-
     Ok(())
 }
 

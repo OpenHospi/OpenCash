@@ -20,7 +20,7 @@ server:
 - **The OpenBao server:** the journal of `openbao.service`, and the OpenBao
   audit log `/var/log/openbao/audit.log`, kept 90 days
   (`/etc/logrotate.d/openbao`), in which values are HMAC'd.
-- **The database:** the admin audit chain (`docs/ARCHITECTURE.md` 4.1).
+- **The database:** the admin audit log (`docs/ARCHITECTURE.md` 4.1).
 
 Copy nothing of a vereniging's books there. Start no deletion of any
 vereniging the incident may touch (`docs/legal/procedure-vorderingen.md`,
@@ -32,7 +32,7 @@ Pick what fits; each links to the runbook that describes it.
 
 | What leaked or may have | Step |
 |---|---|
-| An admin's Google account | Suspend the account in the stichting's Google Workspace and sign it out of every session there. Admin sessions in OpenCash are short (`docs/ARCHITECTURE.md` 4.4), and the admin audit chain shows what the account did. |
+| An admin's Google account | Suspend the account in the stichting's Google Workspace and sign it out of every session there. Admin sessions in OpenCash are short (`docs/ARCHITECTURE.md` 4.4), and the admin audit log shows what the account did. |
 | The app's OpenBao token | Write a new token with the `opencash-app` policy and revoke the old one (`docs/operations/openbao.md`, "The app's token"). |
 | The backup's OpenBao token or the backup passphrase | Replace it; `deploy/hetzner/README.md`, "Secrets and where they live", says where it lives. |
 | A vereniging's data key, or its ciphertext together with the means to unwrap it | `keys:replace <vereniging>` (`docs/operations/openbao.md`, "Rotating a vereniging's keys"). |
@@ -42,13 +42,10 @@ Pick what fits; each links to the runbook that describes it.
 
 ## 3. Check what changed
 
-- Run `audit:verify <vereniging>` for each vereniging the incident may
-  touch, as the app's user, the way the restore step runs a command
-  (`deploy/hetzner/README.md`, "Restore"). A broken chain names the first
-  record that does not match.
-- The monthly restore test checks that every journal entry balances
-  (`opencash-restore-test`); run it now on the newest backup with
-  `systemctl start restore-test.service`.
+- The monthly restore test checks that every journal entry balances and
+  that `journal_entries`, `journal_lines` and `audit_records` hold no more
+  rows than production (`opencash-restore-test`); run it now on the newest
+  backup with `systemctl start restore-test.service`.
 
 ## 4. A notice from a sub-processor
 

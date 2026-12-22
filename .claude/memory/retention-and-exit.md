@@ -41,7 +41,7 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
   can be personal data (AVG art. 4 punt 1, recital 26).
 - Nothing is deleted while a preservation order runs
   ([[justice-demands-and-legal-hold]]); the stichting's bestuur records the
-  hold on the admin chain. An instruction to delete posted
+  hold in the admin audit log. An instruction to delete posted
   bookkeeping early is suspended with an explanation and a pointer to
   leaving; data that must go (law, court, AP, or not needed for the books)
   is removed by hand while the booking stays (EDPB 07/2020 para. 149).
@@ -50,7 +50,7 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
   ([[production-from-the-start]], owner 2026-12-18). Exit is built; the
   schedule is built (#602): a daily job, carried saldi in their own
   append-only table so later reports keep their figures, a hold the
-  stichting's bestuur records on the admin chain.
+  stichting's bestuur records in the admin audit log.
 - The export is complete, addresses and IBANs included: after leaving it is
   the vereniging's only copy (owner, 2026-12-15).
 - No setting keeps data 5 more years for a naheffing.

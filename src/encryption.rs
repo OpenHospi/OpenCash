@@ -473,29 +473,6 @@ pub async fn delete_key(vereniging: VerenigingId) -> laravel::Result<()> {
     }
 }
 
-/// Returns whether OpenBao still holds the Transit key of a vereniging.
-///
-/// # Errors
-///
-/// Returns [`KeyError::Refused`] when OpenBao answers neither the key nor its absence, and
-/// [`KeyError::Unreachable`] when it cannot be reached.
-// NOTE: OpenBao 2.7 Transit API, "Read key": GET /transit/keys/:name answers the key's type and the
-// creation time of each version, never the key material; a missing key answers 404.
-pub async fn key_exists(vereniging: VerenigingId) -> laravel::Result<bool> {
-    let config = laravel::config();
-    let bao = config.section::<OpenBao>();
-    let key = format!("{}/v1/transit/keys/vereniging-{vereniging}", bao.address);
-    let response = outbound::read(client::get(key).token(&bao.token), MAX_BYTES, ANSWER_TIME)
-        .await
-        .map_err(KeyError::from)?;
-
-    match response.status {
-        StatusCode::OK => Ok(true),
-        StatusCode::NOT_FOUND => Ok(false),
-        status => Err(KeyError::Refused(status.as_u16()).into()),
-    }
-}
-
 /// Renews a periodic OpenBao token at `address`, which expires once a whole period passes without a
 /// renewal.
 ///

@@ -322,7 +322,7 @@ async fn only_the_penningmeester_records_or_removes_a_payment(app: Application) 
                 .await
         })
         .await?;
-    assert_eq!(actions, 2, "the recording and the removal are both in the audit chain");
+    assert_eq!(actions, 2, "the recording and the removal are both in the audit log");
 
     Ok(())
 }

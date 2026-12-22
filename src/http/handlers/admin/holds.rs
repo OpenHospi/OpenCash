@@ -10,8 +10,8 @@ use crate::http::handlers::admin::verenigingen;
 use crate::models::{Admin, AdminAction, AdminAuditRecord, AdminVereniging};
 
 // NOTE: docs/ARCHITECTURE.md 4.11 and 4.14: the deletion that runs by itself, the retention
-// schedule, deletes nothing while a preservation order runs. Only the bestuur decides; the chain
-// holds the decision and no detail of the order, which may be secret (Sv 126bb lid 5).
+// schedule, deletes nothing while a preservation order runs. Only the bestuur decides; the admin
+// audit log holds the decision and no detail of the order, which may be secret (Sv 126bb lid 5).
 async fn decide(session: &Session, vereniging: &AdminVereniging, action: AdminAction) -> laravel::Result<()> {
     let admin = Admin::of(session)?;
     laravel::abort_if(!admin.role.decides(), 403)?;

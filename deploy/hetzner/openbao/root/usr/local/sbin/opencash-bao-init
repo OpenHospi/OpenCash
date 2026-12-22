@@ -1,9 +1,9 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
-# Initialises OpenBao once, for the owner, in a terminal: enables Transit and
-# the KV engine of the audit anchors, writes the four policies, makes the
-# app's, the admin's, the backup's and the deletion's periodic tokens into
+# Initialises OpenBao once, for the owner, in a terminal: enables Transit,
+# writes the four policies, makes the app's, the admin's, the backup's and
+# the deletion's periodic tokens into
 # /root/opencash-tokens.env for opencash-bao-tokens on the app server, and
 # revokes the root token. The recovery key and the unseal key go to the
 # terminal only, once, for the owner's two offline copies; nothing
@@ -36,7 +36,6 @@ for _ in $(seq 60); do
   sleep 1
 done
 bao secrets enable transit >/dev/null
-bao secrets enable -path=audit-anchors -version=1 kv >/dev/null
 for policy in opencash-app opencash-admin opencash-backup opencash-key-delete; do
   bao policy write "$policy" "/etc/openbao/policies/$policy.hcl" >/dev/null
 done

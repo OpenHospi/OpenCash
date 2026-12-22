@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MIT
 
 mod app;
-pub mod audit_anchors;
 pub mod config;
 pub mod congressus;
 mod console;

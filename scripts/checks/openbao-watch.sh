@@ -88,9 +88,8 @@ expect "the app and the backup" 0
   both "$deletion" update auth/token/renew-self
   both "$admin" update transit/decrypt/signup-contacts
   both "$admin" update auth/token/renew-self
-  both "$app" read transit/keys/vereniging-7
 } >>"$AUDIT_LOG"
-expect "the sign-in-lookup key, the deletion and the admin token, a key's metadata" 0
+expect "the sign-in-lookup key, the deletion and the admin token" 0
 
 both "$admin" update transit/decrypt/vereniging-7 "$denied" >>"$AUDIT_LOG"
 expect "the admin token on a vereniging's key" 1 "refused: transit/decrypt/vereniging-7 [opencash-admin]"
