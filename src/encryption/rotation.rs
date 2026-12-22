@@ -282,26 +282,21 @@ async fn rewrap(vereniging: VerenigingId, wrapped: &str) -> Result<String, KeyEr
 async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt: &Attempt) -> laravel::Result<u64> {
     let mut after = 0_i64;
     let mut changed = 0;
-    // A posted entry and a linked document each get their own audit record.
-    let per_row = match table {
-        "journal_entries" => Some(AuditAction::EntryReencrypted),
-        "documents" => Some(AuditAction::DocumentReencrypted),
-        _ => None,
-    };
-    let rekey = per_row.is_some()
-        || matches!(
-            table,
-            "bank_lines"
-                | "bank_foreign_lines"
-                | "declaraties"
-                | "assets"
-                | "mollie_transactions"
-                | "congressus_invoices"
-                | "xaf_files"
-                | "xaf_accounts"
-                | "xaf_codes"
-                | "xaf_lines"
-        );
+    let rekey = matches!(
+        table,
+        "journal_entries"
+            | "documents"
+            | "bank_lines"
+            | "bank_foreign_lines"
+            | "declaraties"
+            | "assets"
+            | "mollie_transactions"
+            | "congressus_invoices"
+            | "xaf_files"
+            | "xaf_accounts"
+            | "xaf_codes"
+            | "xaf_lines"
+    );
     // The vereniging's own row is the one whose id is the vereniging.
     let owner = if table == "verenigingen" { "id" } else { "vereniging_id" };
     loop {
@@ -325,12 +320,9 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
                     .filter(col(owner).eq(vereniging) & col("id").eq(*id))
                     .update(Values::new().set(column, sealed))
                     .await?;
-                if let Some(action) = per_row {
-                    AuditRecord::write(None, action, *id, Some(&attempt.id().to_string())).await?;
-                }
                 count += 1;
             }
-            if per_row.is_none() && count > 0 {
+            if count > 0 {
                 audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
             }
 
