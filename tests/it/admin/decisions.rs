@@ -516,3 +516,42 @@ async fn two_conflicting_decisions_at_once_pass_once(app: Application) -> larave
     })
     .await
 }
+
+// NOTE: docs/ARCHITECTURE.md 4.14 (#1463): the hold trigger locks the vereniging's row and takes
+// the record's id under it, so two bestuur members who start or lift a hold at once record it once.
+#[laravel::test]
+async fn a_hold_started_or_lifted_twice_at_once_is_recorded_once(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_holds_at_once", 4, &[], async |_| {
+        let held = async || {
+            db::query!("SELECT vereniging_held(2)")
+                .scalar::<bool>()
+                .await
+                .map(|held| held == Some(true))
+        };
+        let (first, second) = task::join!(
+            decide_slowly("hold_started", 2, None),
+            decide_slowly("hold_started", 2, None),
+        );
+        assert!(
+            first.is_ok() != second.is_ok(),
+            "one start passes: {first:?} {second:?}"
+        );
+        assert_eq!(audited(AdminAction::HoldStarted).await?.len(), 1);
+        assert!(held().await?);
+
+        let (first, second) = task::join!(
+            decide_slowly("hold_lifted", 2, None),
+            decide_slowly("hold_lifted", 2, None),
+        );
+        assert!(first.is_ok() != second.is_ok(), "one lift passes: {first:?} {second:?}");
+        assert_eq!(audited(AdminAction::HoldLifted).await?.len(), 1);
+        assert!(!held().await?);
+
+        let refused = decide_slowly("hold_lifted", 2, None).await.unwrap_err();
+        assert!(db::is_check_violation(&refused), "{refused}");
+        assert!(!held().await?, "a lift without a hold records nothing");
+
+        Ok(())
+    })
+    .await
+}
