@@ -18,7 +18,7 @@ use super::bank_import::{lines, number, upload};
 use super::documents::session;
 use super::verenigingen::{give_role, member, vereniging};
 
-const TRIODOS: &str = include_str!("../../crates/opencash-bank/tests/fixtures/profiles/triodos/daily.xml");
+pub(crate) const TRIODOS: &str = include_str!("../../crates/opencash-bank/tests/fixtures/profiles/triodos/daily.xml");
 
 /// The Triodos file without its first booking day.
 fn second_day() -> String {
@@ -51,7 +51,7 @@ fn first_day_with(texts: &[&str]) -> String {
 }
 
 /// The lines of the first statement of `file`.
-fn transactions(file: &str) -> Vec<BankTransaction> {
+pub(crate) fn transactions(file: &str) -> Vec<BankTransaction> {
     read_camt053(file.as_bytes())
         .expect("the file reads")
         .statements
@@ -60,7 +60,7 @@ fn transactions(file: &str) -> Vec<BankTransaction> {
 }
 
 /// A vereniging with the synthetic Triodos account registered and the second day imported.
-async fn with_second_day(app: &Application) -> laravel::Result<(VerenigingId, User)> {
+pub(crate) async fn with_second_day(app: &Application) -> laravel::Result<(VerenigingId, User)> {
     let (a, pen) = vereniging(app, "A").await?;
     let bank = number(a, "1100").await?;
     app.post("/settings/bankrekeningen")
@@ -75,7 +75,10 @@ async fn with_second_day(app: &Application) -> laravel::Result<(VerenigingId, Us
 
 /// Stores `transaction` of 2026-10-01 as a line of key version 1, sealed as the import seals it, in
 /// the statement of the second day.
-async fn plant_first_version(vereniging: VerenigingId, transaction: &BankTransaction) -> laravel::Result<BankLineId> {
+pub(crate) async fn plant_first_version(
+    vereniging: VerenigingId,
+    transaction: &BankTransaction,
+) -> laravel::Result<BankLineId> {
     let key = transaction
         .first_version_key
         .as_ref()
@@ -119,7 +122,11 @@ async fn plant_first_version(vereniging: VerenigingId, transaction: &BankTransac
         .await
 }
 
-async fn audited(vereniging: VerenigingId, action: AuditAction, subject: BankLineId) -> laravel::Result<u64> {
+pub(crate) async fn audited(
+    vereniging: VerenigingId,
+    action: AuditAction,
+    subject: BankLineId,
+) -> laravel::Result<u64> {
     vereniging
         .scope(async || {
             AuditRecord::query()

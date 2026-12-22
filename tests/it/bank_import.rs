@@ -5,13 +5,18 @@ use app::models::{Account, AccountId, AuditAction, AuditRecord, BankAccount, Ban
 use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::storage;
+use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use std::io::{Cursor, Write};
+use std::time::Duration;
+use tokio::sync::Notify;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
+use super::bank_duplicates::{TRIODOS, audited, plant_first_version, transactions, with_second_day};
+use super::database::with_own_database;
 use super::documents::{session, stored as files};
 use super::verenigingen::vereniging;
 
@@ -555,6 +560,64 @@ async fn registering_needs_the_statement_a_valid_iban_and_a_bank_account(app: Ap
         assert_eq!(bank.decrypt_iban().await?, iban(1));
         assert_eq!(bank.declared_by, pen.id);
         Ok(())
+    })
+    .await
+}
+
+// NOTE: PostgreSQL 18 documentation, 13.3.2 (row-level locks): an upload locks its bank accounts
+// until it commits, so the same file uploaded twice at once stores its statement and key upgrade once.
+#[laravel::test]
+async fn the_same_statement_uploaded_twice_at_once_is_stored_once(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "the_same_statement_uploaded_twice_at_once", 6, &[], async |own| {
+        let _disk = storage::fake("local")?;
+        let (a, pen) = with_second_day(own).await?;
+        let planted = plant_first_version(a, &transactions(TRIODOS)[0]).await?;
+        let locked = Notify::new();
+        // The test holds the account until both uploads wait on a lock, so they overlap.
+        let holder = a.scope(async || {
+            BankAccount::query().lock_for_update().first_or_fail().await?;
+            locked.notify_one();
+            for _ in 0..300 {
+                let waiting = db::query!(
+                    "SELECT count(DISTINCT l.pid) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+                      WHERE NOT l.granted AND a.datname = current_database()"
+                )
+                .scalar::<i64>()
+                .await?;
+                if waiting == Some(2) {
+                    return Ok(true);
+                }
+                task::sleep(Duration::from_millis(100)).await;
+            }
+            Ok::<_, laravel::Error>(false)
+        });
+        let uploads = async {
+            locked.notified().await;
+            tokio::join!(
+                upload(own, a, &pen, TRIODOS.as_bytes().to_vec()),
+                upload(own, a, &pen, TRIODOS.as_bytes().to_vec())
+            )
+        };
+        let (overlapped, (first, second)) = tokio::join!(holder, uploads);
+        assert!(overlapped?, "both uploads waited on the held account");
+        first.assert_redirect();
+        second.assert_redirect();
+
+        assert_eq!(lines(a).await?.len(), 3, "each line is stored once");
+        assert_eq!(audited(a, AuditAction::BankLineKeyUpgraded, planted).await?, 1);
+        a.scope(async || {
+            let statements = db::query!("SELECT count(*) FROM bank_statements")
+                .scalar::<i64>()
+                .await?;
+            assert_eq!(statements, Some(2), "the second day and the file, once");
+            let imports = AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::BankStatementImported))
+                .count()
+                .await?;
+            assert_eq!(imports, 2);
+            Ok(())
+        })
+        .await
     })
     .await
 }
