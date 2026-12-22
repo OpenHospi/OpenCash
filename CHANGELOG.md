@@ -10,6 +10,16 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+### Removed
+
+- The audit log no longer keeps a hash chain or hourly anchors in OpenBao; it stays append-only in the database, and the export's `auditlog.csv` drops the `volgnummer` and `hash` columns. Operators write the new `opencash-app` policy on the OpenBao server after the deploy (`docs/operations/openbao.md`) (#1459).
+
+### Fixed
+
+- The same bank statement uploaded twice at once is stored once; the second upload no longer fails with a server error (#1466).
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
@@ -606,7 +616,8 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/OpenHospi/OpenCash/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/OpenHospi/OpenCash/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/OpenHospi/OpenCash/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/OpenHospi/OpenCash/compare/v0.3.0...v0.3.1

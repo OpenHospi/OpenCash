@@ -1,1 +1,0 @@
-- The audit log no longer keeps a hash chain or hourly anchors in OpenBao; it stays append-only in the database, and the export's `auditlog.csv` drops the `volgnummer` and `hash` columns. Operators write the new `opencash-app` policy on the OpenBao server after the deploy (`docs/operations/openbao.md`).
