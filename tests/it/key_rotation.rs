@@ -330,13 +330,51 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
         assert_eq!(audited(a, AuditAction::DataKeyReplacementStarted).await?, 1);
         assert_eq!(audited(a, AuditAction::DataKeyReplaced).await?, 1);
         assert!(audited(a, AuditAction::FieldsReencrypted).await? >= 1);
-        assert_eq!(
-            audited(a, AuditAction::EntryReencrypted).await?,
-            1,
-            "the posted entry's rewrite is audited, as the rekey user"
-        );
-        assert_eq!(audited(a, AuditAction::DocumentReencrypted).await?, 1);
+        assert_eq!(audited(a, AuditAction::EntryReencrypted).await?, 0);
+        assert_eq!(audited(a, AuditAction::DocumentReencrypted).await?, 0);
         assert_eq!(audited(b, AuditAction::DataKeyReplaced).await?, 0);
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: #1455: each batch of re-encrypted rows is one audit record in its own transaction, so years
+// of entries add a few records to the chain, never one per entry.
+#[laravel::test]
+async fn a_replacement_audits_each_batch_once_however_many_rows_it_moves(app: Application) -> laravel::Result<()> {
+    // The rekey user works on its own connection, so this test commits its rows.
+    with_own_database(&app, "a_replacement_audits_each_batch_once_how", 4, &[], async |app| {
+        let (a, pen, _disk) = with_data(app).await?;
+        a.scope(async || {
+            for _ in 0..250 {
+                JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await?;
+            }
+            Ok(())
+        })
+        .await?;
+        let before = values(a).await?;
+        let entries = before
+            .keys()
+            .filter(|record| record.starts_with("journal_entries/"))
+            .count();
+        assert_eq!(entries, 251);
+        let records = async || a.scope(async || AuditRecord::query().count().await).await;
+        let records_before = records().await?;
+
+        let _queue = queue::fake();
+        replace(app, a, false).await;
+        app.travel(16.minutes());
+        replace(app, a, true).await;
+
+        let after = assert_readable(app, a, &pen, &before).await?;
+        for (record, (sealed, _)) in &after {
+            assert_ne!(sealed, &before[record].0, "{record} is re-encrypted");
+        }
+        let written = records().await? - records_before;
+        assert!(written < 40, "{written} audit records for {entries} entries");
+        assert_eq!(audited(a, AuditAction::EntryReencrypted).await?, 0);
+        assert_eq!(audited(a, AuditAction::DataKeyReplaced).await?, 1);
 
         Ok(())
     })

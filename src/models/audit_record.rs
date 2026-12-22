@@ -279,10 +279,11 @@ pub enum AuditAction {
     /// the vereniging.
     FieldsReencrypted,
     /// The description and reason of a posted entry moved to the current data key, their plaintext
-    /// unchanged; the subject is the entry.
+    /// unchanged; the subject is the entry. Kept for the records it wrote: a replacement records
+    /// each batch as [`AuditAction::FieldsReencrypted`] since #1455.
     EntryReencrypted,
     /// The name of a linked document moved to the current data key, its plaintext unchanged; the
-    /// subject is the document.
+    /// subject is the document. Kept for the records it wrote, as [`AuditAction::EntryReencrypted`].
     DocumentReencrypted,
     /// The penningmeester read in the XAF files of a switch to OpenCash, which wait for the mapping;
     /// the subject is the switch.
