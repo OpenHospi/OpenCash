@@ -555,3 +555,64 @@ async fn a_hold_started_or_lifted_twice_at_once_is_recorded_once(app: Applicatio
     })
     .await
 }
+
+// NOTE: docs/ARCHITECTURE.md 4.3 (#1465): a bezwaar record takes its id under the vereniging's
+// lock, so the newest record by id, which `objection_received_on` reads, is the last committed.
+#[laravel::test]
+async fn a_bezwaar_received_while_another_is_decided_reads_as_running(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_objections_at_once", 4, &[], async |_| {
+        decide_slowly("vereniging_rejected", 2, Some("abuse")).await?;
+        receive_objection().await?;
+        // The dismissal's transaction holds the vereniging's lock first; the second bezwaar comes
+        // in while it waits and passes once the dismissal committed.
+        let (dismissed, received) = task::join!(
+            db::using_connection(ADMIN_CONNECTION, async {
+                db::transaction(async |_| {
+                    db::query!(
+                        "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                         VALUES ('synthetic-sub', 'bestuur', 'hold_started', 2)"
+                    )
+                    .statement()
+                    .await?;
+                    db::query!("SELECT pg_sleep(0.3)").statement().await?;
+                    db::query!(
+                        "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                         VALUES ('synthetic-sub', 'bestuur', 'objection_dismissed', 2)"
+                    )
+                    .statement()
+                    .await
+                    .map(drop)
+                })
+                .await
+            }),
+            async {
+                db::query!("SELECT pg_sleep(0.1)").statement().await?;
+                receive_objection().await
+            },
+        );
+        dismissed?;
+        received?;
+        let running = db::query!("SELECT objection_received_on(2) IS NOT NULL")
+            .scalar::<bool>()
+            .await?;
+        assert_eq!(running, Some(true), "the bezwaar received last runs");
+
+        Ok(())
+    })
+    .await
+}
+
+/// Records a bezwaar received today against vereniging 2 on the admin connection.
+async fn receive_objection() -> laravel::Result<()> {
+    db::using_connection(ADMIN_CONNECTION, async {
+        db::query!(
+            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id, received_on)
+             VALUES ('synthetic-sub', 'bestuur', 'objection_received', 2,
+                     (now() AT TIME ZONE 'Europe/Amsterdam')::date)"
+        )
+        .statement()
+        .await
+        .map(drop)
+    })
+    .await
+}
