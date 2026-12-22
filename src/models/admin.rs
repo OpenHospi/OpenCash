@@ -146,14 +146,13 @@ impl RejectionReason {
     }
 }
 
-/// One link in the admin audit chain. The database numbers and hashes it on insert and refuses to
-/// change or remove it.
+/// One record of the admin audit log, which the database refuses to change or remove.
 #[model(table = "admin_audit_records")]
 pub struct AdminAuditRecord {
     pub id: i64,
     #[default]
     pub at: Timestamp,
-    /// The admin's Google `sub`, an id rather than a name, so the chain holds no personal data.
+    /// The admin's Google `sub`, an id rather than a name, so the log holds no personal data.
     pub actor: String,
     pub role: AdminRole,
     pub action: AdminAction,
@@ -258,7 +257,7 @@ impl AdminAuditRecord {
 }
 
 /// A notice of the stichting's bestuur: its subject and text beside its record in the admin audit
-/// chain. The app reads it to send it; the admin writes it and never sees an address.
+/// log. The app reads it to send it; the admin writes it and never sees an address.
 #[model(table = "admin_notices")]
 pub struct AdminNotice {
     pub id: i64,
@@ -267,8 +266,8 @@ pub struct AdminNotice {
     pub body: String,
 }
 
-/// Why the bestuur took a decision. It lies beside its record, outside the hash chain, because free
-/// text may name a person: deleting it leaves the chain whole (AVG art. 17).
+/// Why the bestuur took a decision. It lies beside its record, outside the append-only log, because
+/// free text may name a person and is erased when its retention ends (AVG art. 17).
 #[model(table = "admin_audit_reasons")]
 pub struct AdminAuditReason {
     pub id: i64,

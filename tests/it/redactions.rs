@@ -133,7 +133,7 @@ pub(crate) async fn refusal(a: VerenigingId, sql: &str) -> Option<String> {
 }
 
 // NOTE: AVG art. 17 lid 1 and BW 2:10 lid 3: the description goes, the booking stays as posted,
-// and the audit chain records the redaction by id without what it removed.
+// and the audit log records the redaction by id without what it removed.
 #[laravel::test]
 async fn the_penningmeester_takes_out_a_description_and_the_booking_stays(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
@@ -194,9 +194,6 @@ async fn the_penningmeester_takes_out_a_description_and_the_booking_stays(app: A
     assert_eq!(redaction.redacted_by, cast.pen.id);
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].subject_id, i64::from(redaction.id));
-    app.command_args(["audit:verify", &a.to_string()])
-        .await
-        .assert_successful();
 
     // The entry page shows the redaction and offers the item no more.
     app.get(format!("/boekingen/{}", posted.id))

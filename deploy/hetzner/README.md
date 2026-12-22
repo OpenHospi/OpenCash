@@ -211,7 +211,7 @@ Measured on 2026-12-20 with the opt-in test `sizing::one_busy_vereniging_year`
 (`scripts/dev/with-scratch-services.sh <scratch> -- cargo test one_busy_vereniging_year
 -- --ignored --nocapture`). It seeds one synthetic vereniging with a busy
 boekjaar through the real models and routes, so the encryption, the blind
-indexes and the audit chain are the real ones: 15,066 journal lines in 5,100
+indexes and the audit log are the real ones: 15,066 journal lines in 5,100
 entries, 3,000 bank lines from 50 weekly camt.053 files, 300 declaraties, 560
 relaties, 7,663 audit records and 1,000 documents (600 phone photos of 2.7 MB,
 encoded again, and 400 invoice PDFs of one or two pages). One vereniging-year

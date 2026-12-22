@@ -63,21 +63,19 @@ pub(super) async fn people(archive: &mut Archive, vereniging: VerenigingId) -> l
 
 #[derive(db::FromRow)]
 struct AuditRow {
-    seq: i64,
     at: String,
     actor_id: Option<i64>,
     action: String,
     subject_id: i64,
     source: Option<String>,
-    hash: String,
 }
 
-/// Writes the whole audit chain of the vereniging, so every link can be checked again.
+/// Writes the whole audit log of the vereniging, oldest first.
 pub(super) async fn audit_log(archive: &mut Archive, vereniging: VerenigingId) -> laravel::Result<()> {
     let rows = db::query!(
-        "SELECT seq, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS at, actor_id, action,
-                subject_id, source, encode(hash, 'hex') AS hash
-           FROM audit_records WHERE vereniging_id = {vereniging} ORDER BY seq"
+        "SELECT to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS at, actor_id, action,
+                subject_id, source
+           FROM audit_records WHERE vereniging_id = {vereniging} ORDER BY id"
     )
     .select_as::<AuditRow>()
     .await?;
@@ -85,13 +83,11 @@ pub(super) async fn audit_log(archive: &mut Archive, vereniging: VerenigingId) -
         .into_iter()
         .map(|row| {
             vec![
-                row.seq.to_string(),
                 row.at,
                 row.actor_id.map(|id| id.to_string()).unwrap_or_default(),
                 row.action,
                 row.subject_id.to_string(),
                 row.source.unwrap_or_default(),
-                row.hash,
             ]
         })
         .collect();
@@ -99,15 +95,7 @@ pub(super) async fn audit_log(archive: &mut Archive, vereniging: VerenigingId) -
     archive
         .csv(
             "auditlog.csv",
-            &[
-                "volgnummer",
-                "tijdstip",
-                "gebruiker",
-                "actie",
-                "onderwerp",
-                "bron",
-                "hash",
-            ],
+            &["tijdstip", "gebruiker", "actie", "onderwerp", "bron"],
             &table,
         )
         .await

@@ -62,7 +62,7 @@ Details: [Backups](/docs/ARCHITECTURE#_4-11-retention-leaving-and-export).
 - Every entry and every change of roles goes into a log.
 - Nobody can change or delete a record in it through OpenCash.
 
-Details: [Audit chain](/docs/ARCHITECTURE#_4-2-post-quantum).
+Details: [Audit log](/docs/ARCHITECTURE#_4-1-the-admin-never-reads-a-vereniging-s-books).
 
 ## What if we leave? {#leaving}
 

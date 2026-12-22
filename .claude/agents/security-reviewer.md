@@ -83,7 +83,7 @@ Review priority (report in this order):
    invalidation; no SAML, no password.
 6. **Financial integrity (ASVS V2 business logic).** Entries balance and are
    immutable once posted; amounts are never floats; audit records are
-   written in the same transaction and tamper-evident; a closed year takes
+   written in the same transaction and append-only; a closed year takes
    no entries.
 7. **Integrations (ASVS V4, V1).** Webhooks never trusted on their body:
    the object is fetched from the provider; idempotent by provider id;

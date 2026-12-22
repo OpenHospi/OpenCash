@@ -297,7 +297,7 @@ const en: Messages = {
                 ],
                 audit: [
                     'Is it recorded who does what?',
-                    'Yes. Every entry and every change of roles goes into a log. Nobody can change or delete a record in it through OpenCash. Every hour OpenCash records the state of the log on a separate server. If someone deletes or changes a record after that outside OpenCash, the next check notices.',
+                    'Yes. Every entry and every change of roles goes into a log. Nobody can change or delete a record in it through OpenCash.',
                 ],
                 leaving: [
                     'What if we leave?',

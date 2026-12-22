@@ -460,8 +460,7 @@ pub enum AuditAction {
     McpSwitchedOff,
 }
 
-/// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
-/// refuses to change or remove it.
+/// One record of a vereniging's audit log, which the database refuses to change or remove.
 #[model]
 pub struct AuditRecord {
     pub id: i64,

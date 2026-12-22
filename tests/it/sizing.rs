@@ -374,7 +374,7 @@ async fn upload_documents(app: &Application, a: VerenigingId, pen: &User, photos
 }
 
 /// Seeds one synthetic vereniging with a busy boekjaar through the models and the HTTP routes, so
-/// the encryption, the blind indexes and the audit chain are the real ones, and prints what it
+/// the encryption, the blind indexes and the audit log are the real ones, and prints what it
 /// takes. Opt-in: `scripts/dev/with-scratch-services.sh <scratch> -- cargo test
 /// one_busy_vereniging_year -- --ignored --nocapture`.
 #[laravel::test]

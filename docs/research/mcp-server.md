@@ -144,7 +144,7 @@ Each tool is a thin adapter: it validates its arguments with the same input type
 
 **Warnings stay warnings.** Where the app warns and lets a person override with a reason (over budget, a late declaratie, a missing invoice detail), the tool returns the warning as its result without booking; the client calls again with an explicit `bevestig` argument and the reason, which is stored as the app stores it (`.claude/memory/people-decide-opencash-reminds.md`). Where the app prevents a problem by design, the tool does the same (`.claude/memory/prevent-dont-ask-the-user.md`).
 
-**Audit.** Every write writes the same audit record as the app, in the same transaction, with one more id: the grant it came through (an id, not personal data, so the hash chain keeps holding ids only; `.claude/rules/reliability.md` "Audit trail"). The entry and the audit view show `via <client name>`. Posted entries stay immutable; the database refuses any change whatever the path.
+**Audit.** Every write writes the same audit record as the app, in the same transaction, with one more id: the grant it came through (an id, not personal data, so the audit log keeps holding ids only; `.claude/rules/reliability.md` "Audit trail"). The entry and the audit view show `via <client name>`. Posted entries stay immutable; the database refuses any change whatever the path.
 
 ## 7. The switch, roles and connected clients
 

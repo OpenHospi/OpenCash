@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The admin database user, which reads metadata only, and its hash-chained log.
+//! The admin database user, which reads metadata only, and its append-only log.
 
 use super::*;
 
@@ -34,7 +34,7 @@ async fn the_admin_user_reads_metadata_and_appends_to_its_log_only(app: Applicat
             "SET ROLE opencash",
             "UPDATE admin_audit_records SET actor = 'x'",
             "DELETE FROM admin_audit_records",
-            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id, seq, hash) VALUES ('x', 'bestuur', 'signed_in', NULL, 1, '')",
+            "INSERT INTO admin_audit_records (id, actor, role, action) VALUES (1, 'x', 'bestuur', 'signed_in')",
         ] {
             let refused = as_admin(statement).await.unwrap_or_else(|| panic!("{statement} ran"));
             assert!(
@@ -125,47 +125,32 @@ async fn the_admin_user_reads_metadata_and_appends_to_its_log_only(app: Applicat
     .await
 }
 
-/// Counts the records of the admin log whose hash does not follow from the record before it.
-pub(crate) async fn broken_links() -> laravel::Result<Option<i64>> {
-    db::using_connection(ADMIN_CONNECTION, async {
-        db::query!(
-            "SELECT count(*) FROM admin_audit_records r
-             LEFT JOIN admin_audit_records p ON p.seq = r.seq - 1
-             WHERE r.hash <> admin_audit_hash(p.hash, r)"
-        )
-        .scalar::<i64>()
-        .await
-    })
-    .await
-}
-
 #[laravel::test]
-async fn the_admin_log_is_a_chain(app: Application) -> laravel::Result<()> {
-    with_own_database(&app, "admin_log_chain", 2, &SIGN_IN, async |app| {
+async fn every_admin_request_appends_to_the_log(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_log_appends", 2, &SIGN_IN, async |app| {
         let google = Google::new();
         let session = signed_in(app, &google, &SUPPORTER).await;
         app.get("/admin/verenigingen/1")
             .with_cookies_from(&session)
             .await
             .assert_ok();
-        assert_eq!(broken_links().await?, Some(0));
-        let seqs = db::using_connection(ADMIN_CONNECTION, async {
-            db::query!("SELECT seq FROM admin_audit_records ORDER BY seq")
-                .select_as::<i64>()
+        let actions = db::using_connection(ADMIN_CONNECTION, async {
+            db::query!("SELECT action FROM admin_audit_records ORDER BY id")
+                .select_as::<String>()
                 .await
         })
         .await?;
-        assert_eq!(seqs, [1, 2]);
+        assert_eq!(actions.len(), 2, "{actions:?}");
 
         Ok(())
     })
     .await
 }
 
-// NOTE: AVG art. 17 and reliability.md: a chained record holds ids only, so erasing the free-text
-// reason beside it leaves every link of the chain whole.
+// NOTE: AVG art. 17 and reliability.md: an admin record holds ids only, so the free-text reason
+// beside it is erased and the record stays.
 #[laravel::test]
-async fn a_reason_is_erased_and_the_chain_holds(app: Application) -> laravel::Result<()> {
+async fn a_reason_is_erased_and_its_record_stays(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "admin_reason_erased", 2, &SIGN_IN, async |app| {
         let google = Google::new();
         let bestuur = signed_in(app, &google, &BOARD_MEMBER).await;
@@ -180,7 +165,7 @@ async fn a_reason_is_erased_and_the_chain_holds(app: Application) -> laravel::Re
             reason_of(suspended[0].id).await?.as_deref(),
             Some("Synthetische reden met een naam")
         );
-        // The chained record holds no column with the reason.
+        // The record holds no column with the reason.
         let columns = db::query!(
             "SELECT column_name::text FROM information_schema.columns
              WHERE table_name = 'admin_audit_records' ORDER BY ordinal_position"
@@ -191,18 +176,15 @@ async fn a_reason_is_erased_and_the_chain_holds(app: Application) -> laravel::Re
             columns,
             [
                 "id",
-                "seq",
                 "at",
                 "actor",
                 "role",
                 "action",
                 "vereniging_id",
                 "received_on",
-                "logo_id",
-                "hash"
+                "logo_id"
             ]
         );
-        assert_eq!(broken_links().await?, Some(0));
 
         db::transaction(async |tx| {
             tx.query("SET LOCAL ROLE opencash_owner; DELETE FROM admin_audit_reasons")
@@ -213,7 +195,6 @@ async fn a_reason_is_erased_and_the_chain_holds(app: Application) -> laravel::Re
         .await?;
         assert_eq!(reason_of(suspended[0].id).await?, None);
         assert_eq!(audited(AdminAction::VerenigingSuspended).await?.len(), 1);
-        assert_eq!(broken_links().await?, Some(0));
 
         Ok(())
     })

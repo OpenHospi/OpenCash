@@ -50,10 +50,11 @@ a wish, so a new rule comes with its check.
 
 - **Every change to financial data leaves an audit record:** who, when,
   what, from which request or job, in the same transaction as the change.
-  The audit log is append-only and its records are hash-chained, and the
-  head of every chain is anchored hourly in OpenBao, where the app can add
-  an anchor and never change or remove one. A removed or altered record
-  from before the last anchor is detectable. (Tier 2 and 3.)
+  The audit log is append-only: the app's user holds no `UPDATE`,
+  `DELETE` or `TRUNCATE` on it, the admin's user no right at all, and a
+  trigger refuses those statements from every user (ASVS 5.0 16.4.2). It
+  carries no hash chain and no anchor (owner, 2026-12-22, #1459). (Tier 2
+  and 3.)
 - **Retention follows OpenCash's schedule.** The bewaarplicht (BW 2:10
   lid 3, AWR art. 52 lid 4; for onroerende zaken of a btw-ondernemer Wet
   OB 1968 art. 34a) rests on the vereniging;
@@ -67,11 +68,10 @@ a wish, so a new rule comes with its check.
   read-only days passed, never while a preservation order runs and at most
   three keys a day (`docs/ARCHITECTURE.md` 4.11 and 4.14). Personal data is minimised under the AVG. The exact
   periods and their start come from the vendored texts, cited. (Tier 3.)
-- **The audit chain holds ids, not personal data.** A chained or signed
-  audit record names the user, the tenant and the row by id, so personal
-  data (an applicant's name and e-mail, an IBAN) can be erased when its
-  retention ends (AVG art. 5 lid 1 onder e, art. 17) without breaking the
-  chain. (Tier 3.)
+- **The audit log holds ids, not personal data.** An audit record names
+  the user, the tenant and the row by id, so personal data (an applicant's
+  name and e-mail, an IBAN) can be erased when its retention ends (AVG
+  art. 5 lid 1 onder e, art. 17) while the record stays. (Tier 3.)
 
 ## Integrations and background work
 

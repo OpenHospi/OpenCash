@@ -118,8 +118,7 @@ for attempt in 1 2 3 4 5; do
     bao secrets list >/dev/null 2>&1 && up=1 && break
     sleep 0.5
   done
-  [[ -n $up ]] && bao secrets enable transit >/dev/null &&
-    bao secrets enable -path=audit-anchors -version=1 kv >/dev/null && break
+  [[ -n $up ]] && bao secrets enable transit >/dev/null && break
   kill "$bao_pid" 2>/dev/null || true
   wait "$bao_pid" 2>/dev/null || true
   bao_pid=""

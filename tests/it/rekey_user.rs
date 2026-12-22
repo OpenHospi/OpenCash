@@ -18,7 +18,6 @@ use super::key_rotation::with_data;
 async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel::Result<()> {
     let not_encrypted = [
         ("agreement_acceptances", "sha256"),
-        ("audit_records", "hash"),
         ("bank_accounts", "iban_index"),
         ("bank_foreign_lines", "key_index"),
         ("bank_lines", "counterparty_index"),
@@ -164,7 +163,11 @@ async fn the_rekey_user_rewrites_ciphertext_and_nothing_else(app: Application) -
                 "only its own re-encryptions",
             ),
             (
-                "INSERT INTO audit_records (actor_id, action, subject_id) VALUES (1, 'entry_reencrypted', 1)",
+                "INSERT INTO audit_records (actor_id, action, subject_id) VALUES (1, 'fields_reencrypted', 1)",
+                "only its own re-encryptions",
+            ),
+            (
+                "INSERT INTO audit_records (action, subject_id) VALUES ('entry_reencrypted', 1)",
                 "only its own re-encryptions",
             ),
         ] {
@@ -315,18 +318,21 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
         ]
     );
     assert_eq!(deletes, Some(0));
-    let (member, create, definer) = db::query!(
+    let (member, create, fixed_path) = db::query!(
         "SELECT pg_has_role('opencash', 'opencash_rekey', 'MEMBER'),
                 has_schema_privilege('opencash_rekey', 'public', 'CREATE'),
-                (SELECT prosecdef AND proconfig = ARRAY['search_path=public, pg_temp']
-                   FROM pg_proc WHERE proname = 'audit_records_chain')"
+                (SELECT proconfig = ARRAY['search_path=public, pg_temp']
+                   FROM pg_proc WHERE proname = 'audit_records_rekey_only')"
     )
     .select_one_as::<(bool, bool, bool)>()
     .await?
     .expect("a row");
     assert!(!member, "the app's user cannot become the rekey user");
     assert!(!create, "the rekey user creates nothing");
-    assert!(definer, "the audit chain runs as its owner, with a fixed search path");
+    assert!(
+        fixed_path,
+        "the check of the rekey user's records runs with a fixed search path"
+    );
 
     Ok(())
 }

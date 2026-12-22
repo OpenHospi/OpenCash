@@ -118,7 +118,6 @@ terminal. With the init's root token it runs:
 ```sh
 bao operator init -recovery-shares=1 -recovery-threshold=1
 bao secrets enable transit
-bao secrets enable -path=audit-anchors -version=1 kv
 bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl
 bao policy write opencash-admin /etc/openbao/policies/opencash-admin.hcl
 bao policy write opencash-backup /etc/openbao/policies/opencash-backup.hcl
@@ -167,10 +166,7 @@ It prints no token and no key. Every run mails `ALERT_TO` through
 
 The app (`src/encryption.rs`) creates and rotates a vereniging's key, asks
 for a wrapped data key, unwraps it and rewraps it under the newest version.
-It reads a key's metadata, which holds the creation time of each version
-and never the key itself (OpenBao docs, Transit API, "Read key"), so the
-audit anchors run sees that a departed vereniging's key is gone. It cannot
-delete a key or set `deletion_allowed`. It also makes the
+It cannot delete a key or set `deletion_allowed`. It also makes the
 `sign-in-lookup` key and its HMACs, the `signup-contacts` key that seals
 the applicant's contact for the review (#1394), and the restore test's
 canary document key with one data key, which it never unwraps again. Its token carries only this
@@ -179,7 +175,7 @@ the vereniging part reads:
 
 ```hcl
 path "transit/keys/vereniging-*" {
-  capabilities = ["read", "update"]
+  capabilities = ["update"]
   allowed_parameters = {
     "type" = ["aes256-gcm96"]
   }
@@ -250,61 +246,24 @@ keeps the app's token: the admin token holds for the request's own task
 only. Both tokens sit in `/etc/opencash/app.env`, so this bounds a defect
 in admin code, never root on the app server.
 
-### The audit anchors
+### The app's policy on a server from before #1459
 
-Every hour the app walks each audit chain and writes its head as a key
-`audit-anchors/<chain>/<seq>-<hash>` in a KV version 1 engine
-(`src/audit_anchors.rs`, `docs/ARCHITECTURE.md` 4.2). The app's policy
-grants only this:
-
-```hcl
-path "audit-anchors/*" {
-  capabilities = ["create", "list"]
-}
-```
-
-KV version 1 writes a path that exists only with `update`, so the token can
-add an anchor and never overwrite one, delete one or read one back; it lists
-them, and the key names carry the seq and hash
-(`audit::the_apps_token_cannot_change_or_remove_an_anchor`). No token on
-the app server has more. Anchors stay after a vereniging leaves (owner,
-2026-12-21).
-
-A failed `audit-anchors` run in `opencash-schedule.service` mails
-`ALERT_TO`. Its log names the chain and the first broken record. A broken
-chain is an incident: compare the chain with the newest backup and the
-anchors (`bao list audit-anchors/<chain>`) before anything else changes.
-The run also fails while the engine or the policy is missing.
-
-The run also lists the chains at the top of the engine
-(`bao list audit-anchors`). A `vereniging-<id>` chain whose vereniging no
-longer exists fails the run unless the admin chain holds the `key_deleted`
-record of the exit or rejection deletion (`docs/ARCHITECTURE.md` 4.11) and
-the vereniging's Transit key is gone from OpenBao, so the removal of a whole
-vereniging outside that flow shows (#1428, #1435). A `key_deleted` record
-that the owner of the tables appends does not pass while the key exists.
-Root on the app server can read the deletion token and delete the key too;
-that deletion lands in the audit log on the OpenBao server, where
-`opencash-bao-watch` mails it as `key deleted`. The run lists the
-verenigingen and reads the admin chain as the admin's database user, so no
-tenant request can call those functions. The log names the chain. Anchors
-of an earlier database stay, so rebuilding the database from scratch needs
-the owner to empty the engine first, as root:
-`bao secrets disable audit-anchors && bao secrets enable -path=audit-anchors -version=1 kv`.
-
-On a server initialised before the anchors (#1410), the owner adds both once.
-As `admin` on the OpenBao server, with `o` a copy of
+The app's policy grants no right on `audit-anchors/` and no `read` on a
+vereniging's key, as the audit log keeps no anchors (owner, 2026-12-22;
+`docs/ARCHITECTURE.md` 4.1). A server set up before #1459 still holds the
+older policy, which the app runs under as well, so write the new one after
+the deploy. As
+`admin` on the OpenBao server, with `o` a copy of
 `deploy/hetzner/openbao/root/` of the release:
 
 ```sh
 sudo install -m 640 -o root -g openbao "$o/etc/opencash/openbao/opencash-app.hcl" /etc/openbao/policies/
 sudo install -m 755 "$o/usr/local/sbin/opencash-bao-init" /usr/local/sbin/
-sudo opencash-bao-root sh -c 'bao secrets enable -path=audit-anchors -version=1 kv &&
-  bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl'
+sudo opencash-bao-root bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl
 ```
 
-The app's token reads its policy at each request, so the next hourly run
-anchors every chain.
+The `audit-anchors` engine keeps the anchors made until then. No token has
+a right on it any more, so it may stay.
 
 ### The deletion token
 
@@ -386,7 +345,7 @@ A compromised app cannot delete a key: its token refuses, its user cannot
 read the deletion token, the database writes `key_deleted` only for a
 vereniging that left, and a fourth deletion in 24 hours waits and fails the
 run. `opencash-bao-watch` reports each deletion as "key deleted"; compare it
-with the admin chain. A key deleted by mistake comes back from the snapshot
+with the admin audit log. A key deleted by mistake comes back from the snapshot
 of the night before (Restore runbook). Root on the app server can read the
 deletion token, and root on the OpenBao server can destroy every key; the
 snapshot and the offline unseal key restore them.

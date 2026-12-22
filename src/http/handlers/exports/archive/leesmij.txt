@@ -29,7 +29,7 @@ Inhoud:
 - ontvangers.csv, ontvanger-jaren.csv, betalingen-aan-personen.csv, vrijwilligersregeling.csv:
   het register Betalingen aan personen.
 - gebruikers.csv, rollen.csv: wie in OpenCash werkte; de id's in de andere tabellen verwijzen hiernaar.
-- auditlog.csv: elke wijziging, met de hash van de keten.
+- auditlog.csv: elke wijziging, wie die deed en wanneer.
 - rapporten/: de rapporten als PDF, bij een btw-plichtige vereniging ook het btw-overzicht van
   elk tijdvak.
 - documenten/: de bonnen en facturen, met hun docref als naam; index.csv koppelt elk document
