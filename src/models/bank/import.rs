@@ -179,7 +179,16 @@ impl<'a> BankStatements<'a> {
     /// Returns a [`KeyError`](crate::encryption::KeyError) and the database's error.
     // NOTE: docs/ARCHITECTURE.md 5 (#21): every line is stored once per account under the blind
     // index of its line key.
+    // NOTE: PostgreSQL 18 documentation, 13.3.2 (row-level locks): the accounts stay locked until
+    // the upload commits, so the same file uploaded at once finds the other's statement stored.
     pub async fn store(self, actor: &User) -> laravel::Result<Imported> {
+        let accounts = self.matched.iter().map(|(_, _, account)| *account).collect::<Vec<_>>();
+        BankAccount::query()
+            .filter(BankAccount::vereniging_id.eq(actor.vereniging_id) & BankAccount::id.is_in(&accounts))
+            .order_by(BankAccount::id)
+            .lock_for_update()
+            .get()
+            .await?;
         let mut imported = Imported::default();
         let mut ponto: HashMap<BankAccountId, Option<PontoDays>> = HashMap::new();
         for (group, statement, account) in self.matched {
