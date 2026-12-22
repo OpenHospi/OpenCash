@@ -4,6 +4,8 @@
 //! What support reads and what only the bestuur decides: suspending, lifting, rejecting, and a
 //! bezwaar against a rejection.
 
+use laravel::task;
+
 use super::*;
 
 #[laravel::test]
@@ -444,6 +446,72 @@ async fn every_admin_page_counts_the_signups_waiting_for_each_role(app: Applicat
                     .equals("pendingCount", waiting);
             }
         }
+        Ok(())
+    })
+    .await
+}
+
+/// Writes one admin decision in its own transaction on the admin connection, then holds the
+/// transaction open a moment so a second decision on the same vereniging overlaps it.
+async fn decide_slowly(action: &str, vereniging: i64, reason: Option<&str>) -> laravel::Result<()> {
+    db::using_connection(ADMIN_CONNECTION, async {
+        db::transaction(async |_| {
+            db::query!(
+                "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                 VALUES ('synthetic-sub', 'bestuur', {action}, {vereniging})"
+            )
+            .statement()
+            .await?;
+            if let Some(reason) = reason {
+                db::query!(
+                    "INSERT INTO admin_audit_reasons (record_id, reason)
+                     VALUES (currval('admin_audit_records_id_seq'), {reason})"
+                )
+                .statement()
+                .await?;
+            }
+            db::query!("SELECT pg_sleep(0.3)").statement().await.map(drop)
+        })
+        .await
+    })
+    .await
+}
+
+// NOTE: #1461: every admin decision trigger updates or locks the vereniging's row before its check,
+// so two conflicting decisions that run at once never both pass.
+#[laravel::test]
+async fn two_conflicting_decisions_at_once_pass_once(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_decisions_at_once", 4, &[], async |_| {
+        let (approved, rejected) = task::join!(
+            decide_slowly("vereniging_approved", 1, None),
+            decide_slowly("vereniging_rejected", 1, Some("abuse")),
+        );
+        assert!(
+            approved.is_ok() != rejected.is_ok(),
+            "one of an approval and a rejection passes: {approved:?} {rejected:?}"
+        );
+        let expected = if approved.is_ok() {
+            VerenigingStatus::Active
+        } else {
+            VerenigingStatus::Rejected
+        };
+        assert_eq!(status_of(one()).await?, expected);
+
+        let (suspended, rejected) = task::join!(
+            decide_slowly("vereniging_suspended", 2, Some("Onbetaalde rekening")),
+            decide_slowly("vereniging_rejected", 2, Some("abuse")),
+        );
+        assert!(
+            suspended.is_ok() != rejected.is_ok(),
+            "one of a suspension and a rejection passes: {suspended:?} {rejected:?}"
+        );
+        let expected = if suspended.is_ok() {
+            VerenigingStatus::Suspended
+        } else {
+            VerenigingStatus::Rejected
+        };
+        assert_eq!(status_of(VerenigingId::from(2)).await?, expected);
+
         Ok(())
     })
     .await
