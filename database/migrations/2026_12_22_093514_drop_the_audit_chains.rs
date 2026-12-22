@@ -4,9 +4,10 @@
 use laravel::db::Transaction;
 
 // Both audit logs stay append-only through their triggers, row-level security and grants, without a
-// hash chain, its anchors or its per-vereniging lock (owner, 2026-12-22, #1459). The newest record
-// is the one with the highest id. The bezwaar trigger locks its vereniging's row itself, so two
-// bezwaren cannot start at once.
+// hash chain, its anchors or its per-vereniging lock (owner, 2026-12-22, #1459). The hold and
+// bezwaar functions read the newest record by id, which is the last one committed only where the
+// record takes its id under its vereniging's lock. The bezwaar trigger locks its vereniging's row
+// itself, so two bezwaren cannot start at once.
 // NOTE: OWASP ASVS 5.0 16.4.2 ("cannot be modified"); BW 2:10 lid 3 and AWR art. 52 lid 4 ask for
 // the records, kept seven years, and for no hash or anchor.
 const UNCHAIN: &str = "
