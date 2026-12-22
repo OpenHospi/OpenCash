@@ -366,8 +366,10 @@ jobs:
         run: npm audit --audit-level=high
 
   # ---- 4b. Browser journeys -------------------------------------------------
-  # Playwright drives the built app in Chromium, light and dark, with the axe
-  # scan (WCAG 2.2 A and AA) on every page (.claude/rules/testing.md). The
+  # Playwright drives the built app in Chromium with the axe scan (WCAG 2.2 A
+  # and AA) on every page, in light and in dark (.claude/rules/testing.md). The
+  # journeys run in light, and their scan judges each page in dark too; only
+  # the screen sweep and the theme setting run again in dark. The
   # server runs against the TLS PostgreSQL of rust-test (scripts/e2e/serve.sh).
   # In one job the journeys took 20 to 27 minutes, so they run in four jobs of
   # about equal measured length. Playwright's --shard splits by test count,
@@ -386,13 +388,13 @@ jobs:
       matrix:
         include:
           - name: screens
-            tests: tests/e2e/screens.spec.ts
+            tests: tests/e2e/screens.spec.ts tests/e2e/theme.spec.ts
           - name: feedback and props
             tests: tests/e2e/feedback.spec.ts tests/e2e/page-props.spec.ts
           - name: journeys 1
-            tests: --grep-invert=(screens|feedback|page-props)\.spec\.ts --shard=1/2
+            tests: --grep-invert=(screens|theme|feedback|page-props)\.spec\.ts --shard=1/2
           - name: journeys 2
-            tests: --grep-invert=(screens|feedback|page-props)\.spec\.ts --shard=2/2
+            tests: --grep-invert=(screens|theme|feedback|page-props)\.spec\.ts --shard=2/2
           - name: webkit
             tests: tests/e2e/passkey-states.spec.ts
     env:
@@ -422,16 +424,15 @@ jobs:
       # Built ahead so the journeys' 10-minute server timeout covers the start alone.
       - name: Build the server
         run: cargo build --locked
-      # Playwright shards the light project's journeys before the dark one's, so
-      # each colour scheme is sharded on its own: every job runs the same
-      # journeys in light and in dark, each run in its own output folder.
+      # The dark project holds only the screen sweep and the theme setting, each
+      # colour scheme in its own output folder.
       - name: Playwright journeys with the axe scan, light
         if: ${{ matrix.name != 'webkit' }}
         run: |
           read -ra tests <<<"$TESTS"
           npm run test:e2e -- --project=light "${tests[@]}" --output=test-results/light
-      - name: Playwright journeys with the axe scan, dark
-        if: ${{ !cancelled() && matrix.name != 'webkit' }}
+      - name: Playwright screens with the axe scan, dark
+        if: ${{ !cancelled() && matrix.name == 'screens' }}
         run: |
           read -ra tests <<<"$TESTS"
           npm run test:e2e -- --project=dark "${tests[@]}" --output=test-results/dark
