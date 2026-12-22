@@ -366,14 +366,16 @@ jobs:
         run: npm audit --audit-level=high
 
   # ---- 4b. Browser journeys -------------------------------------------------
-  # Playwright drives the built app in Chromium, light and dark, with the axe
-  # scan (WCAG 2.2 A and AA) on every page (.claude/rules/testing.md). The
-  # server runs against the TLS PostgreSQL of rust-test (scripts/e2e/serve.sh).
-  # In one job the journeys took 20 to 27 minutes, so they run in four jobs of
-  # about equal measured length. Playwright's --shard splits by test count,
-  # and a screen sweep's test takes a second where a journey takes ten, so
-  # the sweeps (screens, feedback, page-props) get jobs of their own and only
-  # the journeys are sharded.
+  # Playwright drives the built app in Chromium with the axe scan (WCAG 2.2 A
+  # and AA) on every page, in light and in dark (.claude/rules/testing.md). The
+  # journeys run in light, and their scan judges each page in dark too; only
+  # the screen sweep and the theme setting run again in dark. The server runs
+  # against the TLS PostgreSQL of rust-test (scripts/e2e/serve.sh). In one job
+  # the journeys took 20 to 27 minutes, so they run in five jobs of about equal
+  # measured length. Playwright's --shard splits by test count, and a screen
+  # sweep's test takes a second where a journey takes ten, so the sweeps
+  # (screens once per colour scheme, feedback, page-props) get jobs of their
+  # own and only the journeys are sharded.
   e2e:
     name: e2e (${{ matrix.name }})
     runs-on: ubuntu-latest
@@ -386,16 +388,25 @@ jobs:
       matrix:
         include:
           - name: screens
-            tests: tests/e2e/screens.spec.ts
+            project: light
+            tests: tests/e2e/screens.spec.ts tests/e2e/theme.spec.ts
+          - name: screens dark
+            project: dark
+            tests: tests/e2e/screens.spec.ts tests/e2e/theme.spec.ts
           - name: feedback and props
+            project: light
             tests: tests/e2e/feedback.spec.ts tests/e2e/page-props.spec.ts
           - name: journeys 1
-            tests: --grep-invert=(screens|feedback|page-props)\.spec\.ts --shard=1/2
+            project: light
+            tests: --grep-invert=(screens|theme|feedback|page-props)\.spec\.ts --shard=1/2
           - name: journeys 2
-            tests: --grep-invert=(screens|feedback|page-props)\.spec\.ts --shard=2/2
+            project: light
+            tests: --grep-invert=(screens|theme|feedback|page-props)\.spec\.ts --shard=2/2
           - name: webkit
+            project: webkit
             tests: tests/e2e/passkey-states.spec.ts
     env:
+      PROJECT: ${{ matrix.project }}
       TESTS: ${{ matrix.tests }}
       # The first page of every visit renders on the SSR server, as in production (scripts/e2e/serve.sh).
       E2E_SSR: '1'
@@ -417,27 +428,15 @@ jobs:
       # The browser builds that the locked @playwright/test release names.
       - name: Install the browsers
         env:
-          BROWSER: ${{ matrix.name == 'webkit' && 'webkit' || 'chromium' }}
+          BROWSER: ${{ matrix.project == 'webkit' && 'webkit' || 'chromium' }}
         run: npx playwright install --with-deps chromium "$BROWSER"
       # Built ahead so the journeys' 10-minute server timeout covers the start alone.
       - name: Build the server
         run: cargo build --locked
-      # Playwright shards the light project's journeys before the dark one's, so
-      # each colour scheme is sharded on its own: every job runs the same
-      # journeys in light and in dark, each run in its own output folder.
-      - name: Playwright journeys with the axe scan, light
-        if: ${{ matrix.name != 'webkit' }}
+      - name: Playwright journeys with the axe scan
         run: |
           read -ra tests <<<"$TESTS"
-          npm run test:e2e -- --project=light "${tests[@]}" --output=test-results/light
-      - name: Playwright journeys with the axe scan, dark
-        if: ${{ !cancelled() && matrix.name != 'webkit' }}
-        run: |
-          read -ra tests <<<"$TESTS"
-          npm run test:e2e -- --project=dark "${tests[@]}" --output=test-results/dark
-      - name: Playwright journeys in WebKit
-        if: ${{ matrix.name == 'webkit' }}
-        run: npm run test:e2e -- --project=webkit "$TESTS" --output=test-results/webkit
+          npm run test:e2e -- --project="$PROJECT" "${tests[@]}" --output="test-results/$PROJECT"
       # The trace of each failed journey's retry; open it with `npx playwright show-trace`.
       - name: Upload the Playwright traces
         if: failure()

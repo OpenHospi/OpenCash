@@ -47,7 +47,13 @@ export default defineConfig({
     use: { baseURL: process.env.APP_URL, trace: 'on-first-retry' },
     projects: [
         { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
-        { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
+        // The axe scan judges every journey's pages in dark mode as well (tests/e2e/axe.ts), so only
+        // the screen sweep and the theme setting run again in dark.
+        {
+            name: 'dark',
+            use: { ...devices['Desktop Chrome'], colorScheme: 'dark' },
+            testMatch: /\/(screens|theme)\.spec\.ts$/,
+        },
         // WebKit has no virtual authenticator, so only the journeys with a stubbed navigator.credentials run there.
         { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: 'passkey-states.spec.ts' },
     ],
