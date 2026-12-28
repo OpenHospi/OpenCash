@@ -11,7 +11,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-quick-xml = "0.42.0"
+quick-xml = "0.43.0"
 thiserror = "2"
 
 # The tree takes untrusted files: no wrap and no panic.
